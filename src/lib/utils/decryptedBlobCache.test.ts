@@ -140,4 +140,49 @@ describe("DecryptedBlobCache", () => {
         expect(revoked).toContain(held.url);
         expect(revoked).toHaveLength(2);
     });
+
+    it("has reports a cached key without taking a hold or touching LRU order", () => {
+        const c = makeCache(100);
+        c.cache("a", blob(40));
+        c.cache("b", blob(40));
+        expect(c.has("a")).toBe(true);
+        expect(c.has("nope")).toBe(false);
+        c.cache("c", blob(40)); // 120 > 100: "a" is still least recent, so it goes
+        expect(c.has("a")).toBe(false);
+        expect(revoked).toEqual(["blob:test/1"]);
+    });
+
+    it("drop revokes an unheld entry at once and updates totalBytes", () => {
+        const c = makeCache(1000);
+        c.cache("a", blob(30));
+        c.cache("b", blob(20));
+        c.drop("a");
+        expect(revoked).toEqual(["blob:test/1"]);
+        expect(c.get("a")).toBeNull();
+        expect(c.size).toBe(1);
+        expect(c.totalBytes).toBe(20);
+    });
+
+    it("drop on a held entry revokes only on the last release", () => {
+        const c = makeCache(1000);
+        const one = c.hold("a", blob(30));
+        const two = c.get("a")!;
+        c.drop("a");
+        expect(revoked).toEqual([]);
+        expect(c.get("a")).toBeNull();
+        expect(c.totalBytes).toBe(0);
+        one.release();
+        expect(revoked).toEqual([]);
+        two.release();
+        expect(revoked).toEqual([one.url]);
+    });
+
+    it("drop on an unknown key does nothing", () => {
+        const c = makeCache(1000);
+        c.cache("a", blob(10));
+        c.drop("nope");
+        expect(revoked).toEqual([]);
+        expect(c.totalBytes).toBe(10);
+        expect(c.size).toBe(1);
+    });
 });

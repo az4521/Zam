@@ -16,6 +16,8 @@ import { runtimeConfig } from "$lib/runtimeConfig";
 
 export type GifKind = "gifs" | "memes";
 export type GifTab = "gifs" | "favourites";
+/** The site the GIFs tab searches. */
+export type GifSite = "klipy" | "tenor";
 
 export interface GifResult {
     id: string;
@@ -305,4 +307,8 @@ export function fetchKlipyEmbed(url: string): Promise<KlipyEmbed | null> {
 
 export function normalizeGifTab(v: string | null): GifTab {
     return v === "favourites" ? "favourites" : "gifs";
+}
+
+export function normalizeGifSite(v: string | null): GifSite {
+    return v === "tenor" ? "tenor" : "klipy";
 }

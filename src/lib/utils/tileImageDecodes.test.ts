@@ -3,7 +3,7 @@ import {
     setLowMemoryDecoding,
     settingsState,
 } from "$lib/stores/settings.svelte";
-import { createTileImage } from "./tileImage";
+import { createPanelTileImage, createTileImage } from "./tileImage";
 
 const IPHONE =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1";
@@ -82,6 +82,15 @@ describe("full-size decodes for tiles", () => {
             Array.from({ length: 8 }, () => createTileImage(photo())),
         );
         expect(peak).toBe(8);
+    });
+
+    it("decodes media panel tiles a few at a time", async () => {
+        setLowMemoryDecoding(false);
+        await Promise.all(
+            Array.from({ length: 8 }, () => createPanelTileImage(photo())),
+        );
+        expect(started).toBe(8);
+        expect(peak).toBe(4);
     });
 
     it("skips a queued photo whose tile is gone", async () => {

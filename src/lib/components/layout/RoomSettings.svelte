@@ -1099,6 +1099,7 @@
     const permDefaults = $derived({
         events_default: plEventsDefault,
         state_default: plStateDefault,
+        kick: plKick,
     });
     const permGroups = $derived(
         PERM_GROUP_ORDER.map((group) => ({

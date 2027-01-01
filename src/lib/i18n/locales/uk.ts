@@ -383,6 +383,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "Гучність користувача",
     "callParticipantMenu.soundboardVolume": "Гучність саундборду",
     "callParticipantMenu.shareVolume": "Гучність показу",
+    "callParticipantMenu.suppressNoise":
+        "Приглушувати фоновий шум співрозмовника",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Не потрібно: застосунок співрозмовника вже це робить",
     "callParticipantMenu.hideVideo": "Сховати відео",
     "callParticipantMenu.muteShare": "Вимкнути звук демонстрації екрана",
     "callParticipantMenu.kicking": "Виключення…",
@@ -574,6 +578,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "короткий код",
     "customPackSettings.sticker": "Стікер",
     "customPackSettings.remove": "Вилучити {toLowerCase}",
+    "customPackSettings.removeDetail":
+        "У вже надісланих повідомленнях воно залишиться.",
     "customPackSettings.image": "Зображення",
     "customPackSettings.chooseAtLeastOneUsage":
         "Виберіть принаймні одне призначення.",
@@ -1299,6 +1305,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не вдалося вимкнути шифрування вибраних GIF. Нічого не змінено.",
     "gifPicker.searchFavourites": "Пошук у вибраному…",
     "gifPicker.searchKlipy": "Пошук у KLIPY…",
+    "gifPicker.searchTenor": "Пошук у Tenor…",
     "gifPicker.searchFavourites2": "Пошук у вибраному",
     "gifPicker.searchGifs": "Пошук GIF",
     "gifPicker.gifResults": "Результати GIF",
@@ -1314,6 +1321,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "Результат GIF {value}",
     "gifPicker.favourite": "Додати до вибраного",
     "gifPicker.poweredByKlipy": "Працює на KLIPY",
+    "gifPicker.searchGifsOn": "Шукати GIF на",
+    "gifPicker.poweredByTenor": "Працює на Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Додати зображення",
@@ -1345,6 +1354,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Уже у вашому наборі.",
     "imagePackEditor.editDetails": "Редагувати подробиці",
     "imagePackEditor.deletePack": "Видалити набір",
+    "imagePackEditor.removeImageDetail":
+        "Зображення зникне в усіх, хто використовує цей набір. У вже надісланих повідомленнях воно залишиться.",
     "imagePackEditor.deletePackDetail":
         "Набір і всі його зображення буде видалено.",
     "imagePackEditor.useInAllRooms": "Використовувати в усіх моїх кімнатах",
@@ -1466,6 +1477,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Завантаження звертається до сайту, на якому це розміщено, і розкриває вашу IP-адресу",
     "linkPreview.loadPreviewMedia": "Завантажити медіа для перегляду",
     "linkPreview.playVideo": "Відтворити відео",
+    "linkPreview.showPostFrom": "Показати допис із {site}",
     "linkPreview.replyingTo": "У відповідь",
     "linkPreview.showMore": "Показати більше",
     "linkPreview.showLess": "Згорнути",
@@ -4306,6 +4318,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Цей домашній сервер не підтримує sliding sync, тому натомість використовується класична синхронізація.",
     "client.notLoggedIn": "Вхід не виконано",
+    "client.creatorsNotInvited":
+        "Кімнату створено, але цих людей не вдалося запросити: {users}",
     "client.creatorsNeedRoomV12":
         "Додаткові творці потребують кімнати версії 12 або новішої, а цей сервер її не пропонує.",
     "client.oauthProviderChanged":

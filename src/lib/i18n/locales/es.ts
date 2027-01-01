@@ -384,6 +384,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.mention": "Mencionar",
     "callParticipantMenu.userVolume": "Volumen del usuario",
     "callParticipantMenu.soundboardVolume": "Volumen del panel de sonidos",
+    "callParticipantMenu.suppressNoise": "Suprimir su ruido de fondo",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "No hace falta: su aplicación ya lo hace",
     "callParticipantMenu.hideVideo": "Ocultar vídeo",
     "callParticipantMenu.kicking": "Expulsando…",
     "callParticipantMenu.confirmKick": "¿Confirmar la expulsión de {name}?",
@@ -578,6 +581,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "código corto",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Quitar {toLowerCase}",
+    "customPackSettings.removeDetail":
+        "Los mensajes en los que ya se envió seguirán mostrándolo.",
     "customPackSettings.image": "Imagen",
     "customPackSettings.chooseAtLeastOneUsage": "Elige al menos un uso.",
     "customPackSettings.failedToRemove": "No se pudo quitar {singular}",
@@ -1180,6 +1185,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "No se pudo desactivar el cifrado de tus GIF favoritos. No se cambió nada.",
     "gifPicker.searchFavourites": "Buscar en favoritos…",
     "gifPicker.searchKlipy": "Buscar en KLIPY…",
+    "gifPicker.searchTenor": "Buscar en Tenor…",
     "gifPicker.searchFavourites2": "Buscar en favoritos",
     "gifPicker.searchGifs": "Buscar GIF",
     "gifPicker.gifResults": "Resultados de GIF",
@@ -1196,6 +1202,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "Resultado de GIF {value}",
     "gifPicker.favourite": "Favorito",
     "gifPicker.poweredByKlipy": "Con la tecnología de KLIPY",
+    "gifPicker.searchGifsOn": "Buscar GIF en",
+    "gifPicker.poweredByTenor": "Con la tecnología de Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Añadir imagen",
@@ -1225,6 +1233,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Ya está en tu paquete.",
     "imagePackEditor.editDetails": "Editar detalles",
     "imagePackEditor.deletePack": "Eliminar paquete",
+    "imagePackEditor.removeImageDetail":
+        "Desaparecerá para todos los que usan este paquete. Los mensajes en los que ya se envió seguirán mostrándolo.",
     "imagePackEditor.deletePackDetail":
         "Se eliminarán el paquete y todas sus imágenes.",
     "imagePackEditor.useInAllRooms": "Usar en todas mis salas",
@@ -1345,6 +1355,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Al cargarlo se contacta con el sitio que lo aloja, lo que revela tu dirección IP",
     "linkPreview.loadPreviewMedia": "Cargar el contenido de la vista previa",
     "linkPreview.playVideo": "Reproducir vídeo",
+    "linkPreview.showPostFrom": "Mostrar la publicación de {site}",
     "linkPreview.replyingTo": "En respuesta a",
     "linkPreview.showMore": "Mostrar más",
     "linkPreview.showLess": "Mostrar menos",
@@ -4370,6 +4381,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Este servidor base no admite la sincronización deslizante, así que se usa la sincronización clásica.",
     "client.notLoggedIn": "No has iniciado sesión",
+    "client.creatorsNotInvited":
+        "La sala se creó, pero no se pudo invitar a estas personas: {users}",
     "client.creatorsNeedRoomV12":
         "Los creadores adicionales requieren la versión de sala 12 o posterior, y este servidor no la ofrece.",
     "client.oauthProviderChanged":

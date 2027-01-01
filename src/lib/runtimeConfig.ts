@@ -35,6 +35,8 @@ export interface RuntimeConfig {
     updateCheck?: boolean;
     /** KLIPY API key for the GIF picker. */
     klipyApiKey?: string;
+    /** Tenor API key for the GIF picker; null turns Tenor off. */
+    tenorApiKey?: string | null;
     /** Telegram sticker proxy base URL; null turns the proxy off. */
     telegramProxyUrl?: string | null;
     /** Discord link refresh service URL; null turns it off. */
@@ -117,6 +119,17 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
 
     const klipy = token(r.klipy_api_key, /^[A-Za-z0-9_-]{1,128}$/);
     if (klipy) out.klipyApiKey = klipy;
+    const tenor = r.tenor_api_key;
+    if (
+        tenor === null ||
+        tenor === false ||
+        (typeof tenor === "string" && /^(off)?$/i.test(tenor.trim()))
+    ) {
+        out.tenorApiKey = null;
+    } else {
+        const key = token(tenor, /^[A-Za-z0-9_-]{1,128}$/);
+        if (key) out.tenorApiKey = key;
+    }
 
     const tg = serviceUrl(r.telegram_proxy_url);
     if (tg !== undefined) out.telegramProxyUrl = tg;

@@ -388,6 +388,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.mention": "Mentionner",
     "callParticipantMenu.userVolume": "Volume de l'utilisateur",
     "callParticipantMenu.soundboardVolume": "Volume de la table de sons",
+    "callParticipantMenu.suppressNoise": "Supprimer son bruit de fond",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Inutile : son application le fait déjà",
     "callParticipantMenu.hideVideo": "Masquer la vidéo",
     "callParticipantMenu.kicking": "Expulsion…",
     "callParticipantMenu.confirmKick": "Confirmer l'expulsion de {name} ?",
@@ -583,6 +586,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "code court",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Retirer : {toLowerCase}",
+    "customPackSettings.removeDetail":
+        "Les messages déjà envoyés continueront de l'afficher.",
     "customPackSettings.image": "Image",
     "customPackSettings.chooseAtLeastOneUsage": "Choisissez au moins un usage.",
     "customPackSettings.failedToRemove": "Impossible de retirer : {singular}",
@@ -1185,6 +1190,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Impossible de désactiver le chiffrement de vos GIF favoris. Rien n'a été modifié.",
     "gifPicker.searchFavourites": "Rechercher dans les favoris…",
     "gifPicker.searchKlipy": "Rechercher sur KLIPY…",
+    "gifPicker.searchTenor": "Rechercher sur Tenor…",
     "gifPicker.searchFavourites2": "Rechercher dans les favoris",
     "gifPicker.searchGifs": "Rechercher des GIF",
     "gifPicker.gifResults": "Résultats GIF",
@@ -1201,6 +1207,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "Résultat GIF {value}",
     "gifPicker.favourite": "Favori",
     "gifPicker.poweredByKlipy": "Propulsé par KLIPY",
+    "gifPicker.searchGifsOn": "Rechercher des GIF sur",
+    "gifPicker.poweredByTenor": "Propulsé par Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Ajouter une image",
@@ -1308,6 +1316,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Le charger contacte le site qui l'héberge, ce qui révèle votre adresse IP",
     "linkPreview.loadPreviewMedia": "Charger le média de l'aperçu",
     "linkPreview.playVideo": "Lire la vidéo",
+    "linkPreview.showPostFrom": "Afficher la publication de {site}",
     "linkPreview.replyingTo": "En réponse à",
     "linkPreview.showMore": "Afficher plus",
     "linkPreview.showLess": "Afficher moins",
@@ -4308,6 +4317,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Ce serveur d'accueil ne prend pas en charge la synchronisation glissante ; la synchronisation classique est utilisée.",
     "client.notLoggedIn": "Non connecté",
+    "client.creatorsNotInvited":
+        "Le salon a été créé, mais ces personnes n'ont pas pu être invitées : {users}",
     "client.creatorsNeedRoomV12":
         "Les créateurs supplémentaires nécessitent la version 12 de salon ou une version ultérieure, que ce serveur ne propose pas.",
     "client.oauthProviderChanged":
@@ -5592,6 +5603,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Déjà dans votre pack.",
     "imagePackEditor.editDetails": "Modifier les détails",
     "imagePackEditor.deletePack": "Supprimer le pack",
+    "imagePackEditor.removeImageDetail":
+        "Elle disparaîtra pour toutes les personnes qui utilisent ce pack. Les messages déjà envoyés continueront de l'afficher.",
     "imagePackEditor.deletePackDetail":
         "Le pack et toutes ses images seront supprimés.",
     "imagePackEditor.useInAllRooms": "Utiliser dans tous mes salons",

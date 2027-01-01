@@ -32,8 +32,10 @@
         setVoiceInputDevice,
         setVoiceOutputDevice,
         participantHasShareAudio,
+        participantFiltersOwnNoise,
     } from "$lib/matrix/client";
     import type { RoomFollowUp } from "$lib/utils/roomCreationOutcome";
+    import { voiceDenoiseSupported } from "$lib/audio/voiceDenoiser";
     import { MAX_PARTICIPANT_VOLUME } from "$lib/utils/participantAudio";
     import { menuGates } from "$lib/utils/callMenu";
     import {
@@ -53,6 +55,7 @@
         setUserSoundVolume,
         setUserLocalMute,
         setUserShareMute,
+        setUserDenoise,
         participantAudioFor,
         setUserVideoHidden,
     } from "$lib/stores/voiceCall.svelte";
@@ -120,6 +123,8 @@
     // Read when the menu opens (or is retargeted): a second slider only
     // matters while they are sharing sound.
     const sharesAudio = $derived(participantHasShareAudio(userId));
+    const filtersOwnNoise = $derived(participantFiltersOwnNoise(userId));
+    const canDenoise = voiceDenoiseSupported();
     const blocked = $derived(isUserBlocked(userId));
     const ignored = $derived(isUserIgnored(userId));
 
@@ -632,6 +637,30 @@
                         />{/if}
                 </span>
                 {t("callParticipantMenu.muteShare")}
+            </button>
+        {/if}
+        {#if canDenoise}
+            <button
+                onclick={() => setUserDenoise(userId, !audio.denoise)}
+                aria-pressed={audio.denoise === true}
+                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
+            >
+                <span class="w-3 flex items-center justify-center">
+                    {#if audio.denoise}<Circle
+                            size={8}
+                            fill="currentColor"
+                        />{/if}
+                </span>
+                <span class="min-w-0">
+                    {t("callParticipantMenu.suppressNoise")}
+                    {#if filtersOwnNoise}
+                        <span class="block text-xs text-zam-textMuted"
+                            >{t(
+                                "callParticipantMenu.noiseAlreadyFiltered",
+                            )}</span
+                        >
+                    {/if}
+                </span>
             </button>
         {/if}
         <button

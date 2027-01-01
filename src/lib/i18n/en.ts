@@ -396,6 +396,9 @@ export const en = {
     "callParticipantMenu.userVolume": "User Volume",
     "callParticipantMenu.soundboardVolume": "Soundboard Volume",
     "callParticipantMenu.shareVolume": "Share Volume",
+    "callParticipantMenu.suppressNoise": "Suppress their background noise",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Not needed: their app already does this",
     "callParticipantMenu.hideVideo": "Hide video",
     "callParticipantMenu.muteShare": "Mute screen share",
     "callParticipantMenu.kicking": "Kicking…",
@@ -587,6 +590,8 @@ export const en = {
     "customPackSettings.shortcode": "shortcode",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Remove {toLowerCase}",
+    "customPackSettings.removeDetail":
+        "Messages it was already sent in still show it.",
     "customPackSettings.image": "Image",
     "customPackSettings.chooseAtLeastOneUsage": "Choose at least one usage.",
     "customPackSettings.failedToRemove": "Failed to remove {singular}",
@@ -1271,6 +1276,7 @@ export const en = {
         "Could not turn off encryption for your favourite GIFs. Nothing was changed.",
     "gifPicker.searchFavourites": "Search favourites…",
     "gifPicker.searchKlipy": "Search KLIPY…",
+    "gifPicker.searchTenor": "Search Tenor…",
     "gifPicker.searchFavourites2": "Search favourites",
     "gifPicker.searchGifs": "Search GIFs",
     "gifPicker.gifResults": "GIF results",
@@ -1286,6 +1292,8 @@ export const en = {
     "gifPicker.gifResult": "GIF result {value}",
     "gifPicker.favourite": "Favourite",
     "gifPicker.poweredByKlipy": "Powered by KLIPY",
+    "gifPicker.searchGifsOn": "Search GIFs on",
+    "gifPicker.poweredByTenor": "Powered by Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Add Image",
@@ -1315,6 +1323,8 @@ export const en = {
     "imagePackEditor.alreadyInYourPack": "Already in your pack.",
     "imagePackEditor.editDetails": "Edit details",
     "imagePackEditor.deletePack": "Delete pack",
+    "imagePackEditor.removeImageDetail":
+        "It goes away for everyone who uses this pack. Messages it was already sent in still show it.",
     "imagePackEditor.deletePackDetail":
         "This deletes the pack and all of its images.",
     "imagePackEditor.useInAllRooms": "Use in all my rooms",
@@ -1426,6 +1436,7 @@ export const en = {
         "Loading it contacts the site hosting it, which reveals your IP address",
     "linkPreview.loadPreviewMedia": "Load preview media",
     "linkPreview.playVideo": "Play video",
+    "linkPreview.showPostFrom": "Show the post from {site}",
     "linkPreview.replyingTo": "Replying to",
     "linkPreview.showMore": "Show more",
     "linkPreview.showLess": "Show less",
@@ -4266,6 +4277,8 @@ export const en = {
     "client.thisHomeserverDoesnTSupportSliding":
         "This homeserver doesn't support sliding sync, so classic sync is being used instead.",
     "client.notLoggedIn": "Not logged in",
+    "client.creatorsNotInvited":
+        "The room was made, but these people couldn't be invited: {users}",
     "client.creatorsNeedRoomV12":
         "Additional creators need room version 12 or newer, and this server doesn't offer it.",
     "client.oauthProviderChanged":

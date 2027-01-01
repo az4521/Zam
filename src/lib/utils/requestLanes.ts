@@ -66,13 +66,19 @@ function abortReasonOf(signal: AbortSignal): unknown {
 
 interface Waiter {
     grant(): void;
+    urgent?: () => boolean;
 }
+
+/** Slots past the limit that only an urgent request may take, so that it does
+ *  not wait for the downloads already running either. */
+const URGENT_EXTRA_SLOTS = 1;
 
 /**
  * A FIFO counting semaphore. `run` waits for a free slot, runs `fn`, and
  * frees the slot in `finally`. A waiter whose signal aborts leaves the queue
  * and rejects with the signal's reason. The limit is read on every acquire
- * and release, so it can change while requests are queued.
+ * and release, so it can change while requests are queued. A waiter whose
+ * `urgent` says so goes first; call `recheck` when its answer may have changed.
  */
 export function createRequestLimiter(getLimit: () => number) {
     const queue: Waiter[] = [];
@@ -84,14 +90,26 @@ export function createRequestLimiter(getLimit: () => number) {
     };
 
     const pump = () => {
-        while (queue.length > 0 && active < limit()) {
-            queue.shift()!.grant();
+        while (queue.length > 0) {
+            const free = limit() - active;
+            if (free + URGENT_EXTRA_SLOTS <= 0) return;
+            const i = queue.findIndex((w) => w.urgent?.());
+            if (i >= 0) queue.splice(i, 1)[0].grant();
+            else if (free > 0) queue.shift()!.grant();
+            else return;
         }
     };
 
-    const acquire = (signal?: AbortSignal): Promise<void> => {
+    const acquire = (
+        signal?: AbortSignal,
+        urgent?: () => boolean,
+    ): Promise<void> => {
         if (signal?.aborted) return Promise.reject(abortReasonOf(signal));
         if (queue.length === 0 && active < limit()) {
+            active++;
+            return Promise.resolve();
+        }
+        if (active < limit() + URGENT_EXTRA_SLOTS && urgent?.()) {
             active++;
             return Promise.resolve();
         }
@@ -107,6 +125,7 @@ export function createRequestLimiter(getLimit: () => number) {
                     active++;
                     resolve();
                 },
+                urgent,
             };
             queue.push(waiter);
             signal?.addEventListener("abort", onAbort, { once: true });
@@ -127,8 +146,14 @@ export function createRequestLimiter(getLimit: () => number) {
         get waiting() {
             return queue.length;
         },
-        async run<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-            await acquire(signal);
+        /** Serve waiters that have become urgent since they queued. */
+        recheck: pump,
+        async run<T>(
+            fn: () => Promise<T>,
+            signal?: AbortSignal,
+            urgent?: () => boolean,
+        ): Promise<T> {
+            await acquire(signal, urgent);
             try {
                 return await fn();
             } finally {

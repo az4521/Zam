@@ -7,6 +7,7 @@ import {
     type GifPage,
     type GifResult,
 } from "$lib/utils/klipy";
+import { fetchTenor } from "$lib/utils/tenor";
 import {
     gifCacheKey,
     canReuseGifResults,
@@ -15,6 +16,7 @@ import {
 import { GIF_RESULT_CAP, pagesToDrop } from "$lib/utils/gifResultWindow";
 import {
     preloadUrlsFor,
+    tenorPrefetch,
     trendingPrefetch,
     warmImages,
 } from "$lib/utils/gifPrefetch";
@@ -22,8 +24,8 @@ import { settingsState } from "$lib/stores/settings.svelte";
 
 const DEBOUNCE_MS = 350;
 
-/** Where results come from. The built-in source is KLIPY; a plugin's GIF
- *  provider is another. `key` keeps their reopen caches apart. */
+/** Where results come from. KLIPY and Tenor are built in; a
+ *  plugin's GIF provider is another. `key` keeps their reopen caches apart. */
 export interface GifSource {
     key: string;
     /** Empty query = trending/featured. */
@@ -41,6 +43,11 @@ export const KLIPY_SOURCE: GifSource = {
     },
 };
 
+export const TENOR_SOURCE: GifSource = {
+    key: "tenor",
+    fetch: (query, page) => fetchTenor(query, page),
+};
+
 let source: GifSource = KLIPY_SOURCE;
 
 class GifSearchState {
@@ -53,7 +60,7 @@ class GifSearchState {
     exhausted = $state(false);
     /** Goes up each time a page-1 load replaces the whole list. */
     listVersion = $state(0);
-    /** True when the results come from a plugin, not KLIPY. */
+    /** True when the results come from a plugin. */
     pluginSource = $state(false);
 }
 
@@ -106,7 +113,8 @@ function useSource(next: GifSource | undefined): void {
         cachedKey = null;
     }
     source = resolved;
-    gifSearchState.pluginSource = resolved !== KLIPY_SOURCE;
+    gifSearchState.pluginSource =
+        resolved !== KLIPY_SOURCE && resolved !== TENOR_SOURCE;
 }
 
 async function run(
@@ -126,15 +134,15 @@ async function run(
     // old list's exhaustion must not carry into this request, though.
     if (!append) gifSearchState.exhausted = false;
     // The picker's own trending page may already be on its way (started on
-    // the user's intent). Join it rather than asking KLIPY a second time; if
+    // the user's intent). Join it rather than asking the site a second time; if
     // it fails, fall through to a normal fetch below.
     const joined =
-        !append &&
-        page === 1 &&
-        !query.trim() &&
-        kind === "gifs" &&
-        source === KLIPY_SOURCE
-            ? trendingPrefetch.claim()
+        !append && page === 1 && !query.trim() && kind === "gifs"
+            ? source === KLIPY_SOURCE
+                ? trendingPrefetch.claim()
+                : source === TENOR_SOURCE
+                  ? tenorPrefetch.claim()
+                  : null
             : null;
     try {
         const { items, hasNext } =
@@ -145,7 +153,7 @@ async function run(
         // a page scrolled into view is already painted. Homeserver media
         // keeps the provider's CDN out of it.
         if (
-            source === KLIPY_SOURCE &&
+            (source === KLIPY_SOURCE || source === TENOR_SOURCE) &&
             settingsState.gifPickerMedia === "direct"
         ) {
             warmImages(preloadUrlsFor(items, items.length));

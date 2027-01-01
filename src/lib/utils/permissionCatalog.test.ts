@@ -14,7 +14,7 @@ import {
     type PlDefaults,
 } from "./permissionCatalog";
 
-const defaults: PlDefaults = { events_default: 0, state_default: 50 };
+const defaults: PlDefaults = { events_default: 0, state_default: 50, kick: 50 };
 
 const entry = (id: string): PermEntry => {
     const e = PERMISSION_CATALOG.find((x) => x.id === id);
@@ -42,7 +42,7 @@ describe("rowState", () => {
     });
 
     it("uses state_default for state types and events_default for messages", () => {
-        const d = { events_default: 10, state_default: 90 };
+        const d = { events_default: 10, state_default: 90, kick: 50 };
         expect(rowState({}, entry("liveLocation"), d).level).toBe(90);
         expect(rowState({}, entry("react"), d).level).toBe(10);
     });
@@ -100,6 +100,28 @@ describe("rowState", () => {
         expect(r.level).toBe(0);
         expect(r.mixed).toBe(true);
         expect(r.inherited).toBe(false);
+    });
+
+    it("disconnectFromCall shows the kick level and is inherited with no entry", () => {
+        const r = rowState({}, entry("disconnectFromCall"), {
+            events_default: 0,
+            state_default: 50,
+            kick: 75,
+        });
+        expect(r).toEqual({ level: 75, inherited: true, mixed: false });
+    });
+
+    it("disconnectFromCall shows an explicit entry and is not inherited", () => {
+        const r = rowState(
+            { "com.zam.call.kick": 20 },
+            entry("disconnectFromCall"),
+            {
+                events_default: 0,
+                state_default: 50,
+                kick: 75,
+            },
+        );
+        expect(r).toEqual({ level: 20, inherited: false, mixed: false });
     });
 
     it("is not mixed when all types share a level", () => {

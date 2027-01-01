@@ -387,6 +387,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.mention": "Erwähnen",
     "callParticipantMenu.userVolume": "Benutzerlautstärke",
     "callParticipantMenu.soundboardVolume": "Soundboard-Lautstärke",
+    "callParticipantMenu.suppressNoise": "Hintergrundgeräusche unterdrücken",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Nicht nötig: Die App der Person macht das bereits",
     "callParticipantMenu.hideVideo": "Video ausblenden",
     "callParticipantMenu.kicking": "Wird entfernt…",
     "callParticipantMenu.confirmKick": "{name} wirklich entfernen?",
@@ -585,6 +588,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "Kürzel",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Entfernen: {toLowerCase}",
+    "customPackSettings.removeDetail":
+        "In bereits gesendeten Nachrichten wird es weiterhin angezeigt.",
     "customPackSettings.image": "Bild",
     "customPackSettings.chooseAtLeastOneUsage":
         "Wähle mindestens eine Verwendung.",
@@ -1184,6 +1189,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Die Verschlüsselung der Favoriten-GIFs konnte nicht ausgeschaltet werden. Es wurde nichts geändert.",
     "gifPicker.searchFavourites": "Favoriten durchsuchen…",
     "gifPicker.searchKlipy": "KLIPY durchsuchen…",
+    "gifPicker.searchTenor": "Tenor durchsuchen…",
     "gifPicker.searchFavourites2": "Favoriten durchsuchen",
     "gifPicker.searchGifs": "GIFs suchen",
     "gifPicker.gifResults": "GIF-Ergebnisse",
@@ -1200,6 +1206,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF-Ergebnis {value}",
     "gifPicker.favourite": "Favorit",
     "gifPicker.poweredByKlipy": "Bereitgestellt von KLIPY",
+    "gifPicker.searchGifsOn": "GIFs suchen auf",
+    "gifPicker.poweredByTenor": "Bereitgestellt von Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Bild hinzufügen",
@@ -1311,6 +1319,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Beim Laden wird die hostende Website kontaktiert, die dadurch deine IP-Adresse erfährt",
     "linkPreview.loadPreviewMedia": "Vorschaumedien laden",
     "linkPreview.playVideo": "Video abspielen",
+    "linkPreview.showPostFrom": "Beitrag von {site} anzeigen",
     "linkPreview.replyingTo": "Antwort an",
     "linkPreview.showMore": "Mehr anzeigen",
     "linkPreview.showLess": "Weniger anzeigen",
@@ -4327,6 +4336,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Dieser Heimserver unterstützt kein Sliding Sync, daher wird stattdessen die klassische Synchronisierung verwendet.",
     "client.notLoggedIn": "Nicht angemeldet",
+    "client.creatorsNotInvited":
+        "Der Raum wurde erstellt, aber diese Personen konnten nicht eingeladen werden: {users}",
     "client.creatorsNeedRoomV12":
         "Zusätzliche Ersteller erfordern Raumversion 12 oder neuer, und dieser Server bietet sie nicht an.",
     "client.oauthProviderChanged":
@@ -5611,6 +5622,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Bereits in deinem Paket.",
     "imagePackEditor.editDetails": "Details bearbeiten",
     "imagePackEditor.deletePack": "Paket löschen",
+    "imagePackEditor.removeImageDetail":
+        "Es verschwindet für alle, die dieses Paket verwenden. In bereits gesendeten Nachrichten wird es weiterhin angezeigt.",
     "imagePackEditor.deletePackDetail":
         "Das Paket und alle seine Bilder werden gelöscht.",
     "imagePackEditor.useInAllRooms": "In allen meinen Räumen verwenden",

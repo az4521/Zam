@@ -2,6 +2,7 @@ import { openAuthedReader } from "./mediaStream";
 import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
 import type { DownloadProgress } from "$lib/utils/downloadProgress";
 import { safeAttachmentMimeType } from "$lib/utils/attachmentMime";
+import { jpegDecodeSize, jpegSize } from "$lib/utils/jpegScale";
 
 /**
  * Show an encrypted image while it is still downloading.
@@ -130,7 +131,17 @@ export async function loadImageProgressively(
                 c.enqueue(bytes);
             },
         });
-        const d = new ImageDecoder({ type: opts.mimetype, data });
+        // The preview is never drawn larger than the screen, and the finished
+        // image is still the full-resolution blob.
+        const fitted =
+            opts.mimetype === "image/jpeg" ? previewJpegSize(bytes) : null;
+        const d = new ImageDecoder({
+            type: opts.mimetype,
+            data,
+            ...(fitted
+                ? { desiredWidth: fitted.w, desiredHeight: fitted.h }
+                : {}),
+        });
         try {
             use(await d.decode({ frameIndex: 0, completeFramesOnly: false }));
         } finally {
@@ -223,6 +234,23 @@ export async function loadImageProgressively(
         }
         decoder.close();
     }
+}
+
+/** Decoder size for a JPEG preview (the bytes so far), or null for full size. */
+function previewJpegSize(bytes: Uint8Array): { w: number; h: number } | null {
+    const size = jpegSize(bytes);
+    if (!size) return null;
+    const side =
+        typeof screen === "undefined"
+            ? 2048
+            : Math.max(
+                  1024,
+                  Math.ceil(
+                      Math.max(screen.width, screen.height) *
+                          (devicePixelRatio || 1),
+                  ),
+              );
+    return jpegDecodeSize(size.w, size.h, side, side, "contain");
 }
 
 function sleep(ms: number): Promise<void> {

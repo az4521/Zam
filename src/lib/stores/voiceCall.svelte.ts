@@ -27,6 +27,7 @@ import {
     setParticipantShareVolume,
     setParticipantSoundVolume,
     setParticipantLocalMute,
+    setParticipantDenoise,
     setParticipantShareMute,
     setShareWatched,
     setShareAudioMuted,
@@ -79,6 +80,7 @@ import {
     withShareVolume,
     withSoundVolume,
     withLocalMute,
+    withDenoise,
     withShareMute,
     withVideoHidden,
     type ParticipantAudio,
@@ -1136,6 +1138,13 @@ export function setUserShareMute(userId: string, muted: boolean): void {
     const next = withShareMute(participantAudioFor(userId), muted);
     setParticipantAudioSetting(userId, next);
     setParticipantShareMute(userId, next.shareMuted);
+}
+
+/** Run noise suppression on someone's voice on this device. */
+export function setUserDenoise(userId: string, denoise: boolean): void {
+    const next = withDenoise(participantAudioFor(userId), denoise);
+    setParticipantAudioSetting(userId, next);
+    setParticipantDenoise(userId, denoise);
 }
 
 /** Stop watching someone's screen share for the rest of this call. Leaves

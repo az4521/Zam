@@ -372,6 +372,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "ユーザーの音量",
     "callParticipantMenu.soundboardVolume": "サウンドボードの音量",
     "callParticipantMenu.shareVolume": "共有音量",
+    "callParticipantMenu.suppressNoise": "相手の背景ノイズを抑制",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "相手のアプリですでに処理されているため不要です",
     "callParticipantMenu.hideVideo": "ビデオを非表示",
     "callParticipantMenu.muteShare": "画面共有をミュート",
     "callParticipantMenu.kicking": "キック中…",
@@ -549,6 +552,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "ショートコード",
     "customPackSettings.sticker": "ステッカー",
     "customPackSettings.remove": "{toLowerCase} を削除",
+    "customPackSettings.removeDetail":
+        "送信済みのメッセージには引き続き表示されます。",
     "customPackSettings.image": "画像",
     "customPackSettings.chooseAtLeastOneUsage":
         "用途を1つ以上選択してください。",
@@ -1110,6 +1115,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "お気に入りGIFの暗号化をオフにできませんでした。変更はありません。",
     "gifPicker.searchFavourites": "お気に入りを検索…",
     "gifPicker.searchKlipy": "KLIPY を検索…",
+    "gifPicker.searchTenor": "Tenor を検索…",
     "gifPicker.searchFavourites2": "お気に入りを検索",
     "gifPicker.searchGifs": "GIF を検索",
     "gifPicker.gifResults": "GIF の検索結果",
@@ -1125,6 +1131,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF の結果 {value}",
     "gifPicker.favourite": "お気に入り",
     "gifPicker.poweredByKlipy": "KLIPY 提供",
+    "gifPicker.searchGifsOn": "GIFの検索先",
+    "gifPicker.poweredByTenor": "Tenor 提供",
     "imagePackEditor.addImage": "画像を追加",
     "imagePackEditor.newPack": "新しいパック",
     "imagePackEditor.packName": "パック名",
@@ -1152,6 +1160,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "すでにパックにあります。",
     "imagePackEditor.editDetails": "詳細を編集",
     "imagePackEditor.deletePack": "パックを削除",
+    "imagePackEditor.removeImageDetail":
+        "このパックを使用している全員から削除されます。送信済みのメッセージには引き続き表示されます。",
     "imagePackEditor.deletePackDetail":
         "パックとその画像がすべて削除されます。",
     "imagePackEditor.useInAllRooms": "すべてのルームで使用",
@@ -1258,6 +1268,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "読み込むと配信元のサイトに接続するため、あなたの IP アドレスが伝わります",
     "linkPreview.loadPreviewMedia": "プレビューを読み込む",
     "linkPreview.playVideo": "動画を再生",
+    "linkPreview.showPostFrom": "{site} の投稿を表示",
     "linkPreview.replyingTo": "返信先:",
     "linkPreview.showMore": "もっと見る",
     "linkPreview.showLess": "閉じる",
@@ -3877,6 +3888,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "このホームサーバーはsliding syncに対応していないため、代わりに従来のsyncを使用します。",
     "client.notLoggedIn": "ログインしていません",
+    "client.creatorsNotInvited":
+        "ルームは作成されましたが、次のユーザーを招待できませんでした: {users}",
     "client.creatorsNeedRoomV12":
         "追加の作成者にはルームバージョン12以降が必要ですが、このサーバーは提供していません。",
     "client.oauthProviderChanged":

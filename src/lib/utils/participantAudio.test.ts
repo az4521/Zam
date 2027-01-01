@@ -11,6 +11,8 @@ import {
     parseAudioMap,
     DEFAULT_PARTICIPANT_AUDIO,
     withVideoHidden,
+    withDenoise,
+    shouldDenoise,
     type ParticipantAudio,
 } from "./participantAudio";
 
@@ -337,5 +339,22 @@ describe("videoHidden", () => {
             shareMuted: false,
             videoHidden: false,
         });
+    });
+});
+
+describe("denoise", () => {
+    it("survives saving on its own, and is dropped when off", () => {
+        const on = withDenoise(DEFAULT_PARTICIPANT_AUDIO, true);
+        const saved = serializeAudioMap(new Map([["@a:x", on]]));
+        expect(parseAudioMap(saved).get("@a:x")?.denoise).toBe(true);
+        const off = withDenoise(on, false);
+        expect(serializeAudioMap(new Map([["@a:x", off]]))).toBe("{}");
+    });
+    it("leaves a voice alone that its sender already filters", () => {
+        const on = withDenoise(DEFAULT_PARTICIPANT_AUDIO, true);
+        expect(shouldDenoise(on, undefined)).toBe(true);
+        expect(shouldDenoise(on, "0")).toBe(true);
+        expect(shouldDenoise(on, "1")).toBe(false);
+        expect(shouldDenoise(undefined, "0")).toBe(false);
     });
 });

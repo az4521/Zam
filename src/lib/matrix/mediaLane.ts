@@ -4,6 +4,7 @@ import {
     homeserverMediaLimit,
     type PriorityRequestInit,
 } from "$lib/utils/requestLanes";
+import { mediaKey, mediaKeysOf } from "$lib/utils/urgentMedia";
 
 // Media downloads share one lane per page. The cap follows the homeserver's
 // HTTP version (see requestLanes.ts), so media can never fill every connection
@@ -28,20 +29,48 @@ const lane = createRequestLimiter(() => {
 // extra request at a time stays within the connections left for sync.
 const standInLane = createRequestLimiter(() => 1);
 
-/** Run a small stand-in image request in its own lane, not behind full images. */
-export function runStandInRequest<T>(
-    fn: () => Promise<T>,
-    signal?: AbortSignal,
-): Promise<T> {
-    return standInLane.run(fn, signal);
+// The media of the message last jumped to. It goes ahead of everything queued:
+// the media panel alone can have a whole grid waiting.
+let urgentKeys: ReadonlySet<string> = new Set();
+
+function isUrgent(url: string): boolean {
+    if (urgentKeys.size === 0) return false;
+    const key = mediaKey(url);
+    return key !== null && urgentKeys.has(key);
 }
 
-/** Run a media network request (fetch and body read) in the media lane. */
-export function runMediaRequest<T>(
+/** Load the media of a message with this content next, whether it is already
+ *  queued or asked for later. Replaces the message named before. */
+export function prioritizeMediaOf(content: unknown): void {
+    urgentKeys = new Set(mediaKeysOf(content));
+    if (urgentKeys.size === 0) return;
+    lane.recheck();
+    standInLane.recheck();
+}
+
+/** Fetch priority for a media URL: low, so that it never competes with sync,
+ *  except for the message the user jumped to. */
+export function mediaPriority(url: string): "low" | "auto" {
+    return isUrgent(url) ? "auto" : "low";
+}
+
+/** Run a small stand-in image request in its own lane, not behind full images. */
+export function runStandInRequest<T>(
+    url: string,
     fn: () => Promise<T>,
     signal?: AbortSignal,
 ): Promise<T> {
-    return lane.run(fn, signal);
+    return standInLane.run(fn, signal, () => isUrgent(url));
+}
+
+/** Run a media network request (fetch and body read) for `url` in the media
+ *  lane. */
+export function runMediaRequest<T>(
+    url: string,
+    fn: () => Promise<T>,
+    signal?: AbortSignal,
+): Promise<T> {
+    return lane.run(fn, signal, () => isUrgent(url));
 }
 
 /**
@@ -55,13 +84,17 @@ export function fetchLaneBlob(
     signal?: AbortSignal,
     fetchFn: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<{ res: Response; raw: Blob | null }> {
-    return runMediaRequest(async () => {
-        const init: PriorityRequestInit = {
-            headers,
-            signal,
-            priority: "low",
-        };
-        const res = await fetchFn(url, init);
-        return { res, raw: res.ok ? await res.blob() : null };
-    }, signal);
+    return runMediaRequest(
+        url,
+        async () => {
+            const init: PriorityRequestInit = {
+                headers,
+                signal,
+                priority: mediaPriority(url),
+            };
+            const res = await fetchFn(url, init);
+            return { res, raw: res.ok ? await res.blob() : null };
+        },
+        signal,
+    );
 }

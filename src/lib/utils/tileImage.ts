@@ -19,6 +19,7 @@ import { settingsState } from "$lib/stores/settings.svelte";
 import { shrinkAnimatedImage } from "./gifToWebp";
 import { isHeifBytes, maybeDecodeHeif } from "./heif";
 import { isJxlBytes } from "./jxl";
+import { decodeJpegScaled } from "./jpegScale";
 import { createRequestLimiter } from "./requestLanes";
 
 /** Tile bounds (CSS max-w-lg / max-h-96) at 2× for high-DPI screens. */
@@ -33,6 +34,12 @@ export const TILE_MAX_H = 768;
 const stillDecodes = createRequestLimiter(() =>
     settingsState.lowMemoryDecoding ? 1 : Infinity,
 );
+// The media panel asks for a whole grid at once everywhere: decoding all of a
+// room's photos together took over 2 GB, and the GPU process kept hundreds of
+// MB afterwards. Its tiles have a queue of their own, so the timeline's images
+// and avatars never wait behind them.
+const PANEL_DECODES_AT_ONCE = 4;
+const panelDecodes = createRequestLimiter(() => PANEL_DECODES_AT_ONCE);
 // A decode that never finishes must not hold up every tile after it: past this
 // the next one starts. The slow one still gives its result when it is done.
 const STILL_DECODE_SLOT_MS = 20_000;
@@ -151,6 +158,33 @@ export function createTileImage(
 }
 
 /**
+ * Longest side of the media panel's grid tile. The panel draws tiles about
+ * 130 CSS px, so 400 leaves room for high-DPI screens. Until the full image
+ * lands, the viewer also stretches this tile as a stand-in.
+ */
+export const PANEL_TILE_PX = 400;
+
+/**
+ * A copy of `blob` sized for a media panel grid tile (see PANEL_TILE_PX).
+ * Animations keep the timeline tile's bounds: resampling a GIF's frames to fit
+ * the smaller box makes the lossless WebP far bigger than the GIF.
+ */
+export function createPanelTileImage(
+    blob: Blob,
+    signal?: AbortSignal,
+): Promise<Blob | null> {
+    return downscaleImage(
+        blob,
+        PANEL_TILE_PX,
+        PANEL_TILE_PX,
+        "cover",
+        signal,
+        settingsState.lowMemoryDecoding ? stillDecodes : panelDecodes,
+        (w, h) => tileSize(w, h),
+    );
+}
+
+/**
  * A copy of `blob` no bigger than `maxW`×`maxH` needs (see fitSize), or null
  * when the original should be shown as is: it is already that small, is an
  * animation that can't be re-encoded here, is SVG, or the browser can't decode
@@ -163,6 +197,8 @@ export async function downscaleImage(
     maxH: number,
     fit: "contain" | "cover" = "contain",
     signal?: AbortSignal,
+    decodes = stillDecodes,
+    animationSize = (w: number, h: number) => fitSize(w, h, maxW, maxH, fit),
 ): Promise<Blob | null> {
     if (blob.type === "image/svg+xml") return null;
     if (typeof createImageBitmap !== "function") return null;
@@ -173,13 +209,11 @@ export async function downscaleImage(
         if (isAnimatedImage(head)) {
             const type = animatedMime(head);
             if (!type) return null;
-            const small = await shrinkAnimatedImage(blob, type, (w, h) =>
-                fitSize(w, h, maxW, maxH, fit),
-            );
+            const small = await shrinkAnimatedImage(blob, type, animationSize);
             if (small !== "still") return small;
         }
         let copy: Promise<Blob | null> = Promise.resolve(null);
-        await stillDecodes.run(async () => {
+        await decodes.run(async () => {
             copy = downscaleStill(blob, head, maxW, maxH, fit);
             let timer: ReturnType<typeof setTimeout> | undefined;
             const slotOver = new Promise<void>((resolve) => {
@@ -194,6 +228,50 @@ export async function downscaleImage(
     }
 }
 
+/** Draws `source` at `size` and encodes it as WebP; null when that fails. */
+async function drawToWebp(
+    source: CanvasImageSource,
+    size: { w: number; h: number },
+): Promise<Blob | null> {
+    const canvas = document.createElement("canvas");
+    canvas.width = size.w;
+    canvas.height = size.h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, 0, 0, size.w, size.h);
+    // WebP keeps alpha; Safari has no WebP encoder and hands back PNG,
+    // which is fine for a local-only copy.
+    const out = await canvasToBlob(canvas, "image/webp", 0.9);
+    canvas.width = canvas.height = 0;
+    return out;
+}
+
+/**
+ * downscaleStill for a JPEG, decoded at a fraction of its size (see
+ * jpegScale). Null when that path doesn't apply or fails.
+ */
+async function downscaleJpegScaled(
+    blob: Blob,
+    head: Uint8Array,
+    maxW: number,
+    maxH: number,
+    fit: "contain" | "cover",
+): Promise<Blob | null> {
+    const scaled = await decodeJpegScaled(blob, head, maxW, maxH, fit);
+    if (!scaled) return null;
+    try {
+        const size = fitSize(scaled.width, scaled.height, maxW, maxH, fit);
+        if (!size) return null;
+        return await drawToWebp(scaled.frame, size);
+    } catch {
+        return null;
+    } finally {
+        scaled.frame.close();
+    }
+}
+
 /** downscaleImage for a picture that doesn't animate; `head` is its start. */
 async function downscaleStill(
     blob: Blob,
@@ -202,6 +280,8 @@ async function downscaleStill(
     maxH: number,
     fit: "contain" | "cover",
 ): Promise<Blob | null> {
+    const scaledCopy = await downscaleJpegScaled(blob, head, maxW, maxH, fit);
+    if (scaledCopy) return scaledCopy;
     let bitmap: ImageBitmap | null = null;
     try {
         let sourceBlob = blob;
@@ -224,19 +304,7 @@ async function downscaleStill(
         }
         const size = fitSize(bitmap.width, bitmap.height, maxW, maxH, fit);
         if (!size) return wasHeifDecoded ? sourceBlob : null;
-        const canvas = document.createElement("canvas");
-        canvas.width = size.w;
-        canvas.height = size.h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return null;
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(bitmap, 0, 0, size.w, size.h);
-        // WebP keeps alpha; Safari has no WebP encoder and hands back PNG,
-        // which is fine for a local-only copy.
-        const out = await canvasToBlob(canvas, "image/webp", 0.9);
-        canvas.width = canvas.height = 0;
-        return out;
+        return await drawToWebp(bitmap, size);
     } catch {
         return null;
     } finally {

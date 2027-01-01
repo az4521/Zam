@@ -1157,8 +1157,9 @@
         void messagesState.timelineTick;
         return event.status === EventStatus.NOT_SENT;
     });
-    // A local echo the server hasn't confirmed yet: its body is greyed out
-    // until it lands, so backing out of the app mid-send is noticeable.
+    // A local echo the server hasn't confirmed yet: its body greys out if that
+    // takes a moment (.message-pending), so backing out of the app mid-send is
+    // noticeable.
     const isPending = $derived.by(() => {
         void messagesState.timelineTick;
         return isPendingSendStatus(event.status);
@@ -4118,7 +4119,7 @@
                         use:bodyImageGallery={{ onOpen: openBodyGallery }}
                         dir="auto"
                         class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
-                        class:opacity-50={isPending}
+                        class:message-pending={isPending}
                         class:emoji-only={emojiOnly}
                         class:text-zam-textMuted={awaitingHiddenEdit}
                         aria-label={awaitingHiddenEdit
@@ -4938,7 +4939,7 @@
                                 }}
                                 dir="auto"
                                 class="message-body text-sm text-zam-textPrimary leading-relaxed break-words"
-                                class:opacity-50={isPending}
+                                class:message-pending={isPending}
                                 class:text-zam-textMuted={awaitingHiddenEdit}
                                 aria-label={awaitingHiddenEdit
                                     ? t("messageItem.messageLoading")
@@ -5808,7 +5809,7 @@
         use:relativeTimestamps={formattedBody()}
         dir="auto"
         class="message-body sheet-preview text-sm text-zam-textPrimary leading-relaxed break-words"
-        class:opacity-50={isPending}
+        class:message-pending={isPending}
         class:text-zam-textMuted={awaitingHiddenEdit}
         aria-label={awaitingHiddenEdit
             ? t("messageItem.messageLoading")

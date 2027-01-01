@@ -234,6 +234,60 @@ describe("createRequestLimiter", () => {
         expect(lim.active).toBe(0);
     });
 
+    it("serves an urgent waiter first, on a slot past the limit", async () => {
+        const lim = createRequestLimiter(() => 2);
+        const order: string[] = [];
+        const gates = new Map<string, ReturnType<typeof deferred<void>>>();
+        let urgent = "";
+        const add = (name: string) => {
+            const gate = deferred();
+            gates.set(name, gate);
+            return lim.run(
+                async () => {
+                    order.push(name);
+                    await gate.promise;
+                },
+                undefined,
+                () => urgent === name,
+            );
+        };
+        const all = ["a", "b", "c", "d"].map(add);
+        await flush();
+        expect(order).toEqual(["a", "b"]);
+
+        // Already queued when it becomes urgent.
+        urgent = "d";
+        lim.recheck();
+        await flush();
+        expect(order).toEqual(["a", "b", "d"]);
+        expect(lim.active).toBe(3);
+
+        // The extra slot goes back: a normal waiter still needs a free one.
+        gates.get("d")!.resolve();
+        await flush();
+        expect(order).toEqual(["a", "b", "d"]);
+
+        // Urgent on arrival, ahead of the one already waiting.
+        urgent = "e";
+        all.push(add("e"));
+        await flush();
+        expect(order).toEqual(["a", "b", "d", "e"]);
+
+        // A second urgent one does not go further past the limit.
+        urgent = "f";
+        all.push(add("f"));
+        await flush();
+        expect(lim.active).toBe(3);
+        gates.get("a")!.resolve();
+        await flush();
+        expect(order).toEqual(["a", "b", "d", "e", "f"]);
+
+        for (const g of gates.values()) g.resolve();
+        await Promise.all(all);
+        expect(order).toEqual(["a", "b", "d", "e", "f", "c"]);
+        expect(lim.active).toBe(0);
+    });
+
     it("frees the slot when fn throws", async () => {
         const lim = createRequestLimiter(() => 1);
         await expect(

@@ -195,3 +195,62 @@ describe("adaptSlidingSyncTimeout", () => {
         expect(res).toEqual({ pos: "2" });
     });
 });
+
+describe("a failed connection", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const connectionError = () =>
+        Object.assign(new Error("fetch failed"), { name: "ConnectionError" });
+    /** How the SDK sees one request end, and how long that took. */
+    async function outcome(client: MatrixClient, signal?: AbortSignal) {
+        const startedAt = Date.now();
+        const p = client
+            .slidingSync(
+                { clientTimeout: 40_000, pos: "1" } as never,
+                "",
+                signal,
+            )
+            .then(
+                () => "ok",
+                (e: Error) => e.name,
+            )
+            .then((name) => [name, Date.now() - startedAt]);
+        await vi.runAllTimersAsync();
+        return p;
+    }
+
+    it("is retried soon, then left to the SDK's own wait", async () => {
+        let up = false;
+        const client = {
+            slidingSync: async () => {
+                if (!up) throw connectionError();
+                return { pos: "2" };
+            },
+        } as unknown as MatrixClient;
+        adaptSlidingSyncTimeout(client);
+        // AbortError is the one failure the SDK retries without sleeping 5 s.
+        expect(await outcome(client)).toEqual(["AbortError", 100]);
+        expect(await outcome(client)).toEqual(["AbortError", 500]);
+        expect(await outcome(client)).toEqual(["AbortError", 1000]);
+        expect(await outcome(client)).toEqual(["AbortError", 2000]);
+        expect(await outcome(client)).toEqual(["ConnectionError", 0]);
+        up = true;
+        expect(await outcome(client)).toEqual(["ok", 0]);
+        up = false;
+        expect(await outcome(client)).toEqual(["AbortError", 100]);
+    });
+
+    it("leaves other failures alone", async () => {
+        const client = {
+            slidingSync: async () => {
+                throw Object.assign(new Error("bad gateway"), {
+                    name: "HTTPError",
+                    httpStatus: 502,
+                });
+            },
+        } as unknown as MatrixClient;
+        adaptSlidingSyncTimeout(client);
+        expect(await outcome(client)).toEqual(["HTTPError", 0]);
+    });
+});

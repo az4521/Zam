@@ -39,6 +39,7 @@ describe("parseRuntimeConfig", () => {
                 webpush_app_id: "org.example.zam.webpush",
                 update_check: false,
                 klipy_api_key: "abc_123",
+                tenor_api_key: "def-456",
             }),
         ).toEqual({
             defaultHomeserver: "https://matrix.example.org",
@@ -50,7 +51,15 @@ describe("parseRuntimeConfig", () => {
             webPushAppId: "org.example.zam.webpush",
             updateCheck: false,
             klipyApiKey: "abc_123",
+            tenorApiKey: "def-456",
         });
+    });
+
+    it("turns Tenor off for null, false, empty or off", () => {
+        for (const tenor_api_key of [null, false, "", "off"])
+            expect(parseRuntimeConfig({ tenor_api_key })).toEqual({
+                tenorApiKey: null,
+            });
     });
 
     it("drops values of the wrong shape, keeping the default", () => {
@@ -62,6 +71,7 @@ describe("parseRuntimeConfig", () => {
                 webpush_app_id: "has spaces",
                 update_check: "no",
                 klipy_api_key: "a/b",
+                tenor_api_key: "a/b",
                 unknown_key: 1,
             }),
         ).toEqual({});

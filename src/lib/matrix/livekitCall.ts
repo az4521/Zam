@@ -146,6 +146,7 @@ import {
     voiceDeviceNotices,
     type VoiceInputKind,
 } from "$lib/utils/voiceDeviceWatch";
+import { voiceDenoiseSupported } from "$lib/audio/voiceDenoiser";
 import { vocalCutMode, type VocalCutMode } from "$lib/utils/shareVocalCut";
 import {
     effectiveVolume,
@@ -154,6 +155,9 @@ import {
     withShareVolume,
     withSoundVolume,
     withLocalMute,
+    withDenoise,
+    shouldDenoise,
+    DENOISED_ATTRIBUTE,
     withShareMute,
     withVideoHidden,
     DEFAULT_PARTICIPANT_AUDIO,
@@ -888,10 +892,18 @@ function applyElementVolume(el: HTMLAudioElement, identity: string): void {
     let graph = call?.audioGraph || null;
     // Share sound with the vocal cut on goes through the graph's filters.
     const cut = kind === "share" && shareVocalCut !== "off";
+    const denoise =
+        kind === "voice" &&
+        !!call &&
+        voiceDenoiseSupported() &&
+        shouldDenoise(
+            participantAudio.get(userIdFromIdentity(identity)),
+            denoisedAttribute(call, identity),
+        );
     if (
         call &&
         !graph?.has(el) &&
-        (voiceNormalize || cut || needsBoost(gain))
+        (voiceNormalize || cut || denoise || needsBoost(gain))
     ) {
         graph = ensureAudioGraph(call);
         if (
@@ -903,6 +915,7 @@ function applyElementVolume(el: HTMLAudioElement, identity: string): void {
     }
     if (graph?.has(el)) {
         graph.setGain(el, gain);
+        graph.setDenoise(el, denoise);
         el.muted = true;
     } else {
         el.volume = Math.min(1, gain);
@@ -955,6 +968,42 @@ export function setParticipantLocalMute(userId: string, muted: boolean): void {
     const current = participantAudio.get(userId) ?? DEFAULT_PARTICIPANT_AUDIO;
     participantAudio.set(userId, withLocalMute(current, muted));
     applyVolumeForUser(userId);
+}
+
+/** Run noise suppression on someone's voice here, unless they already do. */
+export function setParticipantDenoise(userId: string, denoise: boolean): void {
+    const current = participantAudio.get(userId) ?? DEFAULT_PARTICIPANT_AUDIO;
+    participantAudio.set(userId, withDenoise(current, denoise));
+    applyVolumeForUser(userId);
+}
+
+/** What `identity` said about filtering its own mic (DENOISED_ATTRIBUTE). */
+function denoisedAttribute(
+    call: ActiveVoiceCall,
+    identity: string,
+): string | undefined {
+    return callAttribute(
+        call,
+        { identity, attributes: {} },
+        DENOISED_ATTRIBUTE,
+    );
+}
+
+/** Whether every device this user is heard from filters its own mic, so
+ *  filtering them here would do nothing. */
+export function participantFiltersOwnNoise(userId: string): boolean {
+    const call = activeVoice;
+    if (!call) return false;
+    const ids = [...call.elsByIdentity]
+        .filter(
+            ([id, els]) =>
+                userIdFromIdentity(id) === userId &&
+                [...els].some((el) => elKind.get(el) === "voice"),
+        )
+        .map(([id]) => id);
+    return (
+        ids.length > 0 && ids.every((id) => denoisedAttribute(call, id) === "1")
+    );
 }
 
 /** Mute just the sound of their screen or application share. */
@@ -1074,6 +1123,25 @@ function announceAttributes(room: LivekitRoom, attrs: AttributeRecord): void {
     sendOwnAttributes(room);
     if (room.localParticipant.permissions?.canUpdateMetadata)
         void room.localParticipant.setAttributes(attrs).catch(() => {});
+}
+
+/** Tell the call whether our mic goes through a noise model. What is really
+ *  running, not the setting: a model can fail or load late. Called on the
+ *  speaking poll; sends only when it changes. */
+function announceDenoised(call: ActiveVoiceCall): void {
+    const room = call.lkRoom;
+    if (!room || room.state !== call.lk.ConnectionState.Connected) return;
+    const processor = (
+        call.local.getTrack(call.lk.Track.Source.Microphone) as
+            LivekitClient.LocalAudioTrack | undefined
+    )?.getProcessor() as MicProcessor | undefined;
+    const value =
+        processor?.name === "zam-mic-processor" && processor.denoising
+            ? "1"
+            : "0";
+    if ((ownAttributes.get(room)?.[DENOISED_ATTRIBUTE] ?? "0") === value)
+        return;
+    announceAttributes(room, { [DENOISED_ATTRIBUTE]: value });
 }
 
 /** A participant's value: what it sent on any connection of the call (it
@@ -2200,6 +2268,7 @@ function ensureLocalSpeaking(call: ActiveVoiceCall): void {
             return;
         }
         enforceMicGate(call);
+        announceDenoised(call);
         const now = Date.now();
         if (localMicLoud(call)) localSpeaking.lastLoud = now;
         const speaking = now - localSpeaking.lastLoud < LOCAL_SPEAKING_HOLD_MS;
@@ -2549,6 +2618,10 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
                 sendOwnAttributes(call.lkRoom, participant.identity);
             if (changed.includes(WATCHING_ATTRIBUTE)) watchersChanged();
             if (changed.includes(DECODE_ATTRIBUTE)) notifyCallCodecs(call);
+            if (changed.includes(DENOISED_ATTRIBUTE))
+                applyVolumeForUser(
+                    userIdFromIdentity(memberIdentity(participant.identity)),
+                );
         },
     );
     lkRoom.on(
@@ -2945,9 +3018,9 @@ function onOwnMemberStateEvent(
     const room = matrixClient.getRoom(call.roomId);
     if (!room) return;
     const permitted = canDisconnectFromVoice(
-        getUserPowerRank(room, actor),
-        getUserPowerRank(room, me),
-        getRoomPowerLevels(room).kick,
+        { userId: actor, rank: getUserPowerRank(room, actor) },
+        { userId: me, rank: getUserPowerRank(room, me) },
+        getRoomPowerLevels(room),
     );
     if (!permitted) return;
     endCallRemoved(
@@ -2974,9 +3047,9 @@ function onCallKickEvent(event: MatrixEvent, room: Room): void {
     const actor = event.getSender();
     if (!actor) return;
     const permitted = canDisconnectFromVoice(
-        getUserPowerRank(room, actor),
-        getUserPowerRank(room, kick.user_id),
-        getRoomPowerLevels(room).kick,
+        { userId: actor, rank: getUserPowerRank(room, actor) },
+        { userId: kick.user_id, rank: getUserPowerRank(room, kick.user_id) },
+        getRoomPowerLevels(room),
     );
     if (!permitted) return;
 

@@ -130,6 +130,7 @@ public class MainActivity extends BridgeActivity {
         } finally {
             inOnCreate = false;
         }
+        if (getBridge() != null) getBridge().setWebViewClient(new PreflightAnswer(getBridge()));
         // The page draws behind the system bars on every Android version, not
         // only from 15 on; SystemBars passes it their sizes. After super.onCreate,
         // which replaces the launch theme: enabling it creates the window's view,

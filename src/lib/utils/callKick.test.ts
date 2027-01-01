@@ -4,28 +4,206 @@ import {
     callKickKey,
     callMembershipRemovedBy,
     canDisconnectFromVoice,
+    disconnectFromVoiceLevel,
     isDeviceCallMemberStateKey,
     isLiveCallKick,
     kickCoversDevice,
     parseCallKickContent,
 } from "./callKick";
+import { normalizePowerLevels } from "./powerLevels";
 
-describe("canDisconnectFromVoice", () => {
-    it("allows a moderator at the kick level who outranks the target", () => {
-        expect(canDisconnectFromVoice(50, 0, 50)).toBe(true);
+const CREATOR = "@creator:hs";
+const ME = "@me:hs";
+const OTHER = "@other:hs";
+
+/** Shorthand: a power-levels result with the given kick level and events map. */
+const levels = (kick: number, events: Record<string, number> = {}) => ({
+    events,
+    kick,
+});
+
+describe("disconnectFromVoiceLevel", () => {
+    it("uses the room kick level when there is no entry", () => {
+        expect(disconnectFromVoiceLevel({}, 50)).toBe(50);
     });
 
-    it("refuses below the room kick level", () => {
-        expect(canDisconnectFromVoice(49, 0, 50)).toBe(false);
+    it("uses an explicit entry, higher or lower than kick", () => {
+        expect(disconnectFromVoiceLevel({ "com.zam.call.kick": 75 }, 50)).toBe(
+            75,
+        );
+        expect(disconnectFromVoiceLevel({ "com.zam.call.kick": 0 }, 50)).toBe(
+            0,
+        );
+    });
+
+    it("ignores a non-number entry", () => {
+        expect(
+            disconnectFromVoiceLevel(
+                { "com.zam.call.kick": "x" as unknown as number },
+                50,
+            ),
+        ).toBe(50);
+    });
+
+    it("does not read prototype keys as an entry", () => {
+        expect(disconnectFromVoiceLevel({}, 50)).toBe(50);
+        expect(
+            disconnectFromVoiceLevel(
+                Object.create({ "com.zam.call.kick": 0 }) as Record<
+                    string,
+                    number
+                >,
+                50,
+            ),
+        ).toBe(50);
+    });
+});
+
+describe("canDisconnectFromVoice", () => {
+    it("with no power levels event, a member cannot disconnect a member", () => {
+        const pl = normalizePowerLevels(null, CREATOR);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 0 },
+                { userId: OTHER, rank: 0 },
+                pl,
+            ),
+        ).toBe(false);
+    });
+
+    it("with no power levels event, the creator can disconnect a member", () => {
+        const pl = normalizePowerLevels(null, CREATOR);
+        expect(
+            canDisconnectFromVoice(
+                { userId: CREATOR, rank: Number.POSITIVE_INFINITY },
+                { userId: OTHER, rank: 0 },
+                pl,
+            ),
+        ).toBe(true);
+    });
+
+    it("with no entry, level 0 is refused and 50 is allowed against 0", () => {
+        const pl = normalizePowerLevels({ events: {} }, CREATOR);
+        expect(pl.kick).toBe(50);
+        // kick level 50 is the fallback: a 0 actor is refused
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 0 },
+                { userId: OTHER, rank: 0 },
+                pl,
+            ),
+        ).toBe(false);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 50 },
+                { userId: OTHER, rank: 0 },
+                pl,
+            ),
+        ).toBe(true);
+    });
+
+    it("an explicit entry higher than kick raises the bar", () => {
+        const l = levels(50, { "com.zam.call.kick": 75 });
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 50 },
+                { userId: OTHER, rank: 0 },
+                l,
+            ),
+        ).toBe(false);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 75 },
+                { userId: OTHER, rank: 0 },
+                l,
+            ),
+        ).toBe(true);
+    });
+
+    it("an explicit entry lower than kick lowers the bar", () => {
+        const l = levels(50, { "com.zam.call.kick": 10 });
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 10 },
+                { userId: OTHER, rank: 0 },
+                l,
+            ),
+        ).toBe(true);
+    });
+
+    it("an explicit entry of 0 still needs the actor to outrank the target", () => {
+        const l = levels(50, { "com.zam.call.kick": 0 });
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 0 },
+                { userId: OTHER, rank: 0 },
+                l,
+            ),
+        ).toBe(false);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 1 },
+                { userId: OTHER, rank: 0 },
+                l,
+            ),
+        ).toBe(true);
+    });
+
+    it("uses a custom kick level when there is no entry", () => {
+        const l = levels(30);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 29 },
+                { userId: OTHER, rank: 0 },
+                l,
+            ),
+        ).toBe(false);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 30 },
+                { userId: OTHER, rank: 0 },
+                l,
+            ),
+        ).toBe(true);
+    });
+
+    it("an immutable creator outranks everyone", () => {
+        expect(
+            canDisconnectFromVoice(
+                { userId: CREATOR, rank: Number.POSITIVE_INFINITY },
+                { userId: OTHER, rank: 100 },
+                levels(50),
+            ),
+        ).toBe(true);
+    });
+
+    it("always lets you disconnect your own other devices", () => {
+        const l = levels(50, { "com.zam.call.kick": 100 });
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 0 },
+                { userId: ME, rank: 0 },
+                l,
+            ),
+        ).toBe(true);
     });
 
     it("refuses a target at the same rank or higher", () => {
-        expect(canDisconnectFromVoice(50, 50, 50)).toBe(false);
-        expect(canDisconnectFromVoice(50, 100, 50)).toBe(false);
-    });
-
-    it("refuses acting on oneself", () => {
-        expect(canDisconnectFromVoice(100, 100, 50)).toBe(false);
+        const l = levels(50);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 50 },
+                { userId: OTHER, rank: 50 },
+                l,
+            ),
+        ).toBe(false);
+        expect(
+            canDisconnectFromVoice(
+                { userId: ME, rank: 50 },
+                { userId: OTHER, rank: 100 },
+                l,
+            ),
+        ).toBe(false);
     });
 });
 

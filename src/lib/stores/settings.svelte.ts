@@ -41,7 +41,12 @@ import {
     type TimeClock,
     type DateStyle,
 } from "$lib/utils/timeFormat";
-import { normalizeGifTab, type GifTab } from "$lib/utils/klipy";
+import {
+    normalizeGifSite,
+    normalizeGifTab,
+    type GifSite,
+    type GifTab,
+} from "$lib/utils/klipy";
 import {
     normalizeMidiSoundBank,
     type MidiSoundBankChoice,
@@ -508,6 +513,8 @@ export const settingsState = $state({
     ),
     /** Which tab the GIF picker opens on (device-global, like theme). */
     gifDefaultTab: normalizeGifTab(readString("gifDefaultTab")),
+    /** The site the GIFs tab searches, as last picked there (device-global). */
+    gifSite: normalizeGifSite(readString("gifSite")),
     /** Base URL of the user's own Discord link refresh service
      *  (services/discord-refresh-proxy), used by the Discord favourites
      *  import for GIFs uploaded to Discord. Device-global; "" when unset. */
@@ -1738,6 +1745,11 @@ export function setDiscordRefreshServiceUrl(value: string): void {
         "discordRefreshServiceUrl",
         settingsState.discordRefreshServiceUrl,
     );
+}
+
+export function setGifSite(value: GifSite): void {
+    settingsState.gifSite = value;
+    writeString("gifSite", value);
 }
 
 export function setGifDefaultTab(value: GifTab): void {

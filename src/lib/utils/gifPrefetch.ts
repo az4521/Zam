@@ -13,6 +13,8 @@ export const PREFETCH_TTL_MS = 120_000;
 /** The trending page-1 listing KLIPY is asked for ahead of the picker opening.
  *  Started only by prefetchGifs (stores/gifPrefetch.ts) on a user's intent. */
 export const trendingPrefetch = createPrefetcher<GifPage>();
+/** The same for Tenor, while that is the site picked in the GIFs tab. */
+export const tenorPrefetch = createPrefetcher<GifPage>();
 
 /** Tiles whose images are warmed after a prefetch. */
 export const PREFETCH_IMAGE_COUNT = 12;

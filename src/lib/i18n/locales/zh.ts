@@ -343,6 +343,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "用户音量",
     "callParticipantMenu.soundboardVolume": "音效板音量",
     "callParticipantMenu.shareVolume": "共享音量",
+    "callParticipantMenu.suppressNoise": "抑制对方的背景噪音",
+    "callParticipantMenu.noiseAlreadyFiltered": "无需开启：对方的应用已在降噪",
     "callParticipantMenu.hideVideo": "隐藏视频",
     "callParticipantMenu.muteShare": "静音屏幕共享",
     "callParticipantMenu.kicking": "正在移出…",
@@ -524,6 +526,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "短代码",
     "customPackSettings.sticker": "贴纸",
     "customPackSettings.remove": "移除{toLowerCase}",
+    "customPackSettings.removeDetail": "已发送的消息中仍会显示。",
     "customPackSettings.image": "图片",
     "customPackSettings.chooseAtLeastOneUsage": "请至少选择一种用途。",
     "customPackSettings.failedToRemove": "移除{singular}失败",
@@ -1193,6 +1196,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privateData.disableFailed": "无法关闭收藏 GIF 的加密，未做任何更改。",
     "gifPicker.searchFavourites": "搜索收藏…",
     "gifPicker.searchKlipy": "搜索 KLIPY…",
+    "gifPicker.searchTenor": "搜索 Tenor…",
     "gifPicker.searchFavourites2": "搜索收藏",
     "gifPicker.searchGifs": "搜索 GIF",
     "gifPicker.gifResults": "GIF 结果",
@@ -1208,6 +1212,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF 结果 {value}",
     "gifPicker.favourite": "收藏",
     "gifPicker.poweredByKlipy": "由 KLIPY 提供支持",
+    "gifPicker.searchGifsOn": "GIF 搜索来源",
+    "gifPicker.poweredByTenor": "由 Tenor 提供支持",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "添加图片",
@@ -1236,6 +1242,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "已在你的图片包中。",
     "imagePackEditor.editDetails": "编辑详情",
     "imagePackEditor.deletePack": "删除图片包",
+    "imagePackEditor.removeImageDetail":
+        "使用此表情包的所有人都将无法再使用它。已发送的消息中仍会显示。",
     "imagePackEditor.deletePackDetail": "将删除此表情包及其所有图片。",
     "imagePackEditor.useInAllRooms": "在我所有的房间中使用",
     "imagePackEditor.useInAllRoomsHint":
@@ -1346,6 +1354,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "加载时会连接托管它的网站，这会暴露你的 IP 地址",
     "linkPreview.loadPreviewMedia": "加载预览媒体",
     "linkPreview.playVideo": "播放视频",
+    "linkPreview.showPostFrom": "显示来自 {site} 的帖子",
     "linkPreview.replyingTo": "回复",
     "linkPreview.showMore": "显示更多",
     "linkPreview.showLess": "收起",
@@ -3924,6 +3933,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "此主服务器不支持滑动同步，因此改用经典同步。",
     "client.notLoggedIn": "未登录",
+    "client.creatorsNotInvited": "房间已创建，但无法邀请以下用户：{users}",
     "client.creatorsNeedRoomV12":
         "额外的创建者需要房间版本 12 或更高，而此服务器不提供该版本。",
     "client.oauthProviderChanged": "服务器的登录提供方已更改。请重试。",
