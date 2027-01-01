@@ -3769,9 +3769,9 @@
 
     $effect(() => {
         updateFaviconBadge(notificationCount).catch(() => {});
-        return () => {
-            updateFaviconBadge(0).catch(() => {});
-        };
+    });
+    onMount(() => () => {
+        updateFaviconBadge(0).catch(() => {});
     });
 
     // Desktop tray icon: red dot while there are unread pings.

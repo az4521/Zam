@@ -281,6 +281,11 @@ import {
 import { BootUnread, type UnreadVerdict } from "$lib/utils/bootUnread";
 import { dmAttentionCount } from "$lib/utils/dmAttention";
 import { otherRoomPacks, packsUsed } from "$lib/utils/otherPacks";
+import {
+    createEmojiIndex,
+    createEmojiIndexCache,
+    type EmojiIndex,
+} from "$lib/utils/emojiIndexCache";
 import { emojiForShortcode } from "$lib/data/emojiShortcodes";
 import { ReceiptsLoaded } from "$lib/utils/receiptsLoaded";
 import {
@@ -14356,6 +14361,24 @@ export function getCustomEmojis(
             pack.emojis.map((e) => ({ ...e, source: pack.sourceName })),
         ),
     ];
+}
+
+const emojiIndexCache = createEmojiIndexCache<Room, CustomEmoji>(
+    getCustomEmojis,
+);
+onSessionTeardown(() => emojiIndexCache.clear());
+const NO_EMOJI: EmojiIndex<CustomEmoji> = createEmojiIndex([]);
+
+/** getCustomEmojis with lookups, for what runs on every key or for every
+ *  message. Built once per `version`: pass `roomsState.roomsTick`, which each
+ *  sync and each pack edit bumps. Sending reads getCustomEmojis itself. */
+export function getCustomEmojiIndex(
+    room: Room | undefined,
+    activeSpaceId: string | null,
+    version: number,
+): EmojiIndex<CustomEmoji> {
+    if (!matrixClient) return NO_EMOJI;
+    return emojiIndexCache.get(matrixClient, room, activeSpaceId, version);
 }
 
 // ── Admin / moderation helpers ────────────────────────────────────────────────

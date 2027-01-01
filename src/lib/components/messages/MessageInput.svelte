@@ -39,6 +39,8 @@
         ensureRoomMembers,
         searchUserDirectory,
         getCustomEmojis,
+        getCustomEmojiIndex,
+        onRoomMembersChanged,
         mxcToHttp,
         sendTyping,
         onTypingEvent,
@@ -133,6 +135,10 @@
         setCaretOffset as setCaretOffsetIn,
     } from "$lib/utils/composerDom";
     import { emojiToken } from "$lib/utils/imageShortcode";
+    import {
+        createMemberIndex,
+        type MemberIndex,
+    } from "$lib/utils/memberIndex";
     import { decorateComposerText } from "$lib/utils/composerDecorate";
     import { TextUndoHistory, diffCaret, undoKind } from "$lib/utils/textUndo";
     import {
@@ -661,14 +667,48 @@
     // ghost or quiet member is missing from @-autocomplete until we ask the SDK
     // to load the rest. Idempotent: loadMembersIfNeeded no-ops once loaded.
     let memberTick = $state(0);
+    // The room's members, prepared for the lookups that run on every key. Built
+    // on first use; membersChanged() drops it.
+    type JoinedMember = ReturnType<typeof getRoomMembers>[number];
+    let builtMembers: { room: Room; index: MemberIndex<JoinedMember> } | null =
+        null;
+    function memberIndex(r: Room): MemberIndex<JoinedMember> {
+        if (builtMembers?.room !== r)
+            builtMembers = {
+                room: r,
+                index: createMemberIndex(getRoomMembers(r)),
+            };
+        return builtMembers.index;
+    }
+    function membersChanged(): void {
+        builtMembers = null;
+        memberTick++;
+    }
+    $effect(() => {
+        if (!room) return;
+        const off = onRoomMembersChanged(room, membersChanged);
+        return () => {
+            off();
+            // Nothing reports changes from here on.
+            builtMembers = null;
+        };
+    });
+    // The room whose full list has arrived. Later changes to it come through
+    // onRoomMembersChanged, so each further key of a name keeps the index.
+    let membersLoadedIn: Room | null = null;
     $effect(() => {
         if (mentionQuery === null || mentionSigil !== "@" || !room) return;
         const r = room;
+        if (membersLoadedIn === r) return;
         // Large rooms never load the full roster; the directory search below
         // fetches just the matches instead.
         if (isLargeRoom(r)) return;
         loadRoomMembersIfNeeded(r)
-            .then(() => untrack(() => memberTick++))
+            .then(() => {
+                if (membersLoadedIn === r) return;
+                membersLoadedIn = r;
+                membersChanged();
+            })
             .catch(() => {});
     });
 
@@ -705,7 +745,7 @@
                     )
                     .then(() => {
                         if (mentionQuery !== q || room !== r) return;
-                        untrack(() => memberTick++);
+                        membersChanged();
                     })
                     .catch(() => {});
             });
@@ -721,7 +761,7 @@
     // Groups come first, at most MENTION_GROUP_LIMIT of them; the whole list
     // stays capped at MENTION_LIST_LIMIT.
     type MentionCandidate =
-        | { kind: "user"; member: ReturnType<typeof getRoomMembers>[number] }
+        | { kind: "user"; member: JoinedMember }
         | { kind: "group"; group: MentionGroup }
         | { kind: "room"; room: RoomSuggestion };
     const MENTION_LIST_LIMIT = 8;
@@ -772,7 +812,6 @@
             );
         if (!room) return [];
         const q = mentionQuery.toLowerCase();
-        const ownId = getOwnUserId();
         const groups: MentionCandidate[] = (
             roomId ? mentionGroupsFor(roomId) : []
         )
@@ -783,14 +822,8 @@
             )
             .slice(0, MENTION_GROUP_LIMIT)
             .map((group) => ({ kind: "group", group }));
-        const users: MentionCandidate[] = getRoomMembers(room)
-            .filter((m) => m.userId !== ownId)
-            .filter(
-                (m) =>
-                    m.userId.toLowerCase().includes(q) ||
-                    (m.rawDisplayName ?? "").toLowerCase().includes(q),
-            )
-            .slice(0, MENTION_LIST_LIMIT - groups.length)
+        const users: MentionCandidate[] = memberIndex(room)
+            .search(q, MENTION_LIST_LIMIT - groups.length, getOwnUserId())
             .map((member) => ({ kind: "user", member }));
         return [...groups, ...users];
     });
@@ -1004,14 +1037,20 @@
         };
     });
 
+    // The custom emoji a typed `:name:` can mean here. The tick is read
+    // untracked: what is drawn from this must not redraw on every sync.
+    function emojiIndex() {
+        return getCustomEmojiIndex(
+            room,
+            roomsState.activeSpaceId,
+            untrack(() => roomsState.roomsTick),
+        );
+    }
+
     const emojiCandidates = $derived.by((): EmojiCandidate[] =>
         emojiQuery === null
             ? []
-            : rankEmojiCandidates(
-                  emojiQuery,
-                  getCustomEmojis(room, roomsState.activeSpaceId),
-                  emojiAll,
-              ),
+            : rankEmojiCandidates(emojiQuery, emojiIndex().list, emojiAll),
     );
 
     $effect(() => {
@@ -1418,19 +1457,14 @@
             )
         )
             return true;
-        return getRoomMembers(room).some(
-            (m) =>
-                m.userId === token ||
-                m.userId.toLowerCase().includes(name.toLowerCase()) ||
-                (m.rawDisplayName ?? "").toLowerCase() === name.toLowerCase(),
-        );
+        return memberIndex(room).names(name);
     }
 
     function decorateInline(plain: string): string {
-        const emojis = getCustomEmojis(room, roomsState.activeSpaceId);
+        const emojis = plain.includes(":") ? emojiIndex().byToken : null;
         return decorateComposerText(plain, {
             emojiSrc: (shortcode) => {
-                const emoji = emojis.find((e) => emojiToken(e) === shortcode);
+                const emoji = emojis?.get(shortcode);
                 return emoji ? mxcToHttp(emoji.mxcUrl) : null;
             },
             isMention: isMentionToken,
@@ -3357,9 +3391,7 @@
     // Custom emotes keep their `:shortcode:` token (sent as an <img>), so a
     // unicode shortcode with the same name must not replace them.
     function isCustomShortcode(code: string): boolean {
-        return getCustomEmojis(room, roomsState.activeSpaceId).some(
-            (e) => e.shortcode === code,
-        );
+        return emojiIndex().shortcodes.has(code);
     }
 
     // True while an IME is composing: Japanese, Chinese and Korean input, and
