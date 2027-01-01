@@ -4659,8 +4659,13 @@
                                                 }}
                                             >
                                                 {#if imageBox}
+                                                    <!-- `loading` before `src`: some engines ignore
+                                                         it when it is set later. -->
                                                     <img
                                                         data-tap-target
+                                                        loading={imagePreviewing
+                                                            ? "eager"
+                                                            : "lazy"}
                                                         src={mediaImgRetry.src}
                                                         use:cancelOffscreenImage={mediaImgRetry.src}
                                                         alt={mediaFilename}
@@ -4672,9 +4677,6 @@
                                                             ? undefined
                                                             : `${imageBox.width} / ${imageBox.height}`}
                                                         class="max-w-full h-auto rounded-lg object-contain block"
-                                                        loading={imagePreviewing
-                                                            ? "eager"
-                                                            : "lazy"}
                                                         use:fullImage={imageOriginal}
                                                         data-own-retry
                                                         onerror={mediaImgRetry.onError}
@@ -4684,6 +4686,9 @@
                                                 {:else}
                                                     <img
                                                         data-tap-target
+                                                        loading={imagePreviewing
+                                                            ? "eager"
+                                                            : "lazy"}
                                                         src={mediaImgRetry.src}
                                                         use:cancelOffscreenImage={mediaImgRetry.src}
                                                         alt={mediaFilename}
@@ -4692,9 +4697,6 @@
                                                         class={isSvgImage
                                                             ? "w-96 max-w-full max-h-96 h-auto rounded-lg object-contain object-left block"
                                                             : "max-w-lg w-full max-h-96 rounded-lg object-contain block"}
-                                                        loading={imagePreviewing
-                                                            ? "eager"
-                                                            : "lazy"}
                                                         use:fullImage={imageOriginal}
                                                         data-own-retry
                                                         onerror={mediaImgRetry.onError}
