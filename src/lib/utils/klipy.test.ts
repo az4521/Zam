@@ -3,6 +3,7 @@ import {
     trendingUrl,
     searchUrl,
     normalizeKlipyItems,
+    normalizeGifSite,
     normalizeGifTab,
     fetchKlipyEmbed,
     isKlipyLink,
@@ -293,10 +294,18 @@ describe("normalizeKlipyItems", () => {
     });
 });
 
+describe("normalizeGifSite", () => {
+    it("accepts tenor, defaults everything else to klipy", () => {
+        expect(normalizeGifSite("tenor")).toBe("tenor");
+        expect(normalizeGifSite("klipy")).toBe("klipy");
+        expect(normalizeGifSite(null)).toBe("klipy");
+        expect(normalizeGifSite("garbage")).toBe("klipy");
+    });
+});
+
 describe("normalizeGifTab", () => {
     it("accepts favourites, defaults everything else to gifs", () => {
         expect(normalizeGifTab("favourites")).toBe("favourites");
-        expect(normalizeGifTab("tenor")).toBe("tenor");
         expect(normalizeGifTab("gifs")).toBe("gifs");
         expect(normalizeGifTab(null)).toBe("gifs");
         expect(normalizeGifTab("garbage")).toBe("gifs");

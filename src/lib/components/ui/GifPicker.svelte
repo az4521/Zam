@@ -44,9 +44,14 @@
         type FavouriteGif,
     } from "$lib/stores/favourites.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
-    import { settingsState } from "$lib/stores/settings.svelte";
+    import { setGifSite, settingsState } from "$lib/stores/settings.svelte";
     import { tenorEnabled } from "$lib/utils/tenor";
-    import { gifSendUrl, type GifKind, type GifResult } from "$lib/utils/klipy";
+    import {
+        gifSendUrl,
+        type GifKind,
+        type GifResult,
+        type GifSite,
+    } from "$lib/utils/klipy";
     import {
         gifSearchState,
         loadGifs,
@@ -129,7 +134,7 @@
         searchBinding = $bindable(),
     }: Props = $props();
 
-    // "gifs" is KLIPY, "tenor" is Tenor; `plugin:<entryId>` is a plugin's GIF provider.
+    // "gifs" is KLIPY or Tenor, by the switch under the results; `plugin:<entryId>` is a plugin's GIF provider.
     type Tab = string;
 
     const providerTabs = $derived.by(() => {
@@ -148,21 +153,18 @@
     });
     const providerTab = $derived(providerTabs.find((p) => p.value === tab));
     const hasTenor = tenorEnabled();
+    const site = $derived(hasTenor ? settingsState.gifSite : "klipy");
 
     // Land on the configured tab.
-    let tab = $state<Tab>(
-        settingsState.gifDefaultTab === "tenor" && !hasTenor
-            ? "gifs"
-            : settingsState.gifDefaultTab,
-    );
+    let tab = $state<Tab>(settingsState.gifDefaultTab);
 
     const gifSource = $derived<GifSource | undefined>(
-        tab === "tenor" ? TENOR_SOURCE : providerTab?.source,
+        tab === "gifs" && site === "tenor" ? TENOR_SOURCE : providerTab?.source,
     );
     const searchPlaceholder = $derived(
         tab === "favourites"
             ? t("gifPicker.searchFavourites")
-            : tab === "tenor"
+            : tab === "gifs" && site === "tenor"
               ? t("gifPicker.searchTenor")
               : t("gifPicker.searchKlipy"),
     );
@@ -179,9 +181,10 @@
     // the effect below instead. This avoids a wasted request on switch.
     $effect(() => {
         const t = tab;
+        void site;
         if (t === "favourites") return;
         // A provider whose plugin was disabled while its tab was open.
-        if (t !== "gifs" && t !== "tenor" && !providerTab) {
+        if (t !== "gifs" && !providerTab) {
             tab = "gifs";
             return;
         }
@@ -835,6 +838,13 @@
         tab = next;
     }
 
+    function selectSite(next: GifSite) {
+        if (next === site) return;
+        // Another site is another list, so the cursor would point at a stray GIF.
+        moveCursor(-1);
+        setGifSite(next);
+    }
+
     $effect(() => {
         searchBinding = {
             placeholder: searchPlaceholder,
@@ -854,7 +864,7 @@
     <div
         class="flex gap-1 px-2 flex-shrink-0 {embedded ? 'h-9 pb-1.5' : 'pt-2'}"
     >
-        {#each [["gifs", hasTenor ? "KLIPY" : "GIFs"], ...(hasTenor ? [["tenor", "Tenor"]] : []), ...providerTabs.map( (p) => [p.value, p.label] ), ["favourites", "Favourites"]] as [value, label] (value)}
+        {#each [["gifs", "GIFs"], ...providerTabs.map( (p) => [p.value, p.label] ), ["favourites", "Favourites"]] as [value, label] (value)}
             <button
                 onclick={() => selectTab(value as Tab)}
                 class="flex-1 {embedded
@@ -1547,11 +1557,35 @@
 
     {#if tab !== "favourites"}
         <div
-            class="px-3 py-1.5 flex-shrink-0 border-t border-zam-divider text-[10px] text-zam-textMuted text-end"
+            class="flex items-center justify-between gap-2 px-3 py-1.5 flex-shrink-0 border-t border-zam-divider text-[10px] text-zam-textMuted"
         >
-            {tab === "tenor"
-                ? t("gifPicker.poweredByTenor")
-                : t("gifPicker.poweredByKlipy")}
+            {#if hasTenor && tab === "gifs"}
+                <div
+                    class="flex rounded bg-zam-backgroundTertiary p-0.5"
+                    role="group"
+                    aria-label={t("gifPicker.searchGifsOn")}
+                >
+                    {#each [["klipy", "KLIPY"], ["tenor", "Tenor"]] as const as [value, label] (value)}
+                        <button
+                            type="button"
+                            aria-pressed={site === value}
+                            onclick={() => selectSite(value)}
+                            class="rounded font-semibold transition-colors {interfaceState.isTouchscreen
+                                ? 'px-4 py-1.5 text-xs'
+                                : 'px-2.5 py-0.5 text-[11px]'} {site === value
+                                ? 'bg-zam-accent text-white'
+                                : 'text-zam-textMuted hover:text-zam-textPrimary'}"
+                        >
+                            {label}
+                        </button>
+                    {/each}
+                </div>
+            {/if}
+            <span class="ms-auto">
+                {tab === "gifs" && site === "tenor"
+                    ? t("gifPicker.poweredByTenor")
+                    : t("gifPicker.poweredByKlipy")}
+            </span>
         </div>
     {/if}
 </div>

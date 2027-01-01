@@ -1287,6 +1287,7 @@ export const en = {
     "gifPicker.gifResult": "GIF result {value}",
     "gifPicker.favourite": "Favourite",
     "gifPicker.poweredByKlipy": "Powered by KLIPY",
+    "gifPicker.searchGifsOn": "Search GIFs on",
     "gifPicker.poweredByTenor": "Powered by Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte

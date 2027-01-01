@@ -1209,6 +1209,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF 结果 {value}",
     "gifPicker.favourite": "收藏",
     "gifPicker.poweredByKlipy": "由 KLIPY 提供支持",
+    "gifPicker.searchGifsOn": "GIF 搜索来源",
     "gifPicker.poweredByTenor": "由 Tenor 提供支持",
 
     // src/lib/components/layout/ImagePackEditor.svelte

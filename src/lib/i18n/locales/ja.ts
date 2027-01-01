@@ -1127,6 +1127,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF の結果 {value}",
     "gifPicker.favourite": "お気に入り",
     "gifPicker.poweredByKlipy": "KLIPY 提供",
+    "gifPicker.searchGifsOn": "GIFの検索先",
     "gifPicker.poweredByTenor": "Tenor 提供",
     "imagePackEditor.addImage": "画像を追加",
     "imagePackEditor.newPack": "新しいパック",

@@ -1201,6 +1201,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF-Ergebnis {value}",
     "gifPicker.favourite": "Favorit",
     "gifPicker.poweredByKlipy": "Bereitgestellt von KLIPY",
+    "gifPicker.searchGifsOn": "GIFs suchen auf",
     "gifPicker.poweredByTenor": "Bereitgestellt von Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte

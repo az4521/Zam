@@ -52,7 +52,6 @@
         MediaPreviewsValue,
     } from "$lib/utils/mediaPreviewConfig";
     import { type GifTab } from "$lib/utils/klipy";
-    import { tenorEnabled } from "$lib/utils/tenor";
     import type { MidiSoundBankChoice } from "$lib/utils/midiSoundBankChoice";
     import {
         canUseSystemSoundBank,
@@ -131,10 +130,7 @@
         void setGlobalInviteAvatars((on ? "on" : "off") as InviteAvatarsValue);
 
     const gifTabOptions: Array<{ value: GifTab; label: string }> = [
-        { value: "gifs", label: tenorEnabled() ? "KLIPY" : "GIFs" },
-        ...(tenorEnabled()
-            ? [{ value: "tenor" as const, label: "Tenor" }]
-            : []),
+        { value: "gifs", label: "GIFs" },
         { value: "favourites", label: t("messagesMediaSettings.favourites") },
     ];
 

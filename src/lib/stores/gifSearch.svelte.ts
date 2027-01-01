@@ -16,6 +16,7 @@ import {
 import { GIF_RESULT_CAP, pagesToDrop } from "$lib/utils/gifResultWindow";
 import {
     preloadUrlsFor,
+    tenorPrefetch,
     trendingPrefetch,
     warmImages,
 } from "$lib/utils/gifPrefetch";
@@ -133,15 +134,15 @@ async function run(
     // old list's exhaustion must not carry into this request, though.
     if (!append) gifSearchState.exhausted = false;
     // The picker's own trending page may already be on its way (started on
-    // the user's intent). Join it rather than asking KLIPY a second time; if
+    // the user's intent). Join it rather than asking the site a second time; if
     // it fails, fall through to a normal fetch below.
     const joined =
-        !append &&
-        page === 1 &&
-        !query.trim() &&
-        kind === "gifs" &&
-        source === KLIPY_SOURCE
-            ? trendingPrefetch.claim()
+        !append && page === 1 && !query.trim() && kind === "gifs"
+            ? source === KLIPY_SOURCE
+                ? trendingPrefetch.claim()
+                : source === TENOR_SOURCE
+                  ? tenorPrefetch.claim()
+                  : null
             : null;
     try {
         const { items, hasNext } =
