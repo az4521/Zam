@@ -1,3 +1,4 @@
+import { noteTransfer } from "$lib/stores/networkEstimate";
 import { getClient } from "./runtime";
 import {
     createRequestLimiter,
@@ -90,6 +91,10 @@ export function runStandInRequest<T>(
     return standInLane.run(fn, signal, () => isUrgent(url));
 }
 
+// How many requests have started in the media lane. Tells a download whether
+// another one joined it.
+let laneStarts = 0;
+
 /** Run a media network request (fetch and body read) for `url` in the media
  *  lane. */
 export function runMediaRequest<T>(
@@ -97,7 +102,14 @@ export function runMediaRequest<T>(
     fn: () => Promise<T>,
     signal?: AbortSignal,
 ): Promise<T> {
-    return lane.run(fn, signal, () => isUrgent(url));
+    return lane.run(
+        () => {
+            laneStarts++;
+            return fn();
+        },
+        signal,
+        () => isUrgent(url),
+    );
 }
 
 /**
@@ -119,8 +131,22 @@ export function fetchLaneBlob(
                 signal,
                 priority: mediaPriority(url),
             };
+            // Downloads side by side share the line, so each one alone reads
+            // too slow. Only a download that had the lane to itself is noted.
+            const alone = lane.active === 1;
+            const mine = laneStarts;
+            const start = performance.now();
             const res = await fetchFn(url, init);
-            return { res, raw: res.ok ? await res.blob() : null };
+            const first = performance.now();
+            const raw = res.ok ? await res.blob() : null;
+            if (raw && alone && laneStarts === mine) {
+                noteTransfer(url, "down", {
+                    bytes: raw.size,
+                    firstByteMs: first - start,
+                    bodyMs: performance.now() - first,
+                });
+            }
+            return { res, raw };
         },
         signal,
     );
