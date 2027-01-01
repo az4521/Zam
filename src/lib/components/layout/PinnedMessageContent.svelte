@@ -30,9 +30,11 @@
     let { event }: Props = $props();
 
     // Reads timelineTick: an encrypted image decrypts in place on the same
-    // MatrixEvent, and the decryption bumps the tick.
+    // MatrixEvent, and the decryption bumps the tick. An edit that comes after
+    // the message bumps only reactionTick.
     const content = $derived.by((): Record<string, unknown> => {
         void messagesState.timelineTick;
+        void messagesState.reactionTick;
         return (event.getContent() ?? {}) as Record<string, unknown>;
     });
 

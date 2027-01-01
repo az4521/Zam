@@ -32,6 +32,10 @@ Sanctioned exceptions, all deliberate:
   seeded from `/rooms/{id}/state` and backfilled, and rooms the server lists as joined but the
   store lacks are materialized in place after the first live sync (a cache-wipe reload is the
   last resort, at most once per room). It pings room lists through `notifyRoomUpdate()`.
+- **`src/lib/matrix/contextTimeline.ts`** — puts a `/context` response into a private timeline set
+  and builds the window on it. `loadContextWindow` in `client.ts` sends the request: one per jump
+  or unread room, where the SDK's own would fetch the target alone. Threads in the window start
+  only once it is shown (`showContextWindow`), because each start sends further requests.
 - **`src/lib/matrix/widgetHost.ts`** — the Matrix widget host. It runs the matrix-widget-api
   `ClientWidgetApi` for one room's widget, feeds it live events, and reads and writes the
   `im.vector.modular.widgets` / `m.widget` room state. See [Widgets](widgets.md).
