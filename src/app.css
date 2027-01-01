@@ -76,6 +76,17 @@ html,
     animation: message-highlight-fade 2s ease-out forwards;
 }
 
+/* A message the server hasn't confirmed yet. Most are within a fraction of a
+   second, and greying those only makes sending look slow. */
+@keyframes message-pending {
+    to {
+        opacity: 0.5;
+    }
+}
+.message-pending {
+    animation: message-pending 0.2s ease-out 1s forwards;
+}
+
 /* Fades back to the element's own background, which a setting row has. */
 @keyframes setting-highlight-fade {
     0%,
