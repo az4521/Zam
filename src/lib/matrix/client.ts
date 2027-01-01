@@ -9977,8 +9977,11 @@ function canHaveEdits(event: MatrixEvent): boolean {
 }
 
 /** Give a message fetched on its own its newest edit. Never rejects. */
-async function applyNewestEdit(event: MatrixEvent): Promise<void> {
-    const owner = captureClient();
+async function applyNewestEdit(
+    event: MatrixEvent,
+    owner: ClientOwnership<MatrixClient>,
+): Promise<void> {
+    if (!ownedClient(owner)) return;
     const room = owner.client.getRoom(event.getRoomId());
     if (!room || !canHaveEdits(event)) return;
     await loadNewestEdit(
@@ -10009,6 +10012,7 @@ export function fetchSingleEvent(
     opts: { newestEdit?: boolean | "later" } = {},
 ): Promise<MatrixEvent | null> {
     if (!matrixClient) return Promise.resolve(null);
+    const owner = captureClient();
     const key = `${roomId}|${eventId}`;
     let promise = singleEventCache.get(key);
     if (promise) {
@@ -10037,7 +10041,7 @@ export function fetchSingleEvent(
             if (opts.newestEdit !== false) {
                 // A slow answer must not hold up the message; the edit is
                 // applied to it when it comes.
-                const edit = applyNewestEdit(ev);
+                const edit = applyNewestEdit(ev, owner);
                 if (opts.newestEdit !== "later")
                     await Promise.race([
                         edit,
