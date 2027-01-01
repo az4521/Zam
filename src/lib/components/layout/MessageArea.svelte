@@ -91,6 +91,8 @@
         getTombstone,
         joinRoom,
         getRoom,
+        getLiveRoom,
+        isRoomReceiptsLoaded,
         getReadUpToEventId,
         getOwnReadReceipt,
         getMarkedUnread,
@@ -2053,6 +2055,10 @@
         };
     }
 
+    /** Height of the rows kept mounted beyond each edge of the viewport. */
+    const windowMargin = (height: number) =>
+        Math.max(WINDOW_MARGIN_MIN_PX, height * WINDOW_MARGIN_SCREENS);
+
     // Re-fit the window to the viewport. Cheap when nothing changes; run on
     // scroll, resize and whenever the message list changes.
     function updateWindow() {
@@ -2094,10 +2100,7 @@
             offsets,
             viewTop,
             viewBottom: viewTop + height,
-            margin: Math.max(
-                WINDOW_MARGIN_MIN_PX,
-                height * WINDOW_MARGIN_SCREENS,
-            ),
+            margin: windowMargin(height),
             current,
             pinned: pinnedRows(),
             stickToEnd: isAtBottom && !isContextView,
@@ -2395,6 +2398,8 @@
     // messages and the user has not seen the unread ones above them. Until
     // they scroll, jump or send, nothing on screen counts as reading the room.
     let openedPastUnread = false;
+    // Bumped to open the room again, once its read state has arrived.
+    let reopenTick = $state(0);
 
     // Clear reply and context view when switching rooms. Like the next effect
     // it runs before the markup updates: after it, the new room would first
@@ -2421,6 +2426,7 @@
     // Load messages when room changes — always reload from SDK state (fast, in-memory)
     $effect.pre(() => {
         const id = room.roomId; // track room changes
+        void reopenTick;
         jumpLanded = false;
         openedPastUnread = false;
         showOpenSkeleton = false;
@@ -3050,7 +3056,13 @@
         const offReceipt = onReceiptEvent(currentRoom, bump);
         // A room with no receipts at all fires no Receipt event once they
         // have been applied, so this is what lets its readers show.
-        const offLoaded = onReceiptsLoaded(currentRoom.roomId, bump);
+        const offLoaded = onReceiptsLoaded(currentRoom.roomId, () => {
+            bump();
+            // The room was opened before it was known what is unread. Open it
+            // again at the right place, unless the user is somewhere already.
+            if (isAtBottom && !isContextView && !loadingJump && !jumpLanded)
+                reopenTick++;
+        });
         return () => {
             offReceipt();
             offLoaded();
@@ -3122,6 +3134,11 @@
     // persists — it clears when the user next focuses (onWindowFocusRegained).
     function markAsReadIfDisplayable() {
         if (keepUnreadHere || openedPastUnread || rowsHeld) return;
+        // While the app starts, the room shown is the saved one, and under
+        // sliding sync the live one gets its receipts a moment later. Without
+        // them every room opens at its newest message, as if it were read.
+        if (getLiveRoom(roomId) !== room || !isRoomReceiptsLoaded(roomId))
+            return;
         if (
             canSendReceipt({
                 hasFocus: document.hasFocus(),
@@ -3815,12 +3832,19 @@
                         }
                         if (tailWasMounted && next.length > 0) {
                             const base = Math.max(0, firstIdx);
+                            // While a jump or the unread divider is held in
+                            // view, only what updateWindow keeps afterwards.
+                            const height = scrollEl?.clientHeight ?? 0;
+                            const rows =
+                                intervalId !== undefined && height > 0
+                                    ? Math.ceil(
+                                          (height + windowMargin(height)) /
+                                              estimatedRowHeight(),
+                                      )
+                                    : INITIAL_WINDOW_ROWS + 80;
                             lastIdx = Math.min(
                                 next.length - 1,
-                                Math.max(
-                                    lastIdx,
-                                    base + INITIAL_WINDOW_ROWS + 80,
-                                ),
+                                Math.max(lastIdx, base + rows),
                             );
                         }
                         if (firstIdx >= 0 && lastIdx >= firstIdx) {

@@ -13,6 +13,10 @@ until the window is there, with a skeleton after 100 ms. If the window takes lon
 room shows its newest messages and stays unread until the user scrolls, jumps or sends (`openedPastUnread`);
 a window that comes later is dropped. A jump ends the hold, and once it has landed it keeps the view.
 
+While the app starts, the room on screen can be the saved one, which has no receipts, and under sliding sync
+the live one gets them a moment later. No room is read until they are there (`markAsReadIfDisplayable`), and a
+room that was opened before is opened again once they are.
+
 ## Threads
 
 Real SDK threads. **`threadSupport: true` belongs in `startClient()`, not `createClient()`** — the
