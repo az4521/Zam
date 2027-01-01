@@ -1516,3 +1516,10 @@ details[open] > summary > .disclosure-arrow {
         --safe-bottom: 0px;
     }
 }
+/* A repo theme's colour swatches stay at the bottom of its row. The row keeps
+   the height its text needs when it moves in from the camera (see
+   utils/settingsClearance.ts), so the text wraps into that space and the
+   swatches below it don't move down and back up as the row slides. */
+:root[data-edge] .theme-swatches {
+    margin-top: auto;
+}
