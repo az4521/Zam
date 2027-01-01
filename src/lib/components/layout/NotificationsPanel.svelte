@@ -168,6 +168,18 @@
             clearAllForRoom(roomId);
         }
     }
+
+    // Read roomsTick so the rows fill in when a missing member is fetched.
+    function senderName(n: DisplayItem): string {
+        void roomsState.roomsTick;
+        const room = getRoom(n.roomId);
+        return room ? getMemberName(room, n.sender) : n.sender;
+    }
+    function senderAvatar(n: DisplayItem): string | null {
+        void roomsState.roomsTick;
+        const room = getRoom(n.roomId);
+        return room ? getMemberAvatar(room, n.sender) : null;
+    }
 </script>
 
 <div
@@ -232,7 +244,7 @@
 {#snippet notification(n: DisplayItem)}
     {@const room = getRoom(n.roomId)}
     {@const roomName = room ? getRoomDisplayName(room) : n.roomId}
-    {@const name = room ? getMemberName(room, n.sender) : n.sender}
+    {@const name = senderName(n)}
     <!--
         A real <button>, not a role: activation is the browser's (Enter and Space
         both reach the same `onclick`), and the row renders only text, spans and an
@@ -249,12 +261,7 @@
         class="w-full flex gap-2.5 px-3 py-[7px] text-start hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent"
     >
         <span class="sr-only">{t("notificationsPanel.jumpToMessage")}</span>
-        <Avatar
-            src={room ? getMemberAvatar(room, n.sender) : null}
-            {name}
-            id={n.sender}
-            size={32}
-        />
+        <Avatar src={senderAvatar(n)} {name} id={n.sender} size={32} />
         <span class="flex-1 min-w-0">
             <span class="flex items-baseline gap-1.5 leading-5">
                 <span class="flex-1 min-w-0 truncate">

@@ -117,6 +117,16 @@
         const pinPl = pl.events?.["m.room.pinned_events"] ?? pl.state_default;
         return myPl >= pinPl;
     });
+
+    // Read roomsTick so the rows fill in when a missing member is fetched.
+    function senderName(userId: string): string {
+        void roomsState.roomsTick;
+        return getMemberName(room, userId);
+    }
+    function senderAvatar(userId: string): string | null {
+        void roomsState.roomsTick;
+        return getMemberAvatar(room, userId);
+    }
 </script>
 
 <div
@@ -149,8 +159,8 @@
             <div class="p-2 space-y-1">
                 {#each pinnedEvents as event (event.getId())}
                     {@const sender = event.getSender() ?? ""}
-                    {@const avatarUrl = getMemberAvatar(room, sender)}
-                    {@const name = getMemberName(room, sender)}
+                    {@const avatarUrl = senderAvatar(sender)}
+                    {@const name = senderName(sender)}
                     <div
                         class="p-2 rounded hover:bg-hover transition-colors group"
                     >

@@ -979,10 +979,12 @@
                     {@const eventRoom = getRoom(eventRoomId)}
                     {@const sender = event.getSender() ?? ""}
                     {@const avatarUrl = eventRoom
-                        ? getMemberAvatar(eventRoom, sender)
+                        ? (void roomsState.roomsTick,
+                          getMemberAvatar(eventRoom, sender))
                         : null}
                     {@const name = eventRoom
-                        ? getMemberName(eventRoom, sender)
+                        ? (void roomsState.roomsTick,
+                          getMemberName(eventRoom, sender))
                         : sender}
                     {@const showRoomTag =
                         activeScope !== "room" ||

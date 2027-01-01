@@ -221,10 +221,12 @@
             <div class="p-2 space-y-1">
                 {#each items as item (item.rootId)}
                     {@const senderName = item.rootSenderId
-                        ? getMemberName(room, item.rootSenderId)
+                        ? (void roomsState.roomsTick,
+                          getMemberName(room, item.rootSenderId))
                         : t("threadsListPanel.unknownSender")}
                     {@const avatarUrl = item.rootSenderId
-                        ? getMemberAvatar(room, item.rootSenderId)
+                        ? (void roomsState.roomsTick,
+                          getMemberAvatar(room, item.rootSenderId))
                         : null}
                     {@const badge = threadBadgeState({
                         total: item.unreadTotal,

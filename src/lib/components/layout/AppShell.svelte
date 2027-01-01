@@ -341,6 +341,7 @@
         onThreadNameChange,
         onPermissionStateChanged,
         onMentionGroupsChanged,
+        onRoomMembersFetched,
         onThreadSummaryChange,
         clearReadThreadCounts,
         onTimelineEvent,
@@ -3402,6 +3403,10 @@
         const unsubPermissions = onPermissionStateChanged(
             () => roomsState.roomsTick++,
         );
+        // Names and avatars of members fetched one by one (large rooms).
+        const unsubMembersFetched = onRoomMembersFetched(
+            () => roomsState.roomsTick++,
+        );
         // Mention groups defined or deleted in any room or space re-render the
         // composer's @group suggestions and the room settings list.
         const unsubMentionGroups = onMentionGroupsChanged(
@@ -3584,6 +3589,7 @@
             unsubThreadNames();
             unsubPermissions();
             unsubMentionGroups();
+            unsubMembersFetched();
             unsubThreadSummaries();
             unsubUpdateWatch();
             stopDesktopPushOpen();
