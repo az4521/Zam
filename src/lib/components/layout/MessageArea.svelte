@@ -260,6 +260,7 @@
     import { bridgedThreadParent } from "$lib/stores/bridgedThreads.svelte";
     import { bridgedChannel } from "$lib/stores/bridgedChannels.svelte";
     import { channelIconKind } from "$lib/utils/bridgedChannels";
+    import ForwardMessageDialog from "$lib/components/messages/ForwardMessageDialog.svelte";
     import ChannelTypeIcon from "$lib/components/ui/ChannelTypeIcon.svelte";
     import { presenceFor } from "$lib/stores/presence.svelte";
     import {
@@ -821,6 +822,12 @@
     // slot (and same stranding guard, via releaseOverflowSlot) as the overflow
     // menu.
     const topicOpen = $derived(interfaceState.modal === "room-topic");
+    // A room's address being sent on, through the forward dialog.
+    let shareText = $state<string | null>(null);
+    function shareRoomAddress(text: string) {
+        openModal("forward-message", () => (shareText = null));
+        shareText = text;
+    }
     function openRoomInfo() {
         openModal("room-topic", () => {});
     }
@@ -5443,5 +5450,10 @@
             ? () => onOpenRoomSettings(room)
             : undefined}
         onClose={closeModal}
+        onShare={shareRoomAddress}
     />
+{/if}
+
+{#if shareText !== null && interfaceState.modal === "forward-message"}
+    <ForwardMessageDialog text={shareText} />
 {/if}

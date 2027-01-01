@@ -21,6 +21,7 @@
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
     import { pluginMount } from "$lib/plugins/pluginMount";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import AvatarViewer from "$lib/components/ui/AvatarViewer.svelte";
     import InvitePanel from "./InvitePanel.svelte";
     import RoomAuditLog from "./RoomAuditLog.svelte";
     import NicknameSection from "./NicknameSection.svelte";
@@ -620,6 +621,24 @@
         }
     }
 
+    let avatarOpen = $state(false);
+
+    let addressCopied = $state(false);
+    let addressCopiedTimeout: ReturnType<typeof setTimeout> | undefined;
+    async function copyAddress() {
+        try {
+            await navigator.clipboard.writeText(publicAddress!);
+            addressCopied = true;
+            clearTimeout(addressCopiedTimeout);
+            addressCopiedTimeout = setTimeout(
+                () => (addressCopied = false),
+                1500,
+            );
+        } catch {
+            // Clipboard denied: fail silently, like copying the id.
+        }
+    }
+
     async function saveGeneral() {
         generalError = "";
         generalSaving = true;
@@ -926,6 +945,11 @@
     const ownServer = getOwnServerName();
 
     const canonicalAlias = $derived(canonicalContent.alias ?? null);
+    // Not `canonicalAlias`: that is only loaded once the Access tab opens.
+    const publicAddress = $derived(
+        (void roomsState.roomsTick,
+        room.hasEncryptionStateEvent() ? null : room.getCanonicalAlias()),
+    );
     const sortedAliases = $derived(
         sortAliasesForDisplay(localAliases, canonicalAlias),
     );
@@ -1847,11 +1871,18 @@
                         class="w-16 h-16 rounded-full bg-zam-backgroundTertiary overflow-hidden flex-shrink-0 flex items-center justify-center"
                     >
                         {#if currentAvatarUrl}
-                            <img
-                                src={currentAvatarUrl}
-                                alt=""
-                                class="w-full h-full object-cover"
-                            />
+                            <button
+                                type="button"
+                                onclick={() => (avatarOpen = true)}
+                                aria-label={t("roomSettings.roomAvatar")}
+                                class="w-full h-full cursor-zoom-in"
+                            >
+                                <img
+                                    src={currentAvatarUrl}
+                                    alt=""
+                                    class="w-full h-full object-cover"
+                                />
+                            </button>
                         {:else}
                             <span class="text-2xl font-bold text-zam-textMuted"
                                 >{firstCharacter(room.name, "#")}</span
@@ -1934,6 +1965,28 @@
                 <p class="section-heading">
                     {t("roomSettings.advanced")}
                 </p>
+
+                <!-- Public address, when there is one to hand out -->
+                {#if publicAddress}
+                    <div>
+                        <p class="section-heading mb-1.5">
+                            {t("roomSettings.publicAddress")}
+                        </p>
+                        <div class="flex items-center gap-2">
+                            <code
+                                class="flex-1 min-w-0 select-all truncate bg-zam-backgroundTertiary text-zam-textPrimary text-xs font-mono rounded px-3 py-2 streamer-hide"
+                                title={publicAddress}>{publicAddress}</code
+                            >
+                            <button
+                                onclick={copyAddress}
+                                class="button button-secondary flex-shrink-0"
+                                >{addressCopied
+                                    ? t("roomSettings.copied")
+                                    : t("common.copy")}</button
+                            >
+                        </div>
+                    </div>
+                {/if}
 
                 <!-- Room / Space ID (read-only, copyable) -->
                 <div>
@@ -3858,3 +3911,11 @@
         {/if}
     </div>
 </div>
+
+{#if avatarOpen && currentAvatarUrl}
+    <AvatarViewer
+        src={currentAvatarUrl}
+        alt={room.name}
+        onClose={() => (avatarOpen = false)}
+    />
+{/if}
