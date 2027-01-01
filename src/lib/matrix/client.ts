@@ -8697,10 +8697,12 @@ export function onThreadReplyEvent(
     return () => matrixClient?.off(RoomEvent.Timeline, handler as never);
 }
 
-export function onLocalEchoUpdated(callback: (room: Room) => void): () => void {
+export function onLocalEchoUpdated(
+    callback: (room: Room, event: MatrixEvent) => void,
+): () => void {
     if (!matrixClient) return () => {};
-    const handler = (_event: MatrixEvent, room: Room | undefined) => {
-        if (room) callback(room);
+    const handler = (event: MatrixEvent, room: Room | undefined) => {
+        if (room) callback(room, event);
     };
     matrixClient.on(RoomEvent.LocalEchoUpdated, handler as never);
     return () =>

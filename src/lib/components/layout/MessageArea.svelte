@@ -282,6 +282,8 @@
         callControlMode,
         isRecentlyLeftHere,
     } from "$lib/utils/voiceCall";
+    import { ownSendProblem } from "$lib/utils/ownSendCheck";
+    import { contextCaughtUp } from "$lib/utils/contextCaughtUp";
     import { motionOK, scrollBehavior } from "$lib/utils/motionPreference";
     import {
         ANNOUNCE_DEBOUNCE_MS,
@@ -2775,15 +2777,67 @@
         });
     });
 
+    // A message of our own that is accepted but not on screen leaves one line
+    // in the sync log, so a report of it can say which part stopped following.
+    const checkedSends = new WeakSet<MatrixEvent>();
+    async function logHiddenSend(
+        event: MatrixEvent,
+        eventRoom: Room,
+        currentRoom: Room,
+    ) {
+        // Accepted by the server, or already echoed back by sync.
+        if (event.status !== null && event.status !== "sent") return;
+        const type = event.getType();
+        if (type !== "m.room.message" && type !== "m.sticker") return;
+        if (event.threadRootId || event.isRelation("m.replace")) return;
+        if (event.isRedacted() || checkedSends.has(event)) return;
+        checkedSends.add(event);
+        await tick();
+        if (room.roomId !== eventRoom.roomId) return;
+        const id = event.getId();
+        const line = ownSendProblem({
+            context: !isContextView
+                ? null
+                : contextAtReadPosition
+                  ? "read"
+                  : "jump",
+            roomCurrent:
+                eventRoom === currentRoom &&
+                getRoom(eventRoom.roomId) === currentRoom,
+            inList: messages.some((e) => e.getId() === id),
+            rowMounted: !!id && !!rowElement(id),
+            atBottom: isAtBottom,
+        });
+        if (line) logSync(line);
+    }
+
     // Subscribe to local echo updates (own pending messages in Detached ordering mode)
     $effect(() => {
         const currentRoomId = roomId;
         const currentRoom = room;
-        const unsub = onLocalEchoUpdated((eventRoom: Room) => {
+        const unsub = onLocalEchoUpdated((eventRoom: Room, event) => {
             if (eventRoom.roomId === currentRoomId) {
+                void logHiddenSend(event, eventRoom, currentRoom);
                 // Local reactions (pending, failed, cancelled) live in the
                 // relations, not the timeline: repaint their chips too.
                 bumpReactionTick();
+            }
+            // A window opened at the read position can hold everything there
+            // is and still not hand back to live, so that own sends never
+            // showed. One that doesn't even fill the screen has no place to keep.
+            if (
+                eventRoom.roomId === currentRoomId &&
+                isContextView &&
+                scrollEl &&
+                scrollEl.scrollHeight <= scrollEl.clientHeight &&
+                contextCaughtUp(
+                    contextMessages ?? [],
+                    getTimelineMessages(currentRoom),
+                    getOwnUserId(),
+                )
+            ) {
+                void rejoinLive();
+                return;
             }
             if (eventRoom.roomId === currentRoomId && !isContextView) {
                 setMessages(currentRoomId, getTimelineMessages(currentRoom));
@@ -3679,7 +3733,11 @@
     async function rejoinLive(keepPosition = false) {
         if (keepPosition) {
             const initialAnchor = visibleRowAnchors()[0] ?? null;
-            if (!initialAnchor) return;
+            if (!initialAnchor) {
+                // An empty window has no row to anchor on and would never hand back.
+                if (contextMessages?.length === 0) await rejoinLive();
+                return;
+            }
             const startWin = contextWindow;
             const rid = room.roomId;
             let live = getTimelineMessages(room);
