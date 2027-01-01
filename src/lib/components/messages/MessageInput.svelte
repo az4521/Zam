@@ -336,6 +336,8 @@
         /** Go to the newest message after a send. Defaults to scrolling
          *  `scrollEl` there. */
         onSnapToBottom?: () => void;
+        /** A page key in the composer is about to scroll `scrollEl`. */
+        onPageScroll?: () => void;
         threadRootId?: string | null;
         composerKey?: string;
         /** Bound out to the parent: true while a mention/emoji/slash suggestion
@@ -370,6 +372,7 @@
         scrollEl,
         keepScrollOnSend = false,
         onSnapToBottom,
+        onPageScroll,
         threadRootId = null,
         composerKey,
         autocompleteOpen = $bindable(false),
@@ -2883,6 +2886,7 @@
                 parseFloat(scrollEl.style.getPropertyValue("--covered-end")) ||
                 0;
             const page = (scrollEl.clientHeight - covered) * 0.85;
+            onPageScroll?.();
             scrollEl.scrollBy({
                 top: e.key === "PageUp" ? -page : page,
                 behavior: scrollBehavior(),

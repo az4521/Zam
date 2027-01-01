@@ -10482,9 +10482,10 @@ export async function createJumpWindow(
 
 /**
  * Where an unread room will open when its read position is not loaded: the
- * event the room view builds a window at (see MessageArea's room-open
- * effect, whose rules this mirrors). Null when the room opens at the newest
- * messages: read, or the read position is already in the live timeline.
+ * event the room view builds a window at (planRoomOpen in
+ * utils/roomOpenPlan.ts, whose rules this mirrors). Null when the room opens
+ * at the newest messages: read, or the read position is already in the live
+ * timeline.
  */
 export function getUnreadAnchor(roomId: string): string | null {
     const userId = matrixClient?.getUserId();
