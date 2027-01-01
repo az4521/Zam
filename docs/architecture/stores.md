@@ -22,6 +22,8 @@ deviceId, homeserverUrl, displayName?, avatarUrl?}]}`. Defensively parsed: a bad
   account-scoped ones, backed by the `settings:*` localStorage namespace.
 - **`toasts.svelte.ts`** — the app's only generic failure surface. New user-visible error paths go
   here rather than inventing another.
+- **`networkEstimate.ts`** — how fast each server has been, from HLS segments and lone media downloads.
+  In memory only, no runes; `null` means the reader uses its own default.
 
 Plus focused stores for verification, security status, voice calls, incoming calls, live location
 and its map, composer drafts, GIF search, blocked users (`ignoredUsers`), soft-ignored users
