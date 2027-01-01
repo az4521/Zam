@@ -198,19 +198,19 @@ export async function loadImageProgressively(
             if (finished) return;
             decodedUpTo = received;
             const started = Date.now();
-            const bytes = joined();
-            if (hold) hold = !jpegFirstPassDone(bytes);
-            if (!hold) {
-                try {
+            try {
+                const bytes = joined();
+                if (hold) hold = !jpegFirstPassDone(bytes);
+                if (!hold) {
                     await snapshot(bytes, ({ image, complete }) => {
                         delay = frameDelayMs(image);
                         whole = complete;
                         if (complete || isJpeg || !opts.holdCoarse) draw(image);
                         else image.close();
                     });
-                } catch {
-                    /* see above */
                 }
+            } catch {
+                /* see above */
             }
             const took = Date.now() - started;
             await sleep(Math.max(PREVIEW_INTERVAL_MS, 2 * took) - took);

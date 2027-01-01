@@ -2426,6 +2426,9 @@
     // real <img> takes over; the canvas stays over it until it can be painted.
     const imagePreview = createFrameRelay();
     let imagePreviewing = $state(false);
+    // The size in learnedMediaSize came from a partial picture, which was not
+    // checked yet: the loaded tile puts it right.
+    let sizeFromPreview = false;
     // Set while the tile shows a kept copy (decryptedImageCache.ts) and the
     // original hasn't been decrypted again: opening the viewer starts that.
     let requestFullImage: (() => void) | null = null;
@@ -2773,7 +2776,12 @@
                             if (!cancelled) imagePreview.draw(frame);
                         },
                         previewBox,
-                        holdCoarse: !!cachedTile || hasSharpSenderThumb(info),
+                        // Only for a picture that is really up: a prefix
+                        // thumbnail that failed to load is not.
+                        holdCoarse:
+                            !!cachedTile ||
+                            (senderThumbSrc !== null &&
+                                hasSharpSenderThumb(info)),
                     });
                 } catch (err) {
                     if (abort.signal.aborted) throw err;
@@ -2899,6 +2907,10 @@
     /** onload for an image tile. A preview over it goes only once the tile
      *  itself can be painted, so there is no frame with neither. */
     function onImageTileLoad(e: Event): void {
+        if (sizeFromPreview) {
+            sizeFromPreview = false;
+            learnImageSize(mediaSizeKey)(e);
+        }
         keepImagePreview(e);
         if (!imagePreviewing) {
             imageTileLoaded = true;
@@ -4580,12 +4592,14 @@
                                                         // Without a size the final <img>,
                                                         // and the canvas over it, would
                                                         // be 0 px high until it loads.
-                                                        if (!imageBox)
+                                                        if (!imageBox) {
+                                                            sizeFromPreview = true;
                                                             learnMediaSize(
                                                                 mediaSizeKey,
                                                                 canvas.width,
                                                                 canvas.height,
                                                             );
+                                                        }
                                                     },
                                                 }}
                                                 class={imageBox
@@ -4658,7 +4672,9 @@
                                                             ? undefined
                                                             : `${imageBox.width} / ${imageBox.height}`}
                                                         class="max-w-full h-auto rounded-lg object-contain block"
-                                                        loading="lazy"
+                                                        loading={imagePreviewing
+                                                            ? "eager"
+                                                            : "lazy"}
                                                         use:fullImage={imageOriginal}
                                                         data-own-retry
                                                         onerror={mediaImgRetry.onError}
@@ -4676,7 +4692,9 @@
                                                         class={isSvgImage
                                                             ? "w-96 max-w-full max-h-96 h-auto rounded-lg object-contain object-left block"
                                                             : "max-w-lg w-full max-h-96 rounded-lg object-contain block"}
-                                                        loading="lazy"
+                                                        loading={imagePreviewing
+                                                            ? "eager"
+                                                            : "lazy"}
                                                         use:fullImage={imageOriginal}
                                                         data-own-retry
                                                         onerror={mediaImgRetry.onError}
