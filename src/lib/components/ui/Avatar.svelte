@@ -118,9 +118,18 @@
         imgRetry.failed ? null : tinyAvatarFor(effectiveTinyKey),
     );
     let loaded = $state(false);
+    // Set once the fade (200 ms) is over: left in place, the copy would show
+    // through a transparent or animated avatar.
+    let tinyGone = $state(false);
     $effect(() => {
         void imgRetry.src;
         loaded = false;
+        tinyGone = false;
+    });
+    $effect(() => {
+        if (!loaded || !tiny) return;
+        const timer = setTimeout(() => (tinyGone = true), 250);
+        return () => clearTimeout(timer);
     });
     function onLoad(e: Event) {
         loaded = true;
@@ -138,7 +147,7 @@
         ? 'transparent'
         : bgColor};"
 >
-    {#if tiny}
+    {#if tiny && !tinyGone}
         <img
             src={tiny}
             alt=""
