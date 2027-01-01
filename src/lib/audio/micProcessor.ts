@@ -39,6 +39,8 @@ export type MicProcessor = TrackProcessor<
     AudioProcessorOptions
 > & {
     readonly config: MicChainOptions;
+    /** Whether a noise model is running on what is being sent right now. */
+    readonly denoising: boolean;
     /** Switch to another chain without LiveKit swapping the processor. */
     reconfigure(config: MicChainOptions): Promise<void>;
 };
@@ -161,6 +163,9 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
         name: "zam-mic-processor",
         get config() {
             return config;
+        },
+        get denoising() {
+            return !!processor.processedTrack && !!chain?.engine;
         },
         reconfigure,
         processedTrack: undefined,

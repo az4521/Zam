@@ -387,6 +387,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.mention": "Erwähnen",
     "callParticipantMenu.userVolume": "Benutzerlautstärke",
     "callParticipantMenu.soundboardVolume": "Soundboard-Lautstärke",
+    "callParticipantMenu.suppressNoise": "Hintergrundgeräusche unterdrücken",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Nicht nötig: Die App der Person macht das bereits",
     "callParticipantMenu.hideVideo": "Video ausblenden",
     "callParticipantMenu.kicking": "Wird entfernt…",
     "callParticipantMenu.confirmKick": "{name} wirklich entfernen?",

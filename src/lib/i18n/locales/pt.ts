@@ -379,6 +379,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "Volume do usuário",
     "callParticipantMenu.soundboardVolume": "Volume da mesa de sons",
     "callParticipantMenu.shareVolume": "Volume do compartilhamento",
+    "callParticipantMenu.suppressNoise": "Suprimir o ruído de fundo da pessoa",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Não é necessário: o aplicativo da pessoa já faz isso",
     "callParticipantMenu.hideVideo": "Ocultar vídeo",
     "callParticipantMenu.muteShare": "Silenciar compartilhamento de tela",
     "callParticipantMenu.kicking": "Expulsando…",

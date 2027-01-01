@@ -372,6 +372,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "ユーザーの音量",
     "callParticipantMenu.soundboardVolume": "サウンドボードの音量",
     "callParticipantMenu.shareVolume": "共有音量",
+    "callParticipantMenu.suppressNoise": "相手の背景ノイズを抑制",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "相手のアプリですでに処理されているため不要です",
     "callParticipantMenu.hideVideo": "ビデオを非表示",
     "callParticipantMenu.muteShare": "画面共有をミュート",
     "callParticipantMenu.kicking": "キック中…",

@@ -55,6 +55,15 @@ the next when it can't start, fails its self-test against the CPU engine, or can
 2. WebGPU (`fastenhancerGpuEngine.ts`), by default for the Base model, but not while a game runs.
 3. The CPU, in the audio worklet.
 
+### Noise suppression on other people
+
+The participant menu can filter one person's voice on this device (`ParticipantAudio.denoise`, saved per
+user). The voice is routed through `callAudioGraph.ts`, which puts a `voiceDenoiser.ts` node
+(FastEnhancer Tiny on the CPU, else RNNoise) before normalization. Two models in a row smear a voice, so
+each client announces `zam.denoised` in the `moe.crafty.attributes` data message while a noise model
+is really running on its own mic, and a voice announced that way is not filtered again. Other apps, older
+versions of Zam and people on the mesh or a plugin transport announce nothing and are filtered when asked.
+
 ### While a game runs
 
 `stores/runningGames.ts` says whether a game is running, from the rich presence events (so only on the

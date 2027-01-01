@@ -383,6 +383,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "Гучність користувача",
     "callParticipantMenu.soundboardVolume": "Гучність саундборду",
     "callParticipantMenu.shareVolume": "Гучність показу",
+    "callParticipantMenu.suppressNoise":
+        "Приглушувати фоновий шум співрозмовника",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Не потрібно: застосунок співрозмовника вже це робить",
     "callParticipantMenu.hideVideo": "Сховати відео",
     "callParticipantMenu.muteShare": "Вимкнути звук демонстрації екрана",
     "callParticipantMenu.kicking": "Виключення…",

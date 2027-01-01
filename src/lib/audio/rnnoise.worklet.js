@@ -111,8 +111,15 @@ if (typeof registerProcessor === "function") {
                 super();
                 this.core = new RnnoiseCore(options.processorOptions.wasm);
                 this.silence = new Float32Array(128);
+                this.stopped = false;
+                this.port.onmessage = (e) => {
+                    if (e.data?.type !== "stop" || this.stopped) return;
+                    this.stopped = true;
+                    this.core.destroy();
+                };
             }
             process(inputs, outputs) {
+                if (this.stopped) return false;
                 const out = outputs[0]?.[0];
                 if (!out) return true;
                 let input = inputs[0]?.[0];

@@ -396,6 +396,9 @@ export const en = {
     "callParticipantMenu.userVolume": "User Volume",
     "callParticipantMenu.soundboardVolume": "Soundboard Volume",
     "callParticipantMenu.shareVolume": "Share Volume",
+    "callParticipantMenu.suppressNoise": "Suppress their background noise",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Not needed: their app already does this",
     "callParticipantMenu.hideVideo": "Hide video",
     "callParticipantMenu.muteShare": "Mute screen share",
     "callParticipantMenu.kicking": "Kicking…",

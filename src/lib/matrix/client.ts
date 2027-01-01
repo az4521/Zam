@@ -17373,6 +17373,8 @@ export {
     refreshShareSmoothing,
     shareBitrateHeldAt,
     participantHasShareAudio,
+    participantFiltersOwnNoise,
+    setParticipantDenoise,
     setParticipantLocalMute,
     setParticipantShareMute,
     setShareWatched,

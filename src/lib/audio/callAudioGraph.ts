@@ -5,7 +5,8 @@
  * Each routed element keeps its LiveKit-attached remote stream but is muted
  * (Chromium only feeds remote WebRTC audio to Web Audio while a media element
  * is playing it; LiveKit's own webAudioMix does the same). Its stream runs
- * source -> normalization gain -> user gain -> shared limiter, and the mix
+ * source -> [noise suppression] -> normalization gain -> user gain -> shared
+ * limiter, and the mix
  * plays straight out of the context, with output-device selection through
  * AudioContext.setSinkId. Where that is missing it plays through ONE output
  * <audio> element instead, selected with HTMLMediaElement.setSinkId.
@@ -31,6 +32,7 @@ import {
 import { measureLoudness } from "./soundLoudness";
 import { rememberLevel, rememberedLevel } from "./normalizerMemory";
 import { createSoftClipper } from "./softClip";
+import { createVoiceDenoiser, type VoiceDenoiser } from "./voiceDenoiser";
 import { contextNeedsResume, keepContextRunning } from "./keepContextRunning";
 import {
     VOCAL_CUT_BANDS,
@@ -83,6 +85,9 @@ interface RoutedSource {
     key: string | null;
     /** Vocal-cut peaking filters (screen-share sound only). */
     cut: BiquadFilterNode[] | null;
+    /** Whether noise suppression is wanted, and the filter once loaded. */
+    denoise: boolean;
+    denoiser: VoiceDenoiser | null;
 }
 
 /** A remote voice the vocal cut listens to for speech. `source` is null
@@ -107,6 +112,10 @@ export interface CallAudioGraph {
     remove(el: HTMLAudioElement): void;
     /** Linear user gain (master x per-user level, 0..5) for a routed element. */
     setGain(el: HTMLAudioElement, gain: number): void;
+    /** Turn noise suppression on a routed voice on or off. It loads in the
+     *  background; the voice plays unfiltered until then, or for good where
+     *  no model can run. */
+    setDenoise(el: HTMLAudioElement, on: boolean): void;
     /** Decode a clip for playBuffer. Null when it is not decodable audio. */
     decode(bytes: ArrayBuffer): Promise<AudioBuffer | null>;
     /** Play a decoded clip once into the mix (soundboard). Returns a stop
@@ -209,7 +218,12 @@ export function createCallAudioGraph(opts: {
     let limiter: GainNode;
     let deafen: GainNode;
     try {
-        ctx = new AudioContext();
+        // 48 kHz is what calls carry and the only rate the noise models run
+        // at. Firefox can't take a stream into a context at another rate than
+        // the output device's, so there it follows the device.
+        ctx = navigator.userAgent.includes("Firefox/")
+            ? new AudioContext()
+            : new AudioContext({ sampleRate: 48000 });
         // Soft clipper on the mix: a 500% boost of someone already loud would
         // otherwise hard-clip.
         const clipper = createSoftClipper(ctx);
@@ -396,6 +410,23 @@ export function createCallAudioGraph(opts: {
         syncTimer();
     };
 
+    /** Feed a voice's measuring and gain stages from its filter, or straight
+     *  from its source. */
+    const wireSource = (r: RoutedSource) => {
+        r.source.disconnect();
+        r.denoiser?.node.disconnect();
+        const head = r.denoiser?.node ?? r.source;
+        if (r.denoiser) r.source.connect(r.denoiser.node);
+        head.connect(r.analyser);
+        head.connect(r.norm);
+    };
+    const dropDenoiser = (r: RoutedSource) => {
+        r.denoise = false;
+        const d = r.denoiser;
+        r.denoiser = null;
+        d?.close();
+    };
+
     const start = async () => {
         try {
             if (contextNeedsResume(ctx.state)) await ctx.resume();
@@ -442,6 +473,8 @@ export function createCallAudioGraph(opts: {
                     state,
                     key: key ?? null,
                     cut,
+                    denoise: false,
+                    denoiser: null,
                 });
                 if (cut) cutCount++;
             } catch {
@@ -464,6 +497,7 @@ export function createCallAudioGraph(opts: {
             }
             if (r.key && normalize) rememberLevel(r.key, r.state, true);
             r.source.disconnect();
+            dropDenoiser(r);
             r.analyser.disconnect();
             r.norm.disconnect();
             r.gain.disconnect();
@@ -479,6 +513,32 @@ export function createCallAudioGraph(opts: {
             } else {
                 r.gain.gain.value = gain;
             }
+        },
+        setDenoise(el, on) {
+            const r = routed.get(el);
+            if (!r || r.denoise === on) return;
+            if (!on) {
+                const d = r.denoiser;
+                r.denoise = false;
+                r.denoiser = null;
+                if (d) wireSource(r);
+                d?.close();
+                return;
+            }
+            r.denoise = true;
+            createVoiceDenoiser(ctx).then(
+                (d) => {
+                    // Turned off, gone, or a later request got here first.
+                    if (!r.denoise || r.denoiser || routed.get(el) !== r) {
+                        d.close();
+                        return;
+                    }
+                    r.denoiser = d;
+                    wireSource(r);
+                },
+                (err) =>
+                    console.warn("Can't filter an incoming voice here:", err),
+            );
         },
         async decode(bytes) {
             if (closed) return null;
@@ -656,6 +716,7 @@ export function createCallAudioGraph(opts: {
             if (normalize)
                 for (const r of routed.values())
                     if (r.key) rememberLevel(r.key, r.state, true);
+            for (const r of routed.values()) dropDenoiser(r);
             routed.clear();
             ctx.onstatechange = null;
             stopKeepAlive();

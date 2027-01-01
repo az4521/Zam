@@ -388,6 +388,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.mention": "Mentionner",
     "callParticipantMenu.userVolume": "Volume de l'utilisateur",
     "callParticipantMenu.soundboardVolume": "Volume de la table de sons",
+    "callParticipantMenu.suppressNoise": "Supprimer son bruit de fond",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Inutile : son application le fait déjà",
     "callParticipantMenu.hideVideo": "Masquer la vidéo",
     "callParticipantMenu.kicking": "Expulsion…",
     "callParticipantMenu.confirmKick": "Confirmer l'expulsion de {name} ?",

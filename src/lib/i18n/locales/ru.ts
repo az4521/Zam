@@ -385,6 +385,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "Громкость пользователя",
     "callParticipantMenu.soundboardVolume": "Громкость звуковой панели",
     "callParticipantMenu.shareVolume": "Громкость демонстрации",
+    "callParticipantMenu.suppressNoise": "Подавлять фоновый шум собеседника",
+    "callParticipantMenu.noiseAlreadyFiltered":
+        "Не требуется: приложение собеседника уже делает это",
     "callParticipantMenu.hideVideo": "Скрыть видео",
     "callParticipantMenu.muteShare": "Заглушить демонстрацию экрана",
     "callParticipantMenu.kicking": "Исключение…",

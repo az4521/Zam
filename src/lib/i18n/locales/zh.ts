@@ -343,6 +343,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callParticipantMenu.userVolume": "用户音量",
     "callParticipantMenu.soundboardVolume": "音效板音量",
     "callParticipantMenu.shareVolume": "共享音量",
+    "callParticipantMenu.suppressNoise": "抑制对方的背景噪音",
+    "callParticipantMenu.noiseAlreadyFiltered": "无需开启：对方的应用已在降噪",
     "callParticipantMenu.hideVideo": "隐藏视频",
     "callParticipantMenu.muteShare": "静音屏幕共享",
     "callParticipantMenu.kicking": "正在移出…",

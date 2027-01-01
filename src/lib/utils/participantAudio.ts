@@ -20,6 +20,8 @@ export interface ParticipantAudio {
     shareMuted: boolean;
     /** Local per-user video hide flag. */
     videoHidden: boolean;
+    /** Run noise suppression on their voice here. Absent is off. */
+    denoise?: boolean;
 }
 
 export const DEFAULT_PARTICIPANT_AUDIO: ParticipantAudio = {
@@ -111,7 +113,27 @@ export function withVideoHidden(
     return { ...p, videoHidden };
 }
 
-/** Persisted shape: {"@user:server": {v: 0.5, s?: 2, sv?: 2, m: true, sm?: true, h?: true}}. Defaults are dropped. */
+export function withDenoise(
+    p: ParticipantAudio,
+    denoise: boolean,
+): ParticipantAudio {
+    return { ...p, denoise: denoise || undefined };
+}
+
+/** Call attribute (utils/peerAttributes): "1" while the sender's own mic goes
+ *  through a noise model, so nobody runs a second one over it (two in a row
+ *  smear the voice). The browser's weak suppressor doesn't count. */
+export const DENOISED_ATTRIBUTE = "zam.denoised";
+
+/** Whether to filter a voice here: asked for, and not filtered already. */
+export function shouldDenoise(
+    p: ParticipantAudio | undefined,
+    denoisedAttribute: string | undefined,
+): boolean {
+    return p?.denoise === true && denoisedAttribute !== "1";
+}
+
+/** Persisted shape: {"@user:server": {v: 0.5, s?: 2, sv?: 2, m: true, sm?: true, h?: true, d?: true}}. Defaults are dropped. */
 export function serializeAudioMap(map: Map<string, ParticipantAudio>): string {
     const out: Record<
         string,
@@ -122,6 +144,7 @@ export function serializeAudioMap(map: Map<string, ParticipantAudio>): string {
             m: boolean;
             sm?: boolean;
             h?: boolean;
+            d?: boolean;
         }
     > = {};
     for (const [userId, p] of map) {
@@ -131,7 +154,8 @@ export function serializeAudioMap(map: Map<string, ParticipantAudio>): string {
             p.soundVolume === DEFAULT_PARTICIPANT_AUDIO.soundVolume &&
             !p.muted &&
             !p.shareMuted &&
-            !p.videoHidden
+            !p.videoHidden &&
+            !p.denoise
         )
             continue;
         out[userId] = {
@@ -145,6 +169,7 @@ export function serializeAudioMap(map: Map<string, ParticipantAudio>): string {
             m: p.muted,
             ...(p.shareMuted ? { sm: true } : {}),
             ...(p.videoHidden ? { h: true } : {}),
+            ...(p.denoise ? { d: true } : {}),
         };
     }
     return JSON.stringify(out);
@@ -169,13 +194,14 @@ export function parseAudioMap(
         raw as Record<string, unknown>,
     )) {
         if (typeof value !== "object" || value === null) continue;
-        const { v, s, sv, m, sm, h } = value as {
+        const { v, s, sv, m, sm, h, d } = value as {
             v?: unknown;
             s?: unknown;
             sv?: unknown;
             m?: unknown;
             sm?: unknown;
             h?: unknown;
+            d?: unknown;
         };
         const hasVolume = typeof v === "number";
         const hasShareVolume = typeof s === "number";
@@ -189,7 +215,8 @@ export function parseAudioMap(
             !hasSoundVolume &&
             !hasMute &&
             !hasShareMute &&
-            !hasVideoHidden
+            !hasVideoHidden &&
+            d !== true
         )
             continue;
         map.set(userId, {
@@ -205,6 +232,7 @@ export function parseAudioMap(
             muted: m === true,
             shareMuted: sm === true,
             videoHidden: h === true,
+            ...(d === true ? { denoise: true } : {}),
         });
     }
     return map;
