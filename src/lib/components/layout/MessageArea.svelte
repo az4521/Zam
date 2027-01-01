@@ -2235,6 +2235,8 @@
     // off sticking to the bottom; cleared once the room is marked read.
     // Gap left above the divider on open: some read history plus the bar.
     const UNREAD_DIVIDER_TOP_GAP = 72;
+    /** About a one-line message without its header. */
+    const SHORTEST_ROW_PX = 24;
     // Put the "New Messages" divider near the top (a little read history
     // above it, room for the unread bar) and keep it there while rows and
     // media around it settle, as a jump to a message does. Any wheel, touch
@@ -2254,6 +2256,24 @@
                 el.getBoundingClientRect().top -
                 UNREAD_DIVIDER_TOP_GAP;
             if (Math.abs(delta) > 1) el.scrollTop += delta;
+            fillBelow();
+        };
+        // The window is not re-fitted during the hold (see updateWindow), so
+        // short messages could leave the lower part of the screen empty.
+        const fillBelow = () => {
+            const { start, end } = rowWindow;
+            if (end >= messages.length) return;
+            const last = el.querySelector(`[data-row-index="${end - 1}"]`);
+            if (!last) return;
+            const gap =
+                el.getBoundingClientRect().bottom -
+                last.getBoundingClientRect().bottom;
+            if (gap <= 0) return;
+            const more = Math.ceil(gap / SHORTEST_ROW_PX);
+            setRowWindow({
+                start,
+                end: Math.min(messages.length, end + more),
+            });
         };
         const userTookOver = () => finish();
         const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
