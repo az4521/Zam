@@ -180,9 +180,10 @@
 <Portal>
     {#if interfaceState.isMobile}
         <BottomSheet onClose={closeModal}>
-            <!-- The list scrolls on its own, so Forward stays in view. -->
+            <!-- The list scrolls on its own, so Forward stays in view. The
+                 height leaves out the sheet's handle and its bottom inset. -->
             <div
-                class="flex flex-col h-[calc(min(85vh,100dvh_-_var(--keyboard-inset,0px)_-_2rem)_-_1.5rem)]"
+                class="flex flex-col h-[calc(min(85vh,100dvh_-_var(--keyboard-inset,0px)_-_2rem)_-_1.5rem_-_var(--safe-bottom))]"
             >
                 <h2
                     id="forward-title"
