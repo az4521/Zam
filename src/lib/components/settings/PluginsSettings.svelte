@@ -604,11 +604,13 @@
         })();
     });
 
-    /** `owner/repo` for the installed row; the raw ref if it doesn't parse. */
+    /** `owner/repo` for the installed row, after the server when it isn't
+     *  GitHub; the raw ref if it doesn't parse. */
     function repoLabel(ref: string): string {
         try {
             const r = normalizeRepoRef(ref);
-            return `${r.owner}/${r.repo}`;
+            const ownerRepo = `${r.owner}/${r.repo}`;
+            return r.host ? `${r.host}/${ownerRepo}` : ownerRepo;
         } catch {
             return ref;
         }

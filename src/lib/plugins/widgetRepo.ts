@@ -16,6 +16,7 @@ import type { RoomWidget } from "$lib/utils/widgets";
 import { resolveCommitSha } from "./commitSha";
 import { fetchRepoIndex } from "./repoIndex";
 import {
+    formatRepoRef,
     normalizeRepoRef,
     parseIndex,
     pinnedFileUrl,
@@ -194,7 +195,8 @@ function bundleSource(
     sha: string,
 ): WidgetBundleSource {
     return {
-        repo: `${ref.owner}/${ref.repo}`,
+        // Keeps the server and branch: updates are looked up from this.
+        repo: formatRepoRef(ref),
         id: entry.id,
         version: entry.version,
         sha,
@@ -233,7 +235,7 @@ export async function installRepoWidget(
 /** How long a repo's branch-head index is reused by update checks. */
 const UPDATE_INDEX_TTL_MS = 10 * 60 * 1000;
 
-/** Branch-head index per repo ("owner/repo"), with the time it was requested. */
+/** Branch-head index per repo (formatRepoRef), with the time it was requested. */
 const updateIndexCache = new Map<
     string,
     { at: number; index: Promise<ParsedIndex> }
