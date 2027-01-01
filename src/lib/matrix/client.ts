@@ -5855,7 +5855,11 @@ export async function resolveQuickReplyThreadRoot(
         const room = matrixClient?.getRoom(roomId);
         let ev = room ? findEventById(room, eventId) : null;
         if (!ev) {
-            ev = await fetchSingleEvent(roomId, eventId);
+            // An edit never moves a message into or out of a thread, and a
+            // jump waits for this answer.
+            ev = await fetchSingleEvent(roomId, eventId, {
+                newestEdit: "later",
+            });
         }
         if (!ev) return null;
         const wireContent = ev.getWireContent();
@@ -10000,8 +10004,9 @@ async function editFetchedCopy(edit: MatrixEvent): Promise<void> {
 export function fetchSingleEvent(
     roomId: string,
     eventId: string,
-    // Off where the message has only just been sent (a push).
-    opts: { newestEdit?: boolean } = {},
+    // Off where the message has only just been sent (a push). "later" does not
+    // wait for the edit: it is applied to the message when it comes.
+    opts: { newestEdit?: boolean | "later" } = {},
 ): Promise<MatrixEvent | null> {
     if (!matrixClient) return Promise.resolve(null);
     const key = `${roomId}|${eventId}`;
@@ -10032,10 +10037,12 @@ export function fetchSingleEvent(
             if (opts.newestEdit !== false) {
                 // A slow answer must not hold up the message; the edit is
                 // applied to it when it comes.
-                await Promise.race([
-                    applyNewestEdit(ev),
-                    new Promise((r) => setTimeout(r, SINGLE_EVENT_EDIT_MS)),
-                ]);
+                const edit = applyNewestEdit(ev);
+                if (opts.newestEdit !== "later")
+                    await Promise.race([
+                        edit,
+                        new Promise((r) => setTimeout(r, SINGLE_EVENT_EDIT_MS)),
+                    ]);
             }
             return ev;
         })

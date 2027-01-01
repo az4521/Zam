@@ -46,6 +46,7 @@ import {
     getContextWindowEvents,
     prefetchContextWindow,
     prefetchJump,
+    resolveQuickReplyThreadRoot,
     startSync,
 } from "./client";
 
@@ -83,6 +84,7 @@ function setup() {
         state: [],
     }));
     const processThreadRoots = vi.fn();
+    const processAggregatedTimelineEvents = vi.fn();
     const authedRequest = vi.fn(
         async (
             _method: string,
@@ -107,7 +109,7 @@ function setup() {
             setPendingEvents: async () => {},
         },
         getEventMapper: () => (raw: Partial<IEvent>) => new MatrixEvent(raw),
-        processAggregatedTimelineEvents: vi.fn(),
+        processAggregatedTimelineEvents,
         processThreadRoots,
         http: { authedRequest },
         on: () => {},
@@ -124,20 +126,28 @@ function setup() {
         authedRequest.mock.calls.filter(([, path]) =>
             path.includes("/context/"),
         );
-    return { room, contextRequest, contextCalls, processThreadRoots };
+    return {
+        room,
+        contextRequest,
+        contextCalls,
+        processThreadRoots,
+        processAggregatedTimelineEvents,
+    };
 }
 
-/** A hover starts a jump's window only once sync has caught up. */
-function finishInitialSync() {
+/** A hover starts a jump's window only once sync has caught up. Resolves with
+ *  what stops the sync again. */
+function finishInitialSync(): Promise<() => void> {
     const client = hoisted.client!;
     let onSync!: (state: string, prev: null, data: object) => void;
     client.on = ((name: string, fn: typeof onSync) => {
         if (name === "sync") onSync = fn;
     }) as never;
     client.getRooms = () => [];
-    // The rest of the start needs a whole client; only its listener matters.
-    startSync(() => {}).catch(() => {});
+    // No crypto here, so this starts no sync: only its listener matters.
+    const stop = startSync(() => {});
     onSync("PREPARED", null, {});
+    return stop;
 }
 
 describe("context window loading", () => {
@@ -158,9 +168,30 @@ describe("context window loading", () => {
         expect(contextCalls()[0][2]).toMatchObject({ limit: "50" });
     });
 
+    it("the window holds the whole page, up to its newest message", async () => {
+        const { room, contextRequest } = setup();
+        const page = (side: string) =>
+            Array.from({ length: 25 }, (_, i) => rawMsg(`$${side}${i}`, 1));
+        contextRequest.mockResolvedValueOnce({
+            ...(await contextRequest()),
+            events_before: page("before"),
+            events_after: page("after"),
+        });
+        const win = await createContextWindow(room, "$target");
+        const ids = getContextWindowEvents(win!).map((e) => e.getId());
+        expect(ids).toHaveLength(51);
+        expect(ids.at(0)).toBe("$before24");
+        expect(ids.at(-1)).toBe("$after24");
+    });
+
     it("drops the result after an account switch", async () => {
-        const { room, contextRequest, contextCalls, processThreadRoots } =
-            setup();
+        const {
+            room,
+            contextRequest,
+            contextCalls,
+            processThreadRoots,
+            processAggregatedTimelineEvents,
+        } = setup();
         const answer = await contextRequest();
         contextRequest.mockImplementationOnce(async () => {
             hoisted.generation++;
@@ -168,6 +199,7 @@ describe("context window loading", () => {
         });
         expect(await createContextWindow(room, "$target")).toBeNull();
         expect(contextCalls()).toHaveLength(1);
+        expect(processAggregatedTimelineEvents).not.toHaveBeenCalled();
         expect(processThreadRoots).not.toHaveBeenCalled();
     });
 
@@ -205,7 +237,7 @@ describe("context window loading", () => {
 
     it("a hovered jump is reused", async () => {
         const { room, contextCalls, processThreadRoots } = setup();
-        finishInitialSync();
+        const stop = finishInitialSync();
         prefetchJump(ROOM, "$target");
         expect(contextCalls()).toHaveLength(1);
         expect(processThreadRoots).not.toHaveBeenCalled();
@@ -213,5 +245,30 @@ describe("context window loading", () => {
         expect(contextCalls()).toHaveLength(1);
         expect(contextCalls()[0][2]).toMatchObject({ limit: "50" });
         expect(processThreadRoots).toHaveBeenCalledTimes(1);
+        (await stop)();
+    });
+
+    it("the thread lookup of a jump does not wait for the message's edits", async () => {
+        setup();
+        const client = hoisted.client!;
+        const edits = vi.fn(() => new Promise<never>(() => {}));
+        client.fetchRelations = edits;
+        client.fetchRoomEvent = async () => ({
+            ...rawMsg("$threaded", 2000),
+            content: {
+                msgtype: "m.text",
+                body: "x",
+                "m.relates_to": { rel_type: "m.thread", event_id: "$root" },
+            },
+        });
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+            expect(await resolveQuickReplyThreadRoot(ROOM, "$threaded")).toBe(
+                "$root",
+            );
+            expect(edits).toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
