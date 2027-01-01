@@ -1277,7 +1277,12 @@
                                         <div
                                             class="setting-row items-start py-2.5"
                                         >
-                                            <div class="flex-1 min-w-0">
+                                            <!-- A column as tall as the row, so the
+                                                 swatches can stay at its bottom
+                                                 (theme-swatches in app.css). -->
+                                            <div
+                                                class="flex-1 min-w-0 self-stretch flex flex-col"
+                                            >
                                                 <p
                                                     class="text-sm font-medium text-zam-textPrimary"
                                                 >
@@ -1294,7 +1299,7 @@
                                                     {theme.description}
                                                 </p>
                                                 <div
-                                                    class="flex gap-1 mt-1.5"
+                                                    class="theme-swatches flex gap-1 pt-1.5"
                                                     aria-hidden="true"
                                                 >
                                                     {#each [palette.accent, palette.background, palette.backgroundSecondary, palette.textPrimary] as swatch, i (i)}
