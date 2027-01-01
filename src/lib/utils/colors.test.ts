@@ -1,5 +1,10 @@
-import { describe, it, expect } from "vitest";
-import { getAvatarInitials, getAvatarColor, AVATAR_PALETTE } from "./colors";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import {
+    AVATAR_PALETTE,
+    firstCharacter,
+    getAvatarColor,
+    getAvatarInitials,
+} from "./colors";
 
 describe("getAvatarInitials", () => {
     it("returns '?' for null, undefined, and empty string", () => {
@@ -45,6 +50,36 @@ describe("getAvatarInitials", () => {
     it("returns '?' when name is just '@' or '@:'", () => {
         expect(getAvatarInitials("@")).toBe("?");
         expect(getAvatarInitials("@:server")).toBe("?");
+    });
+
+    it("leaves out emoji beside a name", () => {
+        expect(getAvatarInitials("alice 🏳️‍⚧️")).toBe("A");
+        expect(getAvatarInitials("🦊 alice smith 🇫🇷")).toBe("AS");
+    });
+
+    it("shows a whole emoji when the name has nothing else", () => {
+        expect(getAvatarInitials("🏳️‍⚧️")).toBe("🏳️‍⚧️");
+        expect(getAvatarInitials("🦊 🐱")).toBe("🦊");
+    });
+});
+
+describe("firstCharacter", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("keeps characters outside the basic plane whole", () => {
+        expect(firstCharacter("🦊 pack")).toBe("🦊");
+        expect(firstCharacter("𝓐lice")).toBe("𝓐");
+        expect(firstCharacter("general")).toBe("G");
+    });
+
+    it("uses the fallback for an empty name", () => {
+        expect(firstCharacter("", "#")).toBe("#");
+        expect(firstCharacter(undefined)).toBe("?");
+    });
+
+    it("never splits an emoji without Intl.Segmenter", () => {
+        vi.stubGlobal("Intl", {});
+        expect(firstCharacter("🦊 pack")).toBe("🦊");
     });
 });
 

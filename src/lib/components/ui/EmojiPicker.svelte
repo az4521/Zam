@@ -16,6 +16,7 @@
     import { interfaceState } from "$lib/stores/interface.svelte";
     import { resizeHandle } from "$lib/actions/resizeHandle";
     import PickerPlaceholder from "$lib/components/ui/PickerPlaceholder.svelte";
+    import { firstCharacter } from "$lib/utils/colors";
     import type { PickerSearchBinding } from "$lib/utils/pickerSearch";
     import { COMPOSER_PICKER_SIZE } from "$lib/utils/pickerSize";
     import { optionId } from "$lib/utils/listboxNavigation";
@@ -605,7 +606,7 @@
                         <span
                             class="w-5 h-5 rounded-full bg-zam-accent flex items-center justify-center text-white text-xs font-bold"
                         >
-                            {tab.label[0]?.toUpperCase() ?? "?"}
+                            {firstCharacter(tab.label)}
                         </span>
                     {/if}
                 {:else}

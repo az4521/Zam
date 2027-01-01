@@ -13,6 +13,7 @@
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { otherServersOffered } from "$lib/config";
+    import { firstCharacter } from "$lib/utils/colors";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
     import type { Room, RoomMember } from "matrix-js-sdk";
     import { tick, untrack } from "svelte";
@@ -1851,7 +1852,7 @@
                             />
                         {:else}
                             <span class="text-2xl font-bold text-zam-textMuted"
-                                >{room.name?.[0]?.toUpperCase() ?? "#"}</span
+                                >{firstCharacter(room.name, "#")}</span
                             >
                         {/if}
                     </div>
@@ -3673,7 +3674,7 @@
                                     class="w-full h-full object-cover"
                                 />
                             {:else}
-                                {child.name[0]?.toUpperCase() ?? "#"}
+                                {firstCharacter(child.name, "#")}
                             {/if}
                         </div>
                         <div class="flex-1 min-w-0">
