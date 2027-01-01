@@ -14,6 +14,7 @@
         isEventIndexActive,
         fetchDecryptedAttachmentBlob,
         saveAttachment,
+        prefetchJump,
         mxcToHttp,
         type RoomMediaPage,
     } from "$lib/matrix/client";
@@ -27,6 +28,7 @@
         type HeldBlob,
     } from "$lib/utils/decryptedBlobCache";
     import { createPanelTileImage } from "$lib/utils/tileImage";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
     import { saveErrorText } from "$lib/utils/saveFile";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import {
@@ -897,6 +899,8 @@
                         <!-- A sibling, not inside the tile: a button cannot hold a
                          button. Always shown on touch, on hover elsewhere. -->
                         <button
+                            use:jumpIntent={() =>
+                                prefetchJump(room.roomId, media.eventId)}
                             onclick={() => jumpTo(media)}
                             title={t("roomMediaPanel.jumpToMessage")}
                             aria-label={t("roomMediaPanel.jumpToMessage")}
@@ -932,6 +936,8 @@
                             </p>
                         </button>
                         <button
+                            use:jumpIntent={() =>
+                                prefetchJump(room.roomId, file.eventId)}
                             onclick={() => jumpTo(file)}
                             title={t("roomMediaPanel.jumpToMessage")}
                             aria-label={t("roomMediaPanel.jumpToMessage")}
@@ -1009,6 +1015,7 @@
                 sizeHint={item.size}
                 onClose={() => (viewerIndex = null)}
                 onJumpToMessage={() => jumpTo(item)}
+                onJumpIntent={() => prefetchJump(room.roomId, item.eventId)}
                 onPrev={viewerIndex > 0 ? () => step(-1) : undefined}
                 onNext={viewerIndex < gallery.length - 1
                     ? () => step(1)

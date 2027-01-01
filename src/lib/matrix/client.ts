@@ -127,6 +127,7 @@ import {
     type JoinRoomPreview,
 } from "$lib/utils/joinProgress";
 import { ANCHOR_WINDOW_TTL_MS } from "$lib/utils/roomPrefetch";
+import { targetThenRest } from "$lib/utils/jumpHold";
 import {
     BUSY_PRESENCE_FEATURE,
     BUSY_PRESENCE_VALUES,
@@ -10180,10 +10181,18 @@ export async function createContextWindow(
 
 const CONTEXT_WINDOW_SIZE = 50;
 
+/** How long a jump waits for its target row to decrypt before giving up on it.
+ *  Rows still being decrypted are left out of the view, so a window shown before
+ *  the target is ready leaves the jump with no target. */
+const JUMP_TARGET_DECRYPT_TIMEOUT_MS = 10_000;
+/** How long a jump lets the rest of its window decrypt before showing it. */
+const JUMP_REST_DECRYPT_TIMEOUT_MS = 250;
+
 async function loadContextWindow(
     room: Room,
     eventId: string,
     windowSize: number,
+    targetFirst = false,
 ): Promise<TimelineWindow | null> {
     if (!matrixClient) return null;
     // A private timeline set, NOT the room's unfiltered one. Sync appends via
@@ -10207,8 +10216,22 @@ async function loadContextWindow(
     // load() resolves even when the event's timeline could not be fetched; an
     // empty window means we have nothing to show, so treat it as unavailable.
     if (window.getEvents().length === 0) return null;
-    if (matrixClient)
-        await awaitBatchDecryption(matrixClient, window.getEvents());
+    if (matrixClient) {
+        if (targetFirst) {
+            const events = window.getEvents();
+            await targetThenRest(
+                awaitBatchDecryption(
+                    matrixClient,
+                    events.filter((e) => e.getId() === eventId),
+                    JUMP_TARGET_DECRYPT_TIMEOUT_MS,
+                ),
+                awaitBatchDecryption(matrixClient, events),
+                JUMP_REST_DECRYPT_TIMEOUT_MS,
+            );
+        } else {
+            await awaitBatchDecryption(matrixClient, window.getEvents());
+        }
+    }
     contextWindowRooms.set(window, room);
     windowTimelineSets.set(window, timelineSet);
     return window;
@@ -10298,6 +10321,102 @@ export async function prefetchContextWindow(
     });
     if (!win && prefetchedWindows.get(roomId) === entry)
         prefetchedWindows.delete(roomId);
+}
+
+/** A jump window is kept this long before it counts as stale. */
+const JUMP_WINDOW_TTL_MS = 30_000;
+
+/** The one window a jump is loading or has loaded. Kept apart from
+ *  prefetchedWindows, so a jump never evicts a room's unread window. */
+let jumpWindow: {
+    roomId: string;
+    eventId: string;
+    client: MatrixClient;
+    at: number;
+    window: Promise<TimelineWindow | null>;
+} | null = null;
+onSessionTeardown(() => {
+    jumpWindow = null;
+});
+
+/** Starts loading the jump window for `eventId`, unless one is already loading
+ *  or the event is already shown. */
+function startJumpWindow(room: Room, eventId: string): void {
+    const client = matrixClient;
+    if (!client) return;
+    const held = jumpWindow;
+    if (
+        held &&
+        held.client === client &&
+        held.roomId === room.roomId &&
+        held.eventId === eventId &&
+        Date.now() - held.at < JUMP_WINDOW_TTL_MS
+    )
+        return;
+    if (getPrefetchedAnchor(room.roomId) === eventId) return;
+    jumpWindow = {
+        roomId: room.roomId,
+        eventId,
+        client,
+        at: Date.now(),
+        window: loadContextWindow(
+            room,
+            eventId,
+            CONTEXT_WINDOW_SIZE,
+            true,
+        ).catch(() => null),
+    };
+}
+
+/**
+ * Starts loading the window a jump to `eventId` will show. Started when a jump
+ * button is hovered or pressed, and by the jump itself, so the window loads
+ * alongside the thread lookup.
+ */
+export function prefetchJump(roomId: string, eventId: string): void {
+    const room = lookupRoom(roomId);
+    if (!matrixClient || !room || room.getMyMembership() !== "join") return;
+    if (isInLiveTimeline(room, eventId) || !isInitialSyncComplete()) return;
+    if (isSyncStale()) return;
+    void resolveQuickReplyThreadRoot(roomId, eventId);
+    startJumpWindow(room, eventId);
+}
+
+/** The window for a jump to `eventId`: the jump's own window when it matches,
+ *  else a prefetched one, else a fresh load. Registers the window's timeline
+ *  set the same way createContextWindow does. */
+export async function createJumpWindow(
+    room: Room,
+    eventId: string,
+): Promise<TimelineWindow | null> {
+    const client = matrixClient;
+    if (!client) return null;
+    const held = jumpWindow;
+    let pending: Promise<TimelineWindow | null> | null = null;
+    if (
+        held &&
+        held.client === client &&
+        held.roomId === room.roomId &&
+        held.eventId === eventId &&
+        Date.now() - held.at < JUMP_WINDOW_TTL_MS
+    ) {
+        pending = held.window;
+        jumpWindow = null;
+    } else {
+        pending = takePrefetchedWindow(
+            room.roomId,
+            eventId,
+            CONTEXT_WINDOW_SIZE,
+        );
+    }
+    let win = pending ? await pending.catch(() => null) : null;
+    if (!win)
+        win = await loadContextWindow(room, eventId, CONTEXT_WINDOW_SIZE, true);
+    if (win) {
+        const set = windowTimelineSets.get(win);
+        if (set) rememberContextTimelineSet(room.roomId, set);
+    }
+    return win;
 }
 
 /**

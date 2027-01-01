@@ -52,6 +52,9 @@
         /** When set, a button that closes the viewer's context and shows the
          *  message this media was sent in (the room media panel). */
         onJumpToMessage?: () => void;
+        /** Called when the pointer rests on or presses a jump button, so the
+         *  jump can start loading before the click (see jumpIntent). */
+        onJumpIntent?: () => void;
         /** Gallery position text ("2 of 5") from galleryPositionLabel. Shown
          *  as a chip and announced politely on every step; omit it (or pass
          *  null) for a single item. */
@@ -132,6 +135,7 @@
         isAuthedMediaUrl,
     } from "$lib/stores/mediaAuth.svelte";
     import { isSvg } from "$lib/utils/attachmentMime";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
     import {
         saveBlob,
@@ -191,6 +195,7 @@
         onPrev,
         onNext,
         onJumpToMessage,
+        onJumpIntent,
         position = null,
         encryptedFile,
         mimetype = null,
@@ -1547,6 +1552,7 @@
         >
             {#if onJumpToMessage}
                 <button
+                    use:jumpIntent={() => onJumpIntent?.()}
                     onclick={onJumpToMessage}
                     title={t("lightbox.jumpToMessage")}
                     aria-label={t("lightbox.jumpToMessage")}
@@ -2215,6 +2221,7 @@
                 <button
                     type="button"
                     role="menuitem"
+                    use:jumpIntent={() => onJumpIntent?.()}
                     onclick={() => {
                         closeContextMenu();
                         onJumpToMessage();

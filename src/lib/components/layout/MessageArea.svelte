@@ -78,6 +78,8 @@
         jumpBackwardViaIndex,
         loadMessagesUntilEvent,
         createContextWindow,
+        createJumpWindow,
+        prefetchJump,
         getContextWindowEvents,
         paginateContextWindow,
         contextWindowCanPaginate,
@@ -285,6 +287,12 @@
     import { ownSendProblem } from "$lib/utils/ownSendCheck";
     import { contextCaughtUp } from "$lib/utils/contextCaughtUp";
     import { motionOK, scrollBehavior } from "$lib/utils/motionPreference";
+    import {
+        JUMP_HOLD_MS,
+        centreError,
+        jumpHoldOver,
+        regrowShift,
+    } from "$lib/utils/jumpHold";
     import {
         ANNOUNCE_DEBOUNCE_MS,
         EMPTY_ANNOUNCER,
@@ -500,10 +508,34 @@
     // room-open positioning (unread divider or bottom), which may still be
     // waiting for its rows or a context window, must leave the view alone.
     let jumpLanded = false;
+    let regrowObserver: ResizeObserver | null = null;
+
+    /** After a jump's hold, keeps its target centred while it grows: on a slow
+     *  connection the image arrives long after, and grows the row downwards. */
+    function followRegrowth(target: HTMLElement) {
+        if (!canWindow) return;
+        let height = target.getBoundingClientRect().height;
+        regrowObserver = new ResizeObserver(() => {
+            if (!scrollEl || !target.isConnected) return;
+            const view = scrollEl.getBoundingClientRect();
+            const r = target.getBoundingClientRect();
+            const shift = regrowShift({
+                top: r.top,
+                previousHeight: height,
+                height: r.height,
+                viewCentre: (view.top + view.bottom) / 2,
+            });
+            height = r.height;
+            if (shift) scrollEl.scrollTop += shift;
+        });
+        regrowObserver.observe(target);
+    }
 
     // Stop any in-flight "keep scrolling into view" loop (started by
     // scrollToMessage). Safe to call repeatedly.
     function stopScrollIntoView() {
+        regrowObserver?.disconnect();
+        regrowObserver = null;
         if (scrollTargetId !== null) {
             if (canWindow && !windowKeys) setRowWindow(rowWindow);
             scrollTargetId = null;
@@ -869,7 +901,33 @@
         });
     }
 
+    let jumpSeq = 0;
+    let loadingJump: string | null = null;
+
+    /** Jumps to `eventId` in this room. A second press for the same message while
+     *  the first is still loading changes nothing; a newer press (any message)
+     *  makes the older jump stop where it is. */
     async function scrollToMessage(eventId: string) {
+        const rid = room.roomId;
+        const key = `${rid} ${eventId}`;
+        if (loadingJump === key) return;
+        loadingJump = key;
+        const seq = ++jumpSeq;
+        // An older jump still loading leaves its spinner for this one to clear.
+        jumpingToEventId = null;
+        const stale = () => seq !== jumpSeq || room.roomId !== rid;
+        try {
+            await runJump(eventId, stale, seq);
+        } finally {
+            if (seq === jumpSeq) loadingJump = null;
+        }
+    }
+
+    async function runJump(eventId: string, stale: () => boolean, seq: number) {
+        // A message not shown yet starts its context window now, alongside the
+        // thread lookup and the waits below, so the jump does not wait for it.
+        if (!messages.some((e) => e.getId() === eventId))
+            prefetchJump(room.roomId, eventId);
         // A thread reply is not in the room's timeline: open its thread and
         // jump there instead (notification taps, inbox and search results).
         // Resolved first, from the event itself, so the waits below (which
@@ -877,7 +935,7 @@
         {
             const rid = room.roomId;
             const threadRoot = await resolveQuickReplyThreadRoot(rid, eventId);
-            if (room.roomId !== rid) return;
+            if (stale()) return;
             if (threadRoot && threadRoot !== eventId) {
                 openThread(threadRoot);
                 threadJumpEventId = eventId;
@@ -886,10 +944,10 @@
         }
         const query = () => revealRow(eventId);
         let el: Element | null = await query();
+        if (stale()) return;
         if (!el) {
-            const rid = room.roomId;
             await waitForInitialSync(10_000);
-            if (room.roomId !== rid) return;
+            if (stale()) return;
             // Woken from the background (a notification tap on Android), the
             // live timeline is behind and the message is usually still on its
             // way. Let sync deliver it so the jump lands in the live view
@@ -897,7 +955,7 @@
             if (!isInLiveTimeline(room, eventId) && isSyncStale()) {
                 const result = await waitForLiveEvent(room, eventId, 45_000);
                 logSync(`jump waited for sync: ${result}`);
-                if (room.roomId !== rid) return;
+                if (stale()) return;
                 // Sync never caught up: stay on the live view, which fills in
                 // as soon as it does.
                 if (result === "timeout") return;
@@ -907,22 +965,22 @@
             // so wait for that render instead of building a context window.
             if (isInLiveTimeline(room, eventId)) {
                 await tick();
-                if (room.roomId !== rid) return;
+                if (stale()) return;
                 el = await query();
+                if (stale()) return;
             }
         }
         if (!el) {
             jumpingToEventId = eventId;
             // MessageArea is one persistent instance (not keyed by room), so
-            // `room` can change during this await. Capture the room we started
-            // in and drop the fetched window if we've since switched — otherwise
+            // `room` can change during this await. stale() drops the fetched
+            // window if we've since switched or started another jump, otherwise
             // room A's context window is written into room B, which renders A's
             // messages under B's header and freezes B's live updates until
             // "Return to live" (F1). Mirrors recoverScrollback's rid capture.
-            const rid = room.roomId;
             try {
-                const win = await createContextWindow(room, eventId);
-                if (win && room.roomId === rid) {
+                const win = await createJumpWindow(room, eventId);
+                if (win && !stale()) {
                     contextWindow = win;
                     resetContextBackfill();
                     contextMessages = getContextWindowEvents(win);
@@ -930,9 +988,11 @@
                     await tick();
                 }
             } finally {
-                jumpingToEventId = null;
+                if (seq === jumpSeq) jumpingToEventId = null;
             }
+            if (stale()) return;
             el = await revealRow(eventId);
+            if (stale()) return;
             if (!el) return;
         }
         let target = el as HTMLElement;
@@ -940,6 +1000,9 @@
         // would keep yanking the scroll position and block the user.
         stopScrollIntoView();
         jumpLanded = true;
+        // The scroll part owns the view now: a new press may start its own jump
+        // during the hold below.
+        loadingJump = null;
         // Smooth-scroll only to a message that is nearly on screen. Further
         // away, the animation ran through spacer where no rows are mounted
         // (window updates wait for the jump), so it showed blank space for
@@ -953,6 +1016,7 @@
                 isAtBottom = false;
                 setRowWindow(windowAround(i, messages.length));
                 await tick();
+                if (stale()) return;
                 const again = rowElement(eventId);
                 if (again) target = again;
                 // Another jump can have started its own loop during the tick.
@@ -971,7 +1035,10 @@
         // re-issuing a smooth scroll every 50ms restarted the animation each
         // time, so the jump crawled and stuttered. Cancel immediately if the
         // user scrolls, drags the scrollbar, or navigates via keyboard.
-        let lastTop = listTop(target);
+        // The target's middle, so that its own growth counts as movement too.
+        const listMiddle = (el: HTMLElement) =>
+            listTop(el) + el.getBoundingClientRect().height / 2;
+        let lastMiddle = listMiddle(target);
         if (scrollEl) {
             const abortPin = () => {
                 stopScrollIntoView();
@@ -986,20 +1053,75 @@
                     elRef.removeEventListener(type, abortPin);
             };
         }
+        let lastScrollTop = scrollEl?.scrollTop ?? 0;
+        let stillTicks = 0;
+        let arrived = false;
+        // The hold runs at least JUMP_HOLD_MS, and while the target keeps moving
+        // up to JUMP_HOLD_MAX_MS (see jumpHoldOver).
+        const heldWindow = contextWindow;
+        const startedAt = performance.now();
+        let lastMovedAt = startedAt;
+        const end = () => {
+            target.classList.remove("message-highlight");
+            stopScrollIntoView();
+            settleAtPosition();
+            followRegrowth(target);
+        };
         intervalId = setInterval(() => {
-            const top = listTop(target);
-            if (Math.abs(top - lastTop) < 1) return;
-            lastTop = top;
-            target.scrollIntoView({ behavior: "instant", block: "center" });
+            if (!scrollEl) return;
+            // The view was swapped (a jump to the present, or another jump), so
+            // this hold no longer owns it.
+            if (contextWindow !== heldWindow) {
+                end();
+                return;
+            }
+            // A window update unmounted the row: find it again.
+            if (!target.isConnected) {
+                const again = rowElement(eventId);
+                if (again) {
+                    target = again;
+                    lastMiddle = NaN;
+                    target.classList.add("message-highlight");
+                }
+            }
+            if (target.isConnected) {
+                const top = listTop(target);
+                const at = scrollEl.scrollTop;
+                stillTicks =
+                    Math.abs(at - lastScrollTop) < 1 ? stillTicks + 1 : 0;
+                lastScrollTop = at;
+                const off = centreError({
+                    targetTop: top,
+                    targetHeight: target.getBoundingClientRect().height,
+                    scrollTop: at,
+                    clientHeight: scrollEl.clientHeight,
+                    scrollHeight: scrollEl.scrollHeight,
+                });
+                if (off <= 2) arrived = true;
+                const middle = listMiddle(target);
+                // True when lastMiddle is NaN.
+                const moved = !(Math.abs(middle - lastMiddle) < 1);
+                // A smooth scroll cut short by another scroll write stops short
+                // of the target and nothing else resumes it.
+                const cutShort = !arrived && stillTicks >= 2 && off > 2;
+                if (moved || cutShort) {
+                    lastMiddle = middle;
+                    if (moved) lastMovedAt = performance.now();
+                    target.scrollIntoView({
+                        behavior: "instant",
+                        block: "center",
+                    });
+                }
+            }
+            if (jumpHoldOver(performance.now(), startedAt, lastMovedAt)) end();
         }, 50);
         target.classList.remove("message-highlight");
         void target.offsetWidth;
         target.classList.add("message-highlight");
+        // stopScrollIntoView clears this timer, so end() also removes the class.
         scrollStopTimeout = setTimeout(() => {
             target.classList.remove("message-highlight");
-            stopScrollIntoView();
-            settleAtPosition();
-        }, 2000);
+        }, JUMP_HOLD_MS);
     }
 
     // A jump or the unread divider's hold has let go of the view. No scroll
