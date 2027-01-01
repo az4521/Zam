@@ -3438,8 +3438,12 @@
     function onScrollInput() {
         userScrolled = true;
         if (!openedPastUnread) return;
+        // Without the empty space kept above for history (iPhone).
+        const reserve =
+            topSlack.key === slackKey ? Math.max(0, topSlack.px) : 0;
         const fits =
-            !!scrollEl && scrollEl.scrollHeight <= scrollEl.clientHeight;
+            !!scrollEl &&
+            scrollEl.scrollHeight - reserve <= scrollEl.clientHeight;
         // The unread messages are still loading above: nothing to read yet.
         if (fits && hasOlderToLoad() && dividerIndex < 0) return;
         openedPastUnread = false;
