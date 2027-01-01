@@ -947,8 +947,7 @@
     const canonicalAlias = $derived(canonicalContent.alias ?? null);
     // Not `canonicalAlias`: that is only loaded once the Access tab opens.
     const publicAddress = $derived(
-        (void roomsState.roomsTick,
-        room.hasEncryptionStateEvent() ? null : room.getCanonicalAlias()),
+        (void roomsState.roomsTick, room.getCanonicalAlias()),
     );
     const sortedAliases = $derived(
         sortAliasesForDisplay(localAliases, canonicalAlias),

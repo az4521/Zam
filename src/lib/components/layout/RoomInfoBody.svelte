@@ -35,11 +35,9 @@
         (void roomsState.roomsTick, getDirectRoomIds().has(room.roomId)),
     );
 
-    // The public address, or the id for a room without one. An encrypted room
-    // always shows its id.
+    // The public address, or the id for a room without one.
     const alias = $derived(
-        (void roomsState.roomsTick,
-        room.hasEncryptionStateEvent?.() ? null : room.getCanonicalAlias?.()),
+        (void roomsState.roomsTick, room.getCanonicalAlias?.()),
     );
     const address = $derived(alias ?? room.roomId);
 
