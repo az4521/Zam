@@ -4136,6 +4136,14 @@ export const en = {
         "Your video is encoded in software, which costs CPU and can drop frames under load. Settings > Debug shows whether hardware video encoding is available (video_encode under Feature status).",
     "callStats.cpuLimitHint":
         "The video encoder is lowering quality because the CPU can't keep up.",
+    "callStats.micTitle": "Your microphone",
+    "callStats.micFilter": "Noise suppression",
+    "callStats.micSpeed": "Processing speed",
+    "callStats.micSteppedDown":
+        "This device was too slow for the chosen noise suppression. A lighter one is running.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Unmute",
     "voiceCallPanel.undeafen": "Undeafen",
     "voiceCallPanel.deafen": "Deafen",

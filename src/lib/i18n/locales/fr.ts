@@ -4137,6 +4137,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Votre vidéo est encodée par logiciel, ce qui coûte du processeur et peut perdre des images sous charge. Paramètres > Débogage indique si l'encodage vidéo matériel est disponible (video_encode dans État des fonctionnalités).",
     "callStats.cpuLimitHint":
         "L'encodeur vidéo baisse la qualité car le processeur ne suit pas.",
+    "callStats.micTitle": "Votre micro",
+    "callStats.micFilter": "Suppression du bruit",
+    "callStats.micSpeed": "Vitesse de traitement",
+    "callStats.micSteppedDown":
+        "Cet appareil était trop lent pour la suppression du bruit choisie. Une version plus légère est utilisée.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Réactiver le micro",
     "voiceCallPanel.undeafen": "Réactiver le son",
     "voiceCallPanel.deafen": "Couper le son",

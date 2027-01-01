@@ -2,6 +2,7 @@
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
+    import { tForPlatform } from "$lib/i18n/appText";
     import { onMount } from "svelte";
     import { X } from "lucide-svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -19,8 +20,16 @@
     } from "$lib/stores/settings.svelte";
     import {
         getCallDebugStats,
+        getCallMicDebug,
         type CallDebugConnection,
+        type CallMicDebug,
     } from "$lib/matrix/livekitCall";
+    import { findMicFilter, isPluginFilterKey } from "$lib/audio/micFilters";
+    import type {
+        DenoiseBackend,
+        NoiseSuppressionMode,
+    } from "$lib/utils/noiseSuppressionMode";
+    import { CLOCK_BEHIND_RATIO } from "$lib/utils/audioClockWatch";
     import {
         summarizeTransport,
         summarizeRtpStreams,
@@ -245,8 +254,12 @@
     /** Our share's bitrate as held down by struggling viewers, or null. */
     let shareHeldAt = $state<number | null>(null);
 
+    /** What runs on our own microphone. */
+    let mic = $state<CallMicDebug | null>(null);
+
     async function poll(): Promise<void> {
         shareHeldAt = shareBitrateHeldAt();
+        mic = getCallMicDebug();
         const raw = await getCallDebugStats();
         const at = performance.now();
         if (!raw) {
@@ -293,6 +306,35 @@
             clearTimeout(timer);
         };
     });
+
+    function micFilterName(mode: NoiseSuppressionMode): string {
+        if (isPluginFilterKey(mode)) return findMicFilter(mode)?.label ?? mode;
+        switch (mode) {
+            case "fastenhancer":
+                return t("voiceAudioSettings.nsFastEnhancer");
+            case "fastenhancer-tiny":
+                return t("voiceAudioSettings.nsFastEnhancerTiny");
+            case "rnnoise":
+                return t("voiceAudioSettings.nsRnnoise");
+            case "deepfilter":
+                return t("voiceAudioSettings.nsDeepFilter");
+            case "browser":
+                return tForPlatform("voiceAudioSettings.nsBrowser");
+            default:
+                return t("voiceAudioSettings.nsOff");
+        }
+    }
+
+    function backendName(backend: DenoiseBackend): string {
+        switch (backend) {
+            case "cpu":
+                return t("callStats.backendCpu");
+            case "gpu":
+                return t("callStats.backendGpu");
+            case "npu":
+                return t("callStats.backendNpu");
+        }
+    }
 
     const ms = (v: number | null) => (v === null ? "-" : `${Math.round(v)} ms`);
     const kbps = (v: number | null) =>
@@ -505,6 +547,7 @@
         const snapshot = {
             takenAt: new Date().toISOString(),
             userAgent: navigator.userAgent,
+            microphone: mic,
             connections: connections?.map((c) => ({
                 server: c.raw.server,
                 publishing: c.raw.publishing,
@@ -895,6 +938,37 @@
                     >
                         {t("callStats.softwareEncodeHint")}
                     </p>
+                {/if}
+                {#if mic?.engine}
+                    <section
+                        class="rounded-lg border border-zam-divider p-3 space-y-1"
+                    >
+                        <h3 class="font-semibold text-zam-textPrimary">
+                            {t("callStats.micTitle")}
+                        </h3>
+                        <dl>
+                            {@render row(
+                                t("callStats.micFilter"),
+                                mic.backend
+                                    ? `${micFilterName(mic.engine)} · ${backendName(mic.backend)}`
+                                    : micFilterName(mic.engine),
+                            )}
+                            {#if mic.ratio !== null}
+                                {@render row(
+                                    t("callStats.micSpeed"),
+                                    `${Math.round(mic.ratio * 100)}%`,
+                                    mic.ratio < CLOCK_BEHIND_RATIO
+                                        ? "bad"
+                                        : "ok",
+                                )}
+                            {/if}
+                        </dl>
+                        {#if mic.steppedDown}
+                            <p class="text-xs text-zam-warning">
+                                {t("callStats.micSteppedDown")}
+                            </p>
+                        {/if}
+                    </section>
                 {/if}
                 {#each connections as c (c.raw.key)}
                     <section

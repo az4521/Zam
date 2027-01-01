@@ -306,6 +306,8 @@ import { acquireVoiceFilters } from "$lib/audio/voiceFilterLifetime";
 import type { MicGainMode } from "$lib/utils/micGainMode";
 import {
     noiseSuppressionUsesGpu,
+    stepDownNoiseMode,
+    type DenoiseBackend,
     type NoiseSuppressionMode,
 } from "$lib/utils/noiseSuppressionMode";
 import {
@@ -3780,7 +3782,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
     // so the call never starts unfiltered. Bounded, so a first download on a
     // slow link delays the join rather than blocking it.
     const joinChain = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
@@ -3792,6 +3794,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
               DENOISE_JOIN_WAIT_MS,
               joinChain?.feGpu ?? false,
               joinChain?.feNpu ?? false,
+              joinChain?.phone ?? false,
           )
         : Promise.resolve(false);
     await leaveVoiceCallInternal();
@@ -3890,7 +3893,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         return;
     }
     const micPlan = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
@@ -4700,7 +4703,7 @@ async function setCallMicEnabled(
     const source = call.lk.Track.Source.Microphone;
     while (micCreation) await micCreation;
     const chain = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
@@ -4717,7 +4720,9 @@ async function setCallMicEnabled(
             return;
         }
         try {
-            await track.setProcessor(createMicProcessor(chain));
+            await track.setProcessor(
+                createMicProcessor(chain, () => void onMicBehind(call)),
+            );
         } catch (err) {
             // Better heard unprocessed than not at all.
             console.error("Mic processing failed, sending raw mic:", err);
@@ -6487,6 +6492,7 @@ export async function setVideoInputDevice(
  *  $lib/audio/micProcessor). A restart keeps it too: LiveKit re-inits it on
  *  the new track. */
 async function applyMicProcessor(
+    call: ActiveVoiceCall,
     track: LivekitClient.LocalAudioTrack,
     chain: MicProcessingPlan["chain"],
 ): Promise<void> {
@@ -6497,7 +6503,63 @@ async function applyMicProcessor(
     }
     // Only attach where nothing is: setProcessor on a track that already has
     // a processor goes through the same throwing teardown.
-    if (chain && !current) await track.setProcessor(createMicProcessor(chain));
+    if (chain && !current)
+        await track.setProcessor(
+            createMicProcessor(chain, () => void onMicBehind(call)),
+        );
+}
+
+// The lighter noise filter this device was moved to because the chosen one was
+// too slow for it. For the life of the page, never written to the settings; a
+// changed voice setting gives the user's choice a new chance.
+let steppedDown: NoiseSuppressionMode | null = null;
+/** The step down running now. Never rejects. */
+let micStep: Promise<void> | null = null;
+
+/** The noise filter to run on our mic: the setting, unless this device could
+ *  not keep up with it. */
+function callNoiseMode(): NoiseSuppressionMode {
+    return steppedDown ?? settingsState.noiseSuppressionMode;
+}
+
+/** Our published mic and Zam's chain on it, as far as there are any. */
+function micWithProcessor(call: ActiveVoiceCall): {
+    track: LivekitClient.LocalAudioTrack | undefined;
+    processor: MicProcessor | undefined;
+} {
+    const track = call.local.getTrack(call.lk.Track.Source.Microphone) as
+        LivekitClient.LocalAudioTrack | undefined;
+    const current = track?.getProcessor() as MicProcessor | undefined;
+    return {
+        track,
+        processor: current?.name === "zam-mic-processor" ? current : undefined,
+    };
+}
+
+/** Our mic's chain has been too slow for real time for several seconds, so
+ *  what we send has gaps: move it to a lighter filter. */
+async function onMicBehind(call: ActiveVoiceCall): Promise<void> {
+    if (activeVoice !== call || micStep) return;
+    const { track, processor } = micWithProcessor(call);
+    if (!track || !processor) return;
+    const { engine, backend } = processor.debug();
+    const next = stepDownNoiseMode(engine, backend);
+    if (!next) return;
+    console.warn(
+        `Noise suppression ${engine} (${backend}) is too slow here: ${next}`,
+    );
+    steppedDown = next;
+    micStep = (
+        next === "browser"
+            ? // The browser's filter is a capture constraint.
+              applyCaptureConstraints({
+                  noiseSuppressionMode: next,
+                  echoCancellation: settingsState.echoCancellation,
+                  micGainMode: settingsState.micGainMode,
+              })
+            : followNoiseMode()
+    ).finally(() => (micStep = null));
+    await micStep;
 }
 
 /** The debug-screen mic chain tuning, as set now. */
@@ -6507,43 +6569,59 @@ function micTuning(): MicTuning {
         attenuationDb: settingsState.dfAttenuationDb,
         // A running game needs the GPU more; an NPU is not in its way.
         feGpu:
+            !steppedDown &&
             !gameRunning() &&
             noiseSuppressionUsesGpu(
                 settingsState.noiseSuppressionMode,
                 settingsState.noiseSuppressionGpu,
             ),
-        feNpu: webnnActive(),
+        feNpu: !steppedDown && webnnActive(),
+        phone: onPhone(),
     };
 }
 
-/** Move the live mic's noise model to or from the GPU as a game starts or
- *  ends. Only the mic chain is rebuilt; the mic itself keeps running. */
-async function followGameRunning(): Promise<void> {
+/** Give the live mic the noise model that fits now: on or off the GPU as a game
+ *  starts or ends, or a smaller one (onMicBehind). Only the mic chain is
+ *  rebuilt; the mic itself keeps running. */
+async function followNoiseMode(): Promise<void> {
     const call = activeVoice;
     const track = call?.local.getTrack(call.lk.Track.Source.Microphone) as
         LivekitClient.LocalAudioTrack | undefined;
-    if (!track?.getProcessor()) return;
+    if (!call || !track?.getProcessor()) return;
     const { chain } = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
     );
     try {
-        await applyMicProcessor(track, chain);
+        await applyMicProcessor(call, track, chain);
     } catch (err) {
-        console.warn("Mic chain change for a game failed:", err);
+        console.warn("Mic chain change failed:", err);
     }
 }
-onGameRunningChange(() => void followGameRunning());
+onGameRunningChange(() => void followNoiseMode());
 
-/** Live NS/EC/AGC change on the published mic track (no-op when not in a
- *  call — the next join reads the settings via audioCaptureDefaults). */
-export async function setVoiceCaptureConstraints(opts: {
+interface VoiceCaptureOptions {
     noiseSuppressionMode: NoiseSuppressionMode;
     echoCancellation: boolean;
     micGainMode: MicGainMode;
-}): Promise<void> {
+}
+
+/** Live NS/EC/AGC change on the published mic track (no-op when not in a
+ *  call — the next join reads the settings via audioCaptureDefaults). */
+export async function setVoiceCaptureConstraints(
+    opts: VoiceCaptureOptions,
+): Promise<void> {
+    steppedDown = null;
+    // Ours has to come last, also on the track it restarts.
+    if (micStep) await micStep;
+    await applyCaptureConstraints(opts);
+}
+
+async function applyCaptureConstraints(
+    opts: VoiceCaptureOptions,
+): Promise<void> {
     const call = activeVoice;
     if (!call) return;
     const plan = planMicProcessing(
@@ -6591,7 +6669,7 @@ export async function setVoiceCaptureConstraints(opts: {
     }
     if (!failure) {
         try {
-            await applyMicProcessor(track, plan.chain);
+            await applyMicProcessor(call, track, plan.chain);
         } catch (err) {
             failure = err;
         }
@@ -8454,6 +8532,39 @@ function serverHost(key: string): string {
     } catch {
         return serviceUrl;
     }
+}
+
+/** What processes our own mic in this call, and whether it keeps up. */
+export interface CallMicDebug {
+    /** What runs, which can differ from the setting. Null without a mic. */
+    engine: NoiseSuppressionMode | null;
+    backend: DenoiseBackend | null;
+    /** Speed of the mic's audio clock, 1 being real time. Less means gaps. */
+    ratio: number | null;
+    /** Whether the chosen filter was too slow here and a lighter one runs. */
+    steppedDown: boolean;
+}
+
+/** For the debug panel. Null when not in a call. */
+export function getCallMicDebug(): CallMicDebug | null {
+    const call = activeVoice;
+    if (!call) return null;
+    const { track, processor } = micWithProcessor(call);
+    const {
+        engine = null,
+        backend = null,
+        ratio = null,
+    } = processor?.debug() ?? {};
+    // applyCaptureConstraints keeps the defaults in step with the mic.
+    const plain = call.local.options.audioCaptureDefaults?.noiseSuppression
+        ? "browser"
+        : "off";
+    return {
+        engine: engine ?? (track ? plain : null),
+        backend,
+        ratio,
+        steppedDown: steppedDown !== null,
+    };
 }
 
 /**

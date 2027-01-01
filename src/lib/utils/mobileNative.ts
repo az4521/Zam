@@ -40,8 +40,8 @@ export function onIosDevice(): boolean {
 
 /**
  * True on any phone or tablet: the native apps, an installed web app and every
- * browser. For guesses about the device's network, such as how fast a call may
- * start sending.
+ * browser. For guesses about the device: how fast its network lets a call start
+ * sending, which noise model its CPU keeps up with.
  */
 export function onPhone(): boolean {
     if (isMobileNative() || onIosDevice()) return true;
