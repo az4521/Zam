@@ -26,7 +26,7 @@
         decryptedBlobs,
         type HeldBlob,
     } from "$lib/utils/decryptedBlobCache";
-    import { createTileImage } from "$lib/utils/tileImage";
+    import { createPanelTileImage } from "$lib/utils/tileImage";
     import { saveErrorText } from "$lib/utils/saveFile";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import {
@@ -324,10 +324,16 @@
     // instead of written into the new room's maps. Full images are held from
     // the shared decryptedBlobs cache, which keeps them warm for the next view.
     let blobGen = 0;
+    let tileAbort = new AbortController();
+    // Ciphertext URLs of full images this panel put in the shared cache only to
+    // cut tiles. Dropped when the panel goes, unless someone else wanted them.
+    const tileOnly = new Set<string>();
     const thumbPending = new Set<string>();
     const healTried = new Set<string>();
     function releaseDecryptedBlobs(): void {
         blobGen++;
+        tileAbort.abort();
+        tileAbort = new AbortController();
         thumbPending.clear();
         prefetchPending.clear();
         healTried.clear();
@@ -336,13 +342,19 @@
         for (const url of Object.values(healedThumbs)) URL.revokeObjectURL(url);
         for (const held of heldFull.values()) held.release();
         heldFull.clear();
+        for (const url of tileOnly) decryptedBlobs.drop(url);
+        tileOnly.clear();
         liveIds = new Set();
         nearIds = {};
         decryptedThumbs = {};
         healedThumbs = {};
         decryptedFull = {};
     }
-    $effect(() => () => releaseDecryptedBlobs());
+    $effect(() => () => {
+        releaseDecryptedBlobs();
+        // Stop a load still paging once the panel has closed.
+        pullGen++;
+    });
 
     /** Marks an encrypted tile as near the viewport, which lets it decrypt. Once
      *  near it stays marked: a tile is a small copy, not the full file. */
@@ -408,6 +420,7 @@
      *  its full image, so the grid never holds a full-size decode. A video uses
      *  its thumbnail_file (never the video itself; see mediaTileSource). */
     async function tileUrlOf(media: RoomMediaItem): Promise<string> {
+        const { signal } = tileAbort;
         // A prefix thumbnail is the top of a full-size JPEG: cut it down to a
         // tile, never show it as it is. The tile decodes the whole thumbnail.
         const got =
@@ -419,7 +432,8 @@
                 type: "image/jpeg",
             });
             const tile =
-                (await createTileImage(blob).catch(() => null)) ?? blob;
+                (await createPanelTileImage(blob, signal).catch(() => null)) ??
+                blob;
             return URL.createObjectURL(tile);
         }
         if (
@@ -427,9 +441,19 @@
             !imageTooLargeForTile(media, currentImageLimits()) &&
             (!media.encryptedThumbnailFile || media.thumbnailPrefix)
         ) {
+            const url = media.encryptedFile!.url;
+            const cached = decryptedBlobs.has(url);
             const held = await heldFullOf(media);
+            // A full image this panel cached only to cut the tile goes with the
+            // panel. If the panel closed during the decrypt, drop it now.
+            if (!cached) {
+                if (signal.aborted) decryptedBlobs.drop(url);
+                else tileOnly.add(url);
+            }
             try {
-                const tile = (await createTileImage(held.blob)) ?? held.blob;
+                const tile =
+                    (await createPanelTileImage(held.blob, signal)) ??
+                    held.blob;
                 return URL.createObjectURL(tile);
             } finally {
                 held.release();

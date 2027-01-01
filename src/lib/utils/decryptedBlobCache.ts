@@ -86,9 +86,27 @@ export class DecryptedBlobCache {
         return held;
     }
 
+    /** Whether `key` is cached. Takes no hold and does not refresh LRU order. */
+    has(key: string): boolean {
+        return this.entries.has(key);
+    }
+
     /** Cache `blob` under `key` without keeping a hold on it. */
     cache(key: string, blob: Blob): void {
         this.hold(key, blob).release();
+    }
+
+    /**
+     * Forget the entry for `key`. An unheld one is revoked now; a held one is
+     * revoked by its last release. An unknown key does nothing.
+     */
+    drop(key: string): void {
+        const e = this.entries.get(key);
+        if (!e) return;
+        this.entries.delete(key);
+        this.bytes -= e.blob.size;
+        if (e.holds === 0) this.opts.revokeUrl(e.url);
+        else e.dropped = true;
     }
 
     /**
