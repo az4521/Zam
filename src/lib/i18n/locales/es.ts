@@ -4366,6 +4366,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Este servidor base no admite la sincronización deslizante, así que se usa la sincronización clásica.",
     "client.notLoggedIn": "No has iniciado sesión",
+    "client.creatorsNotInvited":
+        "La sala se creó, pero no se pudo invitar a estas personas: {users}",
     "client.creatorsNeedRoomV12":
         "Los creadores adicionales requieren la versión de sala 12 o posterior, y este servidor no la ofrece.",
     "client.oauthProviderChanged":

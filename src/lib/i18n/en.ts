@@ -4263,6 +4263,8 @@ export const en = {
     "client.thisHomeserverDoesnTSupportSliding":
         "This homeserver doesn't support sliding sync, so classic sync is being used instead.",
     "client.notLoggedIn": "Not logged in",
+    "client.creatorsNotInvited":
+        "The room was made, but these people couldn't be invited: {users}",
     "client.creatorsNeedRoomV12":
         "Additional creators need room version 12 or newer, and this server doesn't offer it.",
     "client.oauthProviderChanged":

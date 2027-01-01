@@ -4304,6 +4304,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Ce serveur d'accueil ne prend pas en charge la synchronisation glissante ; la synchronisation classique est utilisée.",
     "client.notLoggedIn": "Non connecté",
+    "client.creatorsNotInvited":
+        "Le salon a été créé, mais ces personnes n'ont pas pu être invitées : {users}",
     "client.creatorsNeedRoomV12":
         "Les créateurs supplémentaires nécessitent la version 12 de salon ou une version ultérieure, que ce serveur ne propose pas.",
     "client.oauthProviderChanged":

@@ -3921,6 +3921,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "此主服务器不支持滑动同步，因此改用经典同步。",
     "client.notLoggedIn": "未登录",
+    "client.creatorsNotInvited": "房间已创建，但无法邀请以下用户：{users}",
     "client.creatorsNeedRoomV12":
         "额外的创建者需要房间版本 12 或更高，而此服务器不提供该版本。",
     "client.oauthProviderChanged": "服务器的登录提供方已更改。请重试。",

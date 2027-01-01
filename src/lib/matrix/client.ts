@@ -7260,7 +7260,33 @@ export async function upgradeRoomToVersion(
         version,
         creators.length ? creators : undefined,
     );
+    await inviteCreators(replacement_room, creators);
     return replacement_room;
+}
+
+/**
+ * Invite a new room's extra creators: being named as one doesn't bring anybody
+ * in. Not through createRoom's own `invite`, where one bad invite can fail the
+ * request after the server has made the room. The room stands whatever happens
+ * here, so the ones that fail are shown in a toast.
+ */
+async function inviteCreators(
+    roomId: string,
+    creators: readonly string[],
+): Promise<void> {
+    const failed: string[] = [];
+    await Promise.all(
+        creators.map((userId) =>
+            inviteUser(roomId, userId).catch((err) => {
+                console.warn("[room] couldn't invite a creator", err);
+                failed.push(userId);
+            }),
+        ),
+    );
+    if (failed.length)
+        showErrorToast(
+            t("client.creatorsNotInvited", { users: failed.join(", ") }),
+        );
 }
 
 /**
@@ -11753,6 +11779,7 @@ export async function createRoom(
         ...(initialState.length ? { initial_state: initialState as any } : {}),
     });
     const roomId = result.room_id;
+    await inviteCreators(roomId, creators);
     // The room now EXISTS. A failed space link must not be reported as a
     // failed creation — that is what makes the user retry into a duplicate.
     const followUp = spaceId

@@ -4322,6 +4322,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Dieser Heimserver unterstützt kein Sliding Sync, daher wird stattdessen die klassische Synchronisierung verwendet.",
     "client.notLoggedIn": "Nicht angemeldet",
+    "client.creatorsNotInvited":
+        "Der Raum wurde erstellt, aber diese Personen konnten nicht eingeladen werden: {users}",
     "client.creatorsNeedRoomV12":
         "Zusätzliche Ersteller erfordern Raumversion 12 oder neuer, und dieser Server bietet sie nicht an.",
     "client.oauthProviderChanged":

@@ -4309,6 +4309,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "client.thisHomeserverDoesnTSupportSliding":
         "Этот домашний сервер не поддерживает sliding sync, поэтому используется классическая синхронизация.",
     "client.notLoggedIn": "Вход не выполнен",
+    "client.creatorsNotInvited":
+        "Комната создана, но этих людей не удалось пригласить: {users}",
     "client.creatorsNeedRoomV12":
         "Дополнительным создателям нужна комната версии 12 или новее, а этот сервер её не предоставляет.",
     "client.oauthProviderChanged":
