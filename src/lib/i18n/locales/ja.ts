@@ -1259,6 +1259,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "読み込むと配信元のサイトに接続するため、あなたの IP アドレスが伝わります",
     "linkPreview.loadPreviewMedia": "プレビューを読み込む",
     "linkPreview.playVideo": "動画を再生",
+    "linkPreview.showPostFrom": "{site} の投稿を表示",
     "linkPreview.replyingTo": "返信先:",
     "linkPreview.showMore": "もっと見る",
     "linkPreview.showLess": "閉じる",

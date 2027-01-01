@@ -1426,6 +1426,7 @@ export const en = {
         "Loading it contacts the site hosting it, which reveals your IP address",
     "linkPreview.loadPreviewMedia": "Load preview media",
     "linkPreview.playVideo": "Play video",
+    "linkPreview.showPostFrom": "Show the post from {site}",
     "linkPreview.replyingTo": "Replying to",
     "linkPreview.showMore": "Show more",
     "linkPreview.showLess": "Show less",

@@ -1307,6 +1307,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Le charger contacte le site qui l'héberge, ce qui révèle votre adresse IP",
     "linkPreview.loadPreviewMedia": "Charger le média de l'aperçu",
     "linkPreview.playVideo": "Lire la vidéo",
+    "linkPreview.showPostFrom": "Afficher la publication de {site}",
     "linkPreview.replyingTo": "En réponse à",
     "linkPreview.showMore": "Afficher plus",
     "linkPreview.showLess": "Afficher moins",

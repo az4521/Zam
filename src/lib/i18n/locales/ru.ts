@@ -1448,6 +1448,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Загрузка обращается к сайту, на котором оно размещено, и раскрывает ваш IP-адрес",
     "linkPreview.loadPreviewMedia": "Загрузить медиа предпросмотра",
     "linkPreview.playVideo": "Воспроизвести видео",
+    "linkPreview.showPostFrom": "Показать публикацию из {site}",
     "linkPreview.replyingTo": "В ответ",
     "linkPreview.showMore": "Показать больше",
     "linkPreview.showLess": "Свернуть",

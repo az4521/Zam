@@ -1346,6 +1346,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "加载时会连接托管它的网站，这会暴露你的 IP 地址",
     "linkPreview.loadPreviewMedia": "加载预览媒体",
     "linkPreview.playVideo": "播放视频",
+    "linkPreview.showPostFrom": "显示来自 {site} 的帖子",
     "linkPreview.replyingTo": "回复",
     "linkPreview.showMore": "显示更多",
     "linkPreview.showLess": "收起",

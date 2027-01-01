@@ -1311,6 +1311,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Beim Laden wird die hostende Website kontaktiert, die dadurch deine IP-Adresse erfährt",
     "linkPreview.loadPreviewMedia": "Vorschaumedien laden",
     "linkPreview.playVideo": "Video abspielen",
+    "linkPreview.showPostFrom": "Beitrag von {site} anzeigen",
     "linkPreview.replyingTo": "Antwort an",
     "linkPreview.showMore": "Mehr anzeigen",
     "linkPreview.showLess": "Weniger anzeigen",
