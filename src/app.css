@@ -1505,3 +1505,14 @@ details[open] > summary > .disclosure-arrow {
 :root[data-edge] .settings-dialog .overflow-y-auto {
     overflow-x: hidden;
 }
+/* Full-screen settings sit above the app, so they don't shrink with it when
+   the keyboard opens (keepBarsInView in utils/edgeToEdge.ts). Fit them into
+   what the keyboard leaves too, or a field at the end of a page (adding a
+   plugin repo, say) can't be scrolled out from under it. */
+@media (max-width: 767px) {
+    :root[data-edge][data-keyboard] .settings-dialog {
+        align-self: flex-start;
+        height: var(--keyboard-top, 100dvh);
+        --safe-bottom: 0px;
+    }
+}

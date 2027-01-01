@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { barOffsets, blocksFrom, floatShift, sideOffsets } from "./edgeToEdge";
+import {
+    barOffsets,
+    blocksFrom,
+    floatShift,
+    revealScroll,
+    sideOffsets,
+} from "./edgeToEdge";
 
 const none = { top: 0, right: 0, bottom: 34, left: 0 };
 
@@ -80,5 +86,18 @@ describe("edgeToEdge", () => {
         expect(
             floatShift({ left: 20, top: 16, right: 450, bottom: 90 }, b, 466),
         ).toEqual({ x: 0, y: 166 });
+    });
+
+    it("a field under the keyboard scrolls up just above it", () => {
+        const view = { top: 0, bottom: 400 };
+        expect(revealScroll({ top: 420, bottom: 460 }, view)).toBe(72);
+        expect(revealScroll({ top: 100, bottom: 140 }, view)).toBe(0);
+        expect(revealScroll({ top: -30, bottom: 10 }, view)).toBe(-42);
+    });
+
+    it("a field taller than what is left keeps its top in sight", () => {
+        expect(
+            revealScroll({ top: 300, bottom: 900 }, { top: 50, bottom: 400 }),
+        ).toBe(238);
     });
 });
