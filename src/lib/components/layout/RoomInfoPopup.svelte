@@ -17,6 +17,7 @@
         /** Adds a "Room settings" button under the details. */
         onOpenSettings?: () => void;
         onClose: () => void;
+        onShare?: (text: string) => void;
     }
     let {
         room,
@@ -26,6 +27,7 @@
         isMobile,
         onOpenSettings,
         onClose,
+        onShare,
     }: Props = $props();
 
     function openSettings() {
@@ -55,7 +57,14 @@
     {#if isMobile}
         <BottomSheet {onClose}>
             <div class="px-4 pb-4 pt-1 max-h-[70vh] overflow-y-auto">
-                <RoomInfoBody {room} {roomName} {topic} {iconKind} />
+                <RoomInfoBody
+                    {room}
+                    {roomName}
+                    {topic}
+                    {iconKind}
+                    {onShare}
+                    onOpenSettings={onOpenSettings ? openSettings : undefined}
+                />
                 {@render settingsButton()}
             </div>
         </BottomSheet>
@@ -73,7 +82,14 @@
             >
                 <X size={18} />
             </button>
-            <RoomInfoBody {room} {roomName} {topic} {iconKind} />
+            <RoomInfoBody
+                {room}
+                {roomName}
+                {topic}
+                {iconKind}
+                {onShare}
+                onOpenSettings={onOpenSettings ? openSettings : undefined}
+            />
             {@render settingsButton()}
         </ModalDialog>
     {/if}

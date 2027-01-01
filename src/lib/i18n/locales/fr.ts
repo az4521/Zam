@@ -2743,6 +2743,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.saveChanges": "Enregistrer les modifications",
     "roomSettings.advanced": "Avancé",
     "roomSettings.spaceId": "Identifiant de l'espace",
+    "roomSettings.publicAddress": "Adresse publique",
     "roomSettings.roomId": "Identifiant du salon",
     "roomSettings.copied": "Copié !",
     "roomSettings.roomVersionV": "Version du salon : v{getVersion}",

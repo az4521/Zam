@@ -2678,6 +2678,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.saveChanges": "保存更改",
     "roomSettings.advanced": "高级",
     "roomSettings.spaceId": "空间 ID",
+    "roomSettings.publicAddress": "公开地址",
     "roomSettings.roomId": "房间 ID",
     "roomSettings.copied": "已复制！",
     "roomSettings.roomVersionV": "房间版本：v{getVersion}",

@@ -11,6 +11,7 @@
     import { TEMP_IGNORE_DURATIONS_MS } from "$lib/utils/softIgnore";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import AvatarViewer from "$lib/components/ui/AvatarViewer.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
     import RichPresenceCard from "$lib/components/ui/RichPresenceCard.svelte";
     import PowerLevelTagBadge from "$lib/components/ui/PowerLevelTagBadge.svelte";
@@ -289,6 +290,15 @@
     const dotState = $derived(presence?.state ?? "offline");
     const field = (key: keyof typeof PROFILE_FIELDS) =>
         readFieldWithLegacy(extended, PROFILE_FIELDS[key]);
+    // The picture opened full size, if any. This component outlives the card, so
+    // closing the card or showing someone else's drops it.
+    let viewedAvatar = $state<string | null>(null);
+    $effect(() => {
+        void open;
+        void userId;
+        viewedAvatar = null;
+    });
+
     // Rendered 288 x 64 CSS px (h-16); sized by devicePixelRatio (issue #75).
     const bannerSrc = $derived.by(() => {
         const px = bannerThumbSize(288, 64, globalThis.devicePixelRatio);
@@ -779,12 +789,20 @@
         <!-- Avatar overlapping the banner -->
         <div class="relative -mt-8 mb-2 w-fit">
             <div class="rounded-full border-4 {ringColor}">
-                <Avatar
-                    src={avatarSrc}
-                    name={displayName}
-                    id={userId}
-                    size={64}
-                />
+                <button
+                    type="button"
+                    disabled={!avatarSrc}
+                    onclick={() => (viewedAvatar = avatarSrc)}
+                    aria-label={displayName}
+                    class="block rounded-full enabled:cursor-zoom-in"
+                >
+                    <Avatar
+                        src={avatarSrc}
+                        name={displayName}
+                        id={userId}
+                        size={64}
+                    />
+                </button>
             </div>
             <div
                 title={presenceLabel(dotState)}
@@ -1309,4 +1327,13 @@
             </div>
         </Portal>
     {/if}
+{/if}
+
+{#if viewedAvatar && (open || preview)}
+    <AvatarViewer
+        src={viewedAvatar}
+        alt={displayName}
+        id={userId}
+        onClose={() => (viewedAvatar = null)}
+    />
 {/if}

@@ -2917,6 +2917,7 @@ export const en = {
     "roomSettings.saveChanges": "Save Changes",
     "roomSettings.advanced": "Advanced",
     "roomSettings.spaceId": "Space ID",
+    "roomSettings.publicAddress": "Public address",
     "roomSettings.roomId": "Room ID",
     "roomSettings.copied": "Copied!",
     "roomSettings.roomVersionV": "Room version: v{getVersion}",

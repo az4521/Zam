@@ -6,7 +6,8 @@
 between its timeline and the call UI):
 
 - **`sheet`** — a short-lived sheet or question on top of anything else, such as the options of a
-  setting on phones (`LayerSheet`) or "Delete this pack?" (`ConfirmDialog`).
+  setting on phones (`LayerSheet`), "Delete this pack?" (`ConfirmDialog`) or a picture opened full
+  size from a card or settings (`AvatarViewer`).
 - **`subPage`** — a page layered _inside_ an open modal (the mobile settings drill-down).
 - **`modal`** — one `ModalId` at a time (app settings, room settings, quick actions, the various
   context menus, pickers, lightbox, live map, …).
