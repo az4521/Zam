@@ -290,10 +290,16 @@
     const dotState = $derived(presence?.state ?? "offline");
     const field = (key: keyof typeof PROFILE_FIELDS) =>
         readFieldWithLegacy(extended, PROFILE_FIELDS[key]);
-    // Rendered 288 x 64 CSS px (h-16); sized by devicePixelRatio (issue #75).
-    // The picture opened full size, if any.
+    // The picture opened full size, if any. This component outlives the card, so
+    // closing the card or showing someone else's drops it.
     let viewedAvatar = $state<string | null>(null);
+    $effect(() => {
+        void open;
+        void userId;
+        viewedAvatar = null;
+    });
 
+    // Rendered 288 x 64 CSS px (h-16); sized by devicePixelRatio (issue #75).
     const bannerSrc = $derived.by(() => {
         const px = bannerThumbSize(288, 64, globalThis.devicePixelRatio);
         return mxcToHttp(
@@ -1327,6 +1333,7 @@
     <AvatarViewer
         src={viewedAvatar}
         alt={displayName}
+        id={userId}
         onClose={() => (viewedAvatar = null)}
     />
 {/if}

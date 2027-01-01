@@ -132,6 +132,7 @@
         setThreadClose,
         clearThreadCloseIfOwner,
         openModal,
+        clearModalIfOwner,
         closeModal,
         showCallView,
         clearSelectedMessage,
@@ -260,7 +261,6 @@
     import { bridgedThreadParent } from "$lib/stores/bridgedThreads.svelte";
     import { bridgedChannel } from "$lib/stores/bridgedChannels.svelte";
     import { channelIconKind } from "$lib/utils/bridgedChannels";
-    import ForwardMessageDialog from "$lib/components/messages/ForwardMessageDialog.svelte";
     import ChannelTypeIcon from "$lib/components/ui/ChannelTypeIcon.svelte";
     import { presenceFor } from "$lib/stores/presence.svelte";
     import {
@@ -824,8 +824,10 @@
     const topicOpen = $derived(interfaceState.modal === "room-topic");
     // A room's address being sent on, through the forward dialog.
     let shareText = $state<string | null>(null);
+    // Plain let: read only from teardown.
+    let shareSlot = 0;
     function shareRoomAddress(text: string) {
-        openModal("forward-message", () => (shareText = null));
+        shareSlot = openModal("forward-message", () => (shareText = null));
         shareText = text;
     }
     function openRoomInfo() {
@@ -850,6 +852,7 @@
 
     // Unmount half, mirroring Lightbox's teardown.
     onMount(() => releaseOverflowSlot);
+    onMount(() => () => clearModalIfOwner(shareSlot));
 
     // Close a plugin panel when the room changes (MessageArea is one persistent
     // instance — the panel was imperatively bound to the old roomId). Tracked
@@ -5455,5 +5458,7 @@
 {/if}
 
 {#if shareText !== null && interfaceState.modal === "forward-message"}
-    <ForwardMessageDialog text={shareText} />
+    {#await import("$lib/components/messages/ForwardMessageDialog.svelte") then { default: ForwardMessageDialog }}
+        <ForwardMessageDialog text={shareText} />
+    {/await}
 {/if}

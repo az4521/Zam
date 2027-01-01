@@ -1,18 +1,48 @@
 <script lang="ts">
-    // A room or person's picture, full size, over whatever opened it. It stays
-    // out of the modal slot on purpose: claiming it would close the card or
-    // settings underneath.
+    // A room or person's picture, full size, over whatever opened it. It takes
+    // the sheet layer, not the modal slot: claiming that would close the card
+    // or settings underneath.
+    import { onMount } from "svelte";
     import { t } from "$lib/i18n";
     import { X } from "lucide-svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { getDirectRoomIds } from "$lib/matrix/client";
+    import { accountsState } from "$lib/stores/accounts.svelte";
+    import { clearSheetIfOwner, openSheet } from "$lib/stores/interface.svelte";
+    import { roomsState } from "$lib/stores/rooms.svelte";
+    import { settingsState } from "$lib/stores/settings.svelte";
+    import { streamerBlursAvatar } from "$lib/utils/streamerPrivacy";
 
     interface Props {
         src: string;
         alt: string;
+        /** Whose picture it is (a user or room ID), for streamer mode. */
+        id: string;
         onClose: () => void;
     }
-    let { src, alt, onClose }: Props = $props();
+    let { src, alt, id, onClose }: Props = $props();
+
+    // Escape and the back button close the picture before what is under it.
+    onMount(() => {
+        const close = () => onClose();
+        openSheet(close);
+        return () => clearSheetIfOwner(close);
+    });
+
+    // Blurred in streamer mode like the small picture that was tapped.
+    const blurred = $derived(
+        streamerBlursAvatar(id, {
+            streamerMode: settingsState.streamerMode,
+            ownUserIds: new Set(
+                accountsState.registry.accounts.map((a) => a.userId),
+            ),
+            isDmRoom: (roomId) => (
+                void roomsState.roomsTick,
+                getDirectRoomIds().has(roomId)
+            ),
+        }),
+    );
 </script>
 
 <Portal>
@@ -33,6 +63,7 @@
         <img
             {src}
             {alt}
+            style:filter={blurred ? "blur(4rem)" : undefined}
             class="relative w-[min(32rem,90vw,80dvh)] aspect-square object-contain rounded-lg shadow-2xl"
         />
         <button

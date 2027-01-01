@@ -59,6 +59,9 @@
     const share = () => onShare?.(alias ?? getRoomShareLink(room.roomId));
 
     const showPicture = $derived(isClassicRoomList());
+    const picture = $derived(
+        showPicture ? (void roomsState.roomsTick, getRoomAvatar(room)) : null,
+    );
 
     // Topics are plain text (m.room.topic). Escape first, since linkifyPlainText
     // requires escaped input, then turn URLs / matrix identifiers into anchors.
@@ -96,12 +99,7 @@
 <div class="flex flex-col gap-3">
     {#snippet title()}
         {#if showPicture}
-            <Avatar
-                src={getRoomAvatar(room)}
-                name={roomName}
-                id={room.roomId}
-                size={40}
-            />
+            <Avatar src={picture} name={roomName} id={room.roomId} size={40} />
         {:else}
             <ChannelTypeIcon
                 kind={iconKind}

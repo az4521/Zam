@@ -3916,6 +3916,7 @@
     <AvatarViewer
         src={currentAvatarUrl}
         alt={room.name}
+        id={room.roomId}
         onClose={() => (avatarOpen = false)}
     />
 {/if}
