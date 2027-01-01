@@ -135,3 +135,9 @@ the default homeserver url for the login page when viewed as a webapp. currently
 ### INSTALLED_APP_DEFAULT_HOMESERVER
 
 the default homeserver url for the login page when installed as a pwa, electron app, or apk. currently set to https://matrix.org
+
+---
+
+## license
+
+Zam is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). see [LICENSE](LICENSE). third-party software and models that ship inside it are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

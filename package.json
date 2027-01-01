@@ -1,6 +1,7 @@
 {
     "name": "zam",
     "version": "1.70.13",
+    "license": "GPL-3.0-only",
     "private": true,
     "main": "electron/main.cjs",
     "scripts": {
