@@ -215,6 +215,7 @@ import {
 } from "$lib/utils/audioLossReport";
 import {
     availableOutgoingBitrate,
+    localRouteKey,
     outgoingVideoLoss,
     summarizeTransport,
     type TransportSummary,
@@ -228,6 +229,9 @@ import {
     shareStartBitrate,
 } from "$lib/utils/screenShareBitrate";
 import { UplinkTracker } from "$lib/utils/uplinkTracker";
+import { UplinkMemory } from "$lib/utils/uplinkMemory";
+import { adjustedMaxbr, copyStartHints } from "$lib/utils/callStartHint";
+import { onPhone } from "$lib/utils/mobileNative";
 import {
     codecsFromMimeTypes,
     codecFromMime,
@@ -4277,6 +4281,7 @@ async function connectPublishingRoom(
     if (call.e2ee) await lkRoom.setE2EEEnabled(true);
     sfuUrlOf.set(lkRoom, url);
     await lkRoom.connect(url, jwt);
+    installStartHint(lkRoom);
     connected = true;
     // Whoever was here first, muted, sent no event we were around for.
     notifyCallMutes(call);
@@ -4287,6 +4292,76 @@ async function connectPublishingRoom(
     notifyCallWatchers(call);
     notifyCallEncryption(call);
     if (seq !== voiceJoinSeq) await lkRoom.disconnect().catch(() => {});
+}
+
+/** What the uplink last carried, across calls (utils/uplinkMemory). */
+const uplinkMemory = new UplinkMemory();
+/** The network each call sends from (callStats localRouteKey). */
+const publisherRoute = new WeakMap<ActiveVoiceCall, string>();
+
+/** A reading from before the network changed says nothing about the new one. */
+let uplinkMemoryWatched = false;
+function forgetUplinkOnNetworkChange(): void {
+    if (uplinkMemoryWatched) return;
+    uplinkMemoryWatched = true;
+    window.addEventListener("online", () => uplinkMemory.clear());
+    window.addEventListener("offline", () => uplinkMemory.clear());
+    // Missing on iOS and Firefox. Chromium also fires "change" for a new
+    // round trip or downlink guess on the same network.
+    const connection = (
+        navigator as Navigator & {
+            connection?: EventTarget & { type?: string };
+        }
+    ).connection;
+    let type = connection?.type;
+    connection?.addEventListener("change", () => {
+        if (connection.type === type) return;
+        type = connection.type;
+        uplinkMemory.clear();
+    });
+}
+
+interface StartBitrateInfo {
+    cid?: string;
+    maxbr: number;
+    isScreenShare?: boolean;
+}
+interface StartBitrateTransport {
+    setTrackCodecBitrate?(info: StartBitrateInfo): void;
+}
+const startHintInstalled = new WeakSet<object>();
+
+/** Lower the rate LiveKit tells WebRTC to start a camera or share at
+ *  (utils/callStartHint). LiveKit has no option for it, and calls this method
+ *  once per published video, so the hint stays the same across negotiations: a
+ *  changed one would restart WebRTC's estimate. On the prototype, because a
+ *  full reconnect makes a new transport of the same class. */
+function installStartHint(lkRoom: LivekitRoom): void {
+    forgetUplinkOnNetworkChange();
+    const publisher = (
+        lkRoom.engine as
+            { pcManager?: { publisher?: StartBitrateTransport } } | undefined
+    )?.pcManager?.publisher;
+    if (!publisher) return;
+    const proto = Object.getPrototypeOf(publisher) as StartBitrateTransport;
+    const original = proto.setTrackCodecBitrate;
+    if (!original || startHintInstalled.has(proto)) return;
+    startHintInstalled.add(proto);
+    proto.setTrackCodecBitrate = function (
+        this: StartBitrateTransport,
+        info: StartBitrateInfo,
+    ) {
+        // Without a cid it is Firefox's audio bitrate.
+        if (!info.cid) return original.call(this, info);
+        const measured = activeVoice
+            ? uplinkMemory.recall(
+                  publisherRoute.get(activeVoice) ?? null,
+                  Date.now(),
+              )
+            : null;
+        const maxbr = adjustedMaxbr(info, onPhone(), measured);
+        return original.call(this, { ...info, maxbr });
+    };
 }
 
 /** TURN credentials from our homeserver, reused until they near expiry. Keyed
@@ -7333,6 +7408,7 @@ function installDecodePreferences(): void {
     // On the RTCPeerConnection of every window calls use (webrtcRealm).
     onWebrtcRealm(patchDecodePreferences);
     onWebrtcRealm(patchBaselineAnswer);
+    onWebrtcRealm(patchAnswerStartHint);
     onWebrtcRealm(patchNativeShareTransform);
 }
 
@@ -7389,6 +7465,27 @@ function patchBaselineAnswer(pc: typeof RTCPeerConnection): void {
                     sdp: baselineH264Answer(description.sdp),
                 };
             }
+        }
+        return original.apply(this, args);
+    } as RTCPeerConnection["setRemoteDescription"];
+}
+
+/** WebRTC reads the start hint from the answer, where the server's has none
+ *  for H.264 (utils/callStartHint copyStartHints). */
+function patchAnswerStartHint(pc: typeof RTCPeerConnection): void {
+    const original = pc.prototype.setRemoteDescription;
+    pc.prototype.setRemoteDescription = function (
+        this: RTCPeerConnection,
+        ...args: Parameters<RTCPeerConnection["setRemoteDescription"]>
+    ) {
+        const [description] = args;
+        if (description?.type === "answer" && description.sdp) {
+            const offer = this.localDescription?.sdp;
+            if (offer)
+                args[0] = {
+                    type: "answer",
+                    sdp: copyStartHints(offer, description.sdp),
+                };
         }
         return original.apply(this, args);
     } as RTCPeerConnection["setRemoteDescription"];
@@ -8186,6 +8283,8 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     const stats = await reportValues(pcm?.publisher?.getStats());
     if (activeVoice !== call) return;
     const now = Date.now();
+    const route = stats && localRouteKey(stats);
+    if (route) publisherRoute.set(call, route);
     const sending = stats ? summarizeTransport(stats, now).outgoingLoss : null;
     // Nothing sampled on our uplink yet says nothing, but listeners' reports
     // still count.
@@ -8329,6 +8428,9 @@ async function sampleUpload(call: ActiveVoiceCall): Promise<void> {
         now,
     );
     noteUploadEstimate(bps);
+    const route = localRouteKey(stats);
+    if (route) publisherRoute.set(call, route);
+    uplinkMemory.note(bps, route, now);
 }
 
 /** The previous publisher-transport sample of a call, for send rates. */

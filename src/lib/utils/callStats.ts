@@ -173,6 +173,17 @@ export function availableOutgoingBitrate(
     return v !== null && v > 0 ? v : null;
 }
 
+/** Which network this device sends from: the selected pair's local candidate,
+ *  as `type|address` (the address is empty where the browser hides it), or
+ *  null without a pair. */
+export function localRouteKey(stats: readonly RawStat[]): string | null {
+    const id = str(selectedPair(stats)?.localCandidateId);
+    const local = id ? stats.find((s) => s.id === id) : undefined;
+    if (!local) return null;
+    const address = str(local.address) ?? str(local.ip) ?? "";
+    return `${str(local.candidateType) ?? ""}|${address}`;
+}
+
 /** The worst loss (0..1) the far end reports on our outgoing video
  *  (remote-inbound-rtp fractionLost), or null when it reports none. */
 export function outgoingVideoLoss(stats: readonly RawStat[]): number | null {
