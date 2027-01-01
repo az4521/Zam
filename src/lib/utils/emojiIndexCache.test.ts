@@ -61,6 +61,15 @@ describe("createEmojiIndexCache", () => {
         expect(build).toHaveBeenCalledTimes(6);
     });
 
+    it("builds again after clear()", () => {
+        const { build, cache } = setup();
+        const owner = {};
+        cache.get(owner, undefined, null, 1);
+        cache.clear();
+        cache.get(owner, undefined, null, 1);
+        expect(build).toHaveBeenCalledTimes(2);
+    });
+
     it("drops the oldest entry above the limit", () => {
         const { build, cache } = setup();
         const owner = {};
