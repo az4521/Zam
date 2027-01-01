@@ -21,8 +21,11 @@
     import { X } from "lucide-svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
     import PackImageRow from "$lib/components/ui/PackImageRow.svelte";
+    import SearchField from "$lib/components/ui/SearchField.svelte";
     import { normalizeImageShortcodeName } from "$lib/utils/packRename";
+    import { PACK_SEARCH_FROM, packNameMatcher } from "$lib/utils/packSearch";
     import PackUploadForm from "$lib/components/ui/PackUploadForm.svelte";
     import TelegramImport from "./TelegramImport.svelte";
 
@@ -117,6 +120,28 @@
         roomsState.roomsTick++;
     }
 
+    // Asked about first: there is no getting it back.
+    let itemToRemove = $state<PackItem | null>(null);
+
+    // The search field, once there are enough images to look through.
+    let query = $state("");
+    const searchable = $derived(items.length > PACK_SEARCH_FROM);
+    // Images renamed during this search stay in view, or they would seem gone
+    // when the new name doesn't match.
+    let renamed = $state<string[]>([]);
+    $effect(() => {
+        void query;
+        renamed = [];
+    });
+    const shownItems = $derived.by(() => {
+        if (!searchable || !query.trim()) return items;
+        const matches = packNameMatcher(query);
+        return items.filter(
+            (item) =>
+                matches(item.shortcode) || renamed.includes(item.shortcode),
+        );
+    });
+
     async function remove(item: PackItem) {
         pending = `${item.shortcode}:remove`;
         error = "";
@@ -157,6 +182,7 @@
         }
         const before = items;
         pending = `${item.shortcode}:rename`;
+        renamed.push(next);
         items = sort(
             items.map((existing) =>
                 existing.shortcode === item.shortcode
@@ -268,8 +294,20 @@
     {/if}
 
     {#if error}<p class="text-sm text-zam-danger">{error}</p>{/if}
+    {#if searchable}
+        <SearchField
+            bind:value={query}
+            placeholder={t("emojiPicker.searchEmoji")}
+            class="w-full"
+        />
+        {#if shownItems.length === 0}
+            <p class="text-sm text-zam-textMuted text-center py-4">
+                {t("common.noResults")}
+            </p>
+        {/if}
+    {/if}
     <div>
-        {#each items as item (item.shortcode)}
+        {#each shownItems as item (item.shortcode)}
             <PackImageRow
                 image={item}
                 renaming={renamingShortcode === item.shortcode}
@@ -319,7 +357,7 @@
                     {t("common.rename")}
                 </button>
                 <button
-                    onclick={() => remove(item)}
+                    onclick={() => (itemToRemove = item)}
                     disabled={pending === `${item.shortcode}:remove`}
                     class="icon-button p-1"
                     title={t("customPackSettings.remove", {
@@ -341,3 +379,15 @@
         {/if}
     </div>
 </div>
+
+{#if itemToRemove}
+    {@const item = itemToRemove}
+    <ConfirmDialog
+        danger
+        title={t("common.deleteNamed", { name: `:${item.shortcode}:` })}
+        message={t("customPackSettings.removeDetail")}
+        confirmLabel={t("common.delete")}
+        onConfirm={() => void remove(item)}
+        onClose={() => (itemToRemove = null)}
+    />
+{/if}

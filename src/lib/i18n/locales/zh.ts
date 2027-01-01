@@ -526,6 +526,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "短代码",
     "customPackSettings.sticker": "贴纸",
     "customPackSettings.remove": "移除{toLowerCase}",
+    "customPackSettings.removeDetail": "已发送的消息中仍会显示。",
     "customPackSettings.image": "图片",
     "customPackSettings.chooseAtLeastOneUsage": "请至少选择一种用途。",
     "customPackSettings.failedToRemove": "移除{singular}失败",
@@ -1239,6 +1240,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "已在你的图片包中。",
     "imagePackEditor.editDetails": "编辑详情",
     "imagePackEditor.deletePack": "删除图片包",
+    "imagePackEditor.removeImageDetail":
+        "使用此表情包的所有人都将无法再使用它。已发送的消息中仍会显示。",
     "imagePackEditor.deletePackDetail": "将删除此表情包及其所有图片。",
     "imagePackEditor.useInAllRooms": "在我所有的房间中使用",
     "imagePackEditor.useInAllRoomsHint":

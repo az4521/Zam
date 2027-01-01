@@ -590,6 +590,8 @@ export const en = {
     "customPackSettings.shortcode": "shortcode",
     "customPackSettings.sticker": "Sticker",
     "customPackSettings.remove": "Remove {toLowerCase}",
+    "customPackSettings.removeDetail":
+        "Messages it was already sent in still show it.",
     "customPackSettings.image": "Image",
     "customPackSettings.chooseAtLeastOneUsage": "Choose at least one usage.",
     "customPackSettings.failedToRemove": "Failed to remove {singular}",
@@ -1318,6 +1320,8 @@ export const en = {
     "imagePackEditor.alreadyInYourPack": "Already in your pack.",
     "imagePackEditor.editDetails": "Edit details",
     "imagePackEditor.deletePack": "Delete pack",
+    "imagePackEditor.removeImageDetail":
+        "It goes away for everyone who uses this pack. Messages it was already sent in still show it.",
     "imagePackEditor.deletePackDetail":
         "This deletes the pack and all of its images.",
     "imagePackEditor.useInAllRooms": "Use in all my rooms",

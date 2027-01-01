@@ -577,6 +577,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "código curto",
     "customPackSettings.sticker": "Figurinha",
     "customPackSettings.remove": "Remover {toLowerCase}",
+    "customPackSettings.removeDetail":
+        "As mensagens já enviadas continuarão a exibi-la.",
     "customPackSettings.image": "Imagem",
     "customPackSettings.chooseAtLeastOneUsage": "Escolha pelo menos um uso.",
     "customPackSettings.failedToRemove": "Falha ao remover {singular}",
@@ -1324,6 +1326,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "Já está no seu pacote.",
     "imagePackEditor.editDetails": "Editar detalhes",
     "imagePackEditor.deletePack": "Excluir pacote",
+    "imagePackEditor.removeImageDetail":
+        "A imagem deixará de estar disponível para todos que usam este pacote. As mensagens já enviadas continuarão a exibi-la.",
     "imagePackEditor.deletePackDetail":
         "O pacote e todas as suas imagens serão excluídos.",
     "imagePackEditor.useInAllRooms": "Usar em todas as minhas salas",
