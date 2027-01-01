@@ -41,15 +41,38 @@ export function parseCallKickContent(
     return out;
 }
 
-/** May an actor disconnect a target from voice? The same bar as a room kick:
- *  the actor meets the room kick level and outranks the target. Ranks are the
- *  room power ranks (the creator counts as the top). */
-export function canDisconnectFromVoice(
-    actorRank: number,
-    targetRank: number,
+/** The power level needed to disconnect someone from voice: the explicit
+ *  `com.zam.call.kick` entry in the room's `events` map when there is one (a
+ *  number, whatever its value), otherwise the room kick level. */
+export function disconnectFromVoiceLevel(
+    events: Record<string, number>,
     kickLevel: number,
+): number {
+    if (
+        Object.prototype.hasOwnProperty.call(events, CALL_KICK_EVENT_TYPE) &&
+        typeof events[CALL_KICK_EVENT_TYPE] === "number"
+    ) {
+        return events[CALL_KICK_EVENT_TYPE];
+    }
+    return kickLevel;
+}
+
+/** May an actor disconnect a target from voice? Your own other devices always
+ *  can. Otherwise the actor must meet `disconnectFromVoiceLevel` and outrank
+ *  the target. Ranks are the room power ranks (the creator counts as the top).
+ *  Pass the room's getRoomPowerLevels() result as `levels`. Older Zam versions
+ *  check only the room kick level, so they may differ when the room sets an
+ *  explicit `com.zam.call.kick` level. */
+export function canDisconnectFromVoice(
+    actor: { userId: string; rank: number },
+    target: { userId: string; rank: number },
+    levels: { events: Record<string, number>; kick: number },
 ): boolean {
-    return actorRank >= kickLevel && actorRank > targetRank;
+    if (actor.userId === target.userId) return true;
+    return (
+        actor.rank >= disconnectFromVoiceLevel(levels.events, levels.kick) &&
+        actor.rank > target.rank
+    );
 }
 
 /** Whether a kick event is recent enough to act on. */

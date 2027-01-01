@@ -3018,9 +3018,9 @@ function onOwnMemberStateEvent(
     const room = matrixClient.getRoom(call.roomId);
     if (!room) return;
     const permitted = canDisconnectFromVoice(
-        getUserPowerRank(room, actor),
-        getUserPowerRank(room, me),
-        getRoomPowerLevels(room).kick,
+        { userId: actor, rank: getUserPowerRank(room, actor) },
+        { userId: me, rank: getUserPowerRank(room, me) },
+        getRoomPowerLevels(room),
     );
     if (!permitted) return;
     endCallRemoved(
@@ -3047,9 +3047,9 @@ function onCallKickEvent(event: MatrixEvent, room: Room): void {
     const actor = event.getSender();
     if (!actor) return;
     const permitted = canDisconnectFromVoice(
-        getUserPowerRank(room, actor),
-        getUserPowerRank(room, kick.user_id),
-        getRoomPowerLevels(room).kick,
+        { userId: actor, rank: getUserPowerRank(room, actor) },
+        { userId: kick.user_id, rank: getUserPowerRank(room, kick.user_id) },
+        getRoomPowerLevels(room),
     );
     if (!permitted) return;
 

@@ -14936,19 +14936,22 @@ export async function kickUser(
     await matrixClient.kick(roomId, userId, reason);
 }
 
-/** May we disconnect `userId` from the room's voice call? Our rank must meet
- *  the room's kick level and outrank theirs. The receiving clients check the
- *  same rule when they apply the kick. Never for ourselves or a non-member. */
+/** May we disconnect `userId` from the room's voice call? Uses the shared rule
+ *  in `canDisconnectFromVoice`: the explicit `com.zam.call.kick` level, or the
+ *  room kick level when there is none, and our rank must outrank theirs. The
+ *  receiving clients apply the same rule. Never for ourselves (the menu offers
+ *  no self-disconnect) or a non-member. */
 export function canDisconnectFromVoiceInRoom(
     room: Room,
     userId: string,
 ): boolean {
-    if (userId === matrixClient?.getUserId()) return false;
+    const me = matrixClient?.getUserId();
+    if (userId === me) return false;
     if (!room.getMember(userId)) return false;
     return canDisconnectFromVoice(
-        getMyPowerRank(room),
-        getUserPowerRank(room, userId),
-        getRoomPowerLevels(room).kick,
+        { userId: me ?? "", rank: getMyPowerRank(room) },
+        { userId, rank: getUserPowerRank(room, userId) },
+        getRoomPowerLevels(room),
     );
 }
 

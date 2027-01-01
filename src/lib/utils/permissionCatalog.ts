@@ -15,6 +15,7 @@
  */
 import type { MessageKey } from "$lib/i18n/en";
 import { CALL_MEMBER_EVENT_TYPES } from "$lib/utils/powerLevels";
+import { disconnectFromVoiceLevel } from "$lib/utils/callKick";
 
 export type PermKind = "message" | "state";
 export type PermGroup = "messages" | "calls" | "room";
@@ -33,6 +34,9 @@ export interface PermEntry {
     scope?: "room" | "space";
     /** Only means something in rooms shared with other homeservers. */
     federation?: boolean;
+    /** An unset type inherits this level instead of events_default/state_default.
+     *  "kick": the room kick level (see disconnectFromVoiceLevel). */
+    fallback?: "kick";
 }
 
 export const PERMISSION_CATALOG: readonly PermEntry[] = [
@@ -148,6 +152,7 @@ export const PERMISSION_CATALOG: readonly PermEntry[] = [
         labelKey: "roomSettings.perm.disconnectFromCall",
         types: [["com.zam.call.kick", "message"]],
         scope: "room",
+        fallback: "kick",
     },
     {
         id: "liveLocation",
@@ -289,6 +294,8 @@ export const PERMISSION_CATALOG: readonly PermEntry[] = [
 export interface PlDefaults {
     events_default: number;
     state_default: number;
+    /** The room kick level, used by entries with `fallback: "kick"`. */
+    kick: number;
 }
 
 export interface RowState {
@@ -336,6 +343,8 @@ export function rowState(
         if (hasOwn(events, type) && typeof events[type] === "number") {
             levels.push(events[type]);
             inherited = false;
+        } else if (entry.fallback === "kick") {
+            levels.push(disconnectFromVoiceLevel(events, defaults.kick));
         } else {
             levels.push(
                 kind === "message"
