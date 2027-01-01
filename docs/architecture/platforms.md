@@ -127,6 +127,9 @@ changing the page's height. On older iOS none of this runs.
 - **Calls.** CallKit runs in `CallServicePlugin.swift`. There is no PushKit VoIP ringing: incoming
   calls arrive as time-sensitive notifications, and CallKit rings only while the app is in the
   background.
+- **Haptics.** WebKit has no Vibration API. `src/lib/iosHaptics.ts` defines `navigator.vibrate` in the iOS
+  app and plays it as taps through `HapticsPlugin.swift`, with the duration as the strength. Callers use
+  `navigator.vibrate?.(ms)` everywhere. Not in the PWA or Safari.
 - **Frame rate.** Info.plist sets `CADisableMinimumFrameDurationOnPhone`, which lets a ProMotion
   iPhone run the app's animations above 60 Hz.
 - **Proxy.** `ProxyPlugin` needs iOS 17 (`WKWebsiteDataStore.proxyConfigurations`). Below 17 the

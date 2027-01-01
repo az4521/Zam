@@ -110,6 +110,7 @@ class ZamViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ProxyPlugin())
         bridge?.registerPluginInstance(CallServicePlugin())
         bridge?.registerPluginInstance(AppBadgePlugin())
+        bridge?.registerPluginInstance(HapticsPlugin())
         bridge?.registerPluginInstance(GitRefsPlugin())
         bridge?.registerPluginInstance(NativeVaultPlugin())
         bridge?.registerPluginInstance(FolderPickerPlugin())

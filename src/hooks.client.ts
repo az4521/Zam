@@ -3,6 +3,9 @@ import "$lib/polyfills";
 // Android WebViews without RTCRtpScriptTransform (see the module).
 import { installAndroidScriptTransform } from "$lib/polyfills/androidScriptTransform";
 installAndroidScriptTransform();
+// navigator.vibrate in the iOS app, which WebKit lacks.
+import { installIosHaptics } from "$lib/iosHaptics";
+installIosHaptics();
 // First, so everything logged from here on (crypto init included) is kept
 // for Settings > Debug Info > Client logs.
 import { installLogCapture } from "$lib/logCapture";

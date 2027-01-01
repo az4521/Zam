@@ -17,6 +17,7 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		4698995155174952B6D135FB /* CallServicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DDFE53459043F899B833C0 /* CallServicePlugin.swift */; };
 		8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */; };
+		C7D1E2F3A4B5C6D7E8F9A0B1 /* HapticsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D1E2F3A4B5C6D7E8F9A0B2 /* HapticsPlugin.swift */; };
 		B3C1D2E3F4A5B6C7D8E9F0A1 /* PushKeysPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C1D2E3F4A5B6C7D8E9F0A2 /* PushKeysPlugin.swift */; };
 		A1F000010000000000000001 /* FolderPickerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F000020000000000000001 /* FolderPickerPlugin.swift */; };
 		D0FD61AEB9FA4D2399EAC8B4 /* GalleryPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = E082FC44FA9E4129BD8E15B6 /* GalleryPlugin.swift */; };
@@ -77,6 +78,7 @@
 		7A3E5C1B9D2F4A6E8B0C1D2E /* Zam.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Zam.xcconfig; path = ../Zam.xcconfig; sourceTree = SOURCE_ROOT; };
 		55DDFE53459043F899B833C0 /* CallServicePlugin.swift */ = {isa = PBXFileReference; name = "CallServicePlugin.swift"; path = "CallServicePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */ = {isa = PBXFileReference; name = "AppBadgePlugin.swift"; path = "AppBadgePlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
+		C7D1E2F3A4B5C6D7E8F9A0B2 /* HapticsPlugin.swift */ = {isa = PBXFileReference; name = "HapticsPlugin.swift"; path = "HapticsPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		B3C1D2E3F4A5B6C7D8E9F0A2 /* PushKeysPlugin.swift */ = {isa = PBXFileReference; name = "PushKeysPlugin.swift"; path = "PushKeysPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		A1F000020000000000000001 /* FolderPickerPlugin.swift */ = {isa = PBXFileReference; name = "FolderPickerPlugin.swift"; path = "FolderPickerPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
 		E082FC44FA9E4129BD8E15B6 /* GalleryPlugin.swift */ = {isa = PBXFileReference; name = "GalleryPlugin.swift"; path = "GalleryPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; includeInIndex = 0; };
@@ -199,6 +201,7 @@
 			isa = "PBXGroup";
 			children = (
 				16DFE25E26C85F9ECD7882BE /* AppBadgePlugin.swift */,
+				C7D1E2F3A4B5C6D7E8F9A0B2 /* HapticsPlugin.swift */,
 				B3C1D2E3F4A5B6C7D8E9F0A2 /* PushKeysPlugin.swift */,
 				55DDFE53459043F899B833C0 /* CallServicePlugin.swift */,
 				CB6A159E12884E8AA245E349 /* DebugToolsPlugin.swift */,
@@ -431,6 +434,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				4698995155174952B6D135FB /* CallServicePlugin.swift in Sources */,
 				8229C5257BDFAF14ABC508E9 /* AppBadgePlugin.swift in Sources */,
+				C7D1E2F3A4B5C6D7E8F9A0B1 /* HapticsPlugin.swift in Sources */,
 				B3C1D2E3F4A5B6C7D8E9F0A1 /* PushKeysPlugin.swift in Sources */,
 				C4A69F54E7A5448487D3762B /* DebugToolsPlugin.swift in Sources */,
 				B34F1B9ACC3D4AC395BF0078 /* FileTransferPlugin.swift in Sources */,
