@@ -1,5 +1,18 @@
 # Messages
 
+## Opening a room
+
+`utils/roomOpenPlan.ts` decides where a room opens: at its newest message, at a read position that is
+loaded (`loaded`), or in a window around a read position that has to be fetched (`window`). Under sliding
+sync most unread rooms are a `window`, since they start with only their newest event. `getUnreadAnchor` in
+`client.ts` mirrors the rules, so that the prefetch builds the window the room will ask for.
+
+`MessageArea.svelte` runs this in `$effect.pre`, before the markup updates, so the new room never mounts an
+old list first. A `window` room is held (`heldRoomId`): it shows no rows, sends no receipt and loads no history
+until the window is there, with a skeleton after 100 ms. If the window takes longer than 2.5 s or fails, the
+room shows its newest messages and stays unread until the user scrolls, jumps or sends (`openedPastUnread`);
+a window that comes later is dropped. A jump ends the hold, and once it has landed it keeps the view.
+
 ## Threads
 
 Real SDK threads. **`threadSupport: true` belongs in `startClient()`, not `createClient()`** — the
