@@ -1,6 +1,6 @@
 import { t } from "$lib/i18n";
 import { Direction, Filter, MatrixEvent } from "matrix-js-sdk";
-import type { MatrixClient } from "matrix-js-sdk";
+import type { MatrixClient, UploadOpts, UploadResponse } from "matrix-js-sdk";
 import {
     matrixClient,
     captureClient,
@@ -10,6 +10,7 @@ import {
 import { sendMaybeHidden } from "$lib/matrix/hiddenHistorySend";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { threadRelationParams } from "./client";
+import { uploadToMediaRepo } from "./mediaUpload";
 import { settingsState } from "$lib/stores/settings.svelte";
 import { noteUsageOk, reportUsageLimit } from "$lib/stores/usageLimits.svelte";
 import {
@@ -1088,15 +1089,16 @@ async function reportMediaLimit(resp: Response, url: string): Promise<void> {
     }
 }
 
-/** The SDK uploads over XMLHttpRequest, past limitWatchingFetch: classify
+/** Uploads go over XMLHttpRequest, past limitWatchingFetch: classify
  *  a refused upload here (upload quota, server block, rate limit) and note
  *  a successful one so an upload-quota banner lifts. */
 async function watchedUpload(
     client: MatrixClient,
-    ...args: Parameters<MatrixClient["uploadContent"]>
-): Promise<Awaited<ReturnType<MatrixClient["uploadContent"]>>> {
+    file: Blob,
+    opts: UploadOpts,
+): Promise<UploadResponse> {
     try {
-        const res = await client.uploadContent(...args);
+        const res = await uploadToMediaRepo(client, file, opts);
         noteUsageOk(UPLOAD_PATH, "POST");
         return res;
     } catch (err) {

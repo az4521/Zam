@@ -4046,6 +4046,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "暗号化された添付ファイルのURLが無効です",
     "media.failedToFetchEncryptedAttachment":
         "暗号化された添付ファイルを取得できませんでした: {status}",
+    "media.uploadInterrupted":
+        "アップロードが中断されました。接続を確認して、もう一度お試しください。",
     "pluginHost.mediaWasUploadedByADifferent":
         "メディアは別のアカウントによってアップロードされました",
     "pluginHost.notLoggedIn": "ログインしていません",

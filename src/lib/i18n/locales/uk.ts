@@ -4479,6 +4479,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Зашифроване вкладення має недійсний URL",
     "media.failedToFetchEncryptedAttachment":
         "Не вдалося отримати зашифроване вкладення: {status}",
+    "media.uploadInterrupted":
+        "Вивантаження перервано. Перевірте з’єднання та спробуйте ще раз.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

@@ -15,6 +15,11 @@ Sanctioned exceptions, all deliberate:
 - **`src/lib/matrix/media.ts`** — media upload (including encrypt-on-upload), `sendFile` and
   `sendVoiceMessage`, `mxcToHttp`, authenticated and decrypting media fetch, and room media gallery
   paging. `client.ts` re-exports these names so most callers import from `client.ts` unchanged.
+- **`src/lib/matrix/mediaUpload.ts`** — `uploadToMediaRepo`, the request behind every upload the app
+  makes (the SDK's crypto uploads key bundles itself). It copies the SDK's `uploadContent`, token
+  refresh included, but waits up to 10 minutes for the answer once all bytes are sent, where the SDK
+  aborts after 30 seconds. `mediaUploadsInFlight()` counts its uploads, because the SDK's
+  `getCurrentUploads()` does not see them. Never call `client.uploadContent` directly.
 - **`src/lib/matrix/livekitCall.ts`** — the LiveKit side of calls: joining and leaving, SFU
   connections, local mic/camera/screen-share tracks, remote audio and per-participant volume,
   device switching, and the `on*` hooks the call UI binds to. The MatrixRTC membership side (who

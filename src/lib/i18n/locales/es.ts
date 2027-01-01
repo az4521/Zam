@@ -4547,6 +4547,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "El adjunto cifrado tiene una URL no válida",
     "media.failedToFetchEncryptedAttachment":
         "No se pudo obtener el adjunto cifrado: {status}",
+    "media.uploadInterrupted":
+        "La subida se interrumpió. Comprueba tu conexión e inténtalo de nuevo.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

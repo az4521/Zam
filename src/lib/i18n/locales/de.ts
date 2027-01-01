@@ -4505,6 +4505,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Verschlüsselter Anhang hat eine ungültige URL",
     "media.failedToFetchEncryptedAttachment":
         "Verschlüsselter Anhang konnte nicht abgerufen werden: {status}",
+    "media.uploadInterrupted":
+        "Das Hochladen wurde unterbrochen. Prüfe deine Verbindung und versuche es erneut.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

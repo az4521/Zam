@@ -20,6 +20,13 @@ vi.mock("./client", () => ({
         latestEventId: "$latest",
     }),
 }));
+vi.mock("./mediaUpload", () => ({
+    uploadToMediaRepo: (
+        client: ReturnType<typeof makeClient>,
+        file: Blob,
+        opts?: object,
+    ) => client.uploadContent(file, opts),
+}));
 vi.mock("$lib/matrix/crypto", () => ({
     isRoomEncrypted: () => room.encrypted,
     isRoomEncryptedForSend: async () => room.encrypted,

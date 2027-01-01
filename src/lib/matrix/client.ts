@@ -619,6 +619,7 @@ import { deleteProfileCache } from "$lib/matrix/profileCacheStore";
 import { deleteFavouriteStillCache } from "$lib/matrix/favouriteStillStore";
 export { getCachedDeviceDisplayNames };
 import { mxcToHttp, resetMediaUploadSizeLimit, sendFile } from "./media";
+import { mediaUploadsInFlight } from "./mediaUpload";
 import { getCryptoDbName } from "$lib/utils/cryptoStore";
 import { waitForRoomArrival } from "$lib/utils/roomArrival";
 import { createInFlightByKey } from "$lib/utils/inFlightByKey";
@@ -1932,6 +1933,8 @@ function retryEngineLostDecryptions(client: MatrixClient): void {
 /** Whether an upload, or a send the server hasn't confirmed, is in flight. */
 export function hasSendsInFlight(): boolean {
     if (!matrixClient) return false;
+    if (mediaUploadsInFlight() > 0) return true;
+    // The SDK's crypto uploads key bundles by itself.
     if (matrixClient.getCurrentUploads().length > 0) return true;
     return matrixClient
         .getRooms()
