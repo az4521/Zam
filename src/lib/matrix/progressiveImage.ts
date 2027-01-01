@@ -3,6 +3,7 @@ import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
 import type { DownloadProgress } from "$lib/utils/downloadProgress";
 import { safeAttachmentMimeType } from "$lib/utils/attachmentMime";
 import { jpegDecodeSize, jpegSize } from "$lib/utils/jpegScale";
+import { jpegFirstPassDone } from "$lib/utils/jpegScans";
 
 /**
  * Show an encrypted image while it is still downloading.
@@ -65,6 +66,18 @@ export interface ProgressiveImageOptions {
      * this returns, so draw it or copy it, do not keep it.
      */
     onPreview: (frame: VideoFrame) => void;
+    /**
+     * The largest box the preview is drawn in, in device pixels, or null for
+     * up to the whole screen. Asked before each partial decode, so it may
+     * change while the image loads (a viewer opens). JPEG only.
+     */
+    previewBox?: () => { w: number; h: number } | null;
+    /**
+     * Something better than a coarse picture is already showing: preview a
+     * JPEG only once every part of it has a first version (jpegFirstPassDone),
+     * anything else only once its first frame is whole.
+     */
+    holdCoarse?: boolean;
 }
 
 /**
@@ -113,28 +126,39 @@ export async function loadImageProgressively(
         }
     };
 
-    // Frame 0 as far as the bytes so far go. The streamed decoder can't do
-    // this: Chromium answers its partial decode once, then holds the next one
-    // until there is a new pass to show, which for a baseline JPEG or a
-    // non-interlaced PNG (one pass) is the whole file. A fresh decoder over the
-    // bytes so far, in a stream left open so it knows more is coming, decodes
-    // as far as they go. A copy, so `parts` stays whole for the final blob.
-    const snapshot = async (use: (r: ImageDecodeResult) => void) => {
+    const isJpeg = opts.mimetype === "image/jpeg";
+    // The bytes so far in one piece. A copy, so `parts` stays whole for the
+    // final blob.
+    const joined = () => {
         const bytes = new Uint8Array(received);
         let at = 0;
         for (const p of parts) {
             bytes.set(p, at);
             at += p.length;
         }
+        return bytes;
+    };
+
+    // Frame 0 as far as the bytes so far go. The streamed decoder can't do
+    // this: Chromium answers its partial decode once, then holds the next one
+    // until there is a new pass to show, which for a baseline JPEG or a
+    // non-interlaced PNG (one pass) is the whole file. A fresh decoder over the
+    // bytes so far, in a stream left open so it knows more is coming, decodes
+    // as far as they go.
+    const snapshot = async (
+        bytes: Uint8Array,
+        use: (r: ImageDecodeResult) => void,
+    ) => {
         const data = new ReadableStream<Uint8Array>({
             start(c) {
                 c.enqueue(bytes);
             },
         });
-        // The preview is never drawn larger than the screen, and the finished
-        // image is still the full-resolution blob.
-        const fitted =
-            opts.mimetype === "image/jpeg" ? previewJpegSize(bytes) : null;
+        // The preview is never drawn larger than its box or the screen, and the
+        // finished image is still the full-resolution blob.
+        const fitted = isJpeg
+            ? previewJpegSize(bytes, opts.previewBox?.() ?? null)
+            : null;
         const d = new ImageDecoder({
             type: opts.mimetype,
             data,
@@ -158,26 +182,35 @@ export async function loadImageProgressively(
     // playback holds on the last complete frame while the download catches up.
     // A still image just stops there (its frame 1 never comes).
     //
+    // With `holdCoarse` a JPEG is not decoded before its first pass is in; the
+    // loop then waits for more data as it does after a decode.
+    //
     // A decode that fails is a preview we do not show (not enough data yet, or
     // a decoder error); the real result is the verified blob below.
     const play = async () => {
         let delay = 0;
         let whole = false;
         let decodedUpTo = 0;
+        let hold = !!opts.holdCoarse && isJpeg;
         while (!finished && !whole) {
             // Only when nothing new came in during the last decode and wait.
             if (received === decodedUpTo) await arrived;
             if (finished) return;
             decodedUpTo = received;
             const started = Date.now();
-            try {
-                await snapshot(({ image, complete }) => {
-                    delay = frameDelayMs(image);
-                    whole = complete;
-                    draw(image);
-                });
-            } catch {
-                /* see above */
+            const bytes = joined();
+            if (hold) hold = !jpegFirstPassDone(bytes);
+            if (!hold) {
+                try {
+                    await snapshot(bytes, ({ image, complete }) => {
+                        delay = frameDelayMs(image);
+                        whole = complete;
+                        if (complete || isJpeg || !opts.holdCoarse) draw(image);
+                        else image.close();
+                    });
+                } catch {
+                    /* see above */
+                }
             }
             const took = Date.now() - started;
             await sleep(Math.max(PREVIEW_INTERVAL_MS, 2 * took) - took);
@@ -236,10 +269,17 @@ export async function loadImageProgressively(
     }
 }
 
-/** Decoder size for a JPEG preview (the bytes so far), or null for full size. */
-function previewJpegSize(bytes: Uint8Array): { w: number; h: number } | null {
+/**
+ * Decoder size for a JPEG preview (the bytes so far) that fills `box`, or the
+ * screen without one. Null for full size.
+ */
+function previewJpegSize(
+    bytes: Uint8Array,
+    box: { w: number; h: number } | null,
+): { w: number; h: number } | null {
     const size = jpegSize(bytes);
     if (!size) return null;
+    if (box) return jpegDecodeSize(size.w, size.h, box.w, box.h, "contain");
     const side =
         typeof screen === "undefined"
             ? 2048

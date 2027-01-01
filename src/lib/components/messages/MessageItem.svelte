@@ -275,6 +275,7 @@
     } from "$lib/utils/attachmentMime";
     import {
         learnImageSize,
+        learnMediaSize,
         learnedMediaPreview,
         learnedMediaSize,
     } from "$lib/utils/learnedMediaSize";
@@ -283,7 +284,11 @@
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
     import { isGifVideoInfo, isSequenceContent } from "$lib/utils/gifVideo";
     import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
-    import { placeholderStyle } from "$lib/utils/imagePlaceholder";
+    import {
+        hasSharpSenderThumb,
+        placeholderStyle,
+    } from "$lib/utils/imagePlaceholder";
+    import { whenDecoded } from "$lib/utils/whenDecoded";
     import {
         createMediaRetry,
         deferForToken,
@@ -2417,7 +2422,8 @@
     const imageFraction = $derived(rimFraction(imageProgress));
     // A large encrypted image paints onto the tile's canvas (and the
     // lightbox's, if it is opened) while it downloads (see
-    // progressiveImage.ts); it is replaced by the real <img> once verified.
+    // progressiveImage.ts). Once the file is verified and its tile is cut, the
+    // real <img> takes over; the canvas stays over it until it can be painted.
     const imagePreview = createFrameRelay();
     let imagePreviewing = $state(false);
     // Set while the tile shows a kept copy (decryptedImageCache.ts) and the
@@ -2537,9 +2543,16 @@
         let full: HeldBlob | null = null;
         let cancelled = false;
         const abort = new AbortController();
+        // Takes the partial pictures off the tile and the viewer. They were
+        // never checked, so after a failure none may stay on screen.
+        const dropPreview = () => {
+            imagePreviewing = false;
+            imagePreview.discard();
+        };
         const cleanup = () => {
             cancelled = true;
             abort.abort();
+            dropPreview();
             requestFullImage = null;
             full?.release();
             full = null;
@@ -2687,6 +2700,10 @@
                           return true;
                       })
                       .catch(() => false);
+        // The tile is never drawn larger than this; an open viewer takes up to
+        // the whole screen.
+        const previewBox = () =>
+            imageLightboxOpen ? null : { w: TILE_MAX_W, h: TILE_MAX_H };
         // One download serves the inline image, its tile and the viewer.
         const start: Promise<unknown> = prefixReady.then((ok) =>
             cachedTile || oversized || (ok && prefixWaits) ? viewer : null,
@@ -2717,10 +2734,13 @@
                             onPreview: (frame) => {
                                 if (!cancelled) imagePreview.draw(frame);
                             },
+                            previewBox,
+                            // The tile comes from the same bytes.
+                            holdCoarse: false,
                         });
                     } catch (err) {
                         if (abort.signal.aborted) throw err;
-                        imagePreviewing = false;
+                        dropPreview();
                         imageProgress = null;
                     }
                 }
@@ -2752,10 +2772,12 @@
                         onPreview: (frame) => {
                             if (!cancelled) imagePreview.draw(frame);
                         },
+                        previewBox,
+                        holdCoarse: !!cachedTile || hasSharpSenderThumb(info),
                     });
                 } catch (err) {
                     if (abort.signal.aborted) throw err;
-                    imagePreviewing = false;
+                    dropPreview();
                     imageProgress = null;
                 }
             }
@@ -2771,22 +2793,26 @@
                 }
                 const held = decryptedBlobs.hold(file.url, blob);
                 full = held;
-                imagePreviewing = false;
                 encryptedImageFullUrl = held.url;
                 // The kept tile (or an oversized image's stand-in) stays as
                 // the tile; only the viewer needed this. A prefix tile is
                 // replaced by one cut from the full image.
-                if (cachedTile || oversized) return;
+                if (cachedTile || oversized) {
+                    imagePreview.release();
+                    return;
+                }
                 const tile = await tileCopyOf(blob, file.url, abort.signal);
                 if (cancelled) return;
                 if (tileUrl) URL.revokeObjectURL(tileUrl);
                 tileUrl = tile ? URL.createObjectURL(tile) : null;
                 encryptedImageThumbUrl = tileUrl ?? held.url;
                 imageDecrypting = false;
+                // Otherwise the tile's own load does this (onImageTileLoad).
+                if (!imagePreviewing) imagePreview.release();
             })
             .catch(async (err: unknown) => {
                 if (cancelled) return;
-                imagePreviewing = false;
+                dropPreview();
                 // Bigger than the limit after all: show the download card
                 // (this effect re-runs in viewer-only mode).
                 if (err instanceof DownloadSizeError && !viewerAsked) {
@@ -2870,6 +2896,22 @@
         void mediaImgRetry.src;
         imageTileLoaded = false;
     });
+    /** onload for an image tile. A preview over it goes only once the tile
+     *  itself can be painted, so there is no frame with neither. */
+    function onImageTileLoad(e: Event): void {
+        keepImagePreview(e);
+        if (!imagePreviewing) {
+            imageTileLoaded = true;
+            return;
+        }
+        const src = mediaImgRetry.src;
+        void whenDecoded(e.currentTarget as HTMLImageElement).then(() => {
+            if (mediaImgRetry.src !== src) return;
+            imageTileLoaded = true;
+            imagePreviewing = false;
+            imagePreview.release();
+        });
+    }
     const imageTilePlaceholder = $derived(
         imageTileLoaded
             ? undefined
@@ -4533,8 +4575,18 @@
                                             <canvas
                                                 use:frameSink={{
                                                     relay: imagePreview,
-                                                    onFrame: () =>
-                                                        (imagePreviewing = true),
+                                                    onFrame: (canvas) => {
+                                                        imagePreviewing = true;
+                                                        // Without a size the final <img>,
+                                                        // and the canvas over it, would
+                                                        // be 0 px high until it loads.
+                                                        if (!imageBox)
+                                                            learnMediaSize(
+                                                                mediaSizeKey,
+                                                                canvas.width,
+                                                                canvas.height,
+                                                            );
+                                                    },
                                                 }}
                                                 class={imageBox
                                                     ? "absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
@@ -4583,6 +4635,7 @@
                                             use:touchReveal
                                         >
                                             <a
+                                                class="relative block"
                                                 href={full}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
@@ -4610,10 +4663,7 @@
                                                         data-own-retry
                                                         onerror={mediaImgRetry.onError}
                                                         style={imageTilePlaceholder}
-                                                        onload={(e) => {
-                                                            imageTileLoaded = true;
-                                                            keepImagePreview(e);
-                                                        }}
+                                                        onload={onImageTileLoad}
                                                     />
                                                 {:else}
                                                     <img
@@ -4632,8 +4682,7 @@
                                                         onerror={mediaImgRetry.onError}
                                                         style={imageTilePlaceholder}
                                                         onload={(e) => {
-                                                            imageTileLoaded = true;
-                                                            keepImagePreview(e);
+                                                            onImageTileLoad(e);
                                                             // For a vector only the ratio matters: imageBox
                                                             // fits it, so a tall one isn't centred in a
                                                             // box wider than itself.
@@ -4642,6 +4691,16 @@
                                                             )(e);
                                                         }}
                                                     />
+                                                {/if}
+                                                {#if file && imagePreviewing && !imageTileLoaded}
+                                                    <!-- Carries on with the last partial picture
+                                                         until the tile behind it is painted. -->
+                                                    <canvas
+                                                        use:frameSink={{
+                                                            relay: imagePreview,
+                                                        }}
+                                                        class="absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
+                                                    ></canvas>
                                                 {/if}
                                             </a>
                                             {#if canFavouriteImage}
