@@ -93,6 +93,7 @@ import {
     JPEG_EOI,
     prefixThumbnail,
     splitThumbnailPrefix,
+    THUMBNAIL_PREFIX_KEY,
     thumbnailPrefixFields,
 } from "$lib/utils/thumbnailPrefix";
 
@@ -743,6 +744,7 @@ export async function prepareMediaUpload(
         if ("file" in uploadResult && info.thumbnail_url) {
             delete info.thumbnail_url;
             delete info.thumbnail_info;
+            delete info[THUMBNAIL_PREFIX_KEY];
         }
     }
 

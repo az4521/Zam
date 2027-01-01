@@ -783,6 +783,46 @@ describe("reusing a finished upload", () => {
         expect(client().uploadContent).toHaveBeenCalledTimes(2);
     });
 
+    it("uploads a video again when a GIF video needs its index in front", async () => {
+        const create = URL.createObjectURL;
+        // No thumbnail: jsdom has no <video> to capture.
+        URL.createObjectURL = () => {
+            throw new Error("no object URLs in tests");
+        };
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        setFaststartVideos(false);
+        faststart.fn.mockClear();
+        const file = new File(["v"], "clip.mp4", { type: "video/mp4" });
+        const sendAsGif = (beforeSend?: () => Promise<void>) =>
+            sendFile(
+                "!r",
+                file,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                beforeSend,
+                undefined,
+                undefined,
+                true,
+            );
+        try {
+            await sendThatFails("!r", file);
+            expect(faststart.fn).not.toHaveBeenCalled();
+            await expect(
+                sendAsGif(() => Promise.reject(new Error("stop"))),
+            ).rejects.toThrow("stop");
+            expect(faststart.fn).toHaveBeenCalledOnce();
+            expect(client().uploadContent).toHaveBeenCalledTimes(2);
+            await sendAsGif();
+            expect(client().uploadContent).toHaveBeenCalledTimes(2);
+        } finally {
+            setFaststartVideos(true);
+            URL.createObjectURL = create;
+            vi.restoreAllMocks();
+        }
+    });
+
     it("uploads again for another room", async () => {
         const file = text("a.txt");
         await sendThatFails("!r", file);
