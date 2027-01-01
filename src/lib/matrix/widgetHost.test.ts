@@ -1864,7 +1864,7 @@ describe("ZamWidgetDriver readEventRelations", () => {
     const GAME = "moe.crafty.fourinarow";
     const ME = "@me:example.org";
     const THEM = "@them:example.org";
-    /** What each encrypted event decrypts to; an id that is missing stays encrypted. */
+    /** What each encrypted event decrypts to; an id that is missing fails to decrypt. */
     let clear: Map<string, { type: string; content: object }>;
     let encrypted: boolean;
     let response: { chunk: object[]; next_batch?: string; prev_batch?: string };
@@ -1928,7 +1928,18 @@ describe("ZamWidgetDriver readEventRelations", () => {
         fake.decryptEventIfNeeded = vi.fn(async (ev: MatrixEvent) => {
             await new Promise((resolve) => setTimeout(resolve, 0));
             const to = clear.get(ev.getId() ?? "");
-            if (to) (ev as unknown as { clearEvent: object }).clearEvent = to;
+            Object.assign(
+                ev,
+                to
+                    ? { clearEvent: to }
+                    : {
+                          clearEvent: {
+                              type: "m.room.message",
+                              content: { msgtype: "m.bad.encrypted" },
+                          },
+                          _decryptionFailureReason: "UNKNOWN_ERROR",
+                      },
+            );
         });
     });
 
@@ -1980,10 +1991,7 @@ describe("ZamWidgetDriver readEventRelations", () => {
             undefined,
             "m.reference",
         );
-        expect(res.chunk.map((e) => e.type)).toEqual([
-            "m.room.encrypted",
-            GAME,
-        ]);
+        expect(res.chunk.map((e) => e.event_id)).toEqual(["$1"]);
     });
 
     it("does not fetch the parent event", async () => {

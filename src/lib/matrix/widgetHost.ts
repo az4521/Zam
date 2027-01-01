@@ -1626,11 +1626,15 @@ export class ZamWidgetDriver extends WidgetDriver {
                 .map((ev) => client.decryptEventIfNeeded(ev)),
         );
         ownedClientOrThrow(this.deps.owner);
+        // The SDK turns an event it cannot decrypt into an m.room.message with an
+        // error text, which a widget would take for a real message.
+        events = events.filter((ev) => !ev.isDecryptionFailure());
         if (eventType)
             events = events.filter((ev) => ev.getType() === eventType);
         // An edit counts only when the author of the original sent it.
         if (relationType === "m.replace" && events.length > 0) {
             const author = await this.readEventSender(target, eventId);
+            ownedClientOrThrow(this.deps.owner);
             events = author
                 ? events.filter((ev) => ev.getSender() === author)
                 : [];
@@ -1651,9 +1655,7 @@ export class ZamWidgetDriver extends WidgetDriver {
             this.client().getRoom(roomId)?.findEventById(eventId) ??
             (await this.readCachedEvent(roomId, eventId));
         if (held) return held.getSender();
-        const raw = await this.client().fetchRoomEvent(roomId, eventId);
-        ownedClientOrThrow(this.deps.owner);
-        return raw.sender;
+        return (await this.client().fetchRoomEvent(roomId, eventId)).sender;
     }
 
     /**
