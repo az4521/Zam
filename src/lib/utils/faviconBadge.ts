@@ -17,24 +17,39 @@ function rememberIcons(): Array<{
     return originalIcons;
 }
 
+/** Badged icons by label, as drawing and encoding one takes some milliseconds. */
+const badgedIcons = new Map<string, string>();
+
 /** Draw a compact unread counter over the existing favicon. */
 export async function updateFaviconBadge(count: number): Promise<void> {
     if (typeof document === "undefined") return;
     const request = ++generation;
     const icons = rememberIcons();
-    if (count <= 0) {
+    const restore = () => {
         for (const { link, href, type } of icons) {
             link.href = href;
             link.type = type;
         }
-        return;
-    }
+    };
+    const show = (dataUrl: string) => {
+        for (const { link } of icons) {
+            link.type = "image/png";
+            link.href = dataUrl;
+        }
+    };
+    if (count <= 0) return restore();
+
+    const label = count > 99 ? "99+" : String(count);
+    const drawn = badgedIcons.get(label);
+    if (drawn) return show(drawn);
 
     const image = new Image();
     image.src = "/favicon.png";
     try {
         await image.decode();
     } catch {
+        // No badge rather than the one of the previous count.
+        if (request === generation) restore();
         return;
     }
     if (request !== generation) return;
@@ -43,10 +58,9 @@ export async function updateFaviconBadge(count: number): Promise<void> {
     canvas.width = ICON_SIZE;
     canvas.height = ICON_SIZE;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return restore();
     ctx.drawImage(image, 0, 0, ICON_SIZE, ICON_SIZE);
 
-    const label = count > 99 ? "99+" : String(count);
     const radius = label.length > 2 ? 18 : 16;
     ctx.fillStyle = "#ed4245";
     ctx.beginPath();
@@ -59,8 +73,6 @@ export async function updateFaviconBadge(count: number): Promise<void> {
     ctx.fillText(label, ICON_SIZE - radius, radius + 1);
 
     const dataUrl = canvas.toDataURL("image/png");
-    for (const { link } of icons) {
-        link.type = "image/png";
-        link.href = dataUrl;
-    }
+    badgedIcons.set(label, dataUrl);
+    show(dataUrl);
 }
