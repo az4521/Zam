@@ -31,7 +31,11 @@ describe("renderMessageTimestamps", () => {
 
     it("formats relative times against the supplied clock", () => {
         const out = formatMessageTimestamp(1000, "R", 1000 * 1000 + 3600_000);
-        expect(out?.text).toMatch(/hour/);
+        // In the machine's own language, like the app.
+        const expected = new Intl.RelativeTimeFormat(undefined, {
+            numeric: "auto",
+        }).format(-1, "hour");
+        expect(out?.text).toBe(expected);
     });
 });
 
