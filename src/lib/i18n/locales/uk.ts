@@ -4480,7 +4480,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "media.failedToFetchEncryptedAttachment":
         "Не вдалося отримати зашифроване вкладення: {status}",
     "media.uploadInterrupted":
-        "Завантаження перервано. Перевірте з'єднання та спробуйте ще раз.",
+        "Вивантаження перервано. Перевірте з’єднання та спробуйте ще раз.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":
