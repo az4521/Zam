@@ -10,6 +10,7 @@ import {
     codecLabel,
     opusFeatures,
     availableOutgoingBitrate,
+    localRouteKey,
     outgoingVideoLoss,
     diagnoseVideo,
     type RawStat,
@@ -509,6 +510,35 @@ describe("availableOutgoingBitrate", () => {
                 { id: "P", type: "candidate-pair", state: "succeeded" },
             ]),
         ).toBeNull();
+    });
+});
+
+describe("localRouteKey", () => {
+    const report = (local: Record<string, unknown>): RawStat[] => [
+        { id: "T", type: "transport", selectedCandidatePairId: "P" },
+        { id: "P", type: "candidate-pair", localCandidateId: "L" },
+        { id: "L", type: "local-candidate", ...local },
+    ];
+
+    it("names the local end of the selected pair", () => {
+        expect(
+            localRouteKey(
+                report({ candidateType: "host", address: "192.0.2.1" }),
+            ),
+        ).toBe("host|192.0.2.1");
+        expect(
+            localRouteKey(report({ candidateType: "host", ip: "192.0.2.1" })),
+        ).toBe("host|192.0.2.1");
+    });
+
+    it("works without an address (hidden by the browser)", () => {
+        expect(localRouteKey(report({ candidateType: "prflx" }))).toBe(
+            "prflx|",
+        );
+    });
+
+    it("is null without a selected pair", () => {
+        expect(localRouteKey([])).toBeNull();
     });
 });
 
