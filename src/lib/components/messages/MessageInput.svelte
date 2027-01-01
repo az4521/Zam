@@ -2389,6 +2389,7 @@
         // NOT wait for the server's ack: on a slow homeserver (matrix.org) or a
         // first send that has to share room keys, that ack takes seconds and
         // blocked the next message behind a spinner. Reported in issue #40.
+        let textSent: Promise<string | undefined> | null = null;
         if (trimmed && formatted && !useCaption) {
             const { html } = formatted;
             const mentions = withReplyMention(
@@ -2437,6 +2438,7 @@
                     },
                 );
             }
+            textSent = sent;
             if (replyToEvent) onCancelReply?.();
             sent.catch((err) => {
                 console.error("Failed to send:", err);
@@ -2520,7 +2522,7 @@
                     onRoomSent?.(
                         targetRoomId,
                         trimmed,
-                        Promise.resolve(result.captionEventId),
+                        textSent ?? Promise.resolve(result.captionEventId),
                     );
                 // Snap scroll to bottom after input shrinks — prevents content from drifting up
                 await tick();
