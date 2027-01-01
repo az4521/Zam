@@ -2498,6 +2498,18 @@
                 contextAtReadPosition = true;
                 // The empty list may have counted as being at its bottom.
                 isAtBottom = false;
+                // Mount the rows around the divider at once. Left to itself
+                // the list mounts its newest rows first, and a phone's fewer
+                // rows may not reach up to the divider. It goes near the top,
+                // so most of them are below it.
+                if (canWindow && dividerIndex >= 0)
+                    setRowWindow(
+                        windowAround(
+                            dividerIndex + (tailRows >> 2),
+                            messages.length,
+                            tailRows,
+                        ),
+                    );
             } else {
                 logSync(`read position not shown: ${result.status}`);
                 openedPastUnread = true;
@@ -3052,8 +3064,10 @@
         untrack(() => {
             if (!unreadMarkerEventId || getMarkedUnread(room)) return;
             const last = getLatestTimelineEvent(room);
-            if (last && getReadUpToEventId(room) === last.getId())
+            if (last && getReadUpToEventId(room) === last.getId()) {
                 unreadMarkerEventId = null;
+                openedPastUnread = false;
+            }
         });
     });
 
@@ -3091,6 +3105,7 @@
 
     function markAsRead() {
         keepUnreadHere = false;
+        openedPastUnread = false;
         const currentRoom = room;
         const last = getLatestTimelineEvent(currentRoom);
         if (!last) return;
@@ -3376,6 +3391,20 @@
     // Touch, wheel or keys since the view was last flush with the bottom.
     let userScrolled = false;
     let lastBottomGap = 0;
+
+    /** The user's own input in the timeline, or a page key in the composer. */
+    function onScrollInput() {
+        userScrolled = true;
+        if (!openedPastUnread) return;
+        openedPastUnread = false;
+        // Everything fits on screen: no scroll event will follow to read it.
+        if (
+            scrollEl &&
+            scrollEl.scrollHeight <= scrollEl.clientHeight &&
+            atLiveEdge()
+        )
+            markAsReadIfDisplayable();
+    }
 
     /** Whether content that changes size should keep the view at the bottom.
      *  "At the bottom" includes the last 100px: someone who just started to
@@ -4189,10 +4218,6 @@
         // Chromium wait for the main thread before scrolling each notch, so
         // scrolling stuttered whenever history or rows were loading.
         root.addEventListener("wheel", stopScrollIntoView, { passive: true });
-        const onScrollInput = () => {
-            userScrolled = true;
-            openedPastUnread = false;
-        };
         const scrollInputs = ["wheel", "pointerdown", "keydown"];
         for (const type of scrollInputs)
             root.addEventListener(type, onScrollInput, { passive: true });
@@ -5124,6 +5149,7 @@
                     {scrollEl}
                     keepScrollOnSend={isContextView}
                     onSnapToBottom={() => goToBottom(true)}
+                    onPageScroll={onScrollInput}
                     onCancelReply={() => {
                         replyToEvent = null;
                     }}
