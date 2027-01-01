@@ -141,6 +141,82 @@ function clearAppBadge() {
     return Promise.resolve();
 }
 
+// #region mirrored:apnsStale
+// Pure helpers for closeStaleNotifications. apns-pwa/sw.js is not bundled, so
+// src/lib/utils/apnsPwaStale.test.ts evaluates this region directly.
+function buildStaleSyncFilter(roomIds) {
+    return {
+        room: {
+            rooms: roomIds,
+            timeline: { limit: 30 },
+            state: { not_types: ["*"], lazy_load_members: true },
+            ephemeral: { not_types: ["*"] },
+            account_data: { not_types: ["*"] },
+            include_leave: false,
+        },
+        presence: { not_types: ["*"] },
+        account_data: { not_types: ["*"] },
+    };
+}
+
+// Own, non-call notifications that name a room. Accepts Notification objects
+// or plain { data } objects.
+function staleCandidateNotifications(list, userId) {
+    const out = [];
+    for (const n of list || []) {
+        const d = (n && n.data) || {};
+        if (d.userId !== userId || d.isCall) continue;
+        if (typeof d.roomId !== "string" || !d.roomId) continue;
+        out.push(n);
+    }
+    return out;
+}
+
+// Per joined room of a classic /sync response: whether the room has zero
+// notification and highlight counts, and which event ids are redacted in the
+// returned timeline. Rooms absent from rooms.join are not reported.
+function syncStaleSummary(json) {
+    const result = {};
+    const join = json && json.rooms && json.rooms.join;
+    if (!join || typeof join !== "object") return result;
+    for (const roomId of Object.keys(join)) {
+        const room = join[roomId] || {};
+        const unread = room.unread_notifications || {};
+        const zero =
+            typeof unread.notification_count === "number" &&
+            unread.notification_count === 0 &&
+            typeof unread.highlight_count === "number" &&
+            unread.highlight_count === 0;
+        const redacted = [];
+        const events =
+            room.timeline && Array.isArray(room.timeline.events)
+                ? room.timeline.events
+                : [];
+        for (const ev of events) {
+            if (!ev || typeof ev !== "object") continue;
+            if (ev.type === "m.room.redaction") {
+                const target =
+                    typeof ev.redacts === "string"
+                        ? ev.redacts
+                        : ev.content && typeof ev.content.redacts === "string"
+                          ? ev.content.redacts
+                          : "";
+                if (target) redacted.push(target);
+            }
+            if (
+                ev.unsigned &&
+                ev.unsigned.redacted_because &&
+                typeof ev.event_id === "string"
+            ) {
+                redacted.push(ev.event_id);
+            }
+        }
+        result[roomId] = { zero, redacted };
+    }
+    return result;
+}
+// #endregion mirrored:apnsStale
+
 function unwrapPushPayload(rawJson) {
     if (!rawJson || typeof rawJson !== "object") {
         return {
@@ -351,6 +427,59 @@ function resolveAccount(accounts, zamTag) {
     return accounts.length === 1 ? accounts[0] : null;
 }
 
+// iOS revokes a Web Push subscription after repeated pushes that show nothing,
+// so every push answers with a notification that is shown and closed at once.
+async function showAndCloseSilently() {
+    try {
+        const tag = "silent:" + Date.now() + Math.random();
+        await self.registration.showNotification("Zam", {
+            tag,
+            silent: true,
+            badge: "./icon-192.png",
+        });
+        const shown = await self.registration.getNotifications({ tag });
+        for (const n of shown) n.close();
+    } catch {
+        // best effort
+    }
+}
+
+// Closes this account's room notifications that were read elsewhere (zero
+// unread counts in a classic sync) or whose event was redacted. Never throws.
+// keepEventId is the event a push just notified about, so a racing count does
+// not close the notification that was just shown.
+async function closeStaleNotifications(account, keepEventId) {
+    try {
+        if (!account || !account.userId) return;
+        const notifications = await self.registration.getNotifications();
+        const own = staleCandidateNotifications(notifications, account.userId);
+        const roomIds = [...new Set(own.map((n) => n.data.roomId))];
+        if (roomIds.length === 0) return;
+
+        const filter = encodeURIComponent(
+            JSON.stringify(buildStaleSyncFilter(roomIds)),
+        );
+        const json = await mxGet(
+            `/_matrix/client/v3/sync?timeout=0&filter=${filter}`,
+            account,
+        );
+        const summary = syncStaleSummary(json);
+
+        for (const n of own) {
+            const d = n.data;
+            const info = summary[d.roomId];
+            if (!info) continue;
+            if (keepEventId && d.eventId === keepEventId) continue;
+            const redacted =
+                typeof d.eventId === "string" &&
+                info.redacted.includes(d.eventId);
+            if (info.zero || redacted) n.close();
+        }
+    } catch {
+        // best effort
+    }
+}
+
 self.addEventListener("push", (event) => {
     event.waitUntil(
         (async () => {
@@ -400,15 +529,22 @@ self.addEventListener("push", (event) => {
                         }
                     }
                     await clearAppBadge();
+                    await showAndCloseSilently();
                     return;
                 }
 
                 if (push.kind === "badge") {
+                    const target = resolveAccount(accounts, push.zamTag);
+                    for (const acc of target ? [target] : accounts) {
+                        await closeStaleNotifications(acc);
+                    }
                     await clearAppBadge();
+                    await showAndCloseSilently();
                     return;
                 }
 
                 if (push.kind !== "alert" || accounts.length === 0) {
+                    await showAndCloseSilently();
                     return;
                 }
 
@@ -435,6 +571,7 @@ self.addEventListener("push", (event) => {
                     let sender = "";
                     let senderName = "";
                     let roomName = "";
+                    let redacted = false;
 
                     try {
                         const evRes = await mxGet(
@@ -442,6 +579,12 @@ self.addEventListener("push", (event) => {
                             account,
                         );
                         if (evRes) {
+                            if (
+                                evRes.unsigned &&
+                                evRes.unsigned.redacted_because
+                            ) {
+                                redacted = true;
+                            }
                             eventType = evRes.type || "";
                             content = evRes.content || {};
                             sender = evRes.sender || "";
@@ -459,6 +602,12 @@ self.addEventListener("push", (event) => {
                             }
                         }
                     } catch {}
+
+                    if (redacted) {
+                        await closeStaleNotifications(account, null);
+                        await showAndCloseSilently();
+                        return;
+                    }
 
                     if (sender) {
                         senderName = sender;
@@ -615,6 +764,7 @@ self.addEventListener("push", (event) => {
                 };
 
                 await self.registration.showNotification(title, options);
+                await closeStaleNotifications(account, eventId).catch(() => {});
             } catch {
                 await self.registration.showNotification("Zam", {
                     body: "New message",

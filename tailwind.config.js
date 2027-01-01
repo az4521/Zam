@@ -21,6 +21,7 @@ const zamBrand = {
     backgroundTertiary: "var(--zam-bg-tertiary)",
     backgroundDark: "var(--zam-bg-dark)",
     messageHover: "var(--zam-bg-hover)",
+    selected: "var(--zam-bg-selected)",
     // Text
     textPrimary: "var(--zam-text-primary)",
     textSecondary: "var(--zam-text-secondary)",
@@ -43,8 +44,23 @@ const zamBrand = {
 
 /** @type {import('tailwindcss').Config} */
 export default {
+    // `group-hover:` and `peer-hover:` only apply with a mouse. Anything they
+    // reveal needs a version for touchscreens (`touch:`, or touchReveal.ts).
+    future: { hoverOnlyWhenSupported: true },
     content: ["./src/**/*.{html,js,svelte,ts}"],
     theme: {
+        // Set in app.css. `rounded-none` and `rounded-full` stay fixed.
+        // Not under `extend`, so that no other size exists (`rounded-md`).
+        borderRadius: {
+            none: "0px",
+            full: "9999px",
+            sm: "var(--zam-radius-sm)",
+            DEFAULT: "var(--zam-radius)",
+            lg: "var(--zam-radius-lg)",
+            xl: "var(--zam-radius-xl)",
+            "2xl": "var(--zam-radius-2xl)",
+            "3xl": "var(--zam-radius-3xl)",
+        },
         extend: {
             colors: {
                 zam: zamBrand,
@@ -81,6 +97,12 @@ export default {
                     dangerHover: "var(--zam-danger-text)",
                 },
             },
+            // The one hover style: `hover:bg-hover` paints the theme's hover
+            // colour over the element's own background. It is opaque, so
+            // leave it off elements filled with an accent or danger colour.
+            backgroundImage: {
+                hover: "linear-gradient(var(--zam-bg-hover), var(--zam-bg-hover))",
+            },
             fontFamily: {
                 sans: [
                     "Whitney",
@@ -101,7 +123,6 @@ export default {
                     "Roboto Mono",
                     "Consolas",
                     "Liberation Mono",
-                    "Courier New",
                     "monospace",
                 ],
             },
@@ -115,6 +136,15 @@ export default {
         // so something inside a pinned region must not mirror.
         plugin(({ addVariant }) => {
             addVariant("mirror", "&:dir(rtl)");
+            // Touchscreens keep `:hover` on the last thing tapped, so there a
+            // `hover:` style shows only while the finger is down.
+            addVariant("hover", [
+                "@media (hover: hover) { &:hover }",
+                "@media (hover: none) { &:active }",
+            ]);
+            addVariant("touch", "@media (hover: none)");
+            // The "Floating message box" setting, on the app's element.
+            addVariant("floating", "[data-floating-composer] &");
         }),
     ],
 };

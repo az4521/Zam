@@ -386,12 +386,9 @@ enum HistoryPrefetchWorker {
             round += 1
         }
 
-        let unmeteredSession = makeSession(allowMetered: false)
-        let meteredSession = makeSession(allowMetered: true)
-        defer {
-            unmeteredSession.invalidateAndCancel()
-            meteredSession.invalidateAndCancel()
-        }
+        // One per account and network rule: accounts must not share connections.
+        var sessions: [String: URLSession] = [:]
+        defer { sessions.values.forEach { $0.invalidateAndCancel() } }
 
         var bytes = onStore({ HistoryPrefetchStore.totalBytes() })
         var pages = 0
@@ -436,8 +433,10 @@ enum HistoryPrefetchWorker {
             let token = latest.tail
 
             let fetch: Fetch
-            let session = plan.allowMetered ? meteredSession : unmeteredSession
             do {
+                let key = "\(plan.allowMetered) \(plan.accountKey)"
+                let session = try sessions[key] ?? makeSession(plan)
+                sessions[key] = session
                 fetch = try fetchPage(plan, roomId: job.roomId, from: token, session: session, run: run)
             } catch {
                 if run.isCancelled {
@@ -520,13 +519,14 @@ enum HistoryPrefetchWorker {
         return try HistoryPrefetchStore.locked(body)
     }
 
-    private static func makeSession(allowMetered: Bool) -> URLSession {
+    private static func makeSession(_ plan: Plan) throws -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = readTimeout
         config.httpShouldSetCookies = false
         config.urlCache = nil
-        config.allowsExpensiveNetworkAccess = allowMetered
-        config.allowsConstrainedNetworkAccess = allowMetered
+        config.allowsExpensiveNetworkAccess = plan.allowMetered
+        config.allowsConstrainedNetworkAccess = plan.allowMetered
+        try ZamProxy.apply(to: config, account: "plan:" + plan.accountKey)
         return URLSession(configuration: config, delegate: NoRedirectDelegate(), delegateQueue: nil)
     }
 

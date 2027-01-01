@@ -13,8 +13,7 @@
         getIndexedMedia,
         isEventIndexActive,
         fetchDecryptedAttachmentBlob,
-        fetchRawAttachment,
-        fetchRawDecryptedAttachment,
+        saveAttachment,
         mxcToHttp,
         type RoomMediaPage,
     } from "$lib/matrix/client";
@@ -28,7 +27,7 @@
         type HeldBlob,
     } from "$lib/utils/decryptedBlobCache";
     import { createTileImage } from "$lib/utils/tileImage";
-    import { saveBlob } from "$lib/utils/saveFile";
+    import { saveErrorText } from "$lib/utils/saveFile";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
     import {
         mergeMediaPages,
@@ -301,20 +300,21 @@
 
     async function download(item: RoomMediaItem, quiet = false): Promise<void> {
         try {
-            const { blob, mimetype } =
+            await saveAttachment(
                 item.encrypted && item.encryptedFile
-                    ? await fetchRawDecryptedAttachment(
-                          item.encryptedFile,
-                          item.mimetype ?? undefined,
-                      )
-                    : await fetchRawAttachment(mxcToHttp(item.url)!);
-            await saveBlob(blob, item.name, {
-                quiet,
-                mime: mimetype || item.mimetype || undefined,
-            });
+                    ? item.encryptedFile
+                    : mxcToHttp(item.url)!,
+                item.name,
+                { quiet, mime: item.mimetype || undefined },
+            );
         } catch (e) {
             console.error("Failed to download attachment", e);
-            showErrorToast(t("roomMediaPanel.failedToDownloadAttachment"));
+            showErrorToast(
+                saveErrorText(
+                    e,
+                    t("roomMediaPanel.failedToDownloadAttachment"),
+                ),
+            );
         }
     }
 
@@ -662,7 +662,7 @@
         </h3>
         <button
             onclick={onClose}
-            class="text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+            class="icon-button p-1 -m-1"
             title={t("common.close")}
             aria-label={t("roomMediaPanel.closeMediaPanel")}
         >
@@ -889,7 +889,7 @@
             <div class="p-2 space-y-1">
                 {#each split.files as file (mediaItemKey(file))}
                     <div
-                        class="flex items-center rounded-lg hover:bg-zam-messageHover transition-colors group"
+                        class="flex items-center rounded hover:bg-hover transition-colors group"
                     >
                         <button
                             onclick={(e) => download(file, e.shiftKey)}
@@ -911,7 +911,7 @@
                             onclick={() => jumpTo(file)}
                             title={t("roomMediaPanel.jumpToMessage")}
                             aria-label={t("roomMediaPanel.jumpToMessage")}
-                            class="p-2 me-1 rounded text-zam-textMuted hover:text-zam-textPrimary transition-opacity {interfaceState.isMobile
+                            class="icon-button p-2 me-1 transition-opacity {interfaceState.isMobile
                                 ? ''
                                 : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}"
                         >
@@ -1019,7 +1019,7 @@
                     </p>
                     <button
                         onclick={() => (viewerIndex = null)}
-                        class="px-4 py-1.5 text-sm rounded bg-zam-accent text-white hover:opacity-90 transition-opacity"
+                        class="px-4 py-1.5 text-sm rounded bg-zam-accent text-white hover:bg-zam-accentHover"
                     >
                         {t("common.close")}
                     </button>

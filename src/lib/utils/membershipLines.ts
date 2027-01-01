@@ -12,6 +12,8 @@ export type MembershipLineKind = "join" | "leave" | "kick" | "ban";
 export interface MembershipLineSettings {
     showJoins: boolean;
     showLeaves: boolean;
+    /** Leave out joins of people who may not post in the room. */
+    hideReadOnlyJoins: boolean;
 }
 
 export interface MembershipChangeInput {
@@ -46,12 +48,15 @@ export function membershipLineKind(
     return null;
 }
 
-/** Whether a line of this kind is switched on. */
+/** Whether a line of this kind is switched on. `canPost`: whether the person
+ *  may post in the room now, asked only when it matters. */
 export function isMembershipLineVisible(
     kind: MembershipLineKind,
     settings: MembershipLineSettings,
+    canPost: () => boolean,
 ): boolean {
-    return kind === "join" ? settings.showJoins : settings.showLeaves;
+    if (kind !== "join") return settings.showLeaves;
+    return settings.showJoins && (!settings.hideReadOnlyJoins || canPost());
 }
 
 /** The moderator's reason on a kick or ban, when it is a non-empty string. */

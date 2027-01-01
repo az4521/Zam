@@ -12,11 +12,16 @@
     );
 </script>
 
-<div class="whats-new-prose text-sm leading-relaxed text-zam-textPrimary">
+<div
+    class="whats-new-prose select-text text-sm leading-relaxed text-zam-textPrimary"
+>
     {@html html}
 </div>
 
 <style>
+    .whats-new-prose {
+        overflow-wrap: anywhere;
+    }
     .whats-new-prose :global(h1),
     .whats-new-prose :global(h2),
     .whats-new-prose :global(h3) {
@@ -36,12 +41,12 @@
     .whats-new-prose :global(code) {
         background: rgba(0, 0, 0, 0.25);
         padding: 0.1em 0.3em;
-        border-radius: 3px;
+        border-radius: var(--zam-radius-inline);
     }
     .whats-new-prose :global(pre) {
         background: rgba(0, 0, 0, 0.25);
         padding: 0.6em;
-        border-radius: 6px;
+        border-radius: var(--zam-radius-lg);
         overflow-x: auto;
     }
 </style>

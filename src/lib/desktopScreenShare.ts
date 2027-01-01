@@ -5,7 +5,10 @@
 // calling it is safe on web and Android (where `window.desktop` is undefined)
 // — every function no-ops there and no picker ever appears.
 
-import type { DisplaySourceRequest } from "$lib/utils/displaySources";
+import type {
+    DisplaySourceRequest,
+    ShareAudioOffer,
+} from "$lib/utils/displaySources";
 
 function bridge() {
     return typeof window !== "undefined"
@@ -27,12 +30,28 @@ export function pickerOffersShareAudio(): boolean {
     );
 }
 
+/** The macOS app, where a share's sound comes from Electron's own loopback. */
+export function isMacDesktop(): boolean {
+    return (
+        typeof window !== "undefined" &&
+        (window.desktop?.pluginNative?.platform ?? "").startsWith("darwin")
+    );
+}
+
 /** Subscribe to source-list pushes. Returns an unsubscribe function (a no-op
  *  when no bridge is present). */
 export function onScreenShareRequest(
     cb: (req: DisplaySourceRequest) => void,
 ): () => void {
     return bridge()?.onRequest(cb) ?? (() => {});
+}
+
+/** Subscribe to the open picker's applications with audio being looked up
+ *  again. Never called by a desktop app older than this. */
+export function onScreenShareAudioApps(
+    cb: (update: { requestId: number; apps: ShareAudioOffer["apps"] }) => void,
+): () => void {
+    return bridge()?.onAudioApps?.(cb) ?? (() => {});
 }
 
 /** Subscribe to main giving up on a pending pick (its timeout fired). */

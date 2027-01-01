@@ -9,7 +9,7 @@
 // The font is registered from an ArrayBuffer (the FontFace binary constructor),
 // never from a URL, so the production CSP `font-src` does not apply to it.
 
-import { t } from "$lib/i18n";
+import { tForPlatform } from "$lib/i18n/appText";
 import { parseMxc } from "./mxcUri";
 import { setThemeFontFamily } from "./messageDisplay";
 import { themeFontStatus } from "./themeFontStatus.svelte";
@@ -344,7 +344,7 @@ async function loadWithTimeout(face: FontFace): Promise<FontFace> {
         timer = setTimeout(() => {
             reject(
                 new Error(
-                    `${t("themeColorEditor.fontLoadTimedOut")} (status: ${face.status})`,
+                    `${tForPlatform("themeColorEditor.fontLoadTimedOut")} (status: ${face.status})`,
                 ),
             );
         }, fontLoadTimeoutMs);

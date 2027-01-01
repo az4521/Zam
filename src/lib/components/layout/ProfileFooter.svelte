@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
     import { X } from "lucide-svelte";
@@ -6,20 +7,16 @@
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import AccountSwitcher from "$lib/components/layout/AccountSwitcher.svelte";
     import { auth } from "$lib/stores/auth.svelte";
-    import { aliasUserLocalpart, shownUserId } from "$lib/utils/streamerAlias";
-    import { roomsState } from "$lib/stores/rooms.svelte";
     import {
-        dndInEffect,
-        presenceDot,
-        presenceDotClass,
-        presenceLabel,
-    } from "$lib/utils/presence";
-    import { presenceControlsShown } from "$lib/utils/profilePresence";
-    import { settingsState } from "$lib/stores/settings.svelte";
-    import { ownIndicatorPresence } from "$lib/stores/presence.svelte";
+        ownAvatar,
+        ownName,
+        ownPresenceView,
+        ownShownUserId,
+    } from "$lib/stores/ownProfile.svelte";
+    import { roomsState } from "$lib/stores/rooms.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
     import { openProfileCard } from "$lib/stores/profileCard.svelte";
-    import { getOwnAvatarUrl, mxcToHttp } from "$lib/matrix/client";
+    import { mxcToHttp } from "$lib/matrix/client";
     import { accountsState } from "$lib/stores/accounts.svelte";
     import {
         cachedAccountMediaBlobUrl,
@@ -57,23 +54,8 @@
     }
     let { onLogout, onSettings }: Props = $props();
 
-    const ownAvatarSrc = $derived.by(() => {
-        roomsState.roomsTick;
-        return getOwnAvatarUrl();
-    });
-
-    const dndOn = $derived(
-        dndInEffect(settingsState.ownPresence, settingsState.doNotDisturb),
-    );
-    const ownPresence = $derived.by(() => {
-        // The chosen state, not the server's: tuwunel reports the highest
-        // state across all our sessions, so an away pick would never show.
-        const state = ownIndicatorPresence();
-        return {
-            dotClass: presenceDotClass(presenceDot(state)),
-            label: presenceLabel(state),
-        };
-    });
+    const ownAvatarSrc = $derived(ownAvatar());
+    const ownPresence = $derived(ownPresenceView());
 
     // What Zam is showing on the profile right now (a detected game, an app's
     // rich presence), so it is plain that it is being sent.
@@ -201,7 +183,7 @@
             class="flex-1 min-w-0 text-xs {toneClass} truncate"
             title={nudge.detail}
         >
-            {nudge.label}
+            {nudge.standaloneLabel ?? nudge.label}
         </p>
         <div class="flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
             {#if nudge.actionLabel}
@@ -224,7 +206,7 @@
         <button
             onclick={dismissVerificationNudge}
             aria-label={t("profileFooter.dismiss")}
-            class="text-zam-textMuted hover:text-zam-textPrimary text-sm"
+            class="icon-button text-sm p-1 -m-1 touch:p-2 touch:-m-2"
         >
             <X size={14} />
         </button>
@@ -258,7 +240,8 @@
 {/each}
 
 <div
-    class="isolate w-full h-14 px-2 flex items-center gap-2 bg-zam-backgroundTertiary flex-shrink-0"
+    data-edge-footer
+    class="isolate w-full h-[calc(3.5rem_+_var(--safe-bottom))] pb-safe px-2 flex items-center gap-2 bg-zam-backgroundTertiary flex-shrink-0"
 >
     <div class="flex-1 flex items-center gap-2 min-w-0">
         <!-- The profile card needs a room for power levels, and is mounted
@@ -276,13 +259,11 @@
         >
             <Avatar
                 src={ownAvatarSrc}
-                name={auth.userId
-                    ? shownUserId(auth.userId, settingsState.streamerMode)
-                    : "?"}
+                name={ownShownUserId() || "?"}
                 id={auth.userId}
                 size={32}
             />
-            {#if presenceControlsShown(settingsState.presenceUnsupported, settingsState.shareProfilePresence) || dndOn}
+            {#if ownPresence.shown}
                 <div
                     title={ownPresence.label}
                     class="absolute bottom-0 end-0 w-3 h-3 {ownPresence.dotClass} rounded-full border-2 border-zam-backgroundTertiary"
@@ -291,28 +272,24 @@
         </button>
         <button
             onclick={openAccountSwitcher}
-            class="relative flex-1 min-w-0 rounded p-1 -m-1 hover:bg-zam-messageHover transition-colors text-start"
+            class="relative flex-1 min-w-0 rounded p-1 -m-1 hover:bg-hover transition-colors text-start"
             title={t("profileFooter.switchAccounts")}
         >
             <p
                 class="text-sm font-semibold text-zam-textPrimary truncate streamer-hide"
             >
-                {auth.userId
-                    ? settingsState.streamerMode
-                        ? aliasUserLocalpart(auth.userId)
-                        : auth.userId.split(":")[0].replace("@", "")
-                    : t("profileFooter.unknown")}
+                {@html renderPlainTextWithTwemoji(
+                    ownName() ?? t("profileFooter.unknown"),
+                )}
             </p>
             <p class="text-xs text-zam-textSecondary truncate streamer-hide">
-                {auth.userId
-                    ? shownUserId(auth.userId, settingsState.streamerMode)
-                    : ""}
+                {ownShownUserId()}
             </p>
         </button>
     </div>
     <button
         onclick={onSettings}
-        class="relative p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+        class="icon-button relative p-1.5"
         title={t("common.settings")}
         aria-label={t("common.settings")}
     >

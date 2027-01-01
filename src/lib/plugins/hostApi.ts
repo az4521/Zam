@@ -8,7 +8,7 @@
  * startReply) routes through hostBridge, wired by later items.
  */
 import type { Manifest } from "./manifest";
-import type { ZamPluginApi, Disposable } from "./types";
+import type { ZamPluginApi, Disposable, PluginOpenIdToken } from "./types";
 import type { PluginRegistryData } from "./registry";
 import { addEntry } from "./registry";
 import {
@@ -29,11 +29,17 @@ import {
     styleElement,
 } from "./pluginDom";
 import { rendererProblem } from "./pluginRenderers";
+import { MENTION_BADGE_COLORS } from "../utils/mentionBadges";
 import { gifProviderProblem } from "./pluginGifs";
 import { closePluginPanelOf, openRegisteredPanel } from "./pluginPanel.svelte";
 import { navigateToRoom } from "../stores/rooms.svelte";
 import { viewedRoomId } from "./pluginNav.svelte";
-import { sendReaction, getOwnUserId, getClient } from "../matrix/client";
+import {
+    sendReaction,
+    getOwnUserId,
+    getClient,
+    fetchOpenIdToken,
+} from "../matrix/client";
 import {
     sendEventContent,
     getPluginRoomSummary,
@@ -64,6 +70,7 @@ import {
 } from "../stores/richPresence.svelte";
 import {
     getCachedProfile,
+    onProfileChange,
     requestProfile,
 } from "../stores/profileFields.svelte";
 import { PROFILE_FIELDS, readFieldWithLegacy } from "../utils/extendedProfile";
@@ -84,8 +91,10 @@ import {
     refreshCallUi,
 } from "./pluginCall.svelte";
 import { midiAvailable, openSynth, playSong } from "./pluginMidiApi";
+import { normalizeTweetHost } from "../utils/tweetEmbed";
 import { registerPluginCallTransport } from "../matrix/call/pluginTransport";
 import { createPluginSockets, socketsAvailable } from "./pluginSockets";
+import { createPluginFetch, fetchAvailable } from "./pluginFetch";
 import {
     ringtoneProblem,
     stopPluginRingtonesOf,
@@ -124,6 +133,7 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
     const disposables = new Set<Disposable>();
     let styleCount = 0;
     const sockets = createPluginSockets(pluginId, manifest.sockets);
+    const requests = createPluginFetch(pluginId, manifest.fetch);
     const needCapability = (cap: string, what: string): void => {
         if (!manifest.capabilities?.includes(cap))
             throw new Error(
@@ -306,12 +316,47 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                         fn,
                     ),
                 ),
+            transformOutgoingFile: (fn) =>
+                track(
+                    addEntry(registry, "outgoingFileTransforms", pluginId, fn),
+                ),
             transformPreviewUrl: (fn) =>
                 track(addEntry(registry, "previewUrlTransforms", pluginId, fn)),
+            addTweetHosts: (hosts) =>
+                track(
+                    addEntry(
+                        registry,
+                        "tweetHosts",
+                        pluginId,
+                        hosts
+                            .map(normalizeTweetHost)
+                            .filter((h): h is string => h !== null),
+                    ),
+                ),
             onDoubleTap: (h) =>
                 track(addEntry(registry, "doubleTapHandlers", pluginId, h)),
-            onSwipe: (h) =>
-                track(addEntry(registry, "swipeHandlers", pluginId, h)),
+            onSwipe: (h, options) => {
+                const handler = addEntry(
+                    registry,
+                    "swipeHandlers",
+                    pluginId,
+                    h,
+                );
+                const distance = options?.editDistancePercent
+                    ? addEntry(
+                          registry,
+                          "swipeEditDistances",
+                          pluginId,
+                          options.editDistancePercent,
+                      )
+                    : null;
+                return track({
+                    dispose() {
+                        handler.dispose();
+                        distance?.dispose();
+                    },
+                });
+            },
             addAction: (a) =>
                 track(addEntry(registry, "messageActions", pluginId, a)),
             decorate: (fn) =>
@@ -356,6 +401,29 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
         rooms: {
             addAction: (a) =>
                 track(addEntry(registry, "roomActions", pluginId, a)),
+            addMentionBadge: (spec) => {
+                needCapability("messages:read", "rooms.addMentionBadge");
+                if (typeof spec?.label !== "string" || !spec.label)
+                    throw new Error(
+                        `[plugin ${pluginId}] rooms.addMentionBadge needs a label`,
+                    );
+                if (!MENTION_BADGE_COLORS.includes(spec.color))
+                    throw new Error(
+                        `[plugin ${pluginId}] rooms.addMentionBadge: unknown color "${String(spec.color)}"`,
+                    );
+                if (typeof spec.match !== "function")
+                    throw new Error(
+                        `[plugin ${pluginId}] rooms.addMentionBadge needs a match function`,
+                    );
+                return track(
+                    addEntry(registry, "mentionBadges", pluginId, {
+                        id: typeof spec.id === "string" ? spec.id : undefined,
+                        label: spec.label,
+                        color: spec.color,
+                        match: spec.match,
+                    }),
+                );
+            },
         },
 
         members: {
@@ -495,7 +563,23 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
             setAccountData: (type, content, roomId) =>
                 setPluginAccountData(type, content, roomId),
             getProfile: (userId) => getPluginProfile(userId),
+            getCachedProfile: (userId) => {
+                requestProfile(userId);
+                const profile = getCachedProfile(userId);
+                // A copy: the cached object is shared with the app.
+                return profile
+                    ? (JSON.parse(JSON.stringify(profile)) as typeof profile)
+                    : null;
+            },
+            onProfileChange: (handler) =>
+                track({
+                    dispose: onProfileChange(guarded(pluginId, handler)),
+                }),
             getPresence: (userId) => getPluginPresence(userId),
+            getOpenIdToken: async () => {
+                needCapability("openid", "matrix.getOpenIdToken");
+                return (await fetchOpenIdToken()) as PluginOpenIdToken;
+            },
         },
 
         presence: {
@@ -624,6 +708,11 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
                 needCapability("sockets", "network.openUdp");
                 return sockets.openUdp(opts);
             },
+            fetchAvailable: () => fetchAvailable(),
+            fetch: async (url, init) => {
+                needCapability("fetch", "network.fetch");
+                return requests.fetch(url, init);
+            },
         },
 
         midi: {
@@ -701,6 +790,7 @@ export function buildHostApi(opts: BuildHostApiOptions): PluginHost {
         clearPluginPresence(pluginId);
         clearPluginCallData(pluginId);
         sockets.closeAll();
+        requests.closeAll();
         closeCallPanel(pluginId);
         closePluginPanelOf(pluginId);
         // A ring this plugin is playing falls back to the built-in tone.

@@ -155,6 +155,24 @@ describe("installRepoWidget", () => {
         });
     });
 
+    it("keeps the server and branch in the provenance", async () => {
+        const plain = globalThis.fetch;
+        globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+            const url = String(input);
+            expect(url).toMatch(/^https:\/\/git\.example\.com\/api\/v1\//);
+            if (url.includes("/branches/")) {
+                return new Response(JSON.stringify({ commit: { id: COMMIT } }));
+            }
+            if (url.includes("/raw/index.json")) {
+                return new Response(JSON.stringify(index));
+            }
+            return plain(input);
+        }) as typeof fetch;
+        const repo = "https://git.example.com/owner/repo@dev";
+        await installRepoWidget(repo, "clock", "!room:x");
+        expect(addBundleWidget.mock.calls[0][1].source.repo).toBe(repo);
+    });
+
     it("refuses a file whose hash does not match the index", async () => {
         fileBody = "hellp";
         await expect(
@@ -256,6 +274,16 @@ describe("findRepoWidgetUpdate", () => {
         await expect(
             findRepoWidgetUpdate(sourceFor("owner/offline")),
         ).resolves.toBeNull();
+    });
+
+    it("never contacts a server other than GitHub", async () => {
+        indexFor = () => indexWithVersion("2.0.0");
+        expect(
+            await findRepoWidgetUpdate(
+                sourceFor("https://git.example.com/owner/repo"),
+            ),
+        ).toBeNull();
+        expect(indexCalls).toEqual([]);
     });
 
     it("reuses the branch-head index for the same repo", async () => {

@@ -99,7 +99,8 @@ function requestPortalAutostart(enabled, opts = {}) {
                             ["reason", ["s", "Start Zam when you log in"]],
                             ["autostart", ["b", enabled]],
                             // The manifest's command, /app/bin/zam.
-                            ["commandline", ["as", ["zam"]]],
+                            // --autostart: autostart.cjs AUTOSTART_FLAG.
+                            ["commandline", ["as", ["zam", "--autostart"]]],
                             ["dbus-activatable", ["b", false]],
                         ],
                     ],

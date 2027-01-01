@@ -17,6 +17,7 @@
 
 import {
     DecryptionSettings,
+    DecryptedToDeviceEvent,
     DeviceLists,
     OlmMachine,
     RoomId,
@@ -33,6 +34,11 @@ import {
 } from "./utils/headlessTokenRefresh";
 import { parseRegistry } from "./utils/accounts";
 import {
+    INVITE_PREVIEW_TYPE,
+    parseInvitePreview,
+    storeInvitePreview,
+} from "./utils/invitePreview";
+import {
     mergeNewerTokens,
     pickRecoveredRegistry,
     readRegistryBackup,
@@ -44,6 +50,10 @@ import "./polyfills";
 
 // The page's "reply" mode (a reply typed into an Android notification).
 export { replyHeadless } from "./pushReplyHeadless";
+// How the worker and the hidden page reach the native app's requests.
+export { createHostFetch } from "./utils/hostFetch";
+// What a message replies to, for the worker's notifications.
+export { quotedText, replyLine, replyTargetId } from "./utils/replyQuote";
 
 export interface HeadlessDecryptParams {
     homeserverUrl: string;
@@ -53,13 +63,19 @@ export interface HeadlessDecryptParams {
     roomId: string;
     /** The m.room.encrypted event as the homeserver returned it. */
     event: Record<string, unknown>;
+    /** The message it replies to, to decrypt with it when it is encrypted. */
+    quoted?: Record<string, unknown>;
     /** Where the crypto WASM is served from. */
     wasmUrl: string;
+    /** Makes the homeserver requests (hostFetch.ts); plain fetch if absent. */
+    fetchFn?: typeof fetch;
 }
 
 export interface HeadlessDecryptResult {
     type: string;
     content: Record<string, unknown>;
+    /** `quoted` decrypted, when its key was at hand. */
+    quoted?: { type: string; content: Record<string, unknown> };
 }
 
 /**
@@ -146,7 +162,17 @@ async function decryptWithStore(
         params.userId,
         params.deviceId,
         trace,
-        (machine) => decryptWithMachine(machine, params),
+        async (machine) => {
+            const result = await decryptWithMachine(machine, params);
+            if (!result || params.quoted?.type !== "m.room.encrypted")
+                return result;
+            // An older message: its key is in the store or not worth a wait.
+            const quoted = await tryDecrypt(machine, {
+                ...params,
+                event: params.quoted,
+            });
+            return quoted ? { ...result, quoted } : result;
+        },
     );
 }
 
@@ -222,10 +248,11 @@ async function receivePendingToDevice(
     params: HeadlessDecryptParams,
 ): Promise<boolean> {
     const base = params.homeserverUrl.replace(/\/+$/, "");
+    const fetchFn = params.fetchFn ?? fetch;
     let events: unknown[] | null = null;
 
     try {
-        const mscRes = await fetch(
+        const mscRes = await fetchFn(
             `${base}/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0`,
             {
                 method: "POST",
@@ -257,7 +284,7 @@ async function receivePendingToDevice(
         const url =
             `${base}/_matrix/client/v3/sync?timeout=0&set_presence=offline` +
             `&filter=${encodeURIComponent(TO_DEVICE_ONLY_FILTER)}`;
-        const res = await fetch(url, {
+        const res = await fetchFn(url, {
             headers: { Authorization: `Bearer ${params.accessToken}` },
             signal: AbortSignal.timeout(TO_DEVICE_CLASSIC_TIMEOUT_MS),
         });
@@ -273,13 +300,43 @@ async function receivePendingToDevice(
     }
 
     if (!events.length) return false;
-    await machine.receiveSyncChangesMsc4186(
+    const processed: unknown[] = await machine.receiveSyncChangesMsc4186(
         JSON.stringify(events),
         new DeviceLists(),
         new Map(),
         undefined,
     );
+    await keepInvitePreviews(processed, params.userId);
     return true;
+}
+
+/**
+ * The app still gets these messages from its own sync, but an Olm message
+ * decrypts only once and that was just now. Room keys are in the store; an
+ * invite preview would be lost, so keep it where the app looks for it.
+ */
+async function keepInvitePreviews(
+    processed: unknown[],
+    ownUserId: string,
+): Promise<void> {
+    for (const item of processed) {
+        if (!(item instanceof DecryptedToDeviceEvent)) continue;
+        try {
+            const event = JSON.parse(item.rawEvent) as {
+                type?: unknown;
+                sender?: unknown;
+                content?: unknown;
+            };
+            if (event.type !== INVITE_PREVIEW_TYPE) continue;
+            const parsed = parseInvitePreview(event.content);
+            const sender = event.sender;
+            if (!parsed || typeof sender !== "string" || sender === ownUserId)
+                continue;
+            await storeInvitePreview(ownUserId, sender, parsed);
+        } catch (e) {
+            trace("invite preview", e);
+        }
+    }
 }
 
 /**
@@ -303,7 +360,7 @@ async function tryImportFromBackup(
             `${base}/_matrix/client/v3/room_keys/keys/` +
             `${encodeURIComponent(params.roomId)}/${encodeURIComponent(sessionId)}` +
             `?version=${encodeURIComponent(bk.backupVersion)}`;
-        const res = await fetch(url, {
+        const res = await (params.fetchFn ?? fetch)(url, {
             headers: { Authorization: `Bearer ${params.accessToken}` },
             signal: AbortSignal.timeout(BACKUP_KEY_FETCH_TIMEOUT_MS),
         });
@@ -352,6 +409,8 @@ export interface HeadlessRefreshParams {
     userId: string;
     /** The access token the push service found not working. */
     accessToken: string;
+    /** As in HeadlessDecryptParams. */
+    fetchFn?: typeof fetch;
 }
 
 export interface HeadlessRefreshResult {
@@ -443,7 +502,8 @@ export async function refreshHeadless(
                     userId: params.userId,
                     staleAccessToken: params.accessToken,
                     now: Date.now(),
-                    fetchFn: (input, init) => fetch(input, init),
+                    fetchFn:
+                        params.fetchFn ?? ((input, init) => fetch(input, init)),
                     timeoutMs: REFRESH_FETCH_TIMEOUT_MS,
                 });
                 if (!outcome.ok) {

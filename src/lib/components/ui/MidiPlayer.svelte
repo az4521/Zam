@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import {
@@ -162,7 +163,7 @@
             onpointerdown={() => (scrubbing = true)}
             onchange={() => (scrubbing = false)}
             aria-label={t("midiPlayer.seek")}
-            class="w-full h-1 accent-zam-accent cursor-pointer"
+            class="w-full h-1 accent-zam-accent"
         />
         <div class="flex items-center gap-2">
             <button
@@ -201,7 +202,7 @@
                 value={shownVolume}
                 oninput={setVolume}
                 aria-label={t("midiPlayer.volume")}
-                class="ms-auto w-20 h-1 accent-zam-accent cursor-pointer"
+                class="ms-auto w-20 h-1 accent-zam-accent"
             />
         </div>
     </div>
@@ -210,5 +211,5 @@
     <audio controls autoplay use:rememberVolume src={wavUrl} class="w-full h-8"
     ></audio>
 {:else}
-    <p class="text-xs text-zam-textMuted">{t("common.loading")}</p>
+    <LoadingMessage size="xs" />
 {/if}

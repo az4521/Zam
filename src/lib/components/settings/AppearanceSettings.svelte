@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { LOCALES, getLocale, setLocale, t, type Locale } from "$lib/i18n";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import ThemeColorEditor from "$lib/components/settings/ThemeColorEditor.svelte";
@@ -6,6 +8,8 @@
     import {
         setRightAlignOwnBubbles,
         setBubbleAllMessages,
+        setFloatingComposer,
+        setHighlightMentions,
         setShowNameColours,
         setTimeClock,
         setDateStyle,
@@ -14,10 +18,15 @@
         setReduceMotion,
         setKeepSidebarOpen,
         setRoomListStyle,
+        setRoomPictureSize,
+        isClassicRoomList,
         setSplitHomeDms,
+        setHideEmptyHome,
+        setHomeShowsAllRooms,
+        setHideMutedUnread,
+        setSpaceClickOverview,
         type RoomListStyle,
-        setCustomCss,
-        setCustomCssEnabled,
+        type RoomPictureSize,
         settingsState,
     } from "$lib/stores/settings.svelte";
     import {
@@ -41,7 +50,20 @@
     const roomListOptions: Array<{ value: RoomListStyle; label: string }> = [
         { value: "channels", label: t("appearanceSettings.roomListChannels") },
         { value: "classic", label: t("appearanceSettings.roomListClassic") },
+        {
+            value: "classic-names",
+            label: t("appearanceSettings.roomListClassicNames"),
+        },
     ];
+    const pictureSizeOptions: Array<{ value: RoomPictureSize; label: string }> =
+        [
+            { value: "large", label: t("appearanceSettings.roomPictureLarge") },
+            {
+                value: "medium",
+                label: t("appearanceSettings.roomPictureMedium"),
+            },
+            { value: "small", label: t("appearanceSettings.roomPictureSmall") },
+        ];
 
     let customDraft = $state(settingsState.customDatePattern);
     const customPreview = $derived(previewDatePattern(customDraft));
@@ -55,8 +77,6 @@
             setCustomDatePattern(customDraft);
     }
 
-    const CSS_PLACEHOLDER = ":root {\n    --zam-accent: #e91e63 !important;\n}";
-
     const currentLocale = getLocale();
 
     function onLocaleChange(e: Event & { currentTarget: HTMLSelectElement }) {
@@ -66,27 +86,18 @@
 
 <div class="space-y-6">
     <section data-setting-anchor="appearance-language">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
+        <p class="section-heading mb-3">
             {t("appearanceSettings.language")}
         </p>
-        <div
-            class="flex flex-col gap-2 py-2 border-b border-zam-divider sm:flex-row sm:items-center sm:justify-between"
+        <SettingRow
+            title={t("appearanceSettings.displayLanguage")}
+            hint={t("appearanceSettings.displayLanguageHint")}
         >
-            <div class="min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.displayLanguage")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.displayLanguageHint")}
-                </p>
-            </div>
-            <select
-                class="bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent sm:max-w-[16rem]"
+            <Select
+                variant="row"
+                label={t("appearanceSettings.displayLanguage")}
                 value={currentLocale}
                 onchange={onLocaleChange}
-                aria-label={t("appearanceSettings.displayLanguage")}
             >
                 {#each LOCALES as l (l.code)}
                     <!-- Each language names itself (in its own script and
@@ -97,209 +108,196 @@
                             : `${l.nativeName} (${l.englishName})`}
                     </option>
                 {/each}
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
     </section>
     <section data-setting-anchor="appearance-layout">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
+        <p class="section-heading mb-3">
             {t("appearanceSettings.layout")}
         </p>
-        <div
-            data-setting-anchor="theme-rightalign"
-            class="flex items-center gap-3 py-2 border-b border-zam-divider"
+        <SettingRow
+            anchor="theme-rightalign"
+            title={t("appearanceSettings.rightAlignMyMessagesBubbleLayout")}
         >
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.rightAlignMyMessagesBubbleLayout")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.displayYourOwnMessagesOnThe")}
-                </p>
-            </div>
             <ToggleSwitch
                 checked={settingsState.rightAlignOwnBubbles}
                 onChange={setRightAlignOwnBubbles}
                 label={t("appearanceSettings.rightAlignMyMessagesBubbleLayout")}
             />
-        </div>
-        <div
-            data-setting-anchor="theme-bubbleall"
-            class="flex items-center gap-3 py-2 border-b border-zam-divider"
+        </SettingRow>
+        <SettingRow
+            anchor="theme-bubbleall"
+            title={t("appearanceSettings.bubbleAllMessages")}
+            hint={t("appearanceSettings.bubbleAllMessagesDesc")}
         >
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.bubbleAllMessages")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.bubbleAllMessagesDesc")}
-                </p>
-            </div>
             <ToggleSwitch
                 checked={settingsState.bubbleAllMessages}
                 onChange={setBubbleAllMessages}
                 label={t("appearanceSettings.bubbleAllMessages")}
             />
-        </div>
-        <div
-            data-setting-anchor="appearance-namecolours"
-            class="flex items-center gap-3 py-2 border-b border-zam-divider"
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-floatingcomposer"
+            title={t("appearanceSettings.floatingComposer")}
+            hint={t("appearanceSettings.floatingComposerDesc")}
         >
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.showNameColours")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.drawPeopleSNamesInThe")}
-                </p>
-            </div>
+            <ToggleSwitch
+                checked={settingsState.floatingComposer}
+                onChange={setFloatingComposer}
+                label={t("appearanceSettings.floatingComposer")}
+            />
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-mentionhighlights"
+            title={t("appearanceSettings.highlightMentions")}
+            hint={t("appearanceSettings.highlightMentionsDesc")}
+        >
+            <ToggleSwitch
+                checked={settingsState.highlightMentions}
+                onChange={setHighlightMentions}
+                label={t("appearanceSettings.highlightMentions")}
+            />
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-namecolours"
+            title={t("appearanceSettings.showNameColours")}
+            hint={t("appearanceSettings.drawPeopleSNamesInThe")}
+        >
             <ToggleSwitch
                 checked={settingsState.showNameColours}
                 onChange={setShowNameColours}
                 label={t("appearanceSettings.showNameColours")}
             />
-        </div>
-        <div
-            data-setting-anchor="appearance-keepsidebar"
-            class="flex items-center gap-3 py-2 border-b border-zam-divider"
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-keepsidebar"
+            title={t("appearanceSettings.keepRoomListOpen")}
+            hint={t("appearanceSettings.donTAutoCloseTheRoom")}
         >
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.keepRoomListOpen")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.donTAutoCloseTheRoom")}
-                </p>
-            </div>
             <ToggleSwitch
                 checked={settingsState.keepSidebarOpen}
                 onChange={setKeepSidebarOpen}
                 label={t("appearanceSettings.keepRoomListOpen")}
             />
-        </div>
-        <div
-            data-setting-anchor="appearance-roomliststyle"
-            class="flex flex-col gap-2 py-2 border-b border-zam-divider sm:flex-row sm:items-center sm:justify-between"
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-roomliststyle"
+            title={t("appearanceSettings.roomListStyle")}
+            hint={t("appearanceSettings.roomListStyleHint")}
         >
-            <div class="min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.roomListStyle")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.roomListStyleHint")}
-                </p>
-            </div>
             <OptionSelector
+                collapse
                 value={settingsState.roomListStyle}
                 options={roomListOptions}
                 onChange={setRoomListStyle}
                 ariaLabel={t("appearanceSettings.roomListStyle")}
             />
-        </div>
-        <div
-            data-setting-anchor="appearance-splithomedms"
-            class="flex items-center justify-between gap-3 py-2 border-b border-zam-divider"
+        </SettingRow>
+        {#if isClassicRoomList()}
+            <SettingRow nested title={t("appearanceSettings.roomPictureSize")}>
+                <OptionSelector
+                    collapse
+                    value={settingsState.roomPictureSize}
+                    options={pictureSizeOptions}
+                    onChange={setRoomPictureSize}
+                    ariaLabel={t("appearanceSettings.roomPictureSize")}
+                />
+            </SettingRow>
+        {/if}
+        <SettingRow
+            anchor="appearance-splithomedms"
+            title={t("appearanceSettings.splitHomeDms")}
+            hint={t("appearanceSettings.splitHomeDmsDesc")}
         >
-            <div class="min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.splitHomeDms")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.splitHomeDmsDesc")}
-                </p>
-            </div>
             <ToggleSwitch
                 checked={settingsState.splitHomeDms}
                 onChange={setSplitHomeDms}
                 label={t("appearanceSettings.splitHomeDms")}
             />
-        </div>
+        </SettingRow>
+        {#if settingsState.splitHomeDms}
+            <SettingRow
+                nested
+                title={t("appearanceSettings.hideEmptyHome")}
+                hint={t("appearanceSettings.hideEmptyHomeDesc")}
+            >
+                <ToggleSwitch
+                    checked={settingsState.hideEmptyHome}
+                    onChange={setHideEmptyHome}
+                    label={t("appearanceSettings.hideEmptyHome")}
+                />
+            </SettingRow>
+        {/if}
+        <SettingRow
+            anchor="appearance-homeallrooms"
+            title={t("appearanceSettings.homeAllRooms")}
+            hint={t("appearanceSettings.homeAllRoomsDesc")}
+        >
+            <ToggleSwitch
+                checked={settingsState.homeShowsAllRooms}
+                onChange={setHomeShowsAllRooms}
+                label={t("appearanceSettings.homeAllRooms")}
+            />
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-hidemutedunread"
+            title={t("appearanceSettings.hideMutedUnread")}
+            hint={t("appearanceSettings.hideMutedUnreadDesc")}
+        >
+            <ToggleSwitch
+                checked={settingsState.hideMutedUnread}
+                onChange={setHideMutedUnread}
+                label={t("appearanceSettings.hideMutedUnread")}
+            />
+        </SettingRow>
+        <SettingRow
+            anchor="appearance-spaceclickoverview"
+            title={t("appearanceSettings.spaceClickOverview")}
+            hint={t("appearanceSettings.spaceClickOverviewDesc")}
+        >
+            <ToggleSwitch
+                checked={settingsState.spaceClickOverview}
+                onChange={setSpaceClickOverview}
+                label={t("appearanceSettings.spaceClickOverview")}
+            />
+        </SettingRow>
     </section>
     <ThemeColorEditor />
 
-    <section data-setting-anchor="appearance-custom-css">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
-            {t("appearanceSettings.customCss")}
-        </p>
-        <div
-            class="flex items-center justify-between gap-3 py-2 border-b border-zam-divider"
-        >
-            <div class="min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.customCssEnable")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.customCssHint")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.customCssEnabled}
-                onChange={setCustomCssEnabled}
-                label={t("appearanceSettings.customCssEnable")}
-            />
-        </div>
-        <textarea
-            class="mt-3 w-full min-h-40 rounded border border-zam-divider bg-zam-backgroundTertiary p-2 font-mono text-xs text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
-            spellcheck="false"
-            autocapitalize="off"
-            autocomplete="off"
-            dir="ltr"
-            placeholder={CSS_PLACEHOLDER}
-            aria-label={t("appearanceSettings.customCss")}
-            value={settingsState.customCss}
-            oninput={(e) => setCustomCss(e.currentTarget.value)}
-        ></textarea>
-        <p class="mt-1 text-xs text-zam-textMuted">
-            {t("appearanceSettings.customCssRecovery")}
-        </p>
-    </section>
-
     <section data-setting-anchor="cust-timestamps">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
+        <p class="section-heading mb-3">
             {t("appearanceSettings.timestamps")}
         </p>
 
-        <div
-            class="flex flex-col gap-2 py-2 border-b border-zam-divider sm:flex-row sm:items-center sm:justify-between"
-        >
-            <span class="text-sm text-zam-textPrimary"
-                >{t("appearanceSettings.timeFormat")}</span
-            >
+        <SettingRow title={t("appearanceSettings.timeFormat")}>
             <OptionSelector
+                collapse
                 value={settingsState.timeClock}
                 options={timeOptions}
                 onChange={setTimeClock}
                 ariaLabel={t("appearanceSettings.timeFormat")}
             />
-        </div>
+        </SettingRow>
 
-        <div
-            class="flex flex-col gap-2 py-2 border-b border-zam-divider sm:flex-row sm:items-center sm:justify-between"
-        >
-            <span class="text-sm text-zam-textPrimary"
-                >{t("appearanceSettings.dateFormat")}</span
-            >
+        <SettingRow title={t("appearanceSettings.dateFormat")}>
             <OptionSelector
+                collapse
                 value={settingsState.dateStyle}
                 options={dateOptions}
                 onChange={setDateStyle}
                 ariaLabel={t("appearanceSettings.dateFormat")}
             />
-        </div>
+        </SettingRow>
 
         {#if settingsState.dateStyle === "custom"}
-            <div class="py-3 border-b border-zam-divider">
+            <div class="setting-row setting-row-tall">
                 <label
                     class="text-sm text-zam-textPrimary"
                     for="custom-date-pattern"
                     >{t("appearanceSettings.customDatePattern")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="custom-date-pattern"
                     type="text"
                     value={customDraft}
@@ -330,40 +328,30 @@
             </div>
         {/if}
 
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.alwaysShowAbsoluteDates")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("appearanceSettings.replaceTodayAndYesterdayWithThe")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("appearanceSettings.alwaysShowAbsoluteDates")}
+            hint={t("appearanceSettings.replaceTodayAndYesterdayWithThe")}
+        >
             <ToggleSwitch
                 checked={settingsState.alwaysAbsolute}
                 onChange={setAlwaysAbsolute}
                 label={t("appearanceSettings.alwaysShowAbsoluteDates")}
             />
-        </div>
+        </SettingRow>
     </section>
 
     <section data-setting-anchor="appearance-reducemotion">
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("appearanceSettings.reduceMotion")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t(
-                        "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice",
-                    )}
-                </p>
-            </div>
+        <SettingRow
+            title={t("appearanceSettings.reduceMotion")}
+            hint={t(
+                "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice",
+            )}
+        >
             <ToggleSwitch
                 checked={settingsState.reduceMotion}
                 onChange={setReduceMotion}
                 label={t("appearanceSettings.reduceMotion")}
             />
-        </div>
+        </SettingRow>
     </section>
 </div>

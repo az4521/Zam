@@ -1,7 +1,9 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import ExtendedProfileDebug from "$lib/components/settings/ExtendedProfileDebug.svelte";
     import GpuDebug from "$lib/components/settings/GpuDebug.svelte";
+    import GpuExperiments from "$lib/components/settings/GpuExperiments.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
     import { pluginMount } from "$lib/plugins/pluginMount";
@@ -21,8 +23,8 @@
     import {
         checkGatewayHealth,
         fetchRegisteredPushers,
-        PUSH_APP_ID,
-        PUSH_GATEWAY_NOTIFY_URL,
+        activePushAppId,
+        activePushGatewayUrl,
         pushDebug,
         type GatewayHealth,
         type RegisteredPusher,
@@ -31,11 +33,8 @@
         readNativeSession,
         type NativeSessionState,
     } from "$lib/nativeSession";
-    import {
-        readWebPushState,
-        webPushAppId,
-        type WebPushDebug,
-    } from "$lib/webPush";
+    import { readWebPushState, type WebPushDebug } from "$lib/webPush";
+    import { webPushAppId } from "$lib/webPushConfig";
     import {
         setDfAttenuationDb,
         setIgnoreCodecSupport,
@@ -45,6 +44,7 @@
         setShowAllEvents,
         setOrderHints,
         setDisableGallerySend,
+        setLowMemoryDecoding,
         setPreUploadAttachments,
         setMatrixUriRoomLinks,
         setNativeMessageMenuOnDesktop,
@@ -413,7 +413,7 @@
             t("debugSettings.platform"),
             pushDebug.native
                 ? t("debugSettings.nativeCapacitor")
-                : "Web/Desktop",
+                : t("debugSettings.webOrDesktop"),
         ],
         [
             t("debugSettings.pushEnabledInBuild"),
@@ -421,8 +421,8 @@
                 ? t("debugSettings.yes")
                 : t("debugSettings.no"),
         ],
-        [t("debugSettings.gatewayUrl"), PUSH_GATEWAY_NOTIFY_URL],
-        [t("debugSettings.appId2"), PUSH_APP_ID],
+        [t("debugSettings.gatewayUrl"), activePushGatewayUrl()],
+        [t("debugSettings.appId2"), activePushAppId()],
         [t("debugSettings.notificationPermission"), pushDebug.permission],
         [
             t("debugSettings.fcmToken"),
@@ -460,8 +460,8 @@
     const matchingPusher = $derived(
         pushers?.find(
             (pusher) =>
-                pusher.app_id === PUSH_APP_ID &&
-                (pusher.url === PUSH_GATEWAY_NOTIFY_URL ||
+                pusher.app_id === activePushAppId() &&
+                (pusher.url === activePushGatewayUrl() ||
                     (!!pushDebug.upGateway &&
                         pusher.url === pushDebug.upGateway)),
         ) ?? null,
@@ -528,14 +528,10 @@
 
 <div class="space-y-6">
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("debugSettings.clientLogs")}
         </p>
-        <div
-            class="flex flex-wrap items-center gap-3 py-2 border-b border-zam-divider"
-        >
+        <div class="setting-row flex-wrap">
             <p class="flex-1 min-w-48 text-xs text-zam-textMuted">
                 {t("debugSettings.clientLogsHint")}
             </p>
@@ -543,7 +539,7 @@
                 <button
                     onclick={copyLogs}
                     disabled={logsBusy}
-                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
                     >{logsCopied
                         ? t("debugSettings.copied")
                         : t("debugSettings.copyLogs")}</button
@@ -551,47 +547,36 @@
                 <button
                     onclick={saveLogs}
                     disabled={logsBusy}
-                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
                     >{t("debugSettings.saveLogs")}</button
                 >
             </div>
         </div>
         {#if webViewDebugAvailable}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("debugSettings.webViewDebugging")}
+                hint={t("debugSettings.webViewDebuggingHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("debugSettings.webViewDebugging")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("debugSettings.webViewDebuggingHint")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={webViewDebug}
                     onChange={toggleWebViewDebug}
                     label={t("debugSettings.webViewDebugging")}
                 />
-            </div>
+            </SettingRow>
         {/if}
     </section>
 
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("debugSettings.startupTiming")}
         </p>
-        <div
-            class="flex flex-wrap items-center gap-3 py-2 border-b border-zam-divider"
-        >
+        <div class="setting-row flex-wrap">
             <p class="flex-1 min-w-48 text-xs text-zam-textMuted">
                 {t("debugSettings.startupTimingHint")}
             </p>
             <button
                 onclick={copyBootTiming}
-                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                 >{bootCopied
                     ? t("debugSettings.copied")
                     : t("debugSettings.copyTiming")}</button
@@ -619,122 +604,95 @@
     </section>
 
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("debugSettings.developer")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.showAllEvents")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.displayEveryMatrixTimelineEventIn")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.showAllEvents")}
+            hint={t("debugSettings.displayEveryMatrixTimelineEventIn")}
+        >
             <ToggleSwitch
                 checked={settingsState.showAllEvents}
                 onChange={setShowAllEvents}
                 label={t("debugSettings.showAllEvents")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.orderHints")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.orderHintsHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.orderHints")}
+            hint={t("debugSettings.orderHintsHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.orderHints}
                 onChange={setOrderHints}
                 label={t("debugSettings.orderHints")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.disableGallerySend")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.disableGallerySendHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.disableGallerySend")}
+            hint={t("debugSettings.disableGallerySendHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.disableGallerySend}
                 onChange={setDisableGallerySend}
                 label={t("debugSettings.disableGallerySend")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.preUploadAttachments")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.preUploadAttachmentsHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.preUploadAttachments")}
+            hint={t("debugSettings.preUploadAttachmentsHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.preUploadAttachments}
                 onChange={setPreUploadAttachments}
                 label={t("debugSettings.preUploadAttachments")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.matrixUriRoomLinks")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.matrixUriRoomLinksHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.lowMemoryDecoding")}
+            hint={t("debugSettings.lowMemoryDecodingHint")}
+        >
+            <ToggleSwitch
+                checked={settingsState.lowMemoryDecoding}
+                onChange={setLowMemoryDecoding}
+                label={t("debugSettings.lowMemoryDecoding")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.matrixUriRoomLinks")}
+            hint={t("debugSettings.matrixUriRoomLinksHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.matrixUriRoomLinks}
                 onChange={setMatrixUriRoomLinks}
                 label={t("debugSettings.matrixUriRoomLinks")}
             />
-        </div>
+        </SettingRow>
         {#if window.desktop?.contextMenu}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("debugSettings.nativeMessageMenuOnDesktop")}
+                hint={t("debugSettings.nativeMessageMenuOnDesktopHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("debugSettings.nativeMessageMenuOnDesktop")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("debugSettings.nativeMessageMenuOnDesktopHint")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.nativeMessageMenuOnDesktop}
                     onChange={setNativeMessageMenuOnDesktop}
                     label={t("debugSettings.nativeMessageMenuOnDesktop")}
                 />
-            </div>
+            </SettingRow>
         {/if}
         {#each [{ id: "image-max-mb", label: t("debugSettings.imageMaxMegabytes"), hint: t("debugSettings.imageMaxMegabytesHint"), value: settingsState.imageMaxMegabytes, set: setImageMaxMegabytes }, { id: "image-max-mp", label: t("debugSettings.imageMaxMegapixels"), hint: t("debugSettings.imageMaxMegapixelsHint"), value: settingsState.imageMaxMegapixels, set: setImageMaxMegapixels }] as limit (limit.id)}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                controlId={limit.id}
+                title={limit.label}
+                hint={limit.hint}
             >
-                <div class="flex-1 min-w-0">
-                    <label for={limit.id} class="text-sm text-zam-textPrimary">
-                        {limit.label}
-                    </label>
-                    <p class="text-xs text-zam-textMuted">{limit.hint}</p>
-                </div>
                 <input
+                    enterkeyhint="done"
                     id={limit.id}
                     type="number"
                     min="0"
                     step="1"
                     inputmode="numeric"
-                    class="w-24 flex-shrink-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                    class="field w-24 flex-shrink-0"
                     value={limit.value}
                     onchange={(e) => {
                         const n = Number(e.currentTarget.value);
@@ -744,38 +702,30 @@
                         );
                     }}
                 />
-            </div>
+            </SettingRow>
         {/each}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.stickyCallMembership")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.stickyCallMembershipHint")}
-                </p>
+        <SettingRow
+            title={t("debugSettings.stickyCallMembership")}
+            hint={t("debugSettings.stickyCallMembershipHint")}
+        >
+            {#snippet details()}
                 {#if stickyDisabled}
                     <p class="text-xs text-zam-textMuted">
                         {t("debugSettings.stickyCallMembershipUnsupported")}
                     </p>
                 {/if}
-            </div>
+            {/snippet}
             <ToggleSwitch
                 checked={settingsState.stickyCallMembership}
                 onChange={setStickyCallMembership}
                 label={t("debugSettings.stickyCallMembership")}
                 disabled={stickyDisabled}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.ignoreCodecSupport")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.ignoreCodecSupportHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.ignoreCodecSupport")}
+            hint={t("debugSettings.ignoreCodecSupportHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.ignoreCodecSupport}
                 onChange={(v) => {
@@ -784,16 +734,11 @@
                 }}
                 label={t("debugSettings.ignoreCodecSupport")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.h264ProfileFix")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.h264ProfileFixHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("debugSettings.h264ProfileFix")}
+            hint={t("debugSettings.h264ProfileFixHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.h264ProfileFix}
                 onChange={(v) => {
@@ -802,24 +747,17 @@
                 }}
                 label={t("debugSettings.h264ProfileFix")}
             />
-        </div>
+        </SettingRow>
     </section>
 
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("debugSettings.voiceProcessing")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.pauseGate")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.pauseGateHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.pauseGate")}
+            hint={t("debugSettings.pauseGateHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.micPauseGate}
                 onChange={(v) => {
@@ -828,23 +766,16 @@
                 }}
                 label={t("debugSettings.pauseGate")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <label
-                    for="df-attenuation"
-                    class="text-sm text-zam-textPrimary"
-                >
-                    {t("debugSettings.noiseAttenuationLimit", {
-                        value: settingsState.dfAttenuationDb,
-                    })}
-                </label>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.noiseAttenuationLimitHint", {
-                        value: DEFAULT_ATTENUATION_DB,
-                    })}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            controlId="df-attenuation"
+            title={t("debugSettings.noiseAttenuationLimit", {
+                value: settingsState.dfAttenuationDb,
+            })}
+            hint={t("debugSettings.noiseAttenuationLimitHint", {
+                value: DEFAULT_ATTENUATION_DB,
+            })}
+        >
             <input
                 id="df-attenuation"
                 type="range"
@@ -857,21 +788,14 @@
                     setDfAttenuationDb(Number(e.currentTarget.value))}
                 onchange={applyMicTuning}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <label
-                    for="sound-interval"
-                    class="text-sm text-zam-textPrimary"
-                >
-                    {t("debugSettings.soundboardInterval", {
-                        value: settingsState.soundIntervalMs,
-                    })}
-                </label>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.soundboardIntervalHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            controlId="sound-interval"
+            title={t("debugSettings.soundboardInterval", {
+                value: settingsState.soundIntervalMs,
+            })}
+            hint={t("debugSettings.soundboardIntervalHint")}
+        >
             <input
                 id="sound-interval"
                 type="range"
@@ -883,24 +807,17 @@
                 oninput={(e) =>
                     setSoundIntervalMs(Number(e.currentTarget.value))}
             />
-        </div>
+        </SettingRow>
     </section>
 
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("debugSettings.syncStatus")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.useSlidingSync")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.experimentalLoadsRoomsInAGrowing")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.useSlidingSync")}
+            hint={t("debugSettings.experimentalLoadsRoomsInAGrowing")}
+        >
             <ToggleSwitch
                 checked={auth.userId
                     ? isSlidingSyncEnabled(auth.userId)
@@ -908,7 +825,7 @@
                 onChange={toggleSlidingSync}
                 label={t("debugSettings.useSlidingSync")}
             />
-        </div>
+        </SettingRow>
         {#each syncRows as [label, value]}
             <div
                 class="flex items-start gap-3 text-sm py-1 border-b border-zam-divider"
@@ -922,19 +839,17 @@
             </div>
         {/each}
         <div class="mt-3 flex items-center gap-2">
-            <p
-                class="flex-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <p class="section-heading flex-1">
                 {t("debugSettings.syncLog")}
             </p>
             <button
                 onclick={() => (syncLog = getSyncLog())}
-                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                 >{t("debugSettings.refresh")}</button
             >
             <button
                 onclick={copySyncLog}
-                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                 >{syncLogCopied
                     ? t("debugSettings.copied")
                     : t("common.copy")}</button
@@ -946,7 +861,7 @@
             </p>
         {:else}
             <pre
-                class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{syncLog.join(
+                class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{syncLog.join(
                     "\n",
                 )}</pre>
         {/if}
@@ -954,9 +869,7 @@
 
     <section>
         <div class="mb-2 flex items-center gap-2">
-            <p
-                class="flex-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <p class="section-heading flex-1">
                 {t("debugSettings.indexSync")}
             </p>
             <button
@@ -965,7 +878,7 @@
                     indexSync = getIndexSyncStatus();
                 }}
                 disabled={!indexSync.attached}
-                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
                 >{t("debugSettings.indexSyncNow")}</button
             >
         </div>
@@ -988,7 +901,7 @@
         {/each}
         {#if indexSync.log.length > 0}
             <pre
-                class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{indexSync.log.join(
+                class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{indexSync.log.join(
                     "\n",
                 )}</pre>
         {/if}
@@ -996,22 +909,20 @@
 
     <section>
         <div class="mb-2 flex items-center gap-2">
-            <p
-                class="flex-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <p class="section-heading flex-1">
                 {t("debugSettings.searchIndex")}
             </p>
             {#if buildState.status === "running"}
                 <button
                     onclick={cancelFullIndexBuild}
-                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                     >{t("debugSettings.searchIndexCancel")}</button
                 >
             {:else}
                 <button
                     onclick={startFullIndexBuild}
                     disabled={!buildAllowed}
-                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
                     >{t("debugSettings.searchIndexBuild")}</button
                 >
             {/if}
@@ -1094,15 +1005,13 @@
         {#if prefetchOn}
             <div class="mt-4 border-t border-zam-divider pt-3">
                 <div class="mb-1 flex items-center gap-2">
-                    <p
-                        class="flex-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                    >
+                    <p class="section-heading flex-1">
                         {t("debugSettings.prefetchTitle")}
                     </p>
                     <button
                         onclick={refreshPrefetch}
                         disabled={prefetchBusy}
-                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
                         >{t("debugSettings.prefetchRefresh")}</button
                     >
                 </div>
@@ -1139,9 +1048,7 @@
     <!-- Plugin debug tools (zam.ui.addDebugSection). -->
     {#each (void pluginRegistry.tick, pluginRegistry.debugSections) as entry (entry.entryId)}
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
+            <p class="section-heading mb-2">
                 {String(entry.value.title)}
             </p>
             <div
@@ -1152,9 +1059,7 @@
     {/each}
 
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("debugSettings.pushStatus")}
         </p>
         {#each rows as [label, value]}
@@ -1178,19 +1083,13 @@
         {/if}
     </section>
 
-    <button
-        onclick={diagnose}
-        disabled={loading}
-        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white disabled:opacity-50"
-    >
+    <button onclick={diagnose} disabled={loading} class="button button-primary">
         {loading ? t("common.checking") : t("debugSettings.runDiagnostics")}
     </button>
 
     {#if pushers !== null || pushersError}
         <section class="space-y-2">
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <p class="section-heading">
                 {t("debugSettings.homeserverPushers")}
             </p>
             {#if pushersError}
@@ -1215,7 +1114,7 @@
                 </p>
                 {#each pushers ?? [] as pusher}
                     <div
-                        class="text-xs font-mono bg-zam-backgroundTertiary rounded p-2 break-all"
+                        class="text-xs font-mono bg-zam-backgroundTertiary rounded-lg p-2 break-all"
                     >
                         <div>
                             {t("debugSettings.appId", {
@@ -1279,9 +1178,7 @@
 
     {#if gateway}
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
+            <p class="section-heading mb-2">
                 {t("debugSettings.gatewaySygnalFirebase")}
             </p>
             <p
@@ -1345,9 +1242,7 @@
 
     {#if rules}
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
+            <p class="section-heading mb-2">
                 {t("debugSettings.notificationRulesServer")}
             </p>
             <div class="flex justify-between gap-3 text-xs font-mono">
@@ -1369,20 +1264,17 @@
     {/if}
 
     <section>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("debugSettings.hideUpdatePrompts")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("debugSettings.hideUpdatePromptsHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("debugSettings.hideUpdatePrompts")}
+            hint={t("debugSettings.hideUpdatePromptsHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.updateNagDisabled}
                 onChange={setUpdateNagDisabled}
                 label={t("debugSettings.hideUpdatePrompts")}
             />
-        </div>
+        </SettingRow>
     </section>
+
+    <GpuExperiments />
 </div>

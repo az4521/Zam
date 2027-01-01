@@ -22,6 +22,8 @@ import {
     setMinimizeToTrayOnClose,
     setCallVideoCodec,
     normalizeCallVideoCodec,
+    setHighlightMentions,
+    applyCustomization,
 } from "./settings.svelte";
 import { auth } from "$lib/stores/auth.svelte";
 import * as themeModule from "$lib/utils/theme";
@@ -786,6 +788,31 @@ describe("progressiveJpegs", () => {
         fresh.setProgressiveJpegs(false);
         expect(fresh.settingsState.progressiveJpegs).toBe(false);
         expect(localStorage.getItem(PK)).toBe("false");
+    });
+});
+
+describe("highlightMentions (synced customization)", () => {
+    afterEach(() => {
+        setHighlightMentions(true);
+        localStorage.removeItem("settings:highlightMentions");
+    });
+
+    it("defaults to true and persists a toggle", () => {
+        expect(settingsState.highlightMentions).toBe(true);
+        setHighlightMentions(false);
+        expect(settingsState.highlightMentions).toBe(false);
+        expect(localStorage.getItem("settings:highlightMentions")).toBe(
+            "false",
+        );
+        expect(customizationSnapshot().highlightMentions).toBe(false);
+    });
+
+    it("adopts a synced value from account data", () => {
+        applyCustomization({ highlightMentions: false });
+        expect(settingsState.highlightMentions).toBe(false);
+        expect(localStorage.getItem("settings:highlightMentions")).toBe(
+            "false",
+        );
     });
 });
 

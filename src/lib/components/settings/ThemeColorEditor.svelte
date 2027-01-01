@@ -1,7 +1,9 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import { onDestroy, untrack } from "svelte";
-    import { Pencil, TriangleAlert, X } from "lucide-svelte";
+    import { Check, Pencil, RotateCcw, TriangleAlert } from "lucide-svelte";
     import {
         settingsState,
         setActivePreset,
@@ -20,6 +22,11 @@
     import { applyThemeColors } from "$lib/utils/theme";
     import { activateSharedPreset } from "$lib/utils/themeCodeApply";
     import { uploadThemeFont } from "$lib/matrix/themeFont";
+    import {
+        THEME_CSS_MAX,
+        sanitizeThemeCss,
+        themeCssWasChanged,
+    } from "$lib/utils/themeCss";
     import { themeFontStatus } from "$lib/utils/themeFontStatus.svelte";
     import {
         THEME_FONT_PREVIEW_FAMILY,
@@ -57,12 +64,20 @@
         orderedPresetNames,
         isBuiltinPreset,
         defaultActivePresetName,
+        resolveActivePreset,
     } from "$lib/utils/themePreset";
+
+    /** A preset's look; the deployment's own theme is not in themePresets. */
+    const lookOf = (name: string) =>
+        resolveActivePreset(name, settingsState.themePresets);
 
     // Current edit state
     let draft = $state<ThemeColors>({
         ...getPresetColors(settingsState.activePreset),
     });
+    /** The theme CSS as shown in the editor. Saved on blur, shared with the
+     *  theme code, and applied while the preset is active. */
+    let themeCss = $state(lookOf(settingsState.activePreset).css ?? "");
     let saveNameInput = $state("");
     let importText = $state("");
     let importError = $state("");
@@ -114,10 +129,15 @@
     $effect(() => {
         const name = activePresetName;
         draft = untrack(() => ({ ...getPresetColors(name) }));
+        themeCss = untrack(() => lookOf(name).css ?? "");
     });
     const activeIsBuiltin = $derived(isBuiltinPreset(activePresetName));
     const activeFont = $derived<ThemeFont | null>(
-        settingsState.themePresets[activePresetName]?.font ?? null,
+        lookOf(activePresetName).font ?? null,
+    );
+    /** The repo theme the active preset was installed from, if any. */
+    const activeSource = $derived(
+        settingsState.themePresets[activePresetName]?.source ?? null,
     );
     const allPresetNames = $derived(
         orderedPresetNames(settingsState.themePresets),
@@ -126,6 +146,40 @@
 
     const effective = $derived(resolveEffectiveColors(currentBase, draft));
     const warnings = $derived(paletteContrastWarnings(effective));
+
+    const colorGroups: { title: string; keys: ThemeTokenKey[] }[] = [
+        {
+            title: t("themeColorEditor.backgrounds"),
+            keys: [
+                "background",
+                "backgroundSecondary",
+                "backgroundTertiary",
+                "backgroundHover",
+                "backgroundSelected",
+            ],
+        },
+        {
+            title: t("themeColorEditor.text"),
+            keys: ["textPrimary", "textSecondary", "textMuted"],
+        },
+        {
+            title: t("themeColorEditor.accentsSemantics"),
+            keys: ["accent", "link", "danger", "positive", "warning"],
+        },
+        {
+            title: t("themeColorEditor.presence"),
+            keys: ["online", "idle", "dnd", "offline"],
+        },
+        {
+            title: t("themeColorEditor.details"),
+            keys: [
+                "divider",
+                "mention",
+                "spoilerBackground",
+                "ownBubbleBackground",
+            ],
+        },
+    ];
 
     function setColor(key: ThemeTokenKey, value: string) {
         if (activeIsBuiltin) return; // Built-ins are read-only
@@ -147,6 +201,7 @@
     function selectPreset(name: string) {
         setActivePreset(name);
         draft = { ...getPresetColors(name) };
+        themeCss = lookOf(name).css ?? "";
         clearStagedFont();
     }
 
@@ -218,11 +273,12 @@
         const name = activePresetName;
         const base = currentBase;
         const colors = draft;
+        const css = themeCss;
         themeFontBusy = true;
         themeFontError = null;
         try {
             const font = await uploadStagedFont(staged);
-            saveCustomPreset(name, base, colors, font);
+            saveCustomPreset(name, base, colors, font, css);
             clearStagedFont();
         } catch {
             themeFontError = t("themeColorEditor.fontUploadFailed");
@@ -237,6 +293,21 @@
         if (activeFont && !activeIsBuiltin) {
             saveCustomPreset(activePresetName, currentBase, draft, null);
         }
+    }
+
+    /** Save the theme CSS onto the active custom preset (on blur, like a colour). */
+    function handleThemeCssSave() {
+        if (activeIsBuiltin) return;
+        // Incomplete CSS (an unclosed brace mid-edit) sanitises to nothing:
+        // keep it in the box unsaved rather than wipe the stored copy.
+        if (themeCss.trim() && !sanitizeThemeCss(themeCss)) return;
+        saveCustomPreset(
+            activePresetName,
+            currentBase,
+            draft,
+            undefined,
+            themeCss,
+        );
     }
 
     function handleDelete(name: string) {
@@ -264,7 +335,7 @@
             }
         }
         try {
-            saveCustomPreset(name, currentBase, draft, font);
+            saveCustomPreset(name, currentBase, draft, font, themeCss);
             setActivePreset(name);
             saveNameInput = "";
             clearStagedFont();
@@ -287,6 +358,7 @@
                     base: currentBase,
                     colors: draft,
                     font: activeFont ?? undefined,
+                    css: themeCss || undefined,
                 }),
             );
             copied = true;
@@ -309,6 +381,7 @@
                 // A font is copied to this server before the save.
                 await activateSharedPreset(p);
                 draft = { ...p.colors };
+                themeCss = p.css ?? "";
                 importError = "";
                 importText = "";
             } catch (err) {
@@ -371,9 +444,7 @@
 </script>
 
 <div>
-    <p
-        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-    >
+    <p class="section-heading mb-3">
         {t("themeColorEditor.themeColors")}
     </p>
 
@@ -386,14 +457,15 @@
             >
             <div class="flex items-center gap-2">
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={saveNameInput}
                     placeholder={t("themeColorEditor.presetName")}
-                    class="flex-1 px-2.5 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border border-zam-divider focus:border-zam-accent outline-none"
+                    class="field flex-1 min-w-0"
                 />
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 disabled:opacity-50 transition-colors"
+                    class="button button-primary"
                     disabled={saveNameInput.trim() === ""}
                     onclick={handleSave}
                 >
@@ -403,22 +475,23 @@
         </div>
 
         <!-- Import + Copy section -->
-        <div>
+        <div data-setting-anchor="theme-import">
             <span class="text-xs text-zam-textMuted mb-1 block"
                 >{t("themeColorEditor.import")}</span
             >
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={importText}
                     placeholder={t("themeColorEditor.pasteThemeCode")}
-                    class="flex-1 px-2.5 py-1.5 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border {importError
-                        ? 'border-zam-danger'
-                        : 'border-zam-divider focus:border-zam-accent'} outline-none"
+                    class="field flex-1 min-w-0 {importError
+                        ? '!border-zam-danger'
+                        : ''}"
                 />
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 disabled:opacity-50 transition-colors"
+                    class="button button-primary"
                     disabled={importText.trim() === ""}
                     onclick={handleImport}
                 >
@@ -426,7 +499,7 @@
                 </button>
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    class="button button-secondary"
                     onclick={handleCopy}
                     title={t("themeColorEditor.copyCurrentPresetToClipboard")}
                 >
@@ -441,21 +514,20 @@
     {/if}
 
     <!-- Presets list -->
-    <div class="mb-4">
+    <div class="mb-4" data-setting-anchor="theme-presets">
         <p class="text-sm text-zam-textPrimary mb-2">
             {t("themeColorEditor.presets")}
         </p>
-        <div class="flex flex-col gap-1">
+        <div>
             {#each allPresetNames as name (name)}
                 {@const isBuiltin = isBuiltinPreset(name)}
                 {@const isActive = name === activePresetName}
                 {@const isRenaming = renamingName === name}
                 <div
-                    class="flex items-center gap-2 px-3 py-2 rounded {isActive
-                        ? 'bg-zam-accent/20 border border-zam-accent'
-                        : 'border border-zam-divider hover:bg-zam-messageHover'} transition-colors {isRenaming
+                    class="setting-row gap-2 {isRenaming
                         ? ''
-                        : 'cursor-pointer'}"
+                        : 'cursor-pointer hover:bg-hover'}"
+                    aria-pressed={isActive}
                     onclick={(e) => {
                         if (isRenaming) return;
                         // A click on a control in the row (rename ✎ / delete) must
@@ -485,9 +557,10 @@
                 >
                     {#if isRenaming}
                         <input
+                            enterkeyhint="done"
                             type="text"
                             bind:value={renameValue}
-                            class="flex-1 px-2 py-1 rounded bg-zam-backgroundTertiary text-sm text-zam-textPrimary border border-zam-accent outline-none"
+                            class="field flex-1 min-w-0"
                             onblur={commitRename}
                             onkeydown={(e) => {
                                 if (e.key === "Enter") {
@@ -502,7 +575,7 @@
                         />
                         <button
                             type="button"
-                            class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                            class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
                             onpointerdown={(e) => {
                                 // pointerdown fires before the input's blur, and
                                 // preventDefault keeps focus so onblur→commitRename
@@ -518,9 +591,14 @@
                         <span class="flex-1 text-sm text-zam-textPrimary"
                             >{name}</span
                         >
+                        {#if isActive}
+                            <Check
+                                size={16}
+                                class="flex-shrink-0 text-zam-accent"
+                            />
+                        {/if}
                         {#if isBuiltin}
-                            <span
-                                class="px-2 py-0.5 rounded bg-zam-backgroundTertiary text-xs text-zam-textMuted"
+                            <span class="text-xs text-zam-textMuted"
                                 >{t("common.default")}</span
                             >
                         {:else if deletePending === name}
@@ -529,7 +607,7 @@
                             >
                             <button
                                 type="button"
-                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
                                 onclick={(e) => {
                                     e.stopPropagation();
                                     deletePending = null;
@@ -554,7 +632,7 @@
                         {:else}
                             <button
                                 type="button"
-                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                                class="icon-button px-2 py-1 text-xs"
                                 onclick={(e) => {
                                     e.stopPropagation();
                                     startRename(name);
@@ -565,7 +643,7 @@
                             </button>
                             <button
                                 type="button"
-                                class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-danger hover:text-white transition-colors"
+                                class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-hover transition-colors"
                                 aria-label={t("themeColorEditor.delete2", {
                                     name,
                                 })}
@@ -583,20 +661,29 @@
         </div>
     </div>
 
-    {#if activeIsBuiltin}
-        <div
-            class="mb-4 p-3 rounded bg-zam-backgroundTertiary border border-zam-divider"
+    {#if activeSource}
+        <p
+            class="text-xs text-zam-textMuted mb-3"
+            title={t("themeRepo.updateHint", { version: activeSource.version })}
         >
-            <p class="text-sm text-zam-textPrimary mb-2">
-                {t("themeColorEditor.builtInPresetsAreReadOnly")}
-            </p>
-            <button
-                type="button"
-                class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 transition-colors"
-                onclick={handleDuplicate}
-            >
-                {t("themeColorEditor.duplicateToCustomize")}
-            </button>
+            {t("themeColorEditor.fromRepo", {
+                repo: activeSource.repo,
+                version: activeSource.version,
+            })}
+        </p>
+    {/if}
+
+    {#if activeIsBuiltin}
+        <div class="mb-4">
+            <SettingRow title={t("themeColorEditor.readOnlyPreset")}>
+                <button
+                    type="button"
+                    class="button button-primary"
+                    onclick={handleDuplicate}
+                >
+                    {t("themeColorEditor.duplicateToCustomize")}
+                </button>
+            </SettingRow>
         </div>
     {/if}
 
@@ -606,215 +693,42 @@
             {t("themeColorEditor.colors")}
         </p>
 
-        <!-- Backgrounds -->
-        <div class="mb-4">
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
-                {t("themeColorEditor.backgrounds")}
-            </p>
-            <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["background", "backgroundSecondary", "backgroundTertiary", "backgroundHover", "backgroundSelected"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
+        {#each colorGroups as group (group.title)}
+            <div class="mb-4">
+                <p class="section-heading mb-2">
+                    {group.title}
+                </p>
+                {#each THEME_TOKENS.filter( (token) => group.keys.includes(token.key) ) as token (token.key)}
+                    <SettingRow
+                        title={token.label}
+                        controlId="theme-color-{token.key}"
                     >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
+                        {#if token.key in draft && !activeIsBuiltin}
+                            <button
+                                type="button"
+                                class="icon-button p-1.5"
+                                onclick={() => resetColor(token.key)}
+                                title={t("themeColorEditor.resetToDefault")}
+                            >
+                                <RotateCcw size={16} />
+                            </button>
+                        {/if}
+                        <span class="text-xs text-zam-textMuted font-mono"
+                            >{effective[token.key]}</span
                         >
                         <input
                             type="color"
+                            id="theme-color-{token.key}"
                             value={effective[token.key]}
                             oninput={(e) =>
                                 setColor(token.key, e.currentTarget.value)}
                             disabled={activeIsBuiltin}
-                            class="w-10 h-8 rounded {activeIsBuiltin
-                                ? 'opacity-60 cursor-not-allowed'
-                                : 'cursor-pointer'}"
+                            class="color-swatch flex-shrink-0"
                         />
-                        <span class="text-xs text-zam-textMuted font-mono w-20"
-                            >{effective[token.key]}</span
-                        >
-                        <button
-                            type="button"
-                            class="px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-30 transition-colors"
-                            onclick={() => resetColor(token.key)}
-                            disabled={activeIsBuiltin}
-                            title={t("themeColorEditor.resetToDefault")}
-                        >
-                            <X size={14} />
-                        </button>
-                    </div>
+                    </SettingRow>
                 {/each}
             </div>
-        </div>
-
-        <!-- Text -->
-        <div class="mb-4">
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
-                {t("themeColorEditor.text")}
-            </p>
-            <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["textPrimary", "textSecondary", "textMuted"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
-                        <input
-                            type="color"
-                            value={effective[token.key]}
-                            oninput={(e) =>
-                                setColor(token.key, e.currentTarget.value)}
-                            disabled={activeIsBuiltin}
-                            class="w-10 h-8 rounded {activeIsBuiltin
-                                ? 'opacity-60 cursor-not-allowed'
-                                : 'cursor-pointer'}"
-                        />
-                        <span class="text-xs text-zam-textMuted font-mono w-20"
-                            >{effective[token.key]}</span
-                        >
-                        <button
-                            type="button"
-                            class="px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-30 transition-colors"
-                            onclick={() => resetColor(token.key)}
-                            disabled={activeIsBuiltin}
-                            title={t("themeColorEditor.resetToDefault")}
-                        >
-                            <X size={14} />
-                        </button>
-                    </div>
-                {/each}
-            </div>
-        </div>
-
-        <!-- Accents & semantics -->
-        <div class="mb-4">
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
-                {t("themeColorEditor.accentsSemantics")}
-            </p>
-            <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["accent", "link", "danger", "positive", "warning"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
-                        <input
-                            type="color"
-                            value={effective[token.key]}
-                            oninput={(e) =>
-                                setColor(token.key, e.currentTarget.value)}
-                            disabled={activeIsBuiltin}
-                            class="w-10 h-8 rounded {activeIsBuiltin
-                                ? 'opacity-60 cursor-not-allowed'
-                                : 'cursor-pointer'}"
-                        />
-                        <span class="text-xs text-zam-textMuted font-mono w-20"
-                            >{effective[token.key]}</span
-                        >
-                        <button
-                            type="button"
-                            class="px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-30 transition-colors"
-                            onclick={() => resetColor(token.key)}
-                            disabled={activeIsBuiltin}
-                            title={t("themeColorEditor.resetToDefault")}
-                        >
-                            <X size={14} />
-                        </button>
-                    </div>
-                {/each}
-            </div>
-        </div>
-
-        <!-- Presence -->
-        <div class="mb-4">
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
-                {t("themeColorEditor.presence")}
-            </p>
-            <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["online", "idle", "dnd", "offline"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
-                        <input
-                            type="color"
-                            value={effective[token.key]}
-                            oninput={(e) =>
-                                setColor(token.key, e.currentTarget.value)}
-                            disabled={activeIsBuiltin}
-                            class="w-10 h-8 rounded {activeIsBuiltin
-                                ? 'opacity-60 cursor-not-allowed'
-                                : 'cursor-pointer'}"
-                        />
-                        <span class="text-xs text-zam-textMuted font-mono w-20"
-                            >{effective[token.key]}</span
-                        >
-                        <button
-                            type="button"
-                            class="px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-30 transition-colors"
-                            onclick={() => resetColor(token.key)}
-                            disabled={activeIsBuiltin}
-                            title={t("themeColorEditor.resetToDefault")}
-                        >
-                            <X size={14} />
-                        </button>
-                    </div>
-                {/each}
-            </div>
-        </div>
-
-        <!-- Details -->
-        <div class="mb-4">
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
-                {t("themeColorEditor.details")}
-            </p>
-            <div class="flex flex-col gap-2">
-                {#each THEME_TOKENS.filter( (t) => ["divider", "mention", "spoilerBackground", "ownBubbleBackground"].includes(t.key) ) as token}
-                    <div
-                        class="flex items-center gap-2 py-2 border-b border-zam-divider"
-                    >
-                        <span class="flex-1 text-sm text-zam-textPrimary"
-                            >{token.label}</span
-                        >
-                        <input
-                            type="color"
-                            value={effective[token.key]}
-                            oninput={(e) =>
-                                setColor(token.key, e.currentTarget.value)}
-                            disabled={activeIsBuiltin}
-                            class="w-10 h-8 rounded {activeIsBuiltin
-                                ? 'opacity-60 cursor-not-allowed'
-                                : 'cursor-pointer'}"
-                        />
-                        <span class="text-xs text-zam-textMuted font-mono w-20"
-                            >{effective[token.key]}</span
-                        >
-                        <button
-                            type="button"
-                            class="px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-30 transition-colors"
-                            onclick={() => resetColor(token.key)}
-                            disabled={activeIsBuiltin}
-                            title={t("themeColorEditor.resetToDefault")}
-                        >
-                            <X size={14} />
-                        </button>
-                    </div>
-                {/each}
-            </div>
-        </div>
+        {/each}
     </div>
 
     <!-- Theme font: carried in the theme code, saved to the user's own server -->
@@ -835,7 +749,7 @@
         <div class="flex flex-wrap items-center gap-2">
             <button
                 type="button"
-                class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                class="button button-secondary"
                 onclick={() => themeFontInput?.click()}
                 disabled={activeIsBuiltin || themeFontBusy}
             >
@@ -844,7 +758,7 @@
             {#if stagedFont}
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-accent text-sm text-white hover:bg-zam-accent/90 disabled:opacity-50 transition-colors"
+                    class="button button-primary"
                     onclick={handleSaveThemeFont}
                     disabled={activeIsBuiltin || themeFontBusy}
                 >
@@ -854,7 +768,7 @@
             {#if stagedFont || activeFont}
                 <button
                     type="button"
-                    class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-danger hover:text-white disabled:opacity-50 transition-colors"
+                    class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-hover disabled:opacity-50 transition-colors"
                     onclick={handleRemoveThemeFont}
                     disabled={activeIsBuiltin || themeFontBusy}
                 >
@@ -893,6 +807,37 @@
         </p>
     </div>
 
+    <!-- Theme CSS: carried in the theme code and synced with the theme -->
+    {#if !activeIsBuiltin}
+        <div class="mb-4 pb-4 border-b border-zam-divider">
+            <p class="text-sm text-zam-textPrimary">
+                {t("themeColorEditor.themeCss")}
+            </p>
+            <textarea
+                class="field mt-2 w-full min-h-40 font-mono h-auto py-2"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                dir="ltr"
+                maxlength={THEME_CSS_MAX}
+                aria-label={t("themeColorEditor.themeCss")}
+                bind:value={themeCss}
+                onchange={handleThemeCssSave}
+            ></textarea>
+            <p class="mt-1 text-xs text-zam-textMuted">
+                {t("themeColorEditor.themeCssHint")}
+            </p>
+            <p class="mt-1 text-xs text-zam-textMuted">
+                {t("themeColorEditor.themeCssRecovery")}
+            </p>
+            {#if themeCssWasChanged(themeCss)}
+                <p class="mt-1 text-xs text-zam-danger">
+                    {t("themeColorEditor.themeCssRemoved")}
+                </p>
+            {/if}
+        </div>
+    {/if}
+
     <!-- Contrast warnings -->
     {#if warnings.length > 0}
         <div class="mb-4">
@@ -913,7 +858,10 @@
     {/if}
 
     <!-- Message display -->
-    <div class="mt-6 pt-4 border-t border-zam-divider">
+    <div
+        class="mt-6 pt-4 border-t border-zam-divider"
+        data-setting-anchor="appearance-text"
+    >
         <p class="text-sm font-semibold text-zam-textPrimary">
             {t("themeColorEditor.messageDisplay")}
         </p>
@@ -932,7 +880,7 @@
             </label>
             <button
                 type="button"
-                class="px-2 py-0.5 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                class="px-2 py-0.5 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
                 onclick={() => setInterfaceScale(INTERFACE_SCALE_DEFAULT)}
             >
                 {t("themeColorEditor.resetToDefault")}
@@ -963,7 +911,7 @@
             </label>
             <button
                 type="button"
-                class="px-2 py-0.5 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                class="px-2 py-0.5 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
                 onclick={() => setMessageTextScale(MESSAGE_TEXT_SCALE_DEFAULT)}
             >
                 {t("themeColorEditor.resetToDefault")}
@@ -989,9 +937,10 @@
         >
             {t("themeColorEditor.font")}
         </label>
-        <select
+        <Select
+            label={t("themeColorEditor.font")}
+            class="w-full"
             id="msg-font-select"
-            class="input-dark rounded px-2 py-1 w-full"
             value={settingsState.messageFont}
             onchange={(e) =>
                 setMessageFont(e.currentTarget.value as MessageFontKey)}
@@ -1006,7 +955,7 @@
                     })}</option
                 >
             {/if}
-        </select>
+        </Select>
         <input
             bind:this={fontFileInput}
             type="file"
@@ -1017,7 +966,7 @@
         <div class="mt-2 flex flex-wrap items-center gap-2">
             <button
                 type="button"
-                class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                class="button button-secondary"
                 onclick={() => fontFileInput?.click()}
                 disabled={fontUploadBusy}
             >
@@ -1028,7 +977,7 @@
             {#if settingsState.customFontName}
                 <button
                     type="button"
-                    class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-danger hover:text-white disabled:opacity-50 transition-colors"
+                    class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-hover disabled:opacity-50 transition-colors"
                     onclick={handleRemoveFont}
                     disabled={fontUploadBusy}
                 >

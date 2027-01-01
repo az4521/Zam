@@ -96,25 +96,56 @@ describe("membershipLineKind", () => {
 });
 
 describe("isMembershipLineVisible", () => {
-    const both = { showJoins: true, showLeaves: true };
-    const joinsOnly = { showJoins: true, showLeaves: false };
-    const leavesOnly = { showJoins: false, showLeaves: true };
-    const neither = { showJoins: false, showLeaves: false };
+    const yes = () => true;
+    const lines = (
+        showJoins: boolean,
+        showLeaves: boolean,
+        hideReadOnlyJoins = true,
+    ) => ({ showJoins, showLeaves, hideReadOnlyJoins });
+    const both = lines(true, true);
+    const joinsOnly = lines(true, false);
+    const leavesOnly = lines(false, true);
+    const neither = lines(false, false);
 
     it("shows a join only when joins are on", () => {
-        expect(isMembershipLineVisible("join", both)).toBe(true);
-        expect(isMembershipLineVisible("join", joinsOnly)).toBe(true);
-        expect(isMembershipLineVisible("join", leavesOnly)).toBe(false);
-        expect(isMembershipLineVisible("join", neither)).toBe(false);
+        expect(isMembershipLineVisible("join", both, yes)).toBe(true);
+        expect(isMembershipLineVisible("join", joinsOnly, yes)).toBe(true);
+        expect(isMembershipLineVisible("join", leavesOnly, yes)).toBe(false);
+        expect(isMembershipLineVisible("join", neither, yes)).toBe(false);
     });
 
     it("shows leave, kick and ban only when leaves are on", () => {
         for (const kind of ["leave", "kick", "ban"] as const) {
-            expect(isMembershipLineVisible(kind, both)).toBe(true);
-            expect(isMembershipLineVisible(kind, leavesOnly)).toBe(true);
-            expect(isMembershipLineVisible(kind, joinsOnly)).toBe(false);
-            expect(isMembershipLineVisible(kind, neither)).toBe(false);
+            expect(isMembershipLineVisible(kind, both, yes)).toBe(true);
+            expect(isMembershipLineVisible(kind, leavesOnly, yes)).toBe(true);
+            expect(isMembershipLineVisible(kind, joinsOnly, yes)).toBe(false);
+            expect(isMembershipLineVisible(kind, neither, yes)).toBe(false);
         }
+    });
+});
+
+describe("joins of people who may not post", () => {
+    const settings = {
+        showJoins: true,
+        showLeaves: true,
+        hideReadOnlyJoins: true,
+    };
+    const no = () => false;
+
+    it("hides the join, and only the join", () => {
+        expect(isMembershipLineVisible("join", settings, no)).toBe(false);
+        for (const kind of ["leave", "kick", "ban"] as const)
+            expect(isMembershipLineVisible(kind, settings, no)).toBe(true);
+    });
+
+    it("shows it with the setting off", () => {
+        expect(
+            isMembershipLineVisible(
+                "join",
+                { ...settings, hideReadOnlyJoins: false },
+                no,
+            ),
+        ).toBe(true);
     });
 });
 

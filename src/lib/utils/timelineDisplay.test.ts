@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
     shouldShowHeader,
+    hiddenRuns,
     countMessageRows,
     dateSeparatorLabel,
     unreadDividerBefore,
@@ -19,6 +20,47 @@ function ev(id: string, sender: string, ts: number) {
 }
 
 const MIN = 60_000;
+
+describe("hiddenRuns", () => {
+    const reasonOf = (e: { getSender(): string }) =>
+        e.getSender() === "@ignored"
+            ? "ignored"
+            : e.getSender() === "@blocked"
+              ? "blocked"
+              : null;
+    const events = ["@ignored", "@ignored", "@a", "@ignored", "@blocked"].map(
+        (sender, i) => ev(`$${i}`, sender, i),
+    );
+
+    it("joins neighbours with the same reason", () => {
+        const runs = hiddenRuns(events, reasonOf, () => false);
+        expect(runs.map((r) => r?.start ?? null)).toEqual([0, 0, null, 3, 4]);
+        expect(runs[0]).toBe(runs[1]);
+        expect(runs[0]?.ids).toEqual(["$0", "$1"]);
+        expect(runs[4]?.reason).toBe("blocked");
+    });
+
+    it("splits where something is drawn between the rows", () => {
+        const runs = hiddenRuns(
+            events,
+            reasonOf,
+            () => false,
+            (i) => i === 1,
+        );
+        expect(runs.map((r) => r?.start ?? null)).toEqual([0, 1, null, 3, 4]);
+    });
+
+    it("opens the whole block when one of its messages is shown", () => {
+        const runs = hiddenRuns(events, reasonOf, (id) => id === "$1");
+        expect(runs.map((r) => r?.open ?? null)).toEqual([
+            true,
+            true,
+            null,
+            false,
+            false,
+        ]);
+    });
+});
 
 describe("shouldShowHeader (chronological order)", () => {
     it("shows a header for the first message", () => {

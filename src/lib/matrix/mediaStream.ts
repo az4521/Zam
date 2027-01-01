@@ -37,6 +37,8 @@ export interface OpenReaderOptions {
     /** Bytes downloaded so far. */
     onProgress?: (p: DownloadProgress) => void;
     signal?: AbortSignal;
+    /** Sees the response, refused ones too, before its body is read. */
+    onResponse?: (resp: Response) => void | Promise<void>;
     /**
      * The file's first bytes, already held (a thumbnail prefix, plaintext).
      * The download then asks only for the rest, from the last AES block at or
@@ -82,6 +84,7 @@ export async function openAuthedReader(
         },
         signal: opts.signal,
     });
+    await opts.onResponse?.(resp);
     if (!resp.ok) {
         throw new MediaFetchError(
             `Media fetch failed: ${resp.status}`,

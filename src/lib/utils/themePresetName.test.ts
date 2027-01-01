@@ -81,3 +81,51 @@ describe("pickThemePresetName", () => {
         );
     });
 });
+
+describe("pickThemePresetName with a repo source", () => {
+    const repoSource = { repo: "az4521/zam-plugins@main", id: "com.zam.x" };
+    const installed = { ...same, source: repoSource };
+
+    it("reuses a preset installed from the same repo theme", () => {
+        const existing = { Forest: installed };
+        expect(
+            pickThemePresetName(
+                "Forest",
+                { ...shared, source: repoSource },
+                existing,
+                noBuiltins,
+            ),
+        ).toEqual({ name: "Forest", reuse: true });
+    });
+
+    it("does not take over an identical hand-made preset", () => {
+        const existing = { Forest: { ...same } };
+        expect(
+            pickThemePresetName(
+                "Forest",
+                { ...shared, source: repoSource },
+                existing,
+                noBuiltins,
+            ),
+        ).toEqual({ name: "Forest 2", reuse: false });
+    });
+
+    it("does not reuse a preset installed from a different theme id", () => {
+        const existing = { Forest: installed };
+        expect(
+            pickThemePresetName(
+                "Forest",
+                { ...shared, source: { ...repoSource, id: "com.zam.y" } },
+                existing,
+                noBuiltins,
+            ),
+        ).toEqual({ name: "Forest 2", reuse: false });
+    });
+
+    it("lets a plain share code reuse a repo-installed preset", () => {
+        const existing = { Forest: installed };
+        expect(
+            pickThemePresetName("Forest", shared, existing, noBuiltins),
+        ).toEqual({ name: "Forest", reuse: true });
+    });
+});

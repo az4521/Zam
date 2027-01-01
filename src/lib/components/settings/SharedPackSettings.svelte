@@ -92,7 +92,7 @@
 </script>
 
 {#snippet packRow(pack: CustomImagePack, enabled: boolean)}
-    <div class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary">
+    <div class="setting-row">
         {#if pack.avatarUrl}
             <img
                 src={pack.avatarUrl}
@@ -122,7 +122,7 @@
             onclick={() => toggle(pack.roomId ?? "", packKey(pack), !enabled)}
             disabled={busy === `${pack.roomId}:${packKey(pack)}`}
             class="px-3 py-1.5 rounded text-xs font-semibold disabled:opacity-50 {enabled
-                ? 'bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-zam-messageHover'
+                ? 'bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-hover'
                 : 'bg-zam-accent hover:bg-zam-accentHover text-white'}"
         >
             {enabled
@@ -134,23 +134,23 @@
 
 <div class="space-y-6 mt-6">
     <section class="space-y-2">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+        <p class="section-heading">
             {t("sharedPackSettings.yourPackDetails")}
         </p>
         <div class="grid gap-2 sm:grid-cols-2">
             <input
+                enterkeyhint="next"
                 value={nameDraft ?? view.mine.name}
                 oninput={(e) => (nameDraft = e.currentTarget.value)}
                 placeholder={t("imagePackEditor.packName")}
-                class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                class="field min-w-0"
             />
             <input
+                enterkeyhint="done"
                 value={attributionDraft ?? view.mine.attribution ?? ""}
                 oninput={(e) => (attributionDraft = e.currentTarget.value)}
                 placeholder={t("imagePackEditor.attributionPlaceholder")}
-                class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                class="field min-w-0"
             />
         </div>
         <div class="flex items-center gap-2">
@@ -162,7 +162,7 @@
                 />
             {/if}
             <label
-                class="cursor-pointer px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-xs text-zam-textPrimary {avatarUploading
+                class=" px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-xs text-zam-textPrimary {avatarUploading
                     ? 'opacity-50 pointer-events-none'
                     : ''}"
             >
@@ -192,7 +192,7 @@
                     })}
                 disabled={busy === "mine" ||
                     (nameDraft === null && attributionDraft === null)}
-                class="px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-xs font-semibold disabled:opacity-50"
+                class="button button-small button-primary"
             >
                 {t("common.save")}
             </button>
@@ -202,40 +202,38 @@
     {#if error}<p class="text-sm text-zam-danger">{error}</p>{/if}
 
     <section class="space-y-2">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+        <p class="section-heading">
             {t("sharedPackSettings.enabledEverywhere")}
         </p>
         <p class="text-xs text-zam-textMuted">
             {t("sharedPackSettings.enabledEverywhereHint")}
         </p>
-        {#each view.enabled as pack (pack.id)}
-            {@render packRow(pack, true)}
-        {/each}
-        {#each view.stale as ref (ref.roomId + ref.stateKey)}
-            <div
-                class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-            >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary truncate">
-                        {ref.stateKey || ref.roomId}
-                    </p>
-                    <p class="text-xs text-zam-textMuted truncate">
-                        {t("sharedPackSettings.unavailable", {
-                            room: ref.roomId,
-                        })}
-                    </p>
+        <div>
+            {#each view.enabled as pack (pack.id)}
+                {@render packRow(pack, true)}
+            {/each}
+            {#each view.stale as ref (ref.roomId + ref.stateKey)}
+                <div class="setting-row">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-zam-textPrimary truncate">
+                            {ref.stateKey || ref.roomId}
+                        </p>
+                        <p class="text-xs text-zam-textMuted truncate">
+                            {t("sharedPackSettings.unavailable", {
+                                room: ref.roomId,
+                            })}
+                        </p>
+                    </div>
+                    <button
+                        onclick={() => toggle(ref.roomId, ref.stateKey, false)}
+                        disabled={busy === `${ref.roomId}:${ref.stateKey}`}
+                        class="button button-small button-secondary"
+                    >
+                        {t("sharedPackSettings.remove")}
+                    </button>
                 </div>
-                <button
-                    onclick={() => toggle(ref.roomId, ref.stateKey, false)}
-                    disabled={busy === `${ref.roomId}:${ref.stateKey}`}
-                    class="px-3 py-1.5 rounded text-xs font-semibold bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
-                >
-                    {t("sharedPackSettings.remove")}
-                </button>
-            </div>
-        {/each}
+            {/each}
+        </div>
         {#if view.enabled.length === 0 && view.stale.length === 0}
             <p class="text-sm text-zam-textMuted text-center py-2">
                 {t("sharedPackSettings.noneEnabled")}
@@ -244,19 +242,20 @@
     </section>
 
     <section class="space-y-2">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+        <p class="section-heading">
             {t("sharedPackSettings.availableInYourRooms")}
         </p>
         <input
+            enterkeyhint="search"
             bind:value={query}
             placeholder={t("sharedPackSettings.searchPacks")}
-            class="w-full bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+            class="field w-full"
         />
-        {#each filtered as pack (pack.id)}
-            {@render packRow(pack, false)}
-        {/each}
+        <div>
+            {#each filtered as pack (pack.id)}
+                {@render packRow(pack, false)}
+            {/each}
+        </div>
         {#if filtered.length === 0}
             <p class="text-sm text-zam-textMuted text-center py-2">
                 {t("sharedPackSettings.noPacksFound")}

@@ -165,6 +165,56 @@ function verifyManifest(manifest, publicKeyDerBase64) {
     }
 }
 
+function iosManifestSigningPayload(m) {
+    return [
+        "zam-web-bundle-ios-v1",
+        m.version,
+        m.iosShellHash,
+        m.file,
+        m.sha512,
+        String(m.size),
+    ].join("\n");
+}
+
+function signIosManifest(manifest, privateKeyDerBase64) {
+    const key = crypto.createPrivateKey({
+        key: Buffer.from(privateKeyDerBase64, "base64"),
+        format: "der",
+        type: "pkcs8",
+    });
+    return crypto
+        .sign("sha256", Buffer.from(iosManifestSigningPayload(manifest)), key)
+        .toString("base64");
+}
+
+function verifyIosManifest(manifest, publicKeyDerBase64) {
+    try {
+        if (
+            !manifest ||
+            typeof manifest.version !== "string" ||
+            typeof manifest.iosShellHash !== "string" ||
+            typeof manifest.file !== "string" ||
+            typeof manifest.sha512 !== "string" ||
+            !Number.isInteger(manifest.size) ||
+            typeof manifest.iosSignature !== "string"
+        )
+            return false;
+        const key = crypto.createPublicKey({
+            key: Buffer.from(publicKeyDerBase64, "base64"),
+            format: "der",
+            type: "spki",
+        });
+        return crypto.verify(
+            "sha256",
+            Buffer.from(iosManifestSigningPayload(manifest)),
+            key,
+            Buffer.from(manifest.iosSignature, "base64"),
+        );
+    } catch {
+        return false;
+    }
+}
+
 module.exports = {
     packBundle,
     unpackBundle,
@@ -172,4 +222,7 @@ module.exports = {
     manifestSigningPayload,
     signManifest,
     verifyManifest,
+    iosManifestSigningPayload,
+    signIosManifest,
+    verifyIosManifest,
 };

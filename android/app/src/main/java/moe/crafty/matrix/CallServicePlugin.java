@@ -170,13 +170,20 @@ public class CallServicePlugin extends Plugin {
 
     @PluginMethod
     public void openFullScreenIntentSettings(PluginCall call) {
+        openSettings(call, Build.VERSION.SDK_INT >= 34
+                ? Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT
+                : Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+    }
+
+    /** The system's page about this app, with its permissions. */
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        openSettings(call, Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+    }
+
+    private void openSettings(PluginCall call, String action) {
         try {
-            Intent intent;
-            if (Build.VERSION.SDK_INT >= 34) {
-                intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
-            } else {
-                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            }
+            Intent intent = new Intent(action);
             intent.setData(Uri.parse("package:" + getContext().getPackageName()));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(intent);

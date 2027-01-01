@@ -65,6 +65,16 @@ export const manifest: Manifest = {
             default: true,
             description: t("doubleTapReply.swipeAMessageLeftToReply"),
         },
+        {
+            key: "swipeEditDistance",
+            type: "number",
+            label: t("doubleTapReply.swipeDistanceToEdit"),
+            default: 50,
+            min: 25,
+            max: 90,
+            step: 5,
+            description: t("doubleTapReply.swipeEditDistanceDesc"),
+        },
     ],
 };
 
@@ -149,7 +159,10 @@ export const plugin: PluginModule = {
                 true,
             );
             if (swipeEnabled && !swipeHandlerDisposable) {
-                swipeHandlerDisposable = zam.messages.onSwipe(handleSwipe);
+                swipeHandlerDisposable = zam.messages.onSwipe(handleSwipe, {
+                    editDistancePercent: () =>
+                        zam.settings.get<number>("swipeEditDistance", 50),
+                });
             } else if (!swipeEnabled && swipeHandlerDisposable) {
                 swipeHandlerDisposable.dispose();
                 swipeHandlerDisposable = null;

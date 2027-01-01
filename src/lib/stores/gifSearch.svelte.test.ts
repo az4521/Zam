@@ -2,11 +2,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mock the KLIPY util: keep url builders as cheap passthroughs, control fetchKlipy.
 const fetchKlipy = vi.fn();
-vi.mock("$lib/utils/klipy", () => ({
+vi.mock("$lib/utils/klipy", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("$lib/utils/klipy")>()),
     fetchKlipy: (url: string) => fetchKlipy(url),
     trendingUrl: (kind: string, page: number) => `trending:${kind}:${page}`,
     searchUrl: (kind: string, q: string, page: number) =>
         `search:${kind}:${q}:${page}`,
+}));
+
+// The picker's trending prefetch is module state. Stub its claim so each test
+// decides what is in flight.
+const prefetchClaim = vi.hoisted(() =>
+    vi.fn<() => Promise<unknown> | null>(() => null),
+);
+vi.mock("$lib/utils/gifPrefetch", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("$lib/utils/gifPrefetch")>()),
+    trendingPrefetch: { start: () => {}, claim: prefetchClaim },
 }));
 
 import {
@@ -167,6 +178,44 @@ describe("gifSearch store", () => {
         await vi.advanceTimersByTimeAsync(0);
         expect(gifSearchState.items).toHaveLength(2); // unchanged by stale write
         expect(gifSearchState.exhausted).toBe(true); // not clobbered by stale write
+    });
+});
+
+describe("gifSearch store: trending prefetch join", () => {
+    it("joins a prefetch still in flight instead of asking KLIPY again", async () => {
+        let finish: (p: unknown) => void = () => {};
+        prefetchClaim.mockReturnValueOnce(new Promise((r) => (finish = r)));
+        loadGifs("gifs", "");
+        expect(fetchKlipy).not.toHaveBeenCalled();
+        finish(page(2, false, 40));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fetchKlipy).not.toHaveBeenCalled();
+        expect(gifSearchState.items.map((i) => i.id)).toEqual(["40", "41"]);
+    });
+
+    it("falls back to a normal fetch when the joined prefetch fails", async () => {
+        let fail: (e: Error) => void = () => {};
+        prefetchClaim.mockReturnValueOnce(
+            new Promise((_, rej) => (fail = rej)),
+        );
+        fetchKlipy.mockResolvedValueOnce(page(1, false, 7));
+        loadGifs("gifs", "");
+        fail(new Error("offline"));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fetchKlipy).toHaveBeenCalledTimes(1);
+        expect(gifSearchState.items.map((i) => i.id)).toEqual(["7"]);
+    });
+
+    it("a search typed meanwhile wins over a joined prefetch", async () => {
+        let finish: (p: unknown) => void = () => {};
+        prefetchClaim.mockReturnValueOnce(new Promise((r) => (finish = r)));
+        fetchKlipy.mockResolvedValueOnce(page(1, false, 99));
+        loadGifs("gifs", "");
+        queueSearch("gifs", "cat");
+        await vi.advanceTimersByTimeAsync(400);
+        finish(page(2, false, 40));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(gifSearchState.items.map((i) => i.id)).toEqual(["99"]);
     });
 });
 

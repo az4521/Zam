@@ -249,7 +249,9 @@ export function buildWebPushPusherBody(opts: WebPushPusherOptions) {
         data: {
             url: opts.pushGatewayUrl,
             format: "event_id_only" as const,
-            events_only: true,
+            // Badge (count-only) pushes must reach the worker: they dismiss
+            // notifications read on other devices. See README "Web Push".
+            events_only: false,
             endpoint: opts.endpoint,
             auth: opts.authKey,
             default_payload: { zam_tag: opts.pushTag },

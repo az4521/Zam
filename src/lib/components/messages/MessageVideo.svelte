@@ -4,7 +4,7 @@
     import { untrack, type ComponentProps, type Snippet } from "svelte";
     import {
         mxcToHttp,
-        fetchAttachmentBlob,
+        saveAttachment,
         fetchDecryptedAttachmentBlob,
         fetchRawAttachment,
         fetchRawDecryptedAttachment,
@@ -14,7 +14,7 @@
         mediaFailureLabel,
         type MediaFailure,
     } from "$lib/utils/mediaFailure";
-    import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
+    import { saveErrorText, saveObjectUrl } from "$lib/utils/saveFile";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import {
@@ -33,19 +33,21 @@
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import { rememberVolume } from "$lib/actions/rememberVolume";
-    import {
-        videoNeedsAuthedStream,
-        STREAM_ENCRYPTED_MIN_BYTES,
-    } from "$lib/matrix/videoStream";
+    import { videoNeedsAuthedStream } from "$lib/matrix/videoStream";
     import LoadingRim from "$lib/components/ui/LoadingRim.svelte";
     import { rimFraction } from "$lib/utils/mediaRim";
     import type { DownloadProgress } from "$lib/utils/downloadProgress";
-    import { isGifVideoInfo } from "$lib/utils/gifVideo";
+    import { safeAttachmentMimeType } from "$lib/utils/attachmentMime";
+    import { isGifVideoInfo, isSequenceContent } from "$lib/utils/gifVideo";
     import { reducedMotionActive } from "$lib/utils/motionPreference";
     import { playWhenVisible, whenNear } from "$lib/actions/playWhenVisible";
-    import { GIF_STREAM_MIN_BYTES } from "$lib/utils/streamThresholds";
-    import { needsCanvasWebmPlayer } from "$lib/utils/webmPlayback";
+    import { STREAM_KEEP_MAX_BYTES } from "$lib/utils/streamThresholds";
+    import {
+        needsCanvasWebmPlayer,
+        skipVideoElementForWebm,
+    } from "$lib/utils/webmPlayback";
     import { webmCanvasGif } from "$lib/actions/webmCanvasGif";
+    import WebmMediaPlayer from "./WebmMediaPlayer.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
 
     interface Props {
@@ -57,7 +59,8 @@
          *  whether it sits on the unplayed poster or the playing video. The
          *  box it sits in is `relative group/vid`. */
         overlay?: Snippet<["poster" | "player"]>;
-        /** The star in the Lightbox a GIF opens in, as MessageItem saves it. */
+        /** The star in the Lightbox a GIF opens in, as MessageItem saves it.
+         *  Unset when the file gets no star, here or in `overlay`. */
         favourite?: ComponentProps<typeof LazyLightbox>["favourite"];
     }
     let { content, filename, overlay, favourite }: Props = $props();
@@ -87,8 +90,8 @@
     let videoDecryptFailure = $state<MediaFailure | null>(null);
     let videoDecryptAttempt = $state(0);
     let videoPlayRequested = $state(false);
-    // Encrypted video big enough to be worth playing while it downloads: the
-    // bytes are decrypted on the fly instead of waiting for the whole file
+    // An encrypted video plays while it downloads: the bytes are decrypted on
+    // the fly instead of waiting for the whole file
     // (see videoStream.ts for what that does to integrity checking).
     let videoStreamEncrypted = $state(false);
     // True once the element has enough data to start; until then a streamed
@@ -150,11 +153,38 @@
         expectedSize: videoSize,
         forceBlob: videoForceBlob,
         onProgress: (p: DownloadProgress) => (videoProgress = p),
+        onData: keepStreamedChunk,
+        onDownloaded: keepStreamedVideo,
         onError: () =>
             encryptedStreamUrl
                 ? fallBackToVerifiedDownload()
                 : onPlainStreamBroke(),
     });
+
+    // The bytes of a small encrypted video being streamed, kept so it does not
+    // have to download again (see STREAM_KEEP_MAX_BYTES). They only become a
+    // blob once the whole file has passed its integrity check. Null: not kept.
+    let streamedChunks: Uint8Array<ArrayBuffer>[] | null = null;
+    let streamedBytes = 0;
+    let streamedBlobUrl: string | null = null;
+    function keepStreamedChunk(chunk: Uint8Array) {
+        if (!streamedChunks) return;
+        streamedBytes += chunk.length;
+        if (streamedBytes > STREAM_KEEP_MAX_BYTES) streamedChunks = null;
+        else streamedChunks.push(chunk.slice());
+    }
+    function keepStreamedVideo() {
+        const chunks = streamedChunks;
+        streamedChunks = null;
+        if (!chunks || encryptedVideoUrl) return;
+        streamedBlobUrl = URL.createObjectURL(
+            new Blob(chunks, {
+                type: safeAttachmentMimeType(videoMimetype),
+            }),
+        );
+        encryptedVideoUrl = streamedBlobUrl;
+    }
+
     function onVideoError() {
         if (videoSrc?.kind === "plain" && !videoUseStream) {
             videoUseStream = true;
@@ -174,6 +204,20 @@
             videoAttempt += 1;
             return;
         }
+        // A plain (non-GIF) WebM this <video> cannot play: draw it on the
+        // canvas player instead (muted and looping, it has no audio).
+        if (
+            !gifCandidate &&
+            !webmFallback &&
+            !gifCanvasFailed &&
+            needsCanvasWebmPlayer(videoMimetype)
+        ) {
+            webmFallback = true;
+            gifCanvasReady = false;
+            videoStreamReady = false;
+            videoAttempt += 1;
+            return;
+        }
         videoFailed = true;
     }
 
@@ -184,6 +228,17 @@
         if (!videoStreamEncrypted) return;
         videoStreamEncrypted = false;
         videoStreamReady = false;
+        // A sequence was already downloaded whole and checked, and the bytes
+        // that path would play are not relabelled as a video.
+        if (isSequence) {
+            videoFailed = true;
+            return;
+        }
+        // The file did arrive whole and verified: play that copy.
+        if (encryptedVideoUrl) {
+            videoAttempt += 1;
+            return;
+        }
         videoPlayRequested = true;
         videoDecrypting = true;
     }
@@ -192,7 +247,7 @@
     // unmounted, which frees its decoder's video memory; playing it again
     // picks up at `resumeAt`. See actions/parkOffscreen.
     let parked = $state(false);
-    let resumeAt = 0;
+    let resumeAt = $state(0);
     function parkVideo(at: number) {
         resumeAt = at;
         parked = true;
@@ -201,6 +256,7 @@
     function playVideo() {
         parked = false;
         videoFailed = false;
+        if (!gifCandidate) gifCanvasFailed = false;
         // A WebM GIF drawn by the canvas player fetches its whole file itself
         // (no MediaSource stream, no separate decrypt): just remount the player.
         if (useGifCanvas) {
@@ -208,21 +264,26 @@
             videoAttempt += 1;
             return;
         }
-        if (videoNeedsAuthedStream()) videoUseStream = true;
+        // The stream route is also what relabels a sequence as a video.
+        if (videoNeedsAuthedStream() || isSequence) videoUseStream = true;
         videoAttempt += 1;
         if (
             videoSrc?.kind === "encrypted" &&
             !encryptedVideoUrl &&
-            videoSize !== null &&
-            videoSize >=
-                (gifCandidate
-                    ? GIF_STREAM_MIN_BYTES
-                    : STREAM_ENCRYPTED_MIN_BYTES) &&
-            typeof MediaSource !== "undefined"
+            (typeof MediaSource !== "undefined" || isSequence)
         ) {
             videoStreamEncrypted = true;
             videoStreamReady = false;
             videoProgress = null;
+            // The kept copy is what Download saves and the Lightbox plays, and
+            // a sequence's own bytes don't play.
+            streamedChunks = isSequence ? null : [];
+            streamedBytes = 0;
+            return;
+        }
+        // Streamed to the end earlier and kept: play the copy.
+        if (streamedBlobUrl && encryptedVideoUrl === streamedBlobUrl) {
+            videoStreamEncrypted = false;
             return;
         }
         if (videoSrc?.kind === "encrypted") {
@@ -293,6 +354,18 @@
         };
     });
 
+    // The kept copy of a streamed video goes with the source it came from.
+    $effect(() => {
+        void encryptedVideoKey;
+        return () => {
+            streamedChunks = null;
+            if (!streamedBlobUrl) return;
+            URL.revokeObjectURL(streamedBlobUrl);
+            if (encryptedVideoUrl === streamedBlobUrl) encryptedVideoUrl = null;
+            streamedBlobUrl = null;
+        };
+    });
+
     /**
      * Save the video as sent. The element's own download control can't do it:
      * the player holds a MediaSource or blob URL, which mobile browsers fail to
@@ -304,23 +377,31 @@
         const src = videoSrc;
         if (!src) return;
         try {
-            const blobUrl =
-                src.kind === "encrypted"
-                    ? (encryptedVideoUrl ??
-                      (await fetchDecryptedAttachmentBlob(
-                          src.file,
-                          src.mimetype ?? undefined,
-                      )))
-                    : await fetchAttachmentBlob(mxcToHttp(src.mxc)!);
-            try {
-                await saveObjectUrl(blobUrl, filename || "video", { quiet });
-            } finally {
-                // The playing copy is owned by the decrypt effect.
-                if (blobUrl !== encryptedVideoUrl) revokeLater(blobUrl);
+            const name = filename || "video";
+            // The held copy is owned by the effects above.
+            if (src.kind === "encrypted" && encryptedVideoUrl) {
+                await saveObjectUrl(encryptedVideoUrl, name, { quiet });
+                return;
             }
+            await saveAttachment(
+                src.kind === "encrypted" ? src.file : mxcToHttp(src.mxc)!,
+                name,
+                {
+                    quiet,
+                    mime:
+                        (src.kind === "encrypted" ? src.mimetype : null) ??
+                        videoMimetype ??
+                        undefined,
+                },
+            );
         } catch (err) {
             console.error("Failed to download video", err);
-            showErrorToast("Failed to download video");
+            showErrorToast(
+                saveErrorText(
+                    err,
+                    t("roomMediaPanel.failedToDownloadAttachment"),
+                ),
+            );
         }
     }
 
@@ -339,6 +420,13 @@
             : posterSrc.kind === "plain"
               ? mxcToHttp(posterSrc.mxc)
               : encryptedPosterUrl,
+    );
+
+    // What a streaming player shows until its first frame is in.
+    const streamPoster = $derived(
+        encryptedStreamUrl && !videoThumbFailed
+            ? (videoThumbnailUrl ?? undefined)
+            : undefined,
     );
 
     // Decrypt the encrypted poster on mount (a small thumbnail). Keyed on the
@@ -377,19 +465,25 @@
     });
     // GIF-like clips (mautrix fi.mau.gif and friends) play muted and looping,
     // with no controls, so they never make sound (see playWhenVisible). They
-    // load exactly like any other video (same source, streamed when large) and
+    // load exactly like any other video (same source, streamed) and
     // start by themselves near the viewport, except under reduced motion or
     // with the "Autoplay GIF videos" setting off, where a click starts them as
     // for every video. The setting is read when the tile comes near, so a
     // change applies to tiles that have not started yet.
-    const gifCandidate = $derived(isGifVideoInfo(content?.info));
+    // A HEIF image sequence (.avcs, .heics) plays the same way.
+    const isSequence = $derived(isSequenceContent(content));
+    const gifCandidate = $derived(isGifVideoInfo(content?.info) || isSequence);
+    // One that failed waits for a click: starting it again by itself would fail
+    // and restart without end, which crashes the page on phones.
     function startGifNearViewport() {
         if (settingsState.autoplayGifVideos && !reducedMotionActive())
             playVideo();
     }
     // With `loop` the element restarts itself and `ended` never fires; this
     // only restarts a clip that ended anyway (a streamed source that did not loop).
+    // A sequence says itself how often it plays (see videoStream.ts).
     function onGifEnded(e: Event) {
+        if (isSequence) return;
         const el = e.currentTarget as HTMLVideoElement;
         el.currentTime = 0;
         void el.play()?.catch(() => {});
@@ -400,8 +494,13 @@
     // the event here so MessageItem's own click handling does not also see it.
     let gifLightboxOpen = $state(false);
     let gifEl = $state<HTMLVideoElement | null>(null);
-    function gifHeldByLightbox(): boolean {
-        return gifLightboxOpen;
+    function gifHeld(): boolean {
+        return gifLightboxOpen || gifFinished();
+    }
+    /** A sequence that has played as often as it should stays on its last
+     *  picture when it is scrolled back into view. */
+    function gifFinished(): boolean {
+        return isSequence && gifEl?.ended === true;
     }
     function openGifLightbox(e: Event) {
         e.stopPropagation();
@@ -410,6 +509,7 @@
     }
     function closeGifLightbox() {
         gifLightboxOpen = false;
+        if (gifFinished()) return;
         void gifEl?.play()?.catch(() => {});
     }
     function onGifKey(e: KeyboardEvent) {
@@ -426,7 +526,18 @@
     );
     let gifCanvasFailed = $state(false);
     let gifCanvasReady = $state(false);
-    const useGifCanvas = $derived(gifWebm && !gifCanvasFailed);
+    // Set when a non-GIF WebM failed in <video> (see onPlainStreamBroke).
+    let webmFallback = $state(false);
+    // A browser known to lack WebM (iOS before 17.4): its <video> can stall
+    // with no error, so do not wait for it to fail.
+    const webmPreemptiveSkip = $derived(
+        !gifCandidate &&
+            !gifCanvasFailed &&
+            skipVideoElementForWebm(videoMimetype),
+    );
+    const useGifCanvas = $derived(
+        (gifWebm && !gifCanvasFailed) || webmFallback || webmPreemptiveSkip,
+    );
     async function fetchGifWebmBytes(): Promise<Uint8Array> {
         const src = videoSrc;
         if (!src) throw new Error("No video source");
@@ -443,9 +554,21 @@
         gifCanvasReady = true;
     }
     function onGifCanvasFail(err: unknown) {
-        console.error("WebM GIF canvas failed, using the video element", err);
+        // A GIF has a <video> path to fall back to; a plain WebM's <video>
+        // either already failed or is known not to play WebM at all.
+        const fallsBackToVideo = gifCandidate;
+        console.error(
+            fallsBackToVideo
+                ? "WebM GIF canvas failed, using the video element"
+                : "WebM canvas player failed",
+            err,
+        );
         gifCanvasFailed = true;
         gifCanvasReady = false;
+        if (!fallsBackToVideo) {
+            videoFailed = true;
+            return;
+        }
         // Plays the <video> path from the start (it decrypts or streams as usual).
         playVideo();
     }
@@ -528,7 +651,27 @@
         style={boxStyle}
         use:touchReveal
     >
-        {#if useGifCanvas}
+        {#if useGifCanvas && !gifCandidate}
+            <!-- A plain WebM <video> cannot play: sound and controls included
+             (see webmMediaPlayer.ts). -->
+            <WebmMediaPlayer
+                fetchBytes={fetchGifWebmBytes}
+                aspect={effectiveVideoAspect}
+                poster={videoThumbnailUrl && !videoThumbFailed
+                    ? videoThumbnailUrl
+                    : null}
+                label={filename || t("messageItem.video")}
+                pauseOffscreenEnabled={settingsState.pauseVideoOnScrollOff}
+                onPark={parkVideo}
+                {resumeAt}
+                onResume={() => (resumeAt = 0)}
+                onFail={onGifCanvasFail}
+                onSize={(w, h) => {
+                    learnMediaSize(videoSizeKey, w, h);
+                    measuredVideoSize = { width: w, height: h };
+                }}
+            />
+        {:else if useGifCanvas}
             <!-- The same GIF drawn by the canvas player (see webmCanvasPlayer.ts).
              The poster holds the box until the first frame is on the canvas. -->
             {#if videoThumbnailUrl && !videoThumbFailed && !gifCanvasReady}
@@ -547,26 +690,31 @@
                     onReady: onGifCanvasReady,
                     onFail: onGifCanvasFail,
                 }}
-                role="button"
-                tabindex="0"
-                aria-label={t("messageItem.gifOpen")}
-                onclick={openGifLightbox}
-                onkeydown={onGifKey}
-                class="w-full h-full rounded-lg block object-cover cursor-zoom-in {gifCanvasReady
+                role={gifCandidate ? "button" : undefined}
+                tabindex={gifCandidate ? 0 : undefined}
+                aria-label={gifCandidate ? t("messageItem.gifOpen") : undefined}
+                onclick={gifCandidate ? openGifLightbox : undefined}
+                onkeydown={gifCandidate ? onGifKey : undefined}
+                class="w-full h-full rounded-lg block {gifCandidate
+                    ? 'object-cover cursor-zoom-in'
+                    : 'object-contain bg-black'} {gifCanvasReady
                     ? ''
                     : 'hidden'}"
                 style={`aspect-ratio: ${effectiveVideoAspect};`}
             ></canvas>
-            <span
-                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
-                >{t("messageItem.gifBadge")}</span
-            >
+            {#if gifCandidate}
+                <span
+                    class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 transition-opacity"
+                    >{t("messageItem.gifBadge")}</span
+                >
+            {/if}
         {:else if gifCandidate}
             <!-- A GIF-like clip: muted and looping, with no controls, so nothing
              can unmute it (see playWhenVisible). -->
             <video
                 bind:this={gifEl}
                 src={playerSrc}
+                poster={streamPoster}
                 use:authedVideoSrc={authedVideoParams}
                 use:releaseDecoder
                 muted
@@ -586,15 +734,16 @@
                 oncanplay={() => (videoStreamReady = true)}
                 onerror={onVideoError}
                 onended={onGifEnded}
-                use:playWhenVisible={gifHeldByLightbox}
+                use:playWhenVisible={gifHeld}
             ></video>
             <span
-                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 transition-opacity"
+                class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 transition-opacity"
                 >{t("messageItem.gifBadge")}</span
             >
         {:else}
             <video
                 src={playerSrc}
+                poster={streamPoster}
                 use:authedVideoSrc={authedVideoParams}
                 use:releaseDecoder
                 use:rememberVolume
@@ -619,7 +768,9 @@
             onclick={downloadVideo}
             title={t("messageItem.download")}
             aria-label={t("messageItem.download")}
-            class="absolute top-1.5 end-9 p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100"
+            class="absolute top-1.5 {favourite
+                ? 'end-9'
+                : 'end-1.5'} p-1 rounded-full bg-black/50 text-white hover:bg-black/70 transition-opacity duration-200 opacity-0 group-hover/vid:opacity-100 group-data-[touched]/vid:opacity-100 focus-visible:opacity-100"
         >
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"
                 ><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z" /></svg
@@ -672,7 +823,7 @@
             >
         </div>
         <button
-            class="px-2 py-1 text-xs font-medium text-zam-textPrimary bg-zam-backgroundSecondary hover:bg-zam-messageHover rounded transition-colors"
+            class="px-2 py-1 text-xs font-medium text-zam-textPrimary bg-zam-backgroundSecondary hover:bg-hover rounded transition-colors"
             onclick={retryVideoDecrypt}
         >
             {t("common.retry")}
@@ -708,7 +859,8 @@
     <!-- Drawn at the player's own size so the rows around it don't move. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div
-        class="relative max-w-lg mt-1 rounded-lg overflow-hidden cursor-pointer group group/vid bg-black {gifCandidate
+        data-tap-target
+        class="relative max-w-lg mt-1 rounded-lg overflow-hidden group group/vid bg-black {gifCandidate
             ? ''
             : 'w-full'}"
         style={boxStyle}
@@ -752,7 +904,7 @@
             >
                 {@render player("")}
                 {#if !videoStreamReady}
-                    <!-- Streaming: the box stays black until the first
+                    <!-- Streaming: the box holds the poster until the first
                      seconds are in, so the download shows as a rim round it. -->
                     <span class="sr-only"
                         >{t("messageItem.decryptingVideo")}</span
@@ -767,14 +919,17 @@
 {:else}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div
-        class="relative max-w-lg mt-1 rounded-lg overflow-hidden cursor-pointer group group/vid bg-black {gifCandidate &&
+        data-tap-target
+        class="relative max-w-lg mt-1 rounded-lg overflow-hidden group group/vid bg-black {gifCandidate &&
         videoThumbnailUrl &&
         !videoThumbFailed
             ? ''
             : 'w-full'}"
         style={videoThumbnailUrl && !videoThumbFailed ? boxStyle : ""}
         onclick={playVideo}
-        use:whenNear={gifCandidate ? startGifNearViewport : null}
+        use:whenNear={gifCandidate && !videoFailed
+            ? startGifNearViewport
+            : null}
     >
         {@render overlay?.("poster")}
         {#if gifCandidate}
@@ -818,7 +973,7 @@
              asking /media/thumbnail for the video itself would
              download the whole file (see videoThumbnailUrl). -->
             <div
-                class="flex items-center gap-3 px-4 py-3 bg-zam-backgroundTertiary group-hover:bg-zam-messageHover transition-colors rounded-lg"
+                class="flex items-center gap-3 px-4 py-3 bg-zam-backgroundTertiary group-hover:bg-hover transition-colors rounded-lg"
             >
                 <div
                     class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 {videoFailed

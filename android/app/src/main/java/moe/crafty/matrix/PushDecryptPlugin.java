@@ -47,10 +47,17 @@ public class PushDecryptPlugin extends Plugin {
     static final class Result {
         final String type;
         final JSONObject content;
+        /** The message it replies to, when that was decrypted along with it. */
+        final Result quoted;
 
         Result(String type, JSONObject content) {
+            this(type, content, null);
+        }
+
+        Result(String type, JSONObject content, Result quoted) {
             this.type = type;
             this.content = content;
+            this.quoted = quoted;
         }
     }
 

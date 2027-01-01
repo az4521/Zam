@@ -110,9 +110,12 @@
     import {
         fetchRawAttachment,
         fetchRawDecryptedAttachment,
+        NotMediaError,
+        saveAttachment,
         getHomeserverBaseUrl,
     } from "$lib/matrix/client";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
+    import { isRtl, placeMenu } from "$lib/actions/placeMenu";
     import { isSameOrigin } from "$lib/utils/mxcUri";
     import { authedVideoSrc } from "$lib/actions/authedVideoSrc";
     import { mediaVolume } from "$lib/actions/rememberVolume";
@@ -126,11 +129,16 @@
     import {
         authedMediaBlobUrl,
         fallbackDecodedUrl,
+        isAuthedMediaUrl,
     } from "$lib/stores/mediaAuth.svelte";
     import { isSvg } from "$lib/utils/attachmentMime";
-    import { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
     import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
-    import { saveBlob, saveObjectUrl } from "$lib/utils/saveFile";
+    import {
+        saveBlob,
+        saveErrorText,
+        saveObjectUrl,
+    } from "$lib/utils/saveFile";
+    import { StorageFullError } from "$lib/utils/nativeFileSink";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
     import { copyContextImage } from "$lib/desktopContextMenu";
     import {
@@ -294,35 +302,43 @@
                 await saveObjectUrl(videoBlobUrl, name, { quiet });
                 return;
             }
-            if (encryptedFile && (vector || !src.startsWith("blob:"))) {
-                const { blob, mimetype: mime } =
-                    await fetchRawDecryptedAttachment(
-                        encryptedFile,
-                        mimetype ?? undefined,
-                    );
-                await saveBlob(blob, name, {
+            if (encryptedFile) {
+                // Already decrypted: save that copy. Reading a blob URL back
+                // can fail, and then the file is downloaded again.
+                const held =
+                    !vector && src.startsWith("blob:")
+                        ? await fetch(src)
+                              .then((res) => res.blob())
+                              .catch(() => null)
+                        : null;
+                if (held) {
+                    await saveBlob(held, name, {
+                        quiet,
+                        mime: held.type || mimetype || undefined,
+                    });
+                    return;
+                }
+                await saveAttachment(encryptedFile, name, {
                     quiet,
-                    mime: mime || mimetype || undefined,
+                    mime: mimetype || undefined,
                 });
                 return;
             }
             try {
                 // Homeserver media uses authenticated media endpoints — the
-                // token must be attached, and fetchRawAttachment refuses to
+                // token must be attached, and saveAttachment refuses to
                 // send it anywhere but the homeserver (throws on foreign URLs).
-                const { blob, mimetype: mime } = await fetchRawAttachment(src);
-                if (isTextOrJsonMime(mime)) {
-                    console.error("Refusing to save a text error body", mime);
-                    showErrorToast(
-                        t("roomMediaPanel.failedToDownloadAttachment"),
-                    );
-                    return;
-                }
-                await saveBlob(blob, name, {
+                await saveAttachment(src, name, {
                     quiet,
-                    mime: mime || mimetype || undefined,
+                    mime: mimetype || undefined,
+                    refuseText: true,
                 });
-            } catch {
+            } catch (err) {
+                if (
+                    err instanceof NotMediaError ||
+                    err instanceof StorageFullError
+                )
+                    throw err;
                 // Non-homeserver media (e.g. an embedded tweet photo or an
                 // already-decrypted non-SVG blob URL): fetch it directly.
                 // A failed response or an error body is not the media: say
@@ -348,8 +364,25 @@
             }
         } catch (err) {
             console.error("Failed to download media", err);
+            if (
+                err instanceof NotMediaError ||
+                err instanceof StorageFullError ||
+                encryptedFile ||
+                !/^https?:/i.test(src) ||
+                isAuthedMediaUrl(src) ||
+                // Opened as a page, an SVG loads whatever it links to.
+                isSvg(mimetype, name)
+            ) {
+                showErrorToast(
+                    saveErrorText(
+                        err,
+                        t("roomMediaPanel.failedToDownloadAttachment"),
+                    ),
+                );
+                return;
+            }
             // Last resort (e.g. a CORS-blocked foreign image): open it.
-            if (src) window.open(src, "_blank", "noopener,noreferrer");
+            window.open(src, "_blank", "noopener,noreferrer");
         }
     }
 
@@ -448,15 +481,11 @@
     const videoStreamUrl = $derived(
         isVideo && !videoFailed && !isDirectVideo(src) ? src : null,
     );
-    // Encrypted files too small to be worth playing on unverified bytes (see
-    // STREAM_ENCRYPTED_MIN_BYTES), or a browser with no MediaSource, take the
-    // download-verify-play route.
+    // An encrypted file in a browser with no MediaSource, or whose stream broke,
+    // takes the download-verify-play route.
     const videoForceBlob = $derived(
         videoStreamBroke ||
-            (!!encryptedFile &&
-                (typeof MediaSource === "undefined" ||
-                    sizeHint === null ||
-                    sizeHint < STREAM_ENCRYPTED_MIN_BYTES)),
+            (!!encryptedFile && typeof MediaSource === "undefined"),
     );
 
     function onVideoBroke() {
@@ -1364,43 +1393,6 @@
         closeContextMenu();
     }
 
-    function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
-        let raf = 0;
-        function place(p: { x: number; y: number }) {
-            node.style.visibility = "hidden";
-            node.style.left = "0px";
-            node.style.top = "0px";
-            node.style.maxHeight = "";
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() => {
-                const vw = window.innerWidth;
-                const vh = window.innerHeight;
-                const w = node.offsetWidth;
-                const h = node.offsetHeight;
-                const rtl = getComputedStyle(node).direction === "rtl";
-                let left = Math.min(rtl ? p.x - w : p.x, vw - w - 4);
-                if (left < 4) left = 4;
-                let top = p.y;
-                if (top + h > vh - 4) top = p.y - h;
-                if (top < 4) top = 4;
-                const maxH = vh - top - 4;
-                if (h > maxH) node.style.maxHeight = maxH + "px";
-                node.style.left = left + "px";
-                node.style.top = top + "px";
-                node.style.visibility = "";
-            });
-        }
-        place(pos);
-        return {
-            update(next: { x: number; y: number }) {
-                place(next);
-            },
-            destroy() {
-                cancelAnimationFrame(raf);
-            },
-        };
-    }
-
     async function copyExternalLink() {
         if (!externalUrl) return;
         try {
@@ -1519,7 +1511,7 @@
              its size and the name truncates. -->
         {#if position || shownName}
             <div
-                class="absolute top-3 start-3 z-10 flex items-center gap-2 max-w-[calc(100%-10rem)]"
+                class="absolute top-[calc(0.75rem_+_env(safe-area-inset-top,0px))] start-3 z-10 flex items-center gap-2 max-w-[calc(100%-10rem)]"
             >
                 {#if position}
                     <!-- aria-hidden: the live region below carries the same
@@ -1551,7 +1543,7 @@
         <!-- Top-right action buttons; the star is always the last one,
              as on the timeline's media. -->
         <div
-            class="absolute top-3 end-3 z-10 flex items-center gap-2 pointer-events-auto"
+            class="absolute top-[calc(0.75rem_+_env(safe-area-inset-top,0px))] end-3 z-10 flex items-center gap-2 pointer-events-auto"
         >
             {#if onJumpToMessage}
                 <button
@@ -1735,7 +1727,7 @@
                         ></canvas>
                         {#if !webmCanvasReady}
                             <div
-                                class="absolute inset-x-0 bottom-3 flex justify-center px-4 pointer-events-none"
+                                class="absolute inset-x-0 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] flex justify-center px-4 pointer-events-none"
                             >
                                 <MediaProgress
                                     label={t("common.loading")}
@@ -1803,7 +1795,7 @@
                         {/key}
                         {#if videoStreamUrl && !videoReady}
                             <div
-                                class="absolute inset-x-0 bottom-3 flex justify-center px-4 pointer-events-none"
+                                class="absolute inset-x-0 bottom-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] flex justify-center px-4 pointer-events-none"
                             >
                                 <MediaProgress
                                     label={t("common.loading")}
@@ -1894,7 +1886,7 @@
                             ? '6em'
                             : '2em'}); max-height: calc(100{vu}vh - {interfaceState.isMobile
                             ? '6em'
-                            : '2em'}); object-fit: contain; border-radius: 0.5em; touch-action: none; transform: translate({tx +
+                            : '2em'}); object-fit: contain; border-radius: var(--zam-radius-lg); touch-action: none; transform: translate({tx +
                             swipeDx}px, {ty}px) scale({scale /
                             renderScale}); transition: {pointers.size === 0 &&
                         !rebasing
@@ -1920,7 +1912,7 @@
                             ? "absolute inset-0 w-full h-full pointer-events-none"
                             : "block"}
                         class:hidden={!previewShown}
-                        style="max-width: calc(100{vu}vw - {viewGutter}); max-height: calc(100{vu}vh - {viewGutter}); object-fit: contain; border-radius: 0.5em; transform: translate({tx +
+                        style="max-width: calc(100{vu}vw - {viewGutter}); max-height: calc(100{vu}vh - {viewGutter}); object-fit: contain; border-radius: var(--zam-radius-lg); transform: translate({tx +
                             swipeDx}px, {ty}px) scale({scale}); transition: {pointers.size ===
                             0 && !rebasing
                             ? 'transform 0.2s ease'
@@ -1939,7 +1931,7 @@
                 >
                     <div
                         class="relative"
-                        style="{overlayBox} {overlayPlaceholder} border-radius: 0.5em; transform: translateX({overlayX}px); transition: {overlayTransition};"
+                        style="{overlayBox} {overlayPlaceholder} border-radius: var(--zam-radius-lg); transform: translateX({overlayX}px); transition: {overlayTransition};"
                         ontransitionend={onSwipeEnd}
                     >
                         <!-- Keyed for the same reason as the viewer's <img>: a
@@ -1952,7 +1944,7 @@
                                 src={overlay.item.src || undefined}
                                 alt=""
                                 class="block w-full h-full"
-                                style="object-fit: contain; border-radius: 0.5em;"
+                                style="object-fit: contain; border-radius: var(--zam-radius-lg);"
                             />
                         {/key}
                     </div>
@@ -1964,7 +1956,7 @@
                  Only the buttons take pointer events, so the rest of this
                  strip still reaches the backdrop and closes the viewer. -->
             <div
-                class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 p-1 rounded-full bg-black/50 text-white pointer-events-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                class="absolute bottom-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 p-1 rounded-full bg-black/50 text-white pointer-events-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
             >
                 <button
                     type="button"
@@ -2061,7 +2053,7 @@
             role="menu"
             tabindex="-1"
             aria-label={MediaNoun}
-            use:positionMenu={cm}
+            use:placeMenu={{ x: cm.x, y: cm.y, endAtX: isRtl() }}
             use:focusTrap={{ onEscape: closeContextMenu }}
             use:dismissOnOutsidePointer={{ onDismiss: onMenuOutsidePointer }}
             oncontextmenu={onMenuContextMenu}
@@ -2076,7 +2068,7 @@
                         closeContextMenu();
                         copyMenuImage();
                     }}
-                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                 >
                     <Copy size={16} class="flex-shrink-0 text-zam-textMuted" />
                     <span class="flex-1 truncate"
@@ -2092,7 +2084,7 @@
                         closeContextMenu();
                         void download(e);
                     }}
-                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                 >
                     <Download
                         size={16}
@@ -2113,7 +2105,7 @@
                         closeContextMenu();
                         void copyExternalLink();
                     }}
-                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                 >
                     <Link size={16} class="flex-shrink-0 text-zam-textMuted" />
                     <span class="flex-1 truncate"
@@ -2133,7 +2125,7 @@
                             "noopener,noreferrer",
                         );
                     }}
-                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                 >
                     <ExternalLink
                         size={16}
@@ -2152,7 +2144,7 @@
                         closeContextMenu();
                         toggleFavourite(e);
                     }}
-                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                 >
                     <Star
                         size={16}
@@ -2177,7 +2169,7 @@
                             closeContextMenu();
                             toggleFit();
                         }}
-                        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                     >
                         {#if fitToScreen}
                             <Minimize2
@@ -2206,7 +2198,7 @@
                             closeContextMenu();
                             resetZoom();
                         }}
-                        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                     >
                         <RotateCcw
                             size={16}
@@ -2227,7 +2219,7 @@
                         closeContextMenu();
                         onJumpToMessage();
                     }}
-                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textSecondary hover:text-zam-textPrimary"
+                    class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover text-zam-textSecondary hover:text-zam-textPrimary"
                 >
                     <MessageSquare
                         size={16}

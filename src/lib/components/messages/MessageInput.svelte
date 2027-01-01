@@ -1,13 +1,25 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { hiddenSender } from "$lib/stores/softIgnore.svelte";
+    import {
+        galleryAvailable,
+        readGalleryFile,
+        type GalleryItem,
+        type GalleryPickState,
+    } from "$lib/nativeGallery";
+    import { isIos, isMobileNative } from "$lib/utils/mobileNative";
+    import { watchKeyboardInset } from "$lib/actions/aboveKeyboard";
+    import Portal from "$lib/components/ui/Portal.svelte";
+    import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import { guardInertImages } from "$lib/stores/mediaAuth.svelte";
     import { t } from "$lib/i18n";
     import { keybindsState, pickerForKey } from "$lib/stores/keybinds.svelte";
-    import { onMount, tick, untrack } from "svelte";
+    import { onMount, tick, untrack, type Snippet } from "svelte";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import {
         getRooms,
         getSpaces,
-        getSpaceChildIds,
+        getSpaceRoomIds,
         getDirectRoomIds,
         getRoomMentionLink,
         sendComposerContent,
@@ -120,6 +132,7 @@
         selectionOffsets,
         setCaretOffset as setCaretOffsetIn,
     } from "$lib/utils/composerDom";
+    import { emojiToken } from "$lib/utils/imageShortcode";
     import { decorateComposerText } from "$lib/utils/composerDecorate";
     import { TextUndoHistory, diffCaret, undoKind } from "$lib/utils/textUndo";
     import {
@@ -134,16 +147,26 @@
         type EmojiEntry,
     } from "$lib/data/emojis";
     import { lazyOnce } from "$lib/utils/lazyOnce";
+    import { prefetchGifs } from "$lib/stores/gifPrefetch";
     // Loaded the first time a picker opens, then reused (lazyOnce).
     const loadGifPicker = lazyOnce(
         () => import("$lib/components/ui/GifPicker.svelte"),
     );
+    // Pointing at the GIF button is the first sign that GIFs are wanted. Nothing
+    // is asked of the GIF provider before that.
+    function warmGifPicker() {
+        prefetchGifs();
+        void loadGifPicker().catch(() => {});
+    }
     const loadSoundPicker = lazyOnce(
         () => import("$lib/components/ui/SoundPicker.svelte"),
     );
     const loadStickerPicker = lazyOnce(
         () => import("$lib/components/ui/StickerPicker.svelte"),
     );
+    import PickerPanel, {
+        preloadPickers,
+    } from "$lib/components/messages/PickerPanel.svelte";
     import PickerDock, {
         markPickerSwitch,
     } from "$lib/components/messages/PickerDock.svelte";
@@ -199,8 +222,14 @@
         dropQueuedFilePreview,
         previewUrlFor,
         clearFileQueue,
+        replaceQueuedFile,
         type QueuedFile,
     } from "$lib/stores/composerFileQueue.svelte";
+    import { openPackImageCreator } from "$lib/stores/packImageCreator.svelte";
+    import EditImageDialog from "$lib/components/messages/EditImageDialog.svelte";
+    import { canEditImage } from "$lib/utils/imageEditRender";
+    import type { ImageEdit } from "$lib/utils/imageEdit";
+    import { SvelteMap } from "svelte/reactivity";
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
     import { isAbortError, sendQueuedFiles } from "$lib/utils/queuedFileSend";
     import { filesToRestoreAfterSend } from "$lib/utils/composerFileRestore";
@@ -237,6 +266,7 @@
         type SlashCommand,
     } from "$lib/utils/slashCommands";
     import { parseSedCommand, type SedCommand } from "$lib/utils/sedEdit";
+    import { enablePacksUsed } from "$lib/stores/packAutoEnable";
     import type { SedEditResult } from "$lib/matrix/editMessage";
     import { pluginComposerButtons } from "$lib/utils/pluginComposer";
     import { resolveUserArg } from "$lib/utils/userSearch";
@@ -296,6 +326,9 @@
          *  jumped-to context window: snapping to its bottom paged it forward
          *  all the way to live. */
         keepScrollOnSend?: boolean;
+        /** Go to the newest message after a send. Defaults to scrolling
+         *  `scrollEl` there. */
+        onSnapToBottom?: () => void;
         threadRootId?: string | null;
         composerKey?: string;
         /** Bound out to the parent: true while a mention/emoji/slash suggestion
@@ -307,7 +340,12 @@
         /** Lazily create/resolve the room on first send when `roomId` is empty. */
         ensureRoom?: () => Promise<string | null>;
         /** Fired once a message in a lazily-created room has been sent. */
-        onRoomSent?: (roomId: string) => void;
+        onRoomSent?: (
+            roomId: string,
+            text?: string,
+            /** The text's event id, once the server has it. */
+            eventId?: Promise<string | undefined>,
+        ) => void;
     }
 
     let {
@@ -324,6 +362,7 @@
         onThreadCreated,
         scrollEl,
         keepScrollOnSend = false,
+        onSnapToBottom,
         threadRootId = null,
         composerKey,
         autocompleteOpen = $bindable(false),
@@ -342,7 +381,8 @@
         try {
             const el = scrollEl;
             if (!(el instanceof HTMLElement) || !el.isConnected) return;
-            el.scrollTop = el.scrollHeight;
+            if (onSnapToBottom) onSnapToBottom();
+            else el.scrollTop = el.scrollHeight;
         } catch {
             // A parent unmounted mid-send turns destructured props into Svelte's
             // internal uninitialized symbol; ignore rather than failing the send.
@@ -589,6 +629,9 @@
     // Touch web only (not the desktop app): Zam offers Camera / Photos / Files
     // itself instead of the OS chooser a bare file input would raise.
     let cameraInputEl: HTMLInputElement | undefined = $state();
+    let videoCameraInputEl: HTMLInputElement | undefined = $state();
+    // Android opens its camera for either a photo or a video, never for both.
+    const separateVideoCamera = isMobileNative() && !isIos();
     let photoInputEl: HTMLInputElement | undefined = $state();
     const mobileMediaPicker = $derived(
         interfaceState.isTouchscreen &&
@@ -694,7 +737,7 @@
         const spaceNames = new Map(spaces.map((s) => [s.roomId, s.name]));
         const parents = parentSpaceMap(
             spaces.map((s) => s.roomId),
-            getSpaceChildIds,
+            getSpaceRoomIds,
         );
         const direct = getDirectRoomIds();
         const active = roomsState.activeSpaceId;
@@ -1081,7 +1124,7 @@
         const currentRoom = room;
         typingUsers = [];
         return onTypingEvent(currentRoom, (userIds) => {
-            typingUsers = userIds;
+            typingUsers = userIds.filter((id) => !hiddenSender(id));
         });
     });
 
@@ -1178,6 +1221,16 @@
             interfaceState.composerPicker === "gif" &&
             interfaceState.composerPickerOwner === effComposerKey,
     );
+    // The tab of the touch panel, which holds all three.
+    const panelTab = $derived(
+        showEmojiPicker
+            ? "emoji"
+            : showStickerPicker
+              ? "sticker"
+              : showGifPicker
+                ? "gif"
+                : null,
+    );
     const showTimestampPicker = $derived(
         composerPickerOpen &&
             interfaceState.composerPicker === "timestamp" &&
@@ -1226,7 +1279,21 @@
                   !isSending &&
                   !disabled,
     );
+    // 44px touch areas on phones; the box keeps its height.
+    const composerButton = $derived(
+        interfaceState.isMobile
+            ? "w-11 h-11 grid place-items-center rounded"
+            : "p-1.5 rounded",
+    );
     let textareaFocusedBeforePicker = false;
+
+    // Load the pickers once the room has settled, so that the first tap on the
+    // emoji button does not wait for them.
+    $effect(() => {
+        if (!interfaceState.isTouchscreen) return;
+        const timer = setTimeout(preloadPickers, 3000);
+        return () => clearTimeout(timer);
+    });
 
     // Track keyboard height on mobile so pickers stay above it
     let keyboardOffset = $state(0);
@@ -1235,21 +1302,7 @@
             keyboardOffset = 0;
             return;
         }
-        const vv = window.visualViewport;
-        if (!vv) return;
-        const update = () => {
-            keyboardOffset = Math.max(
-                0,
-                window.innerHeight - vv.height - vv.offsetTop,
-            );
-        };
-        vv.addEventListener("resize", update);
-        vv.addEventListener("scroll", update);
-        update();
-        return () => {
-            vv.removeEventListener("resize", update);
-            vv.removeEventListener("scroll", update);
-        };
+        return watchKeyboardInset((inset) => (keyboardOffset = inset));
     });
 
     function anyPickerOpen() {
@@ -1336,6 +1389,7 @@
                   ? new Set([draftPeerUserId])
                   : undefined,
         });
+        enablePacksUsed(built.html, room);
         const groupIds = roomId
             ? expandGroupMentions(plain, mentionGroupsFor(roomId))
             : [];
@@ -1375,15 +1429,16 @@
         const emojis = getCustomEmojis(room, roomsState.activeSpaceId);
         return decorateComposerText(plain, {
             emojiSrc: (shortcode) => {
-                const emoji = emojis.find((e) => e.shortcode === shortcode);
+                const emoji = emojis.find((e) => emojiToken(e) === shortcode);
                 return emoji ? mxcToHttp(emoji.mxcUrl) : null;
             },
             isMention: isMentionToken,
             mentionTokens: pendingMentions.keys(),
+            hideEmojiCodes: settingsState.hideEmojiCodes,
         });
     }
 
-    function renderComposer(caretOffset = getCaretOffset()): void {
+    function drawComposer(): void {
         if (!textareaEl) return;
         renderingComposer = true;
         replaceKeepingImages(
@@ -1392,8 +1447,22 @@
             guardInertImages,
         );
         renderingComposer = false;
+    }
+
+    function renderComposer(caretOffset = getCaretOffset()): void {
+        if (!textareaEl) return;
+        drawComposer();
         setCaretOffset(caretOffset);
     }
+
+    // Redraw a draft when "Hide emoji codes" changes. The caret is left alone:
+    // focus is in the settings then.
+    $effect(() => {
+        void settingsState.hideEmojiCodes;
+        untrack(() => {
+            if (text.includes(":")) drawComposer();
+        });
+    });
 
     function setComposerText(next: string, caretOffset = next.length): void {
         text = next;
@@ -1809,8 +1878,9 @@
                           replyPing,
                           auth.userId,
                       );
+            let sentId: string | undefined;
             if (command.kind === "emote") {
-                await sendEmote(
+                sentId = await sendEmote(
                     targetRoomId,
                     plainBody,
                     formatted?.html ?? undefined,
@@ -1840,26 +1910,27 @@
                         : (formatted?.html ?? undefined),
                     mentions,
                 }) as unknown as Record<string, unknown>;
-                await sendComposerContent(
+                sentId = await sendComposerContent(
                     targetRoomId,
                     usePlain ? replyContent : withUrlPreviewHints(replyContent),
                 );
             } else if (usePlain) {
-                await sendTextMessage(targetRoomId, body);
+                sentId = await sendTextMessage(targetRoomId, body);
             } else if (formatted?.html) {
-                await sendFormattedMessage(
+                sentId = await sendFormattedMessage(
                     targetRoomId,
                     plainBody,
                     formatted.html,
                     mentions,
                 );
             } else {
-                await sendTextMessage(targetRoomId, plainBody);
+                sentId = await sendTextMessage(targetRoomId, plainBody);
             }
             // The reply was used (or, for /me, dropped) — clear it so the
             // banner doesn't leak onto the user's next message.
             if (replyTarget) onCancelReply?.();
-            if (!roomId) onRoomSent?.(targetRoomId);
+            if (!roomId)
+                onRoomSent?.(targetRoomId, plainBody, Promise.resolve(sentId));
             await tick();
             snapTimelineToBottom();
         } catch (err) {
@@ -1976,26 +2047,24 @@
         ready: () => Promise<void>,
         pre: PreUploadEntry<PreparedMedia> | undefined,
         signal: AbortSignal,
-    ): Promise<void> {
+    ): Promise<string> {
         if (item.reuse) {
             const isVideo =
                 item.file.type.startsWith("video/") ||
                 (typeof item.reuse.info.mimetype === "string" &&
                     item.reuse.info.mimetype.startsWith("video/"));
-            if (
-                await sendExistingMedia(
-                    roomId,
-                    item.reuse,
-                    item.name,
-                    caption,
-                    relation,
-                    transform,
-                    ready,
-                    signal,
-                    isVideo ? !!item.gif : undefined,
-                )
-            )
-                return;
+            const reusedId = await sendExistingMedia(
+                roomId,
+                item.reuse,
+                item.name,
+                caption,
+                relation,
+                transform,
+                ready,
+                signal,
+                isVideo ? !!item.gif : undefined,
+            );
+            if (reusedId) return reusedId;
         }
         // A pre-upload that is still the upload Send would make is used as is
         // (its progress still shows); otherwise the file is uploaded now.
@@ -2007,7 +2076,7 @@
             onProgress,
             item.gif,
         );
-        await sendFile(
+        return sendFile(
             roomId,
             item.file,
             caption,
@@ -2441,10 +2510,12 @@
                   ? buildFormattedContent(trimmed, html, mentions)
                   : buildTextContent(trimmed, mentions);
             const content = transformOutgoingContent(baseContent);
-            queueMessage(targetRoomId, content);
+            const sentId = new Promise<string>((resolve) =>
+                queueMessage(targetRoomId, content, resolve),
+            );
             if (replyToEvent) onCancelReply?.();
             createThreadArmed = false;
-            if (!roomId) onRoomSent?.(targetRoomId);
+            if (!roomId) onRoomSent?.(targetRoomId, trimmed, sentId);
             isSending = false;
             textareaEl?.focus();
             return;
@@ -2467,7 +2538,7 @@
             const replyId = replyToEvent?.getId() ?? undefined;
             const threadArmed = createThreadArmed;
             createThreadArmed = false;
-            let sent: Promise<unknown>;
+            let sent: Promise<string | undefined>;
             if (isThread) {
                 // Thread replies always route via sendThreadReply; a reply to
                 // a specific thread message rides along as its quote target.
@@ -2479,7 +2550,7 @@
                     html ?? undefined,
                     transformOutgoingContent,
                     replyId,
-                );
+                ).then(() => undefined);
             } else {
                 // Build the content in-component (byte-identical to the
                 // sendReply/sendFormattedMessage/sendTextMessage wrappers, see
@@ -2500,6 +2571,7 @@
                 sent = sendComposerContent(targetRoomId, content).then(
                     (sentEventId) => {
                         if (threadArmed) onThreadCreated?.(sentEventId);
+                        return sentEventId;
                     },
                 );
             }
@@ -2511,7 +2583,7 @@
                 );
             });
             if (filesToSend.length === 0) {
-                if (!roomId) onRoomSent?.(targetRoomId);
+                if (!roomId) onRoomSent?.(targetRoomId, trimmed, sent);
                 isSending = false;
                 await tick();
                 snapTimelineToBottom();
@@ -2534,6 +2606,7 @@
             // keeps its own ordering gate. A failure in one phase doesn't stop
             // the other; the first failure (galleries first) is rethrown after
             // both, so the restore below covers every unsent file.
+            let captionId: string | undefined;
             let galleryFailure: { error: unknown } | null = null;
             if (inGallery) {
                 try {
@@ -2553,7 +2626,7 @@
                                     ),
                                 ),
                             );
-                            return sendGallery(
+                            const galleryId = await sendGallery(
                                 targetRoomId,
                                 chunk.map((item) => item.file),
                                 useCaption && i === 0 && formatted
@@ -2579,6 +2652,7 @@
                                         echoedIds.add(item.id);
                                 throw err;
                             });
+                            if (i === 0) captionId = galleryId;
                         },
                         (chunk, i) => {
                             for (const item of chunk) sentIds.add(item.id);
@@ -2631,7 +2705,9 @@
                                 ready,
                                 claimPreUploaded(item),
                                 signal,
-                            ).catch(noteEcho(item));
+                            )
+                                .then((id) => (captionId = id))
+                                .catch(noteEcho(item));
                         }
                         return sendQueuedMedia(
                             item,
@@ -2672,7 +2748,8 @@
             }
             const failure = galleryFailure ?? restFailure;
             if (failure) throw failure.error;
-            if (!roomId) onRoomSent?.(targetRoomId);
+            if (!roomId)
+                onRoomSent?.(targetRoomId, trimmed, Promise.resolve(captionId));
             // Snap scroll to bottom after input shrinks — prevents content from drifting up
             await tick();
             snapTimelineToBottom();
@@ -2766,11 +2843,13 @@
             scrollEl.isConnected
         ) {
             e.preventDefault();
+            // The composer covers the end of the view.
+            const covered =
+                parseFloat(scrollEl.style.getPropertyValue("--covered-end")) ||
+                0;
+            const page = (scrollEl.clientHeight - covered) * 0.85;
             scrollEl.scrollBy({
-                top:
-                    e.key === "PageUp"
-                        ? -scrollEl.clientHeight * 0.85
-                        : scrollEl.clientHeight * 0.85,
+                top: e.key === "PageUp" ? -page : page,
                 behavior: scrollBehavior(),
             });
         }
@@ -2928,7 +3007,11 @@
         emoji: CustomEmoji,
         opts?: { keepOpen: boolean },
     ) {
-        const caret = insertIntoComposer(`:${emoji.shortcode}:`);
+        // The composer's copy knows whether the name needs its pack's too.
+        const live = getCustomEmojis(room, roomsState.activeSpaceId).find(
+            (e) => e.mxcUrl === emoji.mxcUrl && e.shortcode === emoji.shortcode,
+        );
+        const caret = insertIntoComposer(`:${emojiToken(live ?? emoji)}:`);
         finishEmojiInsert(caret, opts);
     }
 
@@ -2987,7 +3070,63 @@
         }
     }
 
-    function enqueueFile(file: File, defaultName?: string, direct = false) {
+    // The photos picked in the attachment sheet, by address: their queue id, or
+    // null while the file is still being read.
+    let galleryPicks = $state<Record<string, string | null>>({});
+
+    function galleryPickState(uri: string): GalleryPickState | undefined {
+        const id = galleryPicks[uri];
+        if (id === undefined) return undefined;
+        if (id === null) return "reading";
+        const queued = getFileQueue(effComposerKey).some((q) => q.id === id);
+        return queued ? "picked" : undefined;
+    }
+
+    const galleryPickCount = $derived(
+        Object.keys(galleryPicks).filter((uri) => galleryPickState(uri)).length,
+    );
+
+    async function toggleGalleryItem(item: GalleryItem, thumbnailUrl?: string) {
+        const { uri } = item;
+        if (galleryPickState(uri)) {
+            const id = galleryPicks[uri];
+            delete galleryPicks[uri];
+            if (id) removeFromQueue(id);
+            return;
+        }
+
+        const key = effComposerKey;
+        galleryPicks[uri] = null;
+        try {
+            const file = await readGalleryFile(item);
+            // taken off again (or already added by another tap) meanwhile
+            if (galleryPicks[uri] !== null) return;
+            delete galleryPicks[uri];
+            if (key !== effComposerKey) return;
+            // The sheet stays open for more, so the keyboard must not come up.
+            const queued = enqueueFile(
+                file,
+                undefined,
+                false,
+                false,
+                thumbnailUrl,
+            );
+            if (queued) galleryPicks[uri] = queued.id;
+        } catch (err) {
+            if (galleryPicks[uri] !== null) return;
+            delete galleryPicks[uri];
+            console.error("[zam] could not read a photo", err);
+            showErrorToast(t("gallery.readFailed", { name: item.name ?? "" }));
+        }
+    }
+
+    function enqueueFile(
+        file: File,
+        defaultName?: string,
+        direct = false,
+        focus = true,
+        thumbnailUrl?: string,
+    ): QueuedFile | undefined {
         // Attachments are not offered while editing a message.
         if (activeEdit) return;
         const name = file.name || defaultName || "file";
@@ -3001,19 +3140,28 @@
             direct,
             reuse,
             gif,
+            thumbnailUrl,
         );
-        // Upload now, so Send only posts the event (see startPreUpload). A direct
-        // offer and reused media never upload, so they start nothing.
-        if (!direct && !queued.reuse && roomId) {
-            const composerKey = effComposerKey;
-            startPreUpload(queued.id, roomId, file, name, () =>
-                getFileQueue(composerKey).some((q) => q.id === queued.id),
-            );
-        }
+        startUploadOf(queued);
         // Look up the upload size limit now, while the user is still writing,
         // so its round trip isn't added to the send (slow links: Tor).
         void getMediaUploadSizeLimit();
-        textareaEl?.focus();
+        if (focus) textareaEl?.focus();
+        return queued;
+    }
+
+    /** Upload a queued file now, so Send only posts the event (see
+     *  startPreUpload). A direct offer and reused media never upload. The upload
+     *  is abandoned once the item is gone or its file has been replaced. */
+    function startUploadOf(item: QueuedFile): void {
+        if (item.direct || item.reuse || !roomId) return;
+        const composerKey = effComposerKey;
+        const { id, file, name } = item;
+        startPreUpload(id, roomId, file, name, () =>
+            getFileQueue(composerKey).some(
+                (q) => q.id === id && q.file === file,
+            ),
+        );
     }
 
     /** Percent of a queued file's pre-upload sent so far (0 before the first
@@ -3033,6 +3181,81 @@
     function openRename(item: QueuedFile) {
         openModal("rename-attachment", () => (renamingItem = null));
         renamingItem = item;
+    }
+
+    // Crop, rotate or flip a queued photo. The queue key is captured on open,
+    // so a save lands on the room the photo was queued for.
+    let editingItem = $state<QueuedFile | null>(null);
+    let editingKey = "";
+    function editImage(item: QueuedFile) {
+        editingKey = effComposerKey;
+        openModal("edit-image", () => (editingItem = null));
+        editingItem = item;
+    }
+
+    /** Swap a queued photo for its edited file and upload that instead. */
+    function applyImageEdit(
+        id: string,
+        source: File,
+        file: File,
+        state: ImageEdit,
+    ) {
+        const replaced = replaceQueuedFile(editingKey, id, file, {
+            source,
+            state,
+        });
+        closeModal();
+        if (replaced) startUploadOf(replaced);
+    }
+
+    /** Save with no change. An edited photo goes back to its untouched original,
+     *  under the name the user gave it; an unedited one is left alone. */
+    function revertImageEdit(id: string) {
+        const item = getFileQueue(editingKey).find((q) => q.id === id);
+        if (item?.edit) {
+            const { source } = item.edit;
+            const dot = source.name.lastIndexOf(".");
+            const ext = dot > 0 ? source.name.slice(dot) : "";
+            const cut = item.name.lastIndexOf(".");
+            const stem = cut > 0 ? item.name.slice(0, cut) : item.name;
+            const file = new File([source], stem + ext, {
+                type: source.type,
+                lastModified: source.lastModified,
+            });
+            const replaced = replaceQueuedFile(editingKey, id, file);
+            if (replaced) startUploadOf(replaced);
+        }
+        closeModal();
+    }
+
+    // Which queued files can be opened in the editor, keyed by the File the
+    // check ran on. Filled in the background; a miss just hides the button.
+    const editable = new SvelteMap<File, boolean>();
+    const editChecks = new Set<File>();
+    $effect(() => {
+        for (const item of fileQueue) {
+            const source = item.edit?.source ?? item.file;
+            if (editable.has(source) || editChecks.has(source)) continue;
+            editChecks.add(source);
+            canEditImage(source).then(
+                (ok) => editable.set(source, ok),
+                () => editable.set(source, false),
+            );
+        }
+    });
+    function canEditItem(item: QueuedFile): boolean {
+        return editable.get(item.edit?.source ?? item.file) === true;
+    }
+
+    // The create-emoji / create-sticker dialog, opened from a picker. Closing
+    // the picker is the dialog opening (one modal slot), and finishing it
+    // reopens the same picker for this composer.
+    function createPackImage(kind: "emoji" | "sticker") {
+        openPackImageCreator({
+            kind,
+            roomId: roomId ?? null,
+            onDone: () => openPicker(kind),
+        });
     }
 
     /** Model length of the current selection ("" when collapsed). */
@@ -3098,6 +3321,21 @@
         const start = end - selected;
         const next = text.slice(0, start) + pastedText + text.slice(end);
         setComposerText(next, start + pastedText.length);
+    }
+
+    // The browser would copy an emoji image as an image; copy its shortcode.
+    function onCopy(e: ClipboardEvent) {
+        if (!settingsState.hideEmojiCodes) return;
+        const sel = textareaEl && selectionOffsets(textareaEl);
+        if (!sel || sel.start === sel.end || !e.clipboardData) return;
+        e.preventDefault();
+        e.clipboardData.setData("text/plain", text.slice(sel.start, sel.end));
+        if (e.type !== "cut") return;
+        pendingInputKind = undoKind("deleteByCut");
+        setComposerText(
+            text.slice(0, sel.start) + text.slice(sel.end),
+            sel.start,
+        );
     }
 
     function onDirectFileSelected(e: Event) {
@@ -3234,17 +3472,78 @@
     }
 </script>
 
+<!-- A desktop picker above its button; a click outside closes it. -->
+{#snippet pickerPopover(content: Snippet)}
+    <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+    <div
+        class="fixed inset-0 z-40"
+        onclick={closeModal}
+        onkeydown={closeModal}
+    ></div>
+    <div class="absolute bottom-full end-0 mb-2 z-50">
+        {@render content()}
+    </div>
+{/snippet}
+
+{#snippet actionsMenu(layout: "menu" | "sheet")}
+    <ComposerActionsMenu
+        {layout}
+        {roomId}
+        onClose={closeModal}
+        onUpload={() => fileInputEl?.click()}
+        onPickPhotos={mobileMediaPicker
+            ? () => photoInputEl?.click()
+            : undefined}
+        onTakePhoto={mobileMediaPicker && cameraSupported
+            ? () => cameraInputEl?.click()
+            : undefined}
+        onRecordVideo={mobileMediaPicker &&
+        cameraSupported &&
+        separateVideoCamera
+            ? () => videoCameraInputEl?.click()
+            : undefined}
+        onSendDirectly={isThread ? undefined : () => directFileInputEl?.click()}
+        onCreatePoll={roomId ? () => openCreatePollDialog(roomId) : undefined}
+        onSendSound={soundPackCount > 0 ? () => openPicker("sound") : undefined}
+        onRecordVoice={voiceSupported && !isThread
+            ? () => {
+                  closeModal();
+                  voiceRecorderOpen = true;
+              }
+            : undefined}
+        onShareLocation={roomId
+            ? () => openShareLocationDialog(roomId)
+            : undefined}
+        onCreateThread={roomId && onThreadCreated && !isThread
+            ? () => (createThreadArmed = true)
+            : undefined}
+        onInviteToGame={roomId ? () => openGameInviteDialog(roomId) : undefined}
+        onInsertTimestamp={openTimestampPicker}
+        onScheduleMessage={scheduleAvailable ? openSchedulePicker : undefined}
+        onAddWidget={canAddWidget
+            ? () => openAddWidgetDialog(roomId)
+            : undefined}
+        {galleryPickState}
+        {galleryPickCount}
+        onToggleGalleryItem={toggleGalleryItem}
+    />
+{/snippet}
+
 <div
     data-zam-region={isThread ? undefined : "composer"}
-    class="px-4 pt-2 pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] md:pb-[calc(0.5rem_+_env(safe-area-inset-bottom,0px))] flex-shrink-0 relative"
+    class="px-4 pt-2 floating:pt-0 pb-composer flex-shrink-0 relative floating:*:pointer-events-auto"
 >
     <!-- Typing indicator: a reserved (fixed-height) row ABOVE the input, in
          flow within the composer's own space, so it never overlays the last
-         message and never shifts the timeline when it appears or clears. -->
-    <div class="h-4 mb-1 px-1">
+         message and never shifts the timeline when it appears or clears.
+         While the box floats, older messages show through the row, so the
+         text has a background. -->
+    <div class="h-4 mb-1 flex floating:!pointer-events-none">
         {#if typingUsers.length > 0}
-            <p class="truncate text-xs leading-4 text-zam-textMuted">
-                {typingText()}
+            <p
+                class="truncate rounded px-1 text-xs leading-4 text-zam-textMuted floating:bg-zam-background"
+            >
+                {@html renderPlainTextWithTwemoji(typingText())}
             </p>
         {/if}
     </div>
@@ -3252,7 +3551,7 @@
          reply target itself is kept and returns when the edit ends. -->
     {#if activeEdit}
         <div
-            class="flex items-center gap-2 mb-1 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
+            class="flex items-center gap-2 mb-1 floating:mb-0 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
         >
             <Pencil class="w-4 h-4 text-zam-accent flex-shrink-0" />
             <div class="flex-1 min-w-0 text-xs flex items-baseline gap-2">
@@ -3266,7 +3565,7 @@
             <button
                 type="button"
                 onclick={() => onCancelEdit?.()}
-                class="flex-shrink-0 p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+                class="icon-button flex-shrink-0 p-0.5 touch:p-2 touch:-m-1.5"
                 title={t("messageInput.cancelEditEsc")}
                 aria-label={t("messageInput.cancelEditEsc")}
             >
@@ -3280,7 +3579,7 @@
     {:else if replyToEvent}
         <!-- Reply preview bar -->
         <div
-            class="flex items-center gap-2 mb-1 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
+            class="flex items-center gap-2 mb-1 floating:mb-0 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent"
         >
             <svg
                 class="w-4 h-4 text-zam-accent flex-shrink-0"
@@ -3293,7 +3592,9 @@
             </svg>
             <div class="flex-1 min-w-0 text-xs flex items-baseline gap-2">
                 <span class="text-zam-accent font-semibold flex-shrink-0">
-                    {t("messageInput.replyingTo", { replyTargetName })}
+                    {@html renderPlainTextWithTwemoji(
+                        t("messageInput.replyingTo", { replyTargetName }),
+                    )}
                 </span>
                 <span class="text-zam-textMuted min-w-0 truncate"
                     >{getReplyPreview()}</span
@@ -3316,7 +3617,7 @@
             </button>
             <button
                 onclick={onCancelReply}
-                class="flex-shrink-0 p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+                class="icon-button flex-shrink-0 p-0.5 touch:p-2 touch:-m-1.5"
                 title={t("messageInput.cancelReplyEsc")}
             >
                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -3348,11 +3649,21 @@
             <input
                 bind:this={cameraInputEl}
                 type="file"
-                accept="image/*,video/*"
+                accept={separateVideoCamera ? "image/*" : "image/*,video/*"}
                 capture="environment"
                 class="hidden"
                 onchange={onFileSelected}
             />
+            {#if separateVideoCamera}
+                <input
+                    bind:this={videoCameraInputEl}
+                    type="file"
+                    accept="video/*"
+                    capture="environment"
+                    class="hidden"
+                    onchange={onFileSelected}
+                />
+            {/if}
         {/if}
     {/if}
     <input
@@ -3365,7 +3676,9 @@
 
     <!-- In-flight attachment send indicator (drawer was cleared optimistically) -->
     {#if sendingRoomId === effComposerKey && sendingFileCount > 0}
-        <div class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted">
+        <div
+            class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted floating:mb-1 floating:px-2 floating:py-1 floating:rounded-lg floating:bg-zam-backgroundSecondary"
+        >
             <Loader2 class="w-3.5 h-3.5 animate-spin" />
             <span
                 >{t("messageInput.sendingAttachments", {
@@ -3377,7 +3690,7 @@
             {/if}
             <button
                 type="button"
-                class="font-semibold underline hover:no-underline hover:text-zam-text"
+                class="font-semibold underline hover:no-underline hover:text-zam-textPrimary"
                 aria-label={t("messageInput.cancelSendingAttachments")}
                 title={t("messageInput.cancelSendingAttachments")}
                 onclick={cancelAttachmentSend}
@@ -3392,7 +3705,9 @@
     {/if}
     <!-- File queue preview -->
     {#if fileQueue.length > 0}
-        <div class="flex gap-2 mb-2 overflow-x-auto pb-1">
+        <div
+            class="flex gap-2 mb-2 overflow-x-auto pb-1 floating:mb-0 floating:px-1 floating:rounded-t-lg floating:bg-zam-backgroundSecondary"
+        >
             {#each fileQueue as item (item.id)}
                 <div
                     class="relative flex-shrink-0 flex flex-col items-center gap-1 w-20 p-2"
@@ -3407,7 +3722,13 @@
                         })}
                         class="relative w-20 h-20 rounded-lg bg-zam-backgroundTertiary flex items-center justify-center overflow-hidden border border-zam-divider hover:border-zam-accent transition-colors"
                     >
-                        {#if item.previewUrl && item.file.type.startsWith("video/")}
+                        {#if item.thumbnailUrl}
+                            <img
+                                src={item.thumbnailUrl}
+                                alt={item.name}
+                                class="w-full h-full object-cover"
+                            />
+                        {:else if item.previewUrl && item.file.type.startsWith("video/")}
                             <!-- A file with no decodable picture (unsupported
                                  codec, audio-only webm) falls back to the icon.
                                  The #t makes iOS Safari paint the first frame.
@@ -3435,11 +3756,13 @@
                                 }}
                             ></video>
                         {:else if item.previewUrl}
-                            <img
-                                src={item.previewUrl}
-                                alt={item.name}
-                                class="w-full h-full object-cover"
-                            />
+                            {#if !item.thumbnailPending}
+                                <img
+                                    src={item.previewUrl}
+                                    alt={item.name}
+                                    class="w-full h-full object-cover"
+                                />
+                            {/if}
                         {:else}
                             <svg
                                 class="w-8 h-8 text-zam-textMuted"
@@ -3485,7 +3808,7 @@
                     <!-- Remove button -->
                     <button
                         onclick={() => removeFromQueue(item.id)}
-                        class="absolute -top-0 -end-1.5 w-5 h-5 rounded-full bg-zam-backgroundSecondary border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover flex items-center justify-center transition-colors"
+                        class="absolute -top-0 -end-1.5 w-5 h-5 rounded-full bg-zam-backgroundSecondary border border-zam-divider text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover flex items-center justify-center transition-colors"
                         title={t("common.remove")}
                     >
                         <svg
@@ -3518,6 +3841,29 @@
             onGifChange={target.direct
                 ? undefined
                 : (gif) => setQueuedFileGif(effComposerKey, target.id, gif)}
+            onEditImage={canEditItem(target)
+                ? () => {
+                      // The pending name was saved just before this call, so
+                      // open the renamed item, not the one the dialog got.
+                      const fresh = getFileQueue(effComposerKey).find(
+                          (q) => q.id === target.id,
+                      );
+                      if (fresh) editImage(fresh);
+                  }
+                : undefined}
+            onClose={closeModal}
+        />
+    {/if}
+    {#if editingItem && interfaceState.modal === "edit-image"}
+        {@const target = editingItem}
+        {@const source = target.edit?.source ?? target.file}
+        <EditImageDialog
+            file={source}
+            name={target.name}
+            initial={target.edit?.state}
+            onSave={(file, state) =>
+                applyImageEdit(target.id, source, file, state)}
+            onRevert={() => revertImageEdit(target.id)}
             onClose={closeModal}
         />
     {/if}
@@ -3555,11 +3901,15 @@
                         <span
                             class="text-sm text-zam-textPrimary font-medium truncate shrink-0 max-w-[60%]"
                         >
-                            {candidate.room.name}
+                            {@html renderPlainTextWithTwemoji(
+                                candidate.room.name,
+                            )}
                         </span>
                         {#if candidate.room.path.length}
                             <span class="text-xs text-zam-textMuted truncate">
-                                {candidate.room.path.join(" › ")}
+                                {@html renderPlainTextWithTwemoji(
+                                    candidate.room.path.join(" › "),
+                                )}
                             </span>
                         {/if}
                     {:else if candidate.kind === "group"}
@@ -3592,7 +3942,9 @@
                         <span
                             class="text-sm text-zam-textPrimary font-medium truncate"
                         >
-                            {member.rawDisplayName || member.userId}
+                            {@html renderPlainTextWithTwemoji(
+                                member.rawDisplayName || member.userId,
+                            )}
                         </span>
                         <span class="text-xs text-zam-textMuted truncate">
                             {member.userId}
@@ -3689,7 +4041,7 @@
         {/if}
         {#if scheduleAt !== null}
             <div
-                class="flex items-center gap-2 mb-1 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent text-xs"
+                class="flex items-center gap-2 mb-1 floating:mb-0 px-3 py-1.5 bg-zam-backgroundTertiary rounded-t-lg border-s-2 border-zam-accent text-xs"
             >
                 <svg
                     class="w-4 h-4 text-zam-accent flex-shrink-0"
@@ -3709,7 +4061,7 @@
                     onclick={() => (scheduleAt = null)}
                     title={t("messageInput.cancelSchedule")}
                     aria-label={t("messageInput.cancelSchedule")}
-                    class="flex-shrink-0 p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+                    class="icon-button flex-shrink-0 p-0.5"
                 >
                     <svg
                         class="w-3.5 h-3.5"
@@ -3723,10 +4075,18 @@
             </div>
         {/if}
         <div
-            class="input-box relative flex items-end gap-2 bg-zam-backgroundSecondary rounded-lg px-2.5 py-2.5 border border-transparent transition-colors"
+            class="input-box relative flex items-end bg-zam-backgroundSecondary rounded-lg border border-transparent floating:border-zam-divider transition-colors {interfaceState.isMobile
+                ? 'p-1 floating:p-1.5'
+                : 'gap-2 p-2.5'}"
             class:rounded-ss-none={!!replyToEvent ||
                 !!activeEdit ||
                 scheduleAt !== null}
+            class:floating:!rounded-t-none={!!replyToEvent ||
+                !!activeEdit ||
+                scheduleAt !== null ||
+                scheduledCount > 0 ||
+                fileQueue.length > 0 ||
+                (createThreadArmed && !isThread)}
         >
             <!-- "+" actions menu -->
             <div class="flex-shrink-0 relative">
@@ -3746,13 +4106,19 @@
                         }
                     }}
                     disabled={disabled || !!activeEdit}
-                    class="relative p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    class="icon-button relative {composerButton}"
                     class:z-50={showActionsMenu}
                     title={t("common.add")}
                 >
                     <Plus size={20} />
                 </button>
-                {#if showActionsMenu}
+                {#if showActionsMenu && interfaceState.isMobile && galleryAvailable()}
+                    <Portal>
+                        <BottomSheet onClose={closeModal}>
+                            {@render actionsMenu("sheet")}
+                        </BottomSheet>
+                    </Portal>
+                {:else if showActionsMenu}
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <div class="fixed inset-0 z-40" onclick={closeModal}></div>
@@ -3761,99 +4127,11 @@
                             class="fixed start-2 z-50"
                             style="bottom: {keyboardOffset + 8}px;"
                         >
-                            <ComposerActionsMenu
-                                {roomId}
-                                onClose={closeModal}
-                                onUpload={() => fileInputEl?.click()}
-                                onPickPhotos={mobileMediaPicker
-                                    ? () => photoInputEl?.click()
-                                    : undefined}
-                                onTakePhoto={mobileMediaPicker &&
-                                cameraSupported
-                                    ? () => cameraInputEl?.click()
-                                    : undefined}
-                                onSendDirectly={isThread
-                                    ? undefined
-                                    : () => directFileInputEl?.click()}
-                                onCreatePoll={roomId
-                                    ? () => openCreatePollDialog(roomId)
-                                    : undefined}
-                                onSendSound={soundPackCount > 0
-                                    ? () => openPicker("sound")
-                                    : undefined}
-                                onRecordVoice={voiceSupported && !isThread
-                                    ? () => {
-                                          closeModal();
-                                          voiceRecorderOpen = true;
-                                      }
-                                    : undefined}
-                                onShareLocation={roomId
-                                    ? () => openShareLocationDialog(roomId)
-                                    : undefined}
-                                onCreateThread={roomId &&
-                                onThreadCreated &&
-                                !isThread
-                                    ? () => (createThreadArmed = true)
-                                    : undefined}
-                                onInviteToGame={roomId
-                                    ? () => openGameInviteDialog(roomId)
-                                    : undefined}
-                                onInsertTimestamp={openTimestampPicker}
-                                onScheduleMessage={scheduleAvailable
-                                    ? openSchedulePicker
-                                    : undefined}
-                                onAddWidget={canAddWidget
-                                    ? () => openAddWidgetDialog(roomId)
-                                    : undefined}
-                            />
+                            {@render actionsMenu("menu")}
                         </div>
                     {:else}
                         <div class="absolute bottom-full start-0 mb-2 z-50">
-                            <ComposerActionsMenu
-                                {roomId}
-                                onClose={closeModal}
-                                onUpload={() => fileInputEl?.click()}
-                                onPickPhotos={mobileMediaPicker
-                                    ? () => photoInputEl?.click()
-                                    : undefined}
-                                onTakePhoto={mobileMediaPicker &&
-                                cameraSupported
-                                    ? () => cameraInputEl?.click()
-                                    : undefined}
-                                onSendDirectly={isThread
-                                    ? undefined
-                                    : () => directFileInputEl?.click()}
-                                onCreatePoll={roomId
-                                    ? () => openCreatePollDialog(roomId)
-                                    : undefined}
-                                onSendSound={soundPackCount > 0
-                                    ? () => openPicker("sound")
-                                    : undefined}
-                                onRecordVoice={voiceSupported && !isThread
-                                    ? () => {
-                                          closeModal();
-                                          voiceRecorderOpen = true;
-                                      }
-                                    : undefined}
-                                onShareLocation={roomId
-                                    ? () => openShareLocationDialog(roomId)
-                                    : undefined}
-                                onCreateThread={roomId &&
-                                onThreadCreated &&
-                                !isThread
-                                    ? () => (createThreadArmed = true)
-                                    : undefined}
-                                onInviteToGame={roomId
-                                    ? () => openGameInviteDialog(roomId)
-                                    : undefined}
-                                onInsertTimestamp={openTimestampPicker}
-                                onScheduleMessage={scheduleAvailable
-                                    ? openSchedulePicker
-                                    : undefined}
-                                onAddWidget={canAddWidget
-                                    ? () => openAddWidgetDialog(roomId)
-                                    : undefined}
-                            />
+                            {@render actionsMenu("menu")}
                         </div>
                     {/if}
                 {/if}
@@ -3953,6 +4231,8 @@
                 oncompositionend={onCompositionEnd}
                 onbeforeinput={onBeforeInput}
                 onpaste={onPaste}
+                oncopy={onCopy}
+                oncut={onCopy}
                 onfocus={() => setKeyboardImageTarget(true)}
                 onkeyup={() => rememberSelection()}
                 onpointerup={() => rememberSelection()}
@@ -3981,166 +4261,110 @@
                     ? {}
                     : { autocorrect: "off" }}
                 tabindex={disabled ? -1 : 0}
-                class="composer-editor flex-1 min-w-0 self-center bg-transparent text-zam-textPrimary outline-none focus-visible:outline-none composer-text leading-relaxed py-[3px] !min-h-[32px] max-h-48 overflow-y-auto disabled:cursor-not-allowed"
+                class="composer-editor flex-1 min-w-0 self-center bg-transparent text-zam-textPrimary outline-none focus-visible:outline-none composer-text leading-relaxed {interfaceState.isMobile
+                    ? 'py-[9px] !min-h-[44px]'
+                    : 'py-[3px] !min-h-[32px]'} max-h-48 overflow-y-auto"
             ></div>
 
-            <!-- GIF picker button -->
-            <!-- `hidden` goes on the WRAPPER too: hiding only the button leaves
-                 an empty flex item behind, and the row's gap-2 then reserves 8px
-                 of dead space on touchscreens. Gated on the picker being CLOSED
-                 because the GIF picker is also reachable on touch via another
-                 picker's tab strip (onSwitchToGif), and display:none on the
-                 wrapper would hide that picker's subtree with it. The button
-                 keeps its own `hidden` so it never becomes visible on touch. -->
-            <div
-                class="flex-shrink-0 {interfaceState.isTouchscreen &&
-                !showGifPicker
-                    ? 'hidden'
-                    : ''}"
-            >
-                <button
-                    onclick={() => openPicker("gif")}
-                    disabled={disabled || !!activeEdit}
-                    class="{interfaceState.isTouchscreen
-                        ? 'hidden'
-                        : ''} p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={t("messageInput.favouriteGifs")}
-                >
-                    <ImagePlay size={20} />
-                </button>
-                {#if showGifPicker}
-                    {#if interfaceState.isTouchscreen}
-                        <PickerDock onClose={closeModal} {keyboardOffset}>
+            {#if !interfaceState.isTouchscreen}
+                <!-- GIF picker button -->
+                <div class="flex-shrink-0">
+                    <button
+                        onclick={() => openPicker("gif")}
+                        onpointerenter={warmGifPicker}
+                        onfocus={warmGifPicker}
+                        disabled={disabled || !!activeEdit}
+                        class="icon-button {composerButton}"
+                        title={t("messageInput.favouriteGifs")}
+                    >
+                        <ImagePlay size={20} />
+                    </button>
+                    {#if showGifPicker}
+                        {#snippet gifPicker()}
                             {#await loadGifPicker() then { default: GifPicker }}
                                 <GifPicker
                                     onSelect={insertGif}
                                     onSelectFile={(f) => addFiles([f])}
                                     onClose={() => closePicker("gif", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToSticker={() =>
-                                        openPicker("sticker")}
                                 />
                             {/await}
-                        </PickerDock>
-                    {:else}
-                        <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                            onkeydown={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            {#await loadGifPicker() then { default: GifPicker }}
-                                <GifPicker
-                                    onSelect={insertGif}
-                                    onSelectFile={(f) => addFiles([f])}
-                                    onClose={() => closePicker("gif", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToSticker={() =>
-                                        openPicker("sticker")}
-                                />
-                            {/await}
-                        </div>
+                        {/snippet}
+                        {@render pickerPopover(gifPicker)}
                     {/if}
-                {/if}
-            </div>
+                </div>
 
-            <!-- Sticker button -->
-            <!-- Wrapper `hidden` on touch mirrors the button's own `hidden` so no dead flex gap remains. -->
-            <div
-                class="flex-shrink-0 {interfaceState.isTouchscreen &&
-                !showStickerPicker
-                    ? 'hidden'
-                    : ''}"
-            >
-                <button
-                    onclick={() => openPicker("sticker")}
-                    class="{interfaceState.isTouchscreen
-                        ? 'hidden'
-                        : ''} p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={t("common.stickers")}
-                    disabled={disabled || !!activeEdit}
-                >
-                    <Sticker size={20} />
-                </button>
-                {#if showStickerPicker}
-                    {#if interfaceState.isTouchscreen}
-                        <PickerDock onClose={closeModal} {keyboardOffset}>
+                <!-- Sticker button -->
+                <div class="flex-shrink-0">
+                    <button
+                        onclick={() => openPicker("sticker")}
+                        class="icon-button {composerButton}"
+                        title={t("common.stickers")}
+                        disabled={disabled || !!activeEdit}
+                    >
+                        <Sticker size={20} />
+                    </button>
+                    {#if showStickerPicker}
+                        {#snippet stickerPicker()}
                             {#await loadStickerPicker() then { default: StickerPicker }}
                                 <StickerPicker
                                     {roomId}
                                     onSelect={sendStickerMessage}
                                     onClose={() => closePicker("sticker", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToGif={() => openPicker("gif")}
+                                    onCreate={() => createPackImage("sticker")}
                                 />
                             {/await}
-                        </PickerDock>
-                    {:else}
-                        <!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                            onkeydown={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            {#await loadStickerPicker() then { default: StickerPicker }}
-                                <StickerPicker
-                                    {roomId}
-                                    onSelect={sendStickerMessage}
-                                    onClose={() => closePicker("sticker", true)}
-                                    onSwitchToEmoji={() => openPicker("emoji")}
-                                    onSwitchToGif={() => openPicker("gif")}
-                                />
-                            {/await}
-                        </div>
+                        {/snippet}
+                        {@render pickerPopover(stickerPicker)}
                     {/if}
-                {/if}
-            </div>
+                </div>
+            {/if}
 
-            <!-- Emoji button -->
+            <!-- Emoji button. On touch it opens the panel that also holds the
+                 stickers and GIFs. -->
             <div class="flex-shrink-0">
                 <button
                     onclick={() => openPicker("emoji")}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    class="icon-button {composerButton}"
                     title={t("common.emoji")}
                     {disabled}
+                    onpointerdown={() => {
+                        // On touch this button opens the panel that holds the
+                        // GIFs: the press is intent, so the GIF tab starts now.
+                        if (interfaceState.isTouchscreen) prefetchGifs();
+                    }}
                 >
                     <Smile size={20} />
                 </button>
-                {#if showEmojiPicker}
-                    {#if interfaceState.isTouchscreen}
+                {#if interfaceState.isTouchscreen}
+                    {#if panelTab}
                         <PickerDock onClose={closeModal} {keyboardOffset}>
-                            <EmojiPicker
-                                {room}
-                                keepOpenEnabled
-                                onSelect={insertEmoji}
-                                onSelectCustom={insertCustomEmoji}
-                                onClose={() => closePicker("emoji", true)}
-                                onSwitchToSticker={() => openPicker("sticker")}
-                                onSwitchToGif={() => openPicker("gif")}
+                            <PickerPanel
+                                tab={panelTab}
+                                onTab={openPicker}
+                                room={room ?? null}
+                                onEmoji={insertEmoji}
+                                onCustomEmoji={insertCustomEmoji}
+                                onSticker={sendStickerMessage}
+                                onGif={insertGif}
+                                onGifFile={(f) => addFiles([f])}
+                                onClose={() =>
+                                    closePicker(panelTab ?? "emoji", true)}
+                                onCreate={createPackImage}
                             />
                         </PickerDock>
-                    {:else}
-                        <!-- Backdrop to close picker on outside click -->
-                        <!-- svelte-ignore a11y_no_static_element_interactions -->
-                        <!-- svelte-ignore a11y_click_events_have_key_events -->
-                        <div
-                            class="fixed inset-0 z-40"
-                            onclick={closeModal}
-                        ></div>
-                        <div class="absolute bottom-full end-0 mb-2 z-50">
-                            <EmojiPicker
-                                {room}
-                                keepOpenEnabled
-                                onSelect={insertEmoji}
-                                onSelectCustom={insertCustomEmoji}
-                                onClose={() => closePicker("emoji", true)}
-                                onSwitchToSticker={() => openPicker("sticker")}
-                                onSwitchToGif={() => openPicker("gif")}
-                            />
-                        </div>
                     {/if}
+                {:else if showEmojiPicker}
+                    {#snippet emojiPicker()}
+                        <EmojiPicker
+                            {room}
+                            keepOpenEnabled
+                            onSelect={insertEmoji}
+                            onSelectCustom={insertCustomEmoji}
+                            onClose={() => closePicker("emoji", true)}
+                            onCreate={() => createPackImage("emoji")}
+                        />
+                    {/snippet}
+                    {@render pickerPopover(emojiPicker)}
                 {/if}
             </div>
 
@@ -4166,7 +4390,7 @@
                             }
                         }}
                         disabled={disabled || !!activeEdit}
-                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        class="{composerButton} text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors disabled:opacity-40"
                         title={btn.label}
                         aria-label={btn.label}
                     >
@@ -4193,9 +4417,9 @@
                     : (!text.trim() && fileQueue.length === 0) ||
                       isSending ||
                       disabled}
-                class="flex-shrink-0 p-1.5 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed {canSend
-                    ? 'text-zam-accent hover:text-zam-accentHover hover:bg-zam-messageHover'
-                    : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                class="flex-shrink-0 {composerButton} transition-colors disabled:opacity-40 {canSend
+                    ? 'text-zam-accent hover:text-zam-accentHover hover:bg-hover'
+                    : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                 title={scheduleAt !== null
                     ? t("messageInput.scheduleSend")
                     : t("messageInput.sendMessage")}

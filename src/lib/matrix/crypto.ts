@@ -12,6 +12,7 @@
  * and enable-encryption UI are Layers 2–4.
  */
 
+import { tForPlatform } from "$lib/i18n/appText";
 import { t, type MessageKey } from "$lib/i18n";
 import { clearDecryptedImageCache } from "$lib/utils/decryptedImageCache";
 import { bootMark } from "$lib/utils/bootTiming";
@@ -65,8 +66,18 @@ import type {
 import { createDirectMessage, holdSlidingSyncRoom } from "$lib/matrix/client";
 import { VerificationPhaseValue } from "$lib/utils/verification";
 import { getClient } from "$lib/matrix/runtime";
-import { attachKeyBackfill } from "$lib/matrix/keyBackfill";
+import {
+    attachKeyBackfill,
+    keyRecipients,
+    recordKeyRecipients,
+} from "$lib/matrix/keyBackfill";
+import {
+    installKeyBundleGuard,
+    type KeyBundleBackend,
+} from "$lib/matrix/keyBundleGuard";
+import { attachPushKeys } from "$lib/pushKeys";
 import { attachFileTransfer } from "$lib/matrix/fileTransfer";
+import { attachInvitePreviews } from "$lib/matrix/invitePreview";
 import { installRekeyRepair } from "$lib/matrix/rekeyRepair";
 import {
     ROOM_ENCRYPTION_EVENT_TYPE,
@@ -192,7 +203,9 @@ export async function waitForCryptoEngineIdle(
 
 // Teardown for the key backfill attached to the running engine's client.
 let detachKeyBackfill: (() => void) | null = null;
+let detachPushKeys: (() => void) | null = null;
 let detachFileTransfer: (() => void) | null = null;
+let detachInvitePreviews: (() => void) | null = null;
 
 // How many times initCrypto tries to start the engine, and the pause before
 // each retry. Most failures are passing (the WASM download, an IndexedDB
@@ -454,8 +467,12 @@ export async function initCrypto(
     bootMark("crypto-start");
     detachKeyBackfill?.();
     detachKeyBackfill = null;
+    detachPushKeys?.();
+    detachPushKeys = null;
     detachFileTransfer?.();
     detachFileTransfer = null;
+    detachInvitePreviews?.();
+    detachInvitePreviews = null;
     // Session expiry drops back to the login view in place (no reload), so a
     // re-login re-enters here in the same JS context — against a fresh crypto
     // store that knows nothing about sender devices. Verdicts memoised for the
@@ -550,10 +567,20 @@ export async function initCrypto(
         attachDecryptionListener(client);
         attachSecurityListeners(client);
         detachKeyBackfill = attachKeyBackfill(client);
+        try {
+            detachPushKeys = attachPushKeys(client);
+        } catch (e) {
+            console.warn("[push-keys] not started", e);
+        }
         detachFileTransfer = attachFileTransfer(client);
+        detachInvitePreviews = attachInvitePreviews(client);
         // Every send goes through the backend's encryptEvent, which throws when
         // the room has no in-memory encryptor. Configure the room first.
-        installEncryptGuard(cryptoApi as CryptoSyncHooks | null);
+        installEncryptGuard(cryptoApi as CryptoSyncHooks | null, userId);
+        installKeyBundleGuard(
+            cryptoApi as KeyBundleBackend | null,
+            () => getClient() === client,
+        );
         if (!(await installRekeyRepair(cryptoApi, { userId, deviceId })))
             console.warn("[matrix] can't watch for re-keyed sessions");
         bootMark("rekey-repair-done");
@@ -1068,16 +1095,25 @@ function buildSyntheticEncryptionEvent(
  * Wrap the backend's encryptEvent so a send into a room whose encryptor was
  * never built (the in-memory map is filled only by the sync loop, so it is
  * empty after a resume or restart from cache) configures the room first.
- * Idempotent: a backend already wrapped is left alone.
+ * With `ownUserId`, the recipients of each new room key are recorded for
+ * keyBackfill. Idempotent: a backend already wrapped is left alone.
  */
-export function installEncryptGuard(backend: CryptoSyncHooks | null): void {
+export function installEncryptGuard(
+    backend: CryptoSyncHooks | null,
+    ownUserId?: string,
+): void {
     if (!backend?.encryptEvent) return;
     const original = backend.encryptEvent;
     if ((original as unknown as Record<symbol, unknown>)[ENCRYPT_GUARD_MARK])
         return;
     const guarded = async (event: MatrixEvent, room: Room): Promise<void> => {
         await configureRoomOn(backend, room);
+        // Read before the key is shared: that takes network requests, and
+        // someone who joins meanwhile is not a recipient.
+        const recipients = ownUserId ? keyRecipients(room) : null;
         await original.call(backend, event, room);
+        if (ownUserId && recipients)
+            void recordKeyRecipients(ownUserId, event, room.roomId, recipients);
     };
     Object.defineProperty(guarded, ENCRYPT_GUARD_MARK, { value: true });
     backend.encryptEvent = guarded;
@@ -2100,7 +2136,7 @@ async function queryUserKeysNow(
  */
 export class CryptoStoreLostError extends Error {
     constructor() {
-        super(t("crypto.encryptionDataLost"));
+        super(tForPlatform("crypto.encryptionDataLost"));
         this.name = "CryptoStoreLostError";
     }
 }
@@ -2112,7 +2148,7 @@ export class CryptoStoreLostError extends Error {
  */
 export class CryptoKeysUncheckedError extends Error {
     constructor() {
-        super(t("crypto.encryptionKeysUnchecked"));
+        super(tForPlatform("crypto.encryptionKeysUnchecked"));
         this.name = "CryptoKeysUncheckedError";
     }
 }
@@ -2120,7 +2156,7 @@ export class CryptoKeysUncheckedError extends Error {
 /** Thrown when another tab is running this session (claimSessionOwnership). */
 export class SessionInUseError extends Error {
     constructor() {
-        super(t("rootPage.sessionOpenInAnotherTab"));
+        super(tForPlatform("rootPage.sessionOpenInAnotherTab"));
         this.name = "SessionInUseError";
     }
 }
@@ -2346,6 +2382,8 @@ export async function getKnownDevices(
 export interface EventShieldInfo {
     colour: number;
     reason: number | null;
+    /** Who shared the message's key, if not its sender (keyBundleGuard.ts). */
+    sharedBy: string | null;
 }
 
 // Memo of shield verdicts by event id. Computing one is a rust-crypto round
@@ -2454,6 +2492,7 @@ async function fetchEventShield(
         const reduced: EventShieldInfo = {
             colour: info.shieldColour,
             reason: info.shieldReason ?? null,
+            sharedBy: event.getKeyForwardingUser() ?? null,
         };
         // Local echo (`status !== null`) is skipped: the SDK short-circuits
         // outgoing events to a NONE shield without consulting the crypto store,

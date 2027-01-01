@@ -4,6 +4,535 @@ Human-readable release notes. The `## v<version>` section for the released versi
 the GitHub release body automatically (see `.github/workflows/release.yml`); the auto-generated
 commit list is appended below it.
 
+## v1.70.13
+
+✨ **New**
+
+- **Show all chats in Home**, a new option in the appearance settings. A # button then opens the rooms that are not in a space. Thanks to victorewik for building it.
+- **Hide Home when it is empty**, an option for when Direct Messages are separate from Home and all your rooms are in spaces. It is off by default. Thanks to geoffder.
+- **A classic room list without messages**, with just the picture and name of each room. In the classic lists you can also choose large, medium or small pictures. Thanks to geoffder.
+- **The settings search finds plugin settings** and opens the plugin's form at the right place.
+- **Smoother on iPhones.** The iPhone app can go above 60 frames per second on phones that support it, and shows fewer animations in Low Power Mode. Thanks to dlrudie.
+- **More defaults for people who host Zam themselves.** `default_settings` in `config.json` sets the default for 24 more on/off settings, and `hide_empty_home` hides an empty Home. People can still choose for themselves. Thanks to geoffder.
+- **More for people who build the apps themselves.** You can set a default homeserver, and sign the iPhone app with your own Apple team without changing the project files. An app signed that way can get notifications directly from Apple, with encrypted messages readable in them. Built with Xcode 27.1, it also uses the space around the clock and camera on iOS 27.1. Thanks to dlrudie.
+- **New debug settings**: low-memory photo decoding (on by default on iPhones and iPads), and on desktop, GPU experiments with a video test and a log for tracking down video problems.
+
+🔄 **Changed**
+
+- **Photo editing is now in the attachment settings.** The crop button no longer covers the photos waiting in the message box.
+- **Switches and the call window move more smoothly.** Thanks to dlrudie.
+
+🐛 **Fixed**
+
+- **Messages show their newest edit.** Sometimes an older edit stayed on screen, also in reply previews.
+- **Fewer crashes on iPhones.** Rooms with many encrypted photos use much less memory, a GIF video that fails no longer restarts without end, and stickers placed on messages no longer have a shadow there.
+- **The iPhone app supports the way iOS 27 starts apps.** Thanks to dlrudie.
+- **The badge on the app icon is corrected when you come back to Zam**, and notifications of chats you have read are closed. Thanks to geoffder.
+- **10-bit video should now play on NVIDIA graphics cards in the Flatpak.** It ended in "Playback failed" before.
+- **The exit full screen button no longer covers part of a widget.**
+- **Widgets and videos leave full screen together with the window** on desktop, for example when you press F11.
+- **AVCS pictures play as often as the file says**, instead of always repeating, and their download button sits in the corner.
+- **Keyword notification settings show the whole keyword on phones.**
+
+## v1.70.12
+
+🔒 **Security and privacy**
+
+- **Notifications on Android are now encrypted on their way through Google.** Google then only sees when a push is sent and how big it is. If your homeserver supports it, nobody in between can read your pushes. Otherwise they go through a relay, which can see the room and message ids. Pushes never contain message text. If encrypted pushes don't arrive in time on your phone, Zam goes back to the old kind. You can see and change the route in the notification settings.
+- **The push route list is clearer.** Each server now says whether it can read your pushes, Google is called by its name, and a route that is only partly encrypted has its own amber icon instead of a green lock.
+
+✨ **New**
+
+- **Edit photos before you send them.** Crop, rotate or flip a photo while it waits in the message box. You can change or undo it until you send.
+- **Make emoji and stickers right from the pickers.** Choose a picture, crop it, name it, and add it to your own pack or to a room's pack you can edit.
+- **Hide emoji codes**, a new option in the Messages & Media settings under Writing. Custom emoji in the message box are then shown as just the picture, without the code. It is off by default. Thanks to geoffder for building it.
+- **More kinds of pictures are shown**: AVCS, HEICS and AVCI files, and HEIC pictures that were sent as plain files.
+- **MKA audio files play in the chat.** Audio that can't be played now says so.
+- **Any UnifiedPush server works with the encrypted relay**, also one you host yourself.
+- **The push gateway's source code is linked** in the About settings and the self-hosting guide.
+
+🐛 **Fixed**
+
+- **Custom emoji with a dash in their name are sent as emoji**, not as their code. Thanks to geoffder.
+- **Turning notifications off while the push route is changing** no longer leaves some of them coming.
+
+## v1.70.11
+
+🔒 **Security and privacy**
+
+- **SVG pictures can't load anything from the internet.** Some links got past the check before, which mattered when an SVG was opened on its own. SVGs you pick, share or add to a pack are now checked too.
+- **See whether your pushes are encrypted.** "Route in use" in the notification settings now says so plainly, and marks each server in between with a closed or open lock.
+
+✨ **New**
+
+- **A floating message box**, as an option in the appearance settings. The chat then reaches the bottom of the screen behind the message box. It is off by default. Thanks to geoffder for building it.
+- **Open room settings from the room header**: in the "⋯" menu on phones, and in the room info popup. Thanks to geoffder.
+- **Right-click a search result** to open the message menu.
+- **Download photos and videos from tweets** with a button on them.
+- **More options for people who host Zam themselves.** `disable_registration` hides the Register link, `disable_federation` hides options about other servers, and `floating_message_box` turns the floating message box on. `disable_custom_homeserver` now removes the server field from sign-in. Thanks to geoffder for most of these.
+
+🔄 **Changed**
+
+- **Widgets you opened recently open faster again**, because Zam keeps them in memory.
+
+🐛 **Fixed**
+
+- **The message box stays above the on-screen keyboard on iPhones**, also with keyboards from the App Store. Thanks to geoffder.
+- **The last messages stay in view when the message box grows**, in threads too. Thanks to geoffder.
+- **No more "New message" notifications on iPhones when only the unread count changed.** Thanks to geoffder for finding the fix.
+- **Spoilers are visible on the AMOLED theme**, and you can read them while you edit a message.
+- **Scrolling back to an SVG with animations inside it no longer freezes the app.**
+- **Tall SVGs no longer have an empty gap beside them.**
+- **SVGs keep more kinds of embedded pictures**, such as HEIC, BMP and TIFF.
+- **Plugins that replace links now work for GIF sites** such as Tenor.
+
+## v1.70.10
+
+🔒 **Security and privacy**
+
+- **Choose the route your pushes take**, in the notification settings, for UnifiedPush and browser notifications. Zam shows the servers in use and what each of them can read. If your homeserver supports it, pushes can come from it directly and encrypted, so nobody in between can read them. Automatic picks that route where it works.
+- **UnifiedPush messages can be encrypted on Linux too.** Before, they always went through a Matrix gateway unencrypted. They never contain message text.
+- **See who shared the key to an earlier message.** An inviter can share the keys to a room's earlier encrypted messages with you. The shield on such a message now names them, and you can press it to read its text on a touchscreen. The invite panel and the history setting also say that earlier messages may be shared.
+
+✨ **New**
+
+- **Turn short videos into emoji and stickers.** An MP4 or WebM of up to 20 seconds and 8 MB becomes an animated image when you add it to a pack.
+- **Recently used emoji sync with other Matrix apps** that support the standard list. Your current list is moved over.
+- **Emoji with the same name in two packs can both be used.** The second one gets the pack's name added, like `:cat/my_pack:`.
+- **Rotate placed stickers all the way around.**
+
+🔄 **Changed**
+
+- **Emoji and sticker packs follow the Matrix standard**, so they work better with other apps. New names can only have letters, numbers, underscores and hyphens. Old names still work.
+- **Corners are rounded the same way everywhere**, and a theme's CSS can change them.
+- **The chat button in a call is an icon again**, like the buttons next to it.
+- **Calls ask your homeserver for its call servers first**, the way newer Matrix versions do it. The older way still works.
+
+🐛 **Fixed**
+
+- **The chat no longer jumps while you scroll back on iPhones**, and images keep their space while they load there and in other WebKit browsers. Thanks to geoffder for fixing it.
+- **You can leave a full screen widget again on desktop**, with the exit button or Escape.
+- **Emoji and stickers that are MP4 or WebM videos are shown** instead of a broken image.
+- **SVG pictures keep the fonts and the JXL and AVIF pictures inside them.**
+- **A slow or failed transfer of message keys no longer stops an invite** or makes joining a room look failed. A failed download is tried again.
+- **Joining an encrypted room by its address after an invite gets the shared keys too**, so you can read its earlier messages.
+- **The settings recognise invite blocking on servers with Matrix 1.18** and no longer say that only Zam hides the invites.
+
+## v1.70.9
+
+✨ **New**
+
+- **Forward a message to several chats at once**, with your own message added if you like. If a chat can't be reached, only that one stays selected so you can try again.
+- **Read a voice channel's text chat without joining the call**, from the chat button in the room list or "Open chat" next to "Join Call".
+- **Updates show their download size** in the update prompt and on the About page, so you can decide whether to wait for Wi-Fi. Linux installers don't show one.
+
+🔄 **Changed**
+
+- **Choosing a chat to forward or share to is easier.** Direct messages and rooms have their own columns on desktop, and a filter on phones. Chats with recent activity come first, and rooms you can't post in are left out.
+- **The button for the text chat in a call is now labelled "Chat"** and has a dot when there are unread messages. It used to be a plain X.
+
+🐛 **Fixed**
+
+- **Jumping to the newest message from far back no longer freezes Zam**, and neither does sending a message from there.
+- **Deleting an emoji or sound pack works again**, and so does evening out the volume of a sound pack. Zam asked for confirmation and then did nothing.
+
+## v1.70.8
+
+✨ **New**
+
+- **Notifications show what a message replies to**, with the name and a short quote. The quote is left out when message text is hidden.
+
+🐛 **Fixed**
+
+- **Android notifications show the message again** instead of "sent a message". Since 1.70.7, Zam could not fetch missing message keys while it was closed. Replying from a notification and renewing an expired sign-in failed for the same reason.
+- **All your accounts get UnifiedPush notifications without being opened first**, on Linux and Android. If a push address changes on Windows or with Google's push service, your other accounts now follow it too.
+- **Turning off notifications for a device stops the pushes of all its accounts**, not only those of the open one.
+- **Stars like ★ and other plain symbols are shown as text** instead of broken images.
+
+## v1.70.7
+
+🔒 **Security and privacy**
+
+- **Your other accounts use their own Tor circuits too.** With separate circuits on, only the open account was kept apart. Checking for messages, sign-in refreshes, media and pushes for the other accounts went out on the open account's circuits.
+- **A separate UnifiedPush address for each account**, on Linux and Android. With one shared address, a homeserver could tell that two accounts belong together. Open each of your accounts once to finish the switch.
+
+✨ **New**
+
+- **Joins of people who can't send messages are hidden**, so they no longer fill announcement rooms. You can show them again in the messages settings.
+- **Pop-up notifications and the taskbar flash are separate settings.** Turning off the flash no longer turns off notifications. Both start from your old choice.
+- **Send a test notification** from the notification settings, to check that your system shows them.
+- **Plugins can use the profiles Zam has already saved**, so they can show them at once and don't download them a second time.
+
+🔄 **Changed**
+
+- **Flatpak notifications go straight to the desktop's notification service**, and the log says why a notification was not shown.
+
+🐛 **Fixed**
+
+- **Pushes for your other accounts are shown while Zam is open**, not only after you quit it.
+- **Zam no longer takes the focus when it restarts itself**, for example after an update, while you are using another app.
+- **Short messages like "Message text copied" appear above the message box** instead of covering it.
+
+## v1.70.6
+
+✨ **New**
+
+- **Username and password for proxies**, on desktop, Android and iOS. This includes SOCKS5 proxies.
+- **Separate Tor circuits per account.** Zam can sign in to the proxy with random credentials for each account and server, so Tor uses a different circuit for each. On iOS the circuits are separate per account only.
+- **Noise suppression on an NPU (experimental).** FastEnhancer can use the computer's AI chip, which frees up the CPU and GPU. Off by default, and only in the desktop app, on Windows 11 24H2 or macOS 14.4 and later with a supported chip.
+- **Plugins can make web requests to sites that block other pages (CORS)** in the desktop app. A plugin has to list the sites it may reach, and the requests go through your proxy without cookies.
+
+🔄 **Changed**
+
+- **Zam leaves the GPU to your game.** While a game runs, FastEnhancer moves to the CPU, and animations and silent looping videos stop while Zam is not focused. This needs game detection, or Steam or Discord presence.
+
+🐛 **Fixed**
+
+- **Restarting without the GPU when a game makes it crash** now works for crashes it used to miss. Zam also remembers those games and restarts as soon as one starts. The option has a clearer name, and the settings tell you when Zam can't see your games.
+- **Link previews keep their image** when the preview reloads.
+- **Loaded thumbnails are no longer hidden behind their blurred placeholder** while the full image downloads.
+
+## v1.70.5
+
+✨ **New**
+
+- **Plugins can prove your Matrix ID to a server** without full access to your account. A plugin has to declare this as its own `openid` permission.
+
+🐛 **Fixed**
+
+- **Edited messages show their newest text everywhere**, including in unread rooms you had not opened yet. Your own edits also show when the device clock is behind, and deleting the newest edit brings back the one before it.
+- **Deleted messages also disappear** from rooms loaded ahead of time, from the view you get by jumping to a message, and from reply previews.
+- **A new message no longer erases a reply you are typing in a Windows notification.** It is added to the notification while that is on screen.
+- **Home no longer counts rooms that have their own avatar in the rail.** An unread DM showed its count twice.
+
+## v1.70.4
+
+🔒 **Security and privacy**
+
+- **Replies from a notification could be sent without encryption.** If you replied while Zam was still starting, the reply could go out unencrypted in an encrypted room. Zam now waits until the room has loaded, and does not send if it cannot tell whether the room is encrypted. A reply that already went out this way stays readable on the server unless you delete it.
+
+✨ **New**
+
+- **Notifications while Zam is closed on Windows.** On by default in the installed version, and you can turn them off in the notification settings. The portable version does not have them. This is new and has had little testing.
+- **Reply from those notifications** without opening Zam, also later from the Action Center. A reply that could not be sent comes back as a notification, and clicking it puts your text back in the message box.
+- **Plugins for everyone on a self-hosted Zam.** Put plugin folders or zips into `plugins/` next to `index.html`, and the web app installs them for all users. Each user can still turn one off.
+
+🐛 **Fixed**
+
+- **Direct file transfers work with newer LiveKit and Synapse servers.**
+- **The switch knob keeps its place** when the interface scale is changed on phones.
+- **All loading placeholders have the same soft edges.**
+
+## v1.70.3
+
+✨ **New**
+
+- **Ignore someone for a set time.** Zam stops ignoring them when the time is up.
+- **Custom emoji from all your rooms.** Typed shortcodes now find the packs of every room you are in. Sending one enables its pack everywhere, and you can undo that.
+- **Unread DMs are hard to miss.** Every unread DM message counts in red, unread DMs show their avatar under Home, and the menu button on phones has a dot for mentions, unread DMs and invites.
+- **Neighbouring hidden messages collapse into one block.** Messages from ignored and blocked people can be shown and hidden again together.
+- **Camera and screen share icons in the voice channel list**, for the call you are in.
+- **Notifications while Zam is closed on Linux**, through a UnifiedPush distributor such as KUnifiedPush. This is new and has had little testing.
+- **Plugins can add sites for tweet cards**, such as embed mirrors and Nitter instances.
+
+🔄 **Changed**
+
+- **Squarer corners and the earlier theme colours.** Shared themes look the same on phones and desktop, and theme codes from the last versions still work.
+- **Smoother drawers on phones.** Swiping them does far less work, and you can grab one while it is still moving.
+- **A faster GIF picker.** Still pictures show at once, GIFs keep their place while more load, and a search keeps the old results until the new ones arrive.
+- **Profiles open at once**, from a copy on the device that is then refreshed.
+- **Tidier settings.** Rows are flat with dividers, dropdowns are visible in the AMOLED theme, and the Security & Sessions page lines up.
+- **Tweet cards leave out the mentions at the start of a reply.**
+
+🐛 **Fixed**
+
+- **Your other accounts keep notifying you** while Zam is open, and keep their pictures in the account switcher.
+- **Edits made before a message was loaded now show.**
+- **File transfers offer a direct link when the call server refuses.** Zam asks first, because a direct link shows each side the other's IP address.
+- **Favourite GIFs starred from the chat have thumbnails.**
+- **Menus stay inside the window.**
+- **Cards in your own message bubbles are readable**, and text fields no longer push the button beside them out.
+- **Emoji suggestions match the emoji in the chat** and no longer flicker while you type.
+- **Mentions are no longer spell checked**, and names that start with @ no longer get a second one.
+- **The hand cursor shows on everything clickable again.**
+- **No more light frame round images that are still loading.**
+
+## v1.70.2
+
+🔄 **Changed**
+
+- **A Done button in the photo sheet of the phone apps.** It appears once you pick a photo or video, shows how many you picked, and closes the sheet.
+
+## v1.70.1
+
+✨ **New**
+
+- **Ignore someone without blocking them.** Their messages collapse and can be shown one at a time, DMs and invites with them are hidden, and they no longer notify you or count as unread. Blocking still stops their messages on the server.
+- **Pick photos and videos from a grid in the phone apps.** The + button opens a sheet with tabs for media, files, the camera and other actions.
+- **Record a video from the attachment menu** on Android.
+- **Playback speed for voice messages.** Choose 1x, 1.5x or 2x, and Zam remembers it. Every voice message now has a seek bar.
+- **Notification buttons at the top of the room and space sheets** on phones.
+
+🔒 **Security and privacy**
+
+- **Lost room keys are only sent again to people the key was meant for.** Someone who joined later can no longer use a key request to read earlier messages. Keys made before this update can only be sent again to your own verified sessions.
+- **A call link from another app or website can no longer join a call for you.** It opens the room instead. Call notifications still join.
+- **Pages embedded in the iOS app can't reach its native features**, and embedded pages on desktop can't open call windows.
+- **Other Android apps can't make Zam share its own private files.**
+- **Signing out removes more from the device**, including recent notification texts, scheduled messages, cached rooms and the second copy of the encryption keys.
+- **Old notification pictures are deleted when the app starts.**
+
+🔄 **Changed**
+
+- **Tidier settings.** Lists, dropdowns and choices share one style, pages no longer jump while they load, and the settings window on desktop is wider. Switching between settings pages is instant.
+- **Settings search scrolls to every result**, and sits in the top bar on phones.
+- **The same hover everywhere**, which is now visible in the AMOLED theme too.
+- **The message menu fits on phones without scrolling**, with reply, thread, forward and edit in one row.
+- **Faster start and smoother chats.** Zam does less work while it starts, and when images and code blocks scroll in.
+- **Attaching many photos uses far less memory**, and the app stays responsive while they are prepared.
+
+🐛 **Fixed**
+
+- **Saving large files no longer crashes the Android app**, and a full device gets its own error message.
+- **Files with common names save again on Android** after many downloads with the same name, and a failed save no longer replaces the app with the image.
+- **The camera opens from the attachment menu on Android.**
+- **Deleting or editing the first message of a DM invite** now also changes the copy shown on the invite.
+- **An account you signed out of no longer comes back** if you close the page right after.
+- **Rooms in a sub-space you haven't joined no longer show in Home**, and profiles list all the rooms you share with someone.
+- **GIFs play in galleries in the chat.**
+- **The emoji and sticker panel opens without flicker**, and emoji are sharper.
+- **Sheets and pages slide in without a flash or a bounce** on phones.
+- **The chat stays still below an image that changes size.**
+- **The search key on the phone keyboard starts the search.**
+- **Custom emoji show in reply quotes.**
+- **Android no longer offers to fill in your password** when you open the Account page.
+- **People have the same avatar colour in the DM list and the chat.**
+- **Polls show properly in the notification list.**
+- **More of the settings are translated.**
+- **Small visual fixes**, such as unread badges touching the edge of the room list, the sidebar line reaching into the status bar, thin code text on Android and outlines flashing with reduced motion.
+
+## v1.70.0
+
+✨ **New**
+
+- **A reworked phone interface.** Settings, room settings, Explore rooms, threads and new polls open as full pages that slide in, with a back arrow at the top. Menus, dialogs and choice lists open as sheets from the bottom of the screen and stay above the keyboard. Thanks to KraXen72 for building it.
+- **Settings are easier to scan.** They are now grouped rows with icons, short hints and switches, on desktop too. Room settings use the same list and show their current values.
+- **DM invites are hard to miss.** They count in the Home badge (or the Direct messages badge if you split Home), and the newest three show at the top of the list.
+- **See the first message of a DM invite before you accept it.** It is sent end-to-end encrypted, and shows when the person inviting you uses this version or later.
+- **Hide unread dots for muted rooms.** A new setting in Settings > Appearance, off by default. Mentions and rooms you mark as unread still show.
+- **One panel for emoji, stickers and GIFs on phones.** It stays open as you switch tabs, and keeps what you typed in the search.
+- **More colours for custom themes.** Raised rows, raised rows in sheets, secondary buttons and switches that are off can each have their own colour.
+- **Show your password while signing in**, with a new button in the password field.
+
+🔄 **Changed**
+
+- **Zam draws behind the system bars on Android and iOS**, and the bar icons follow your theme.
+- **Easier to use by touch.** Switches and the buttons in the room header and message box are larger, buttons light up only while pressed, and controls that needed a mouse to appear can be reached on touchscreens.
+- **The on-screen keyboard's Enter key says what it does**, such as search, next or send.
+- **Pick permissions by role name on phones**, from a list of the room's roles.
+- **Notifications are grouped by day**, with a dot on unread ones and the room's name on invites.
+- **Threads show who replied**, and forwarding a message shows where each room is.
+- **Direct messages and group chats no longer have a # in front of their name.**
+- **A softer highlight for the selected room**, and matching menus, buttons, fields and polls across the app.
+- **Deleting an emoji or sticker pack asks in Zam's own dialog.**
+- **Security status says when recovery is what's not set up.**
+- **The apps no longer talk about "your browser".** If the microphone or camera is blocked, they point you to the system settings.
+
+🐛 **Fixed**
+
+- **Copy image copies the full-size picture again on desktop**, and JPEGs stay JPEGs when you paste them into apps that support it.
+- **Large phone photos you send load using their own preview**, so they no longer fall back to a separate WebP thumbnail.
+- **Opening a thread no longer selects its first message.**
+- **No more extra blank lines around lists, headings and code** in messages.
+- **Mentions have a straight edge** that doesn't shift the text.
+- **Jump and Unpin are always visible on touchscreens** in pinned messages.
+- **Room settings show the server's member count.**
+
+## v1.69.15
+
+🔄 **Changed**
+
+- **Tidier plugin settings.** The toggles in Settings > Plugins line up, and plugin names have more room on phones. The auto-update choice now has a visible label and says what the default currently does.
+
+🐛 **Fixed**
+
+- **New messages no longer appear above older ones** when you open a room after missing some of its messages. This could happen on matrix.org and other Synapse servers.
+- **Windows updates install when Zam is slow to quit.** The installer now closes Zam and waits for it before replacing its files.
+
+## v1.69.14
+
+✨ **New**
+
+- **Plugins can change a file before it is uploaded.** This makes the new Video compressor plugin possible, which shrinks large videos on your device before they are sent. The first half of the progress bar shows the plugin's work, and the second half the upload.
+- **Cancel a share that is taking a while.** Sharing files to Zam from another app now shows a notice while they send. Cancelling puts whatever wasn't sent in the message box.
+
+🐛 **Fixed**
+
+- **Scrolling no longer gets stuck after you open a room from a notification.**
+- **Rooms are marked as read when they open with the newest message on screen.** They could stay unread until you scrolled or touched the chat.
+- **Dragging a sticker on mobile no longer opens the menu of the message under your finger**, and a long press no longer interrupts the drag.
+
+## v1.69.13
+
+🔄 **Changed**
+
+- **Emoji-only messages are back to their earlier size.** Emoji beside text keep the larger size from 1.69.12.
+
+🐛 **Fixed**
+
+- **Emoji beside text line up with it** instead of sitting slightly low.
+- **SVG pictures show in Android notifications**, including stickers and avatars.
+- **Captions show in Android notifications.** A picture with a caption, such as a game invite, showed only the picture.
+- **Transparent pictures no longer turn black in Android notifications**, and small graphics stay sharp.
+
+## v1.69.12
+
+🔄 **Changed**
+
+- **Bigger emoji.** Emoji beside text and in emoji-only messages are now larger. Lines with emoji stay as tall as plain text.
+- **Photos and screenshots you send look sharp sooner while they load.** Text and edges in a JPEG come first, and colour detail follows. The finished picture is the same.
+- **Samsung screenshots are cleaned too.** Removing metadata from images you send now works on them. Motion photos are still left as they are.
+
+🐛 **Fixed**
+
+- **Cameras from someone's second device show up** when that device joins the call with Element Call.
+- **Element Call no longer gets kicked from a call** by joining the same call server twice, and Zam no longer shows you to yourself as another person.
+- **The camera button keeps working when someone joins from another app.** It could show your camera as off while it was still on, and pressing it started a second camera you couldn't stop.
+- **The call card appears as soon as a call starts** in the room you have open. Old calls that never ended properly no longer mix with new ones.
+- **YouTube videos and maps work on self-hosted Zam.** With the Docker image, YouTube showed error 153 and maps showed "Access blocked".
+- **A picture's caption made only of emoji** uses the large emoji size.
+
+## v1.69.11
+
+✨ **New**
+
+- **Collapse the sections of the room list.** Favourites, Rooms, Direct messages and the other headings now fold up when you click them, like a space's categories. The room you have open stays visible, and a dot on the heading shows hidden unread messages (red for mentions).
+- **See who is in an ongoing call from the chat.** The call card in the chat now shows the pictures of the people in the call.
+- **Open someone's profile from the top of a DM.** Clicking their picture or name opens their profile card. Clicking the topic still opens the room info.
+- **Lattice users count as viewers.** People watching a screen share from Lattice show up in its viewer list, and Lattice users can see when you are watching theirs.
+- **Home page links for self-hosters.** `config.json` can list links, such as your website or webmail, to show on the home page. See SELF_HOSTING.md.
+- **Share sound with your screen on macOS and PulseAudio.** Screen shares can now carry sound on macOS 13 and later, and on Linux systems that use PulseAudio instead of PipeWire.
+
+🔄 **Changed**
+
+- **Encrypted videos, GIFs and audio of any size play while they download.** Small files used to wait for the whole download. Short videos no longer download again when you replay them, and large videos use less bandwidth while paused.
+- **Lower memory use.** Zam frees the memory used by message search when you aren't searching, and the desktop app cleans up after itself when its window is open but unused.
+
+🐛 **Fixed**
+
+- **Camera and screen share work together again.** With the GPU H.264 profile fix on, the second video you started showed as a black tile for everyone else.
+- **The viewer count on a screen share no longer stays at 0** in calls with Element Call or Element X. Those apps don't say what they are watching, so their users are listed as "may be watching".
+- **Linux screen shares no longer miss some apps' sound.** Flatpak apps such as Waterfox could be left out of the share and the app list, and sharing all sound could be silent with a virtual audio output.
+- **The iPhone app can update itself without a new IPA.** It never recognised the updates made for it. This works from the version after this one.
+- **Numbered lists keep the numbers you typed** when there are blank lines between the items.
+- **The update button on a widget** no longer covers its name and version.
+
+## v1.69.10
+
+✨ **New**
+
+- **No automatic update downloads on metered networks.** On mobile data or another metered connection, Zam now offers the update with a Download button instead of fetching it. To download anyway, turn on "Update on metered networks" under Automatic updates in Settings > About. On Android, a held download resumes once you're on an unmetered network, and an update that was already downloaded is offered for install instead of being fetched again. Zam on macOS can't detect metered networks yet.
+- **Search and notifications without a room open.** Home, space overviews, pending invites and new direct messages now have search and notifications buttons, and their shortcuts work there too.
+- **Search all rooms from anywhere.** Message search offers this room, this space or all rooms, and changing the scope runs the search again.
+- **Subspaces on the space overview**, with buttons to join or open them.
+- **Settings buttons on the space overview.**
+- **Default appearance for self-hosters.** `config.json` can set the default theme and appearance settings for a deployment. Users' own choices always win. See SELF_HOSTING.md.
+
+🔄 **Changed**
+
+- **The Search row in the Home room list is gone.** Use the search button at the top of the main area instead.
+- **The room filter has a funnel icon** instead of a magnifying glass, so it no longer looks like message search.
+- **Room pictures in the header** when you use the Classic room list. Clicking the picture or icon opens the room info.
+- **Replies inside message bubbles** have a frame around the quoted message.
+
+🐛 **Fixed**
+
+- **Slow notification replies on Android are no longer lost.** Replies and other notification actions keep running when the connection is slow, where Android used to stop them after 10 seconds.
+- **Tweet videos stall less.** Their quality now adapts to your connection.
+- **No more generic web notifications** when you read messages on another device.
+- **Cameras from someone's other devices show in calls**, with the device named on the tile. Your own other devices are no longer mistaken for the one you're using.
+- **Clicking Home again stays on Home** when spaces are set to open their overview.
+- **The room list's header menu stays inside the window.**
+- **Call badges in the space bar** no longer sit under the next space's mention badge.
+- **Code no longer shows below the "Show more" bar** on collapsed code blocks.
+- **Account settings say when your sign-in provider manages** your password, email and phone numbers.
+
+## v1.69.9
+
+✨ **New**
+
+- **Start minimised to tray.** A new switch under Run at startup (Settings > General) keeps Zam in the system tray when it starts at login. Opening Zam yourself still shows the window.
+
+🐛 **Fixed**
+
+- **Updates no longer pop Zam up.** After installing an update, Zam reopens the way you left it: in the tray or minimised, instead of opening its window over whatever you were doing.
+- **The icons at the top of the room list are centred** in their buttons.
+
+## v1.69.8
+
+🐛 **Fixed**
+
+- **Images in encrypted rooms load at full quality in the chat.** Photos that show a quick low-quality preview first now go on to load the full image and sharpen on their own, instead of staying blurry until you opened them.
+
+## v1.69.7
+
+🐛 **Fixed**
+
+- **Your display name shows in the bottom-left corner** instead of your username.
+- **Game moves no longer vanish after sending.** A move in a game started long ago (8-Ball and the other game widgets) dropped out of the chat right after it went out.
+- **Editing an old message works.** Editing a message you reached through search, a reply or a link now updates it, where before it kept its old text.
+- **Edits in search results open the message.** An edit shows as the message it changed, with its new text, and opens that message. A message appears once however many of its versions match, and the result count no longer includes the edits.
+
+## v1.69.6
+
+✨ **New**
+
+- **Themes can carry their own CSS.** Custom themes now have a Theme CSS box, synced across your devices with the rest of the theme. Anything that would load an outside resource (`url()` links, `@import`, external fonts and the like) is stripped, so applying a shared theme can't leak your IP address. `data:` URLs still work.
+- **Shorter theme codes.** Theme codes are now compressed, so they come out about a third of their old length. Older Zam versions can't read the new codes, but older codes still work.
+- **Theme codes are hidden in chat.** A theme code you send shows up as "[Zam theme: Name]" in other clients, while Zam still shows it as a theme you can apply.
+- **Theme repositories.** Plugin repositories can now offer themes. Browse them in the new Themes tab in Plugins, then install, apply and update them from there. Installed themes stay pinned to the exact version you reviewed.
+- **Mention badges for plugins.** Plugins can add their own counters next to the red mention badge in the room list and space bar.
+
+🔄 **Changed**
+
+- **The global custom CSS box is gone.** Its CSS moves into your current custom theme automatically, or into a copy of your current built-in theme named "My theme", and a notice says where it went.
+- **Blue pings are now a plugin.** Install "Blue Pings" from the plugin store to keep blue counters for blue-ping messages. Without it they count as ordinary mentions.
+- **The Example Theme plugin is replaced by real themes** in the official repository: Midnight, Forest and Rose.
+
+🐛 **Fixed**
+
+- **Your avatar and name stay current** in the footer, account switcher and pickers after you change your profile, instead of sometimes showing the old one from a room that hadn't caught up.
+
+## v1.69.5
+
+✨ **New**
+
+- **Select several messages at once.** Choose "Select messages" from a message's menu (long-press on mobile), tap more messages, then copy them all as text or delete them together. Messages you can't delete are skipped and counted.
+- **Search a whole space.** In-room search now offers "This room" or "This space", which covers every room in the room's space and its subspaces.
+- **Search everything from Home.** A new Search entry above Pending Invites searches all your rooms, with no room open.
+- **Search button on the space overview**, scoped to that space and its subspaces.
+- **New Home screen.** Home with no room open now shows the Zam logo, quick buttons for exploring rooms, starting a DM, joining by address and creating a room, a swipe hint on mobile, and a "Your homeserver" checklist: address, server software and version, LiveKit calling, reliable call leave, sliding sync, authenticated media and sign-in method.
+- **Clicking Home again** switches between the Home screen and the last room, like clicking the space you are already in.
+- **Show a space's overview instead of opening a room**: a new Appearance setting (off by default) for clicking spaces, Home and Direct messages in the space bar.
+- **Blue pings.** Messages marked `moe.crafty.matrix.blue_ping` get their own blue counter instead of the red mention badge, in the room list and space bar. They still ping normally in other clients. Toggle under notification settings, on by default.
+- **Swipe-to-edit distance is configurable** in the Double-tap & swipe actions plugin settings, as a share of the screen width. The default edit swipe is now longer, so a reply swipe on your own message no longer turns into an edit.
+- **Option to turn off mention highlights** in Appearance.
+- **WebM video plays with sound and controls** on browsers without WebM support, including iOS 16.4 and later, with audio played natively on iOS.
+- **iOS app:** asks for notification permission and badges the app icon, gains over-the-air web updates and ReplayKit screen sharing, closes remaining gaps with Android, and reads the system proxy settings.
+- **ntfy push notifications replace and clear per room**, and the push relay honours "hide message text".
+
+🐛 **Fixed**
+
+- **Audio in galleries plays.** Audio files and voice messages sent inside a gallery now have a player instead of only a download button.
+- **The call screen has a close button.** An X at the top right replaces the "Show chat" icon, so you can leave the call screen after a call ends.
+- **Media and replies are wrapped in message bubbles**, and mention highlights show correctly.
+- **Widgets see deletions** in their cached history and live feeds.
+- **QR sign-in finishes** even when the other device stops responding.
+- **Full-screen call controls wrap onto two rows** on narrow screens.
+- **Notification taps mark the room read**, answered calls get joined, and on the iOS companion web app a tap hands over to Zam before it loads.
+- **Deleted messages are taken out of notifications**, and the iOS companion web app dismisses notifications read on another device.
+- **The microphone comes back** after iOS takes it while Zam is in the background during a call.
+
 ## v1.69.4
 
 🔒 **Security**

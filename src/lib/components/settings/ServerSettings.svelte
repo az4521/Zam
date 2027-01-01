@@ -1,4 +1,6 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import {
         getServerCapabilities,
@@ -27,7 +29,7 @@
     let unstableLabels = $state<string[]>([]);
     let callingFeatures = $state<FeatureRow[]>([]);
 
-    function badge(support: Support): { text: string; cls: string } {
+    function supportLabel(support: Support): { text: string; cls: string } {
         if (support === "yes") {
             return {
                 text: t("serverSettings.supported"),
@@ -122,18 +124,23 @@
     });
 </script>
 
+{#snippet featureRows(rows: FeatureRow[])}
+    <dl class="value-group">
+        {#each rows as feature (feature.label)}
+            {@const support = supportLabel(feature.support)}
+            <dt class="text-sm text-zam-textPrimary">{feature.label}</dt>
+            <dd class="text-xs font-semibold {support.cls}">{support.text}</dd>
+        {/each}
+    </dl>
+{/snippet}
+
 <div class="space-y-6">
     {#if loading}
-        <p class="text-sm text-zam-textMuted">
-            {t("serverSettings.scanningServer")}
-        </p>
+        <LoadingMessage message={t("serverSettings.scanningServer")} />
     {:else if error}
         <div class="space-y-2">
             <p class="text-sm text-zam-danger">{error}</p>
-            <button
-                type="button"
-                onclick={load}
-                class="px-3 py-1.5 rounded text-sm bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover"
+            <button type="button" onclick={load} class="button button-secondary"
                 >{t("common.retry")}</button
             >
         </div>
@@ -145,82 +152,47 @@
         </p>
 
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+            <p class="section-heading mb-3">
                 {t("serverSettings.accountMessaging")}
             </p>
-            {#each features as feature}
-                {@const status = badge(feature.support)}
-                <div
-                    class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-                >
-                    <span class="text-zam-textSecondary">{feature.label}</span>
-                    <span class="text-xs {status.cls}">{status.text}</span>
-                </div>
-            {/each}
+            {@render featureRows(features)}
         </section>
 
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+            <p class="section-heading mb-3">
                 {t("serverSettings.voiceVideoCallingMatrixrtc")}
             </p>
-            {#each callingFeatures as feature}
-                {@const status = badge(feature.support)}
-                <div
-                    class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-                >
-                    <span class="text-zam-textSecondary">{feature.label}</span>
-                    <span class="text-xs {status.cls}">{status.text}</span>
-                </div>
-            {/each}
+            {@render featureRows(callingFeatures)}
         </section>
 
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+            <p class="section-heading mb-3">
                 {t("serverSettings.server")}
             </p>
-            <div
-                class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-            >
-                <span class="text-zam-textMuted"
-                    >{t("serverSettings.latestSpecVersion")}</span
-                >
-                <span class="text-zam-textPrimary text-xs font-mono"
+            <SettingRow title={t("serverSettings.latestSpecVersion")}>
+                <span class="text-sm text-zam-textMuted select-text"
                     >{specVersions.at(-1) ?? "-"}</span
                 >
-            </div>
+            </SettingRow>
             {#if roomVersion}
-                <div
-                    class="flex justify-between items-center py-2 border-b border-zam-divider text-sm"
-                >
-                    <span class="text-zam-textMuted"
-                        >{t("serverSettings.defaultRoomVersion")}</span
-                    >
-                    <span class="text-zam-textPrimary text-xs font-mono"
+                <SettingRow title={t("serverSettings.defaultRoomVersion")}>
+                    <span class="text-sm text-zam-textMuted select-text"
                         >{roomVersion}</span
                     >
-                </div>
+                </SettingRow>
             {/if}
         </section>
 
         {#if unstableLabels.length > 0}
             <section>
-                <p
-                    class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-                >
+                <p class="section-heading mb-3">
                     {t("serverSettings.advertisedFeatures", {
                         length: unstableLabels.length,
                     })}
                 </p>
                 <div class="flex flex-wrap gap-1.5">
                     {#each unstableLabels as feature}
-                        <span
-                            class="px-2 py-0.5 rounded text-xs bg-zam-backgroundTertiary text-zam-textSecondary border border-zam-divider"
+                        <span class="chip text-zam-textSecondary"
                             >{feature}</span
                         >
                     {/each}

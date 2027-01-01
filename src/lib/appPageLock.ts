@@ -54,6 +54,11 @@ export function holdAppPageLock(): Promise<boolean> {
     });
 }
 
+/** Whether this page holds the lock, i.e. keeps the headless refresh out. */
+export function isAppPageLockHeld(): boolean {
+    return held;
+}
+
 /**
  * Release the shared app-page lock (when backgroundRelease stops the client
  * and frees the crypto store), so a background push can refresh an expired

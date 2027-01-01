@@ -2,12 +2,15 @@
 // no SDK imports — so it is unit-testable and the later settings overhaul can
 // extend the index without touching the search algorithm.
 //
-// `anchor` is an OPTIONAL scroll target: the id in a panel's
-// `data-setting-anchor="<id>"` attribute. When present AND rendered, AppSettings
-// scrolls to it and flashes it after navigating; when absent (or the control is
-// conditionally hidden) selecting the result simply lands on the tab.
+// Choosing a result opens its page and scrolls to the row that shows the same
+// label. `anchor` narrows where to look, or names the target when no row has that
+// label: it is the id in a panel's `data-setting-anchor="<id>"` attribute.
 import { t } from "$lib/i18n";
 
+import type {
+    SettingsField,
+    SettingsSchema,
+} from "$lib/plugins/settingsSchema";
 import type { SettingsPlatform, SettingsTab } from "$lib/utils/settingsNav";
 
 export interface SettingsSearchEntry {
@@ -22,15 +25,56 @@ export interface SettingsSearchEntry {
     /** Omit for settings shown everywhere; false hides the entry on that
      *  platform, matching the panel hiding the control. */
     available?: (platform: SettingsPlatform) => boolean;
+    /** The plugin whose settings form holds this setting. */
+    pluginId?: string;
+    /** Where the setting is, when the tab's name doesn't say it. */
+    place?: string;
+    /** The entry stands for the whole page, so no row is looked for. */
+    wholePage?: boolean;
+}
+
+/** What the search needs to know of an enabled plugin. */
+export interface SearchablePlugin {
+    id: string;
+    name: string;
+    settings?: SettingsSchema;
+}
+
+/** Entries for the settings of plugins: one per setting, after one per plugin
+ *  that opens its form. */
+export function pluginSearchEntries(
+    plugins: readonly SearchablePlugin[],
+): SettingsSearchEntry[] {
+    return plugins.flatMap(({ id, name, settings = [] }) => {
+        if (settings.length === 0) return [];
+        const form = { tab: "plugins", pluginId: id } as const;
+        return [
+            { ...form, label: name, wholePage: true },
+            ...settings.map((field) => ({
+                ...form,
+                label: field.label,
+                keywords: fieldKeywords(field, name),
+                place: name,
+            })),
+        ];
+    });
+}
+
+function fieldKeywords(field: SettingsField, pluginName: string): string[] {
+    const words = [pluginName];
+    if (field.description) words.push(field.description);
+    if (field.type === "select")
+        words.push(...field.options.map((o) => o.label));
+    if (field.type === "list") words.push(...field.fields.map((f) => f.label));
+    // A manifest is only checked for the parts Zam depends on.
+    return words.filter((word) => typeof word === "string");
 }
 
 /**
  * The searchable settings. Order is display + tie-break order (stable). Add
  * entries here as new settings ship — this is the single extension point.
- * `anchor` is wired only for the crowded, parked-branch-free panels
- * (customization, notifications) + the inline theme toggle; other tabs just
- * navigate. Anchor ids MUST match the `data-setting-anchor` attributes in the
- * corresponding components.
+ * Anchor ids MUST match the `data-setting-anchor` attributes in the corresponding
+ * components.
  */
 export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     // account
@@ -38,11 +82,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "account",
         label: t("settingsSearch.displayName"),
         keywords: ["name", "nickname", "username"],
+        anchor: "account-profile",
     },
     {
         tab: "account",
         label: t("settingsSearch.avatar"),
         keywords: ["photo", "picture", "profile pic", "image"],
+        anchor: "account-profile",
     },
     {
         tab: "account",
@@ -69,6 +115,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "security",
         label: t("settingsSearch.sessions"),
         keywords: ["devices", "logins", "sign out other"],
+        anchor: "security-sessions",
     },
     {
         tab: "security",
@@ -90,11 +137,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "security",
         label: t("settingsSearch.restoreMessageHistory"),
         keywords: ["key backup", "unlock", "passphrase", "recovery"],
+        anchor: "security-backup",
     },
     {
         tab: "security",
         label: t("settingsSearch.verifyThisSession"),
         keywords: ["verification", "verify device"],
+        anchor: "security-status",
     },
     // appearance
     {
@@ -110,6 +159,18 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "appearance",
+        label: t("settingsSearch.floatingComposer"),
+        keywords: ["composer", "input", "text box", "layout"],
+        anchor: "appearance-floatingcomposer",
+    },
+    {
+        tab: "appearance",
+        label: t("settingsSearch.highlightMentions"),
+        keywords: ["mention", "highlight", "yellow", "ping", "notification"],
+        anchor: "appearance-mentionhighlights",
+    },
+    {
+        tab: "appearance",
         label: t("settingsSearch.showNameColours"),
         keywords: ["username colour", "name color", "profile colour"],
         anchor: "appearance-namecolours",
@@ -118,6 +179,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "appearance",
         label: t("settingsSearch.textSize"),
         keywords: ["font size", "zoom", "bigger text", "message size"],
+        anchor: "appearance-text",
     },
     {
         tab: "appearance",
@@ -128,11 +190,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "appearance",
         label: t("settingsSearch.themePresets"),
         keywords: ["dark mode", "light mode", "amoled", "colors", "preset"],
+        anchor: "theme-presets",
     },
     {
         tab: "appearance",
         label: t("settingsSearch.importExportTheme"),
         keywords: ["theme code", "share theme", "copy theme", "paste"],
+        anchor: "theme-import",
     },
     // appearance (timestamps)
     {
@@ -149,7 +213,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "appearance",
-        label: "Always show absolute dates",
+        label: t("appearanceSettings.alwaysShowAbsoluteDates"),
         keywords: ["relative", "today", "yesterday"],
         anchor: "cust-timestamps",
     },
@@ -174,6 +238,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "messages-media",
+        label: t("settingsSearch.hideReadOnlyJoins"),
+        keywords: ["joined", "join", "announcement", "read-only", "member"],
+        anchor: "cust-messages",
+    },
+    {
+        tab: "messages-media",
         label: t("settingsSearch.showLeaveEvents"),
         keywords: ["left", "leave", "kicked", "banned", "member"],
         anchor: "cust-messages",
@@ -182,7 +252,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "messages-media",
         label: t("settingsSearch.linkPreviews"),
         keywords: ["preview", "embed", "unfurl", "url"],
-        anchor: "cust-messages",
+        anchor: "cust-previews",
     },
     {
         tab: "privacy",
@@ -200,13 +270,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "messages-media",
         label: t("settingsSearch.pauseVideosOffScreen"),
         keywords: ["autoplay", "battery", "video"],
-        anchor: "cust-messages",
+        anchor: "cust-viewing",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.autoplayGifVideos"),
         keywords: ["autoplay", "gif", "video", "loop", "animation"],
-        anchor: "cust-messages",
+        anchor: "cust-viewing",
     },
     {
         tab: "messages-media",
@@ -220,31 +290,31 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "private",
             "hide",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-previews",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.inviteAvatars"),
         keywords: ["invite", "avatar", "room", "preview"],
-        anchor: "cust-messages",
+        anchor: "cust-previews",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.sendVideosThatStreamFaster"),
         keywords: ["faststart", "moov", "mp4", "upload", "optimize", "video"],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.sendPhotosThatAppearSooner"),
         keywords: ["jpeg", "jpg", "progressive", "photo", "upload", "optimize"],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.removeLocationAndMetadata"),
         keywords: ["exif", "gps", "location", "privacy", "strip", "upload"],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
@@ -259,13 +329,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "upload",
             "optimize",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-sending",
     },
     {
         tab: "messages-media",
         label: t("settingsSearch.hideRecentEmoji"),
         keywords: ["emoji", "picker", "recent", "recently", "used", "hide"],
-        anchor: "cust-messages",
+        anchor: "cust-emoji",
     },
     {
         tab: "messages-media",
@@ -280,7 +350,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "count",
             "more",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-emoji",
     },
     {
         tab: "messages-media",
@@ -295,19 +365,19 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "right-click",
             "context menu",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-emoji",
     },
     {
         tab: "messages-media",
         label: t("messagesMediaSettings.pingOnReply"),
         keywords: ["reply", "mention", "ping", "notify", "@"],
-        anchor: "cust-messages",
+        anchor: "cust-writing",
     },
     {
         tab: "messages-media",
         label: t("messagesMediaSettings.fitImagesToScreen"),
         keywords: ["lightbox", "viewer", "zoom", "fit", "image", "enlarge"],
-        anchor: "cust-messages",
+        anchor: "cust-viewing",
     },
     {
         tab: "messages-media",
@@ -331,7 +401,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "suggestions",
             "keyboard",
         ],
-        anchor: "cust-messages",
+        anchor: "cust-writing",
+    },
+    {
+        tab: "messages-media",
+        label: t("messagesMediaSettings.hideEmojiCodes"),
+        keywords: ["emoji", "emote", "shortcode", "composer", "input"],
+        anchor: "cust-writing",
     },
     // messages-media (gifs)
     {
@@ -360,6 +436,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "general",
         label: t("settingsSearch.runAtStartup"),
         keywords: ["autostart", "login", "boot", "launch", "desktop"],
+        anchor: "cust-behavior",
+        available: (p) => p.desktopTray,
+    },
+    {
+        tab: "general",
+        label: t("settingsSearch.startMinimized"),
+        keywords: ["autostart", "login", "hidden", "system tray", "desktop"],
         anchor: "cust-behavior",
         available: (p) => p.desktopTray,
     },
@@ -398,7 +481,15 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     {
         tab: "general",
         label: t("settingsSearch.proxy"),
-        keywords: ["proxy", "socks", "tor", "pac", "bypass", "network"],
+        keywords: [
+            "proxy",
+            "socks",
+            "tor",
+            "circuit",
+            "pac",
+            "bypass",
+            "network",
+        ],
         anchor: "cust-network",
         available: (p) => p.desktopTray || p.nativeApp,
     },
@@ -443,6 +534,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "sort",
             "recent",
             "avatars",
+            "picture size",
             "preview",
             "lightning",
         ],
@@ -451,8 +543,42 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     {
         tab: "appearance",
         label: t("settingsSearch.splitHomeDms"),
-        keywords: ["dm", "direct", "messages", "home", "space bar", "split"],
+        keywords: [
+            "dm",
+            "direct",
+            "messages",
+            "home",
+            "space bar",
+            "split",
+            "hide empty home",
+        ],
         anchor: "appearance-splithomedms",
+    },
+    {
+        tab: "appearance",
+        label: t("settingsSearch.homeAllRooms"),
+        keywords: ["home", "all", "rooms", "chats", "spaces", "#"],
+        anchor: "appearance-homeallrooms",
+    },
+    {
+        tab: "appearance",
+        label: t("settingsSearch.hideMutedUnread"),
+        keywords: ["mute", "muted", "unread", "dot", "badge", "room"],
+        anchor: "appearance-hidemutedunread",
+    },
+    {
+        tab: "appearance",
+        label: t("settingsSearch.spaceClickOverview"),
+        keywords: [
+            "space",
+            "home",
+            "dm",
+            "click",
+            "overview",
+            "landing",
+            "room",
+        ],
+        anchor: "appearance-spaceclickoverview",
     },
     // emotes
     {
@@ -466,6 +592,13 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         label: t("settingsSearch.pushNotificationsPermission"),
         keywords: ["enable notifications", "allow", "system"],
         anchor: "notif-system",
+    },
+    {
+        tab: "notifications",
+        label: t("settingsSearch.desktopPush"),
+        keywords: ["push", "unifiedpush", "kunifiedpush", "kde", "wns", "quit"],
+        anchor: "notif-desktop-push",
+        available: (p) => p.desktopPush,
     },
     {
         tab: "notifications",
@@ -483,20 +616,31 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     },
     {
         tab: "notifications",
+        label: t("settingsSearch.pushRoute"),
+        keywords: [
+            "push",
+            "privacy",
+            "metadata",
+            "gateway",
+            "relay",
+            "sygnal",
+            "encrypted",
+            "msc4174",
+            "unifiedpush",
+        ],
+        anchor: "notif-push-route",
+        available: (p) => p.nativeApp || p.desktopPush || !!p.browser,
+    },
+    {
+        tab: "notifications",
         label: t("settingsSearch.notificationSound"),
         keywords: ["sound", "audio", "mute"],
         anchor: "notif-sound",
     },
     {
         tab: "notifications",
-        label: t("settingsSearch.desktopAlertsPopUpAndTaskbar"),
-        keywords: [
-            "popup",
-            "taskbar",
-            "flash",
-            "desktop notification",
-            "toast",
-        ],
+        label: t("settingsSearch.taskbarFlash"),
+        keywords: ["taskbar", "flash", "dock", "bounce", "desktop alerts"],
         anchor: "notif-desktop",
         available: (p) => p.desktopTray,
     },
@@ -505,7 +649,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         label: t("settingsSearch.popUpNotifications"),
         keywords: ["popup", "desktop notification", "toast"],
         anchor: "notif-desktop",
-        available: (p) => !p.desktopTray && !p.nativeApp,
+        available: (p) => !p.nativeApp,
     },
     {
         tab: "notifications",
@@ -545,7 +689,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "hide edits",
             "privacy",
         ],
-        anchor: "notif-privacy",
+        anchor: "edit-history",
     },
     {
         tab: "privacy",
@@ -765,6 +909,11 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
     // privacy (blocked users)
     {
         tab: "privacy",
+        label: t("ignoredUsers.title"),
+        keywords: ["ignore", "soft ignore", "hide messages", "unignore"],
+    },
+    {
+        tab: "privacy",
         label: t("settingsSearch.blockedUsers"),
         keywords: ["ignore", "unblock", "block a user"],
     },
@@ -789,6 +938,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
         tab: "plugins",
         label: t("settingsSearch.pluginRepositories"),
         keywords: ["repo", "third-party", "add repo"],
+        anchor: "plugins-repos",
     },
     {
         tab: "plugins",
@@ -828,6 +978,11 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
             "speed",
             "data",
         ],
+    },
+    {
+        tab: "debug",
+        label: t("settingsSearch.lowMemoryDecoding"),
+        keywords: ["memory", "ram", "image", "photo", "crash", "ios"],
     },
     {
         tab: "debug",

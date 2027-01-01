@@ -98,7 +98,7 @@
             data-message-action
             bind:this={buttonEl}
             onclick={() => (open ? closeModal() : show())}
-            class="p-1.5 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover transition-colors"
+            class="icon-button p-1.5"
             title={t("messageReportAction.reportMessage")}
             aria-label={t("messageReportAction.reportMessage")}
             aria-expanded={open}
@@ -144,10 +144,10 @@
                         "messageReportAction.whyAreYouReportingThisMessage",
                     )}
                     disabled={status === "sending"}
-                    class="w-full resize-none rounded bg-zam-backgroundSecondary border border-zam-divider p-2 text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:border-zam-accent"
+                    class="field w-full resize-none h-auto py-2"
                 ></textarea>
                 <label
-                    class="flex items-center gap-2 mt-2 text-xs text-zam-textMuted select-none cursor-pointer"
+                    class="flex items-center gap-2 mt-2 text-xs text-zam-textMuted select-none"
                 >
                     <input
                         type="checkbox"
@@ -162,14 +162,14 @@
                 <div class="flex justify-end gap-2 mt-2">
                     <button
                         onclick={closeModal}
-                        class="px-2 py-1 rounded text-xs font-semibold text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        class="px-2 py-1 rounded text-xs font-semibold text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
                         >{t("common.cancel")}</button
                     >
                     <button
                         onclick={submit}
                         disabled={!canSubmitReport(reason) ||
                             status === "sending"}
-                        class="px-2 py-1 rounded text-xs font-semibold text-white bg-zam-danger hover:bg-zam-dangerHover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="px-2 py-1 rounded text-xs font-semibold text-white bg-zam-danger hover:bg-zam-dangerHover transition-colors disabled:opacity-50"
                         >{status === "sending"
                             ? t("messageReportAction.reporting")
                             : t("messageReportAction.report")}</button

@@ -240,4 +240,30 @@ describe("ppmd wasm codec", () => {
         // Asking for more output than the stream holds must not read past the input.
         expect(() => ppmdDecode(packed, 200000, opts)).toThrow();
     });
+
+    it("drops the instance once idle and works again after", async () => {
+        const opts = { order: 8, memSize: 1 << 16 };
+        const data = englishLike(3000, 5);
+        // Its own copy: the shared one has a timer on the real clock by now.
+        vi.resetModules();
+        const codec = await import("./ppmd");
+        await codec.initPpmd(wasm);
+        expect(codec.ppmdInstanceHeld()).toBe(false);
+        vi.useFakeTimers();
+        try {
+            const packed = codec.ppmdEncode(data, opts);
+            expect(codec.ppmdInstanceHeld()).toBe(true);
+            vi.advanceTimersByTime(codec.PPMD_IDLE_MS - 1000);
+            codec.ppmdDecode(packed, data.length, opts);
+            vi.advanceTimersByTime(codec.PPMD_IDLE_MS - 1000);
+            expect(codec.ppmdInstanceHeld()).toBe(true); // used 9 s ago
+            vi.advanceTimersByTime(codec.PPMD_IDLE_MS);
+            expect(codec.ppmdInstanceHeld()).toBe(false);
+            expect(codec.ppmdReady()).toBe(true);
+            const back = codec.ppmdDecode(packed, data.length, opts);
+            expect(Array.from(back)).toEqual(Array.from(data));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

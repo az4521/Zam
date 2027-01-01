@@ -257,7 +257,7 @@ export const DEFAULT_THEME_COLORS = {
         dnd: "#ed4245",
         offline: "#747f8d",
         divider: "#23262c",
-        spoilerBackground: "#000000",
+        spoilerBackground: "#363a43",
         ownBubbleBackground: "#5c6fb1",
     },
 } as const;
@@ -301,13 +301,17 @@ export function sanitizeThemeColors(raw: unknown): ThemeColors {
     return result;
 }
 
+function isNearBlack(rgb: readonly number[]): boolean {
+    return Math.max(...rgb) < 24;
+}
+
 /** Pure: mix `hex` toward black (or toward white for a near-black colour) by
  *  `amount` (0..1). The app's own hover/selected shades sit this way: a few
  *  percent darker than their surface, lighter only on AMOLED black. */
 function shiftSurface(hex: string, amount: number): string | null {
     const rgb = parseHexColor(hex);
     if (!rgb) return null;
-    const nearBlack = Math.max(...rgb) < 24;
+    const nearBlack = isNearBlack(rgb);
     const out = rgb.map((c) =>
         Math.round(nearBlack ? c + (255 - c) * amount : c * (1 - amount)),
     );

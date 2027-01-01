@@ -6,6 +6,11 @@
  *
  * Call initPpmd() once before encoding or decoding. The module is shared per
  * page or worker; every call uses fresh model state.
+ *
+ * WASM memory only ever grows, so an instance keeps its largest call's model
+ * and buffers (22 MB measured in the page) for as long as it lives. Once no
+ * call has come for a few seconds the instance is dropped; the next call makes
+ * a new one from the compiled module, which is small.
  */
 import ppmdWasmUrl from "./ppmd.wasm?url";
 
@@ -55,6 +60,22 @@ let compiled: WebAssembly.Module | null = null;
 let exportsRef: PpmdExports | null = null;
 let initPromise: Promise<void> | null = null;
 
+/** How long the instance outlives its last call. */
+export const PPMD_IDLE_MS = 10_000;
+let lastUse = 0;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** One timer per busy spell, re-armed on expiry: calls come in the thousands. */
+function armIdleDrop(wait = PPMD_IDLE_MS): void {
+    if (idleTimer !== null) return;
+    idleTimer = setTimeout(() => {
+        idleTimer = null;
+        const left = lastUse + PPMD_IDLE_MS - Date.now();
+        if (left > 0) armIdleDrop(Math.min(left, PPMD_IDLE_MS));
+        else exportsRef = null;
+    }, wait);
+}
+
 function instantiate(module: WebAssembly.Module): PpmdExports {
     return new WebAssembly.Instance(module, {})
         .exports as unknown as PpmdExports;
@@ -75,7 +96,6 @@ export function initPpmd(bytes?: BufferSource): Promise<void> {
                 module = await fetchModule(ppmdWasmUrl);
             }
             compiled = module;
-            exportsRef = instantiate(module);
         })();
         initPromise.catch(() => {
             initPromise = null;
@@ -98,12 +118,20 @@ async function fetchModule(url: string): Promise<WebAssembly.Module> {
 }
 
 export function ppmdReady(): boolean {
+    return compiled !== null;
+}
+
+/** Whether an instance (and its memory) is held right now. For tests. */
+export function ppmdInstanceHeld(): boolean {
     return exportsRef !== null;
 }
 
 function requireExports(): PpmdExports {
-    if (!exportsRef)
+    if (!compiled)
         throw new Error("PPMd codec not initialised: call initPpmd() first");
+    exportsRef ??= instantiate(compiled);
+    lastUse = Date.now();
+    armIdleDrop();
     return exportsRef;
 }
 

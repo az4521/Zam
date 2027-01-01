@@ -1016,6 +1016,13 @@ async function updateAppBadgeFromNotifications() {
 		const count = list.filter(isBadgeCounted).length;
 		if (count > 0) await nav.setAppBadge(count);
 		else await nav.clearAppBadge();
+		// An open page counts differently and can't see this change, so it sends
+		// its own count again while it is in view (PwaIntegration.svelte).
+		const clients = await self.clients.matchAll({
+			type: "window",
+			includeUncontrolled: true,
+		});
+		for (const client of clients) client.postMessage({ type: "APP_BADGE_SET" });
 	} catch {
 		/* the badge is cosmetic */
 	}
@@ -1130,6 +1137,26 @@ self.addEventListener("message", (event) => {
 		openFileStream(id, name, size, event.ports[0]);
 		return;
 	}
+	// The page asks before it registers a pusher that needs confirmPusher: an
+	// older worker may still be running.
+	if (event.data?.type === "CONFIRMS_PUSHERS" && event.ports[0]) {
+		event.ports[0].postMessage(true);
+		return;
+	}
+	if (event.data?.type === "DESKTOP_PUSH" && event.ports[0]) {
+		event.waitUntil(
+			handleDesktopPush(event.data.data, event.data.shown, event.ports[0]),
+		);
+		return;
+	}
+	if (event.data?.type === "DESKTOP_REPLY" && event.ports[0]) {
+		event.waitUntil(handleDesktopReply(event.data.reply, event.ports[0]));
+		return;
+	}
+	if (event.data?.type === "DESKTOP_PUSH_CLOSED") {
+		desktopShown.delete(event.data.tag);
+		return;
+	}
 	// Hold the event open for the whole async body: without waitUntil the
 	// worker is terminable as soon as the sync part returns, so a toggle
 	// followed by closing the tab could update memory but lose the
@@ -1226,8 +1253,10 @@ self.addEventListener("message", (event) => {
 						records && typeof records === "object" ? records : null,
 					),
 				);
-				// An account signed out here takes its picker thumbnails along.
+				// An account signed out here takes its picker thumbnails and its
+				// read receipt settings, which name its rooms, along.
 				await prunePickerThumbCaches();
+				await pruneReceiptPrivacy();
 			} else if (event.data?.type === "GET_MEDIA_AUTH_STATUS") {
 				// The page asks whether it can leave media auth to us. Answer
 				// after the stored token has been read, never with a guess.
@@ -1274,6 +1303,18 @@ self.addEventListener("message", (event) => {
 				// boot re-sends SET_AUTH), so it must not clear auth — but the
 				// previous account's notifications still have to go.
 				await closeAllNotifications();
+			} else if (event.data?.type === "CLOSE_READ_NOTIFICATIONS") {
+				// The app came into view or something was read. No push says so
+				// on iOS, where Home Screen apps ask for event pushes only.
+				await authReady.catch(() => {});
+				const sessions = new Map(Object.entries(accountSessions));
+				const active = activeSessionRecord();
+				if (active) sessions.set(active.userId, active);
+				let closed = 0;
+				for (const session of sessions.values()) {
+					closed += await closeReadRoomNotifications(session).catch(() => 0);
+				}
+				if (closed > 0) await updateAppBadgeFromNotifications();
 			} else if (event.data?.type === "SET_NOTIF_PRIVACY") {
 				// Wait out startup hydration first: its stored read lands after this
 				// handler starts and would otherwise clobber the newer value with the
@@ -1736,6 +1777,23 @@ async function prunePickerThumbCaches() {
 	}
 }
 
+// Forget the read receipt settings of every account not signed in here. The
+// page sends an account's own again on every start.
+async function pruneReceiptPrivacy() {
+	await authReady.catch(() => {});
+	const signedIn = (uid) => uid === userId || !!accountSessions[uid];
+	for (const [key, map] of [
+		["receiptPrivacyByUser", receiptPrivacyByUser],
+		["receiptRoomPrivacyByUser", receiptRoomPrivacyByUser],
+	]) {
+		const gone = Object.keys(map).filter((uid) => !signedIn(uid));
+		if (gone.length === 0) continue;
+		for (const uid of gone) delete map[uid];
+		const copy = { ...map };
+		await queueWrite(() => dbSet(key, copy)).catch(() => {});
+	}
+}
+
 // ── Web Push (PWA notifications) ────────────────────────────────────────────
 // Sygnal sends "event_id_only" web push: just event_id / room_id. We fetch the
 // event/room/sender from the homeserver (using the stored auth) to show a
@@ -1765,6 +1823,7 @@ async function refreshSwSession(session) {
 			.refreshHeadless({
 				userId: session.userId,
 				accessToken: session.accessToken,
+				fetchFn: sessionFetch(session),
 			})
 			.catch(() => null);
 		if (!fresh || typeof fresh.accessToken !== "string" || !fresh.accessToken) {
@@ -1828,6 +1887,51 @@ async function refreshSwSession(session) {
 	return run;
 }
 
+// Set while the desktop app has this worker handle a push (DESKTOP_PUSH below).
+let desktopPort = null;
+const desktopAnswers = new Map();
+
+function useDesktopPort(port) {
+	desktopPort = port;
+	port.onmessage = (event) => {
+		if (event.data?.type !== "answer") return;
+		desktopAnswers.get(event.data.id)?.(event.data.answer);
+		desktopAnswers.delete(event.data.id);
+	};
+}
+
+// `fetch` for an account's own homeserver requests. In a desktop app started
+// by a push, the app makes them, over that account's own Tor circuits when the
+// proxy setting keeps accounts apart (src/lib/utils/hostFetch.ts).
+function sessionFetch(session) {
+	const port = desktopPort;
+	if (!port) return (input, init) => fetch(input, init);
+	const headless = self.pushDecryptHeadless;
+	if (!headless?.createHostFetch) {
+		return () => Promise.reject(new TypeError("no push bundle"));
+	}
+	return headless.createHostFetch(
+		{
+			request: (request) =>
+				new Promise((resolve) => {
+					// The app may be gone, with nobody left to answer.
+					const timer = setTimeout(() => {
+						desktopAnswers.delete(request.id);
+						port.postMessage({ type: "request-cancel", id: request.id });
+						resolve({ ok: false, error: "no answer" });
+					}, 60000);
+					desktopAnswers.set(request.id, (answer) => {
+						clearTimeout(timer);
+						resolve(answer);
+					});
+					port.postMessage({ type: "request", request });
+				}),
+			cancel: (id) => port.postMessage({ type: "request-cancel", id }),
+		},
+		session.userId,
+	);
+}
+
 // `session` is the account to ask as; omitted, the active account.
 async function mxGetWithStatus(path, session) {
 	await authReady;
@@ -1837,7 +1941,7 @@ async function mxGetWithStatus(path, session) {
 		? s.homeserverUrl.slice(0, -1)
 		: s.homeserverUrl;
 	try {
-		const res = await fetch(base + path, {
+		const res = await sessionFetch(s)(base + path, {
 			headers: { Authorization: `Bearer ${s.accessToken}` },
 		});
 		if (!res.ok) {
@@ -1973,7 +2077,7 @@ async function mxPost(path, body, session) {
 		? s.homeserverUrl.slice(0, -1)
 		: s.homeserverUrl;
 	try {
-		const res = await fetch(base + path, {
+		const res = await sessionFetch(s)(base + path, {
 			method: "POST",
 			headers: {
 				Authorization: `Bearer ${s.accessToken}`,
@@ -2014,7 +2118,7 @@ function syncV3FilterObject(roomIds) {
 	return {
 		room: {
 			rooms: Array.isArray(roomIds) ? roomIds.filter(Boolean) : [],
-			timeline: { limit: 1 },
+			timeline: { limit: SLIDING_TIMELINE_LIMIT },
 			state: { not_types: ["*"], lazy_load_members: true },
 			ephemeral: none,
 			account_data: none,
@@ -2243,6 +2347,68 @@ function slidingSyncNotificationRead(
 	}
 	return false;
 }
+
+/**
+ * Event ids redacted according to one room's timeline in a read-check response:
+ * the targets of m.room.redaction events, and events carrying unsigned.redacted_because.
+ * Sliding sync puts the timeline in an array; classic sync in timeline.events.
+ */
+function redactedEventIds(json, roomId) {
+	const out = [];
+	try {
+		const root = parseReadJson(json);
+		if (!root || !roomId || !root.rooms || typeof root.rooms !== "object") {
+			return out;
+		}
+		let events = null;
+		const slidingRoom = root.rooms[roomId];
+		const joinedRoom = root.rooms.join && root.rooms.join[roomId];
+		if (slidingRoom && typeof slidingRoom === "object" && Array.isArray(slidingRoom.timeline)) {
+			events = slidingRoom.timeline;
+		} else if (
+			joinedRoom &&
+			typeof joinedRoom === "object" &&
+			joinedRoom.timeline &&
+			Array.isArray(joinedRoom.timeline.events)
+		) {
+			events = joinedRoom.timeline.events;
+		}
+		if (!events) return out;
+		const seen = new Set();
+		const add = (id) => {
+			if (typeof id === "string" && id && !seen.has(id)) {
+				seen.add(id);
+				out.push(id);
+			}
+		};
+		for (const ev of events) {
+			if (!ev || typeof ev !== "object") continue;
+			if (ev.type === "m.room.redaction") {
+				if (typeof ev.redacts === "string" && ev.redacts) {
+					add(ev.redacts);
+				} else if (
+					ev.content &&
+					typeof ev.content === "object" &&
+					typeof ev.content.redacts === "string" &&
+					ev.content.redacts
+				) {
+					add(ev.content.redacts);
+				}
+			}
+			if (
+				ev.unsigned &&
+				typeof ev.unsigned === "object" &&
+				ev.unsigned.redacted_because &&
+				typeof ev.event_id === "string"
+			) {
+				add(ev.event_id);
+			}
+		}
+	} catch {
+		return [];
+	}
+	return out;
+}
 // #endregion mirrored:pushReadCheck
 
 /**
@@ -2262,7 +2428,7 @@ async function fetchReadCheckJson(roomIds, session) {
 	try {
 		let res;
 		if (session.slidingSync) {
-			res = await fetch(
+			res = await sessionFetch(session)(
 				base +
 					"/_matrix/client/unstable/org.matrix.simplified_msc3575/sync?timeout=0",
 				{
@@ -2280,7 +2446,7 @@ async function fetchReadCheckJson(roomIds, session) {
 			const filter = encodeURIComponent(
 				JSON.stringify(syncV3FilterObject(roomIds)),
 			);
-			res = await fetch(
+			res = await sessionFetch(session)(
 				`${base}/_matrix/client/v3/sync?timeout=0&set_presence=offline&filter=${filter}`,
 				{
 					headers: { Authorization: `Bearer ${session.accessToken}` },
@@ -2295,15 +2461,19 @@ async function fetchReadCheckJson(roomIds, session) {
 }
 
 /**
- * Rooms the server reports read, respecting the account's sync transport.
- * `targets` maps roomId -> `{ eventId?, eventIds?, eventTs?, threadKnown?, threadRoot? }`.
- * Returns a Set; empty on any failure.
+ * One read-check request, two answers: the rooms the server reports read and the
+ * event ids redacted in each room's timeline. `targets` maps roomId ->
+ * `{ eventId?, eventIds?, eventTs?, threadKnown?, threadRoot? }`.
+ * Returns `{ read: Set, redacted: Map<roomId, Set<eventId>> }`; empty on any failure.
  */
-async function fetchReadRooms(roomIds, session, targets = {}) {
+async function fetchReadState(roomIds, session, targets = {}) {
 	const read = new Set();
+	const redacted = new Map();
 	const json = await fetchReadCheckJson(roomIds, session);
-	if (!json) return read;
+	if (!json) return { read, redacted };
 	for (const roomId of roomIds) {
+		const gone = redactedEventIds(json, roomId);
+		if (gone.length) redacted.set(roomId, new Set(gone));
 		if (!session.slidingSync) {
 			if (syncV3RoomUnread(json, roomId) === 0) read.add(roomId);
 			continue;
@@ -2335,20 +2505,29 @@ async function fetchReadRooms(roomIds, session, targets = {}) {
 			read.add(roomId);
 		}
 	}
-	return read;
+	return { read, redacted };
 }
 
 /**
- * After a badge push (no room): close this account's message notifications
- * whose room the server now reports read. Calls and invites are left alone.
+ * Rooms the server reports read, respecting the account's sync transport.
+ * Returns a Set; empty on any failure.
+ */
+async function fetchReadRooms(roomIds, session, targets = {}) {
+	return (await fetchReadState(roomIds, session, targets)).read;
+}
+
+/**
+ * Close this account's message notifications whose room the server now reports
+ * read, and those whose shown event was redacted. Calls and invites are left
+ * alone. Runs on pushes and when the page asks. Resolves with how many closed.
  */
 async function closeReadRoomNotifications(session) {
-	if (!session) return;
+	if (!session) return 0;
 	let list = [];
 	try {
 		list = await self.registration.getNotifications();
 	} catch {
-		return;
+		return 0;
 	}
 	const byRoom = new Map();
 	for (const n of list) {
@@ -2359,7 +2538,7 @@ async function closeReadRoomNotifications(session) {
 		if (!byRoom.has(d.roomId)) byRoom.set(d.roomId, []);
 		byRoom.get(d.roomId).push(n);
 	}
-	if (byRoom.size === 0) return;
+	if (byRoom.size === 0) return 0;
 	const targets = {};
 	for (const [roomId, notifications] of byRoom) {
 		if (notifications.length === 1) {
@@ -2385,11 +2564,29 @@ async function closeReadRoomNotifications(session) {
 		}
 		targets[roomId] = { eventIds, eventTs };
 	}
-	const read = await fetchReadRooms([...byRoom.keys()], session, targets);
+	const { read, redacted } = await fetchReadState(
+		[...byRoom.keys()],
+		session,
+		targets,
+	);
+	let closed = 0;
 	for (const [roomId, notifications] of byRoom) {
-		if (!read.has(roomId)) continue;
-		for (const n of notifications) n.close();
+		if (read.has(roomId)) {
+			for (const n of notifications) n.close();
+			closed += notifications.length;
+			continue;
+		}
+		const gone = redacted.get(roomId);
+		if (!gone) continue;
+		for (const n of notifications) {
+			const d = n.data || {};
+			if (typeof d.eventId === "string" && gone.has(d.eventId)) {
+				n.close();
+				closed++;
+			}
+		}
 	}
+	return closed;
 }
 
 /**
@@ -2462,7 +2659,7 @@ const HEADLESS_DECRYPT_TIMEOUT_MS = 12000;
  * Decrypt in this worker when no page could: opens the crypto store itself,
  * and only while no page has it open (the decryptor checks the store lock).
  */
-async function decryptInWorker(roomId, event, session) {
+async function decryptInWorker(roomId, event, session, quoted) {
 	const headless = self.pushDecryptHeadless;
 	if (!headless || !session || !session.deviceId) return null;
 	try {
@@ -2478,8 +2675,10 @@ async function decryptInWorker(roomId, event, session) {
 				deviceId: session.deviceId,
 				roomId,
 				event,
+				quoted,
 				// The app's own hashed copy; build-push-decrypt.mjs stamps the path.
 				wasmUrl: new URL(headless.wasmPath, self.location.href).href,
+				fetchFn: sessionFetch(session),
 			}),
 			new Promise((resolve) =>
 				setTimeout(() => resolve(null), HEADLESS_DECRYPT_TIMEOUT_MS),
@@ -2697,6 +2896,15 @@ async function buildNotification(data, session) {
 			}
 		}
 		let event = eventRes.json;
+		// Redacted before this push was handled: nothing left to show.
+		if (
+			event &&
+			event.unsigned &&
+			typeof event.unsigned === "object" &&
+			event.unsigned.redacted_because
+		) {
+			return { redacted: true };
+		}
 		if (event) {
 			eventFetched = true;
 			if (
@@ -2711,6 +2919,15 @@ async function buildNotification(data, session) {
 		// outside the encryption, so it is there before any decryption.
 		// Mirrors isThreadReplyContent in src/lib/utils/threadNotification.ts.
 		const threadReply = isThreadReplyContent(event && event.content);
+		// The message it replies to, read from the wire content likewise.
+		let quoted = null;
+		const replyTo =
+			event &&
+			!hideNotificationBody &&
+			self.pushDecryptHeadless &&
+			self.pushDecryptHeadless.replyTargetId
+				? self.pushDecryptHeadless.replyTargetId(event.content)
+				: null;
 		// The sender sits in the clear on the event envelope, so this check
 		// needs no keys. A message the account sent itself (another device, or
 		// this one) is not something to alert on: the push handler stays silent
@@ -2745,6 +2962,14 @@ async function buildNotification(data, session) {
 				};
 			}
 		}
+		if (replyTo) {
+			quoted = await mxGet(
+				`/_matrix/client/v3/rooms/${rid}/event/${encodeURIComponent(replyTo)}`,
+				session,
+			);
+			if (quoted && quoted.unsigned && quoted.unsigned.redacted_because)
+				quoted = null;
+		}
 		// This worker holds no E2EE keys, so an encrypted message is still
 		// m.room.encrypted here. Ask an open page to decrypt it (see
 		// src/lib/pushDecrypt.ts); with none open, keep the generic text.
@@ -2764,10 +2989,20 @@ async function buildNotification(data, session) {
 						: null;
 				if (pageHoldsLock !== false) {
 					clear = await decryptViaPage(roomId, eventId);
+					if (clear && quoted && quoted.type === "m.room.encrypted") {
+						const q = await decryptViaPage(roomId, replyTo);
+						if (q) quoted = { ...quoted, type: q.type, content: q.content };
+					}
 				}
 			}
 			if (!clear) {
-				clear = await decryptInWorker(roomId, event, session);
+				clear = await decryptInWorker(
+					roomId,
+					event,
+					session,
+					quoted || undefined,
+				);
+				if (clear && clear.quoted) quoted = { ...quoted, ...clear.quoted };
 			}
 			if (clear) event = { ...event, type: clear.type, content: clear.content };
 			// A "mentions only" room: the server pushed this only because it
@@ -2884,6 +3119,22 @@ async function buildNotification(data, session) {
 				if (text) body = name ? `${name}: ${text}` : text;
 				else if (name)
 					body = customEvent ? `${name} sent an update` : `${name} sent a message`;
+				// Under the message: a closed notification shows the first line.
+				if (quoted && typeof quoted.sender === "string") {
+					let quotedName = "You";
+					if (quoted.sender !== session.userId) {
+						const m = await mxGet(
+							`/_matrix/client/v3/rooms/${rid}/state/m.room.member/${encodeURIComponent(quoted.sender)}`,
+							session,
+						);
+						quotedName =
+							m && typeof m.displayname === "string" && m.displayname
+								? m.displayname
+								: quoted.sender;
+					}
+					const { quotedText, replyLine } = self.pushDecryptHeadless;
+					body += `\n${replyLine(quotedName, quotedText(quoted.type, quoted.content))}`;
+				}
 			}
 		}
 
@@ -3123,6 +3374,7 @@ function claimShownEvent(key, now = Date.now()) {
 	return false;
 }
 
+// #region pushPayload
 function unwrapPushPayload(json) {
 	if (!json || typeof json !== "object") return {};
 	const n =
@@ -3156,8 +3408,31 @@ function unwrapPushPayload(json) {
 			}
 		}
 	}
+	// Sygnal's webpush pushkin flattens the counts to the top level
+	// (`unread`, `missed_calls`); the raw Matrix shape nests them.
+	if (!n.counts || typeof n.counts !== "object") {
+		const counts = {};
+		if (typeof n.unread === "number") counts.unread = n.unread;
+		if (typeof n.missed_calls === "number") {
+			counts.missed_calls = n.missed_calls;
+		}
+		if (Object.keys(counts).length > 0) n.counts = counts;
+		else delete n.counts;
+	}
 	return n;
 }
+
+// A push naming no room and no event is a badge refresh, never a message.
+// Synapse and tuwunel send one after a read receipt moves. An unread count of
+// 0 may be left out on the way, so a push that only names our account counts.
+function isBadgePush(data) {
+	return (
+		!data.room_id &&
+		!data.event_id &&
+		!!(data.counts || data.zam_tag || data.zam_account)
+	);
+}
+// #endregion pushPayload
 
 self.addEventListener("push", (event) => {
 	let data = {};
@@ -3180,7 +3455,63 @@ self.addEventListener("push", (event) => {
 	} catch {
 		data = {};
 	}
+	handlePush(data, (work) => event.waitUntil(work));
+});
 
+// The homeserver's test push for a new pusher (MSC4174): it sends nothing else
+// to the pusher until its token comes back. A browser has one push subscription
+// for all accounts, so the token may be any one's; `zam_account` names the
+// account where it is known (desktop).
+async function confirmPusher(data) {
+	await Promise.race([
+		authReady,
+		new Promise((resolve) => setTimeout(resolve, 3000)),
+	]).catch(() => {});
+	const active = activeSessionRecord();
+	const sessions = Object.values(accountSessions).filter(
+		(s) => s.userId !== active?.userId,
+	);
+	if (active) sessions.unshift(active);
+	for (let session of sessions) {
+		if (data.zam_account && session.userId !== data.zam_account) continue;
+		if (sessionNeedsRefresh(session, Date.now())) {
+			session = (await refreshSwSession(session)) || session;
+		}
+		for (const path of [
+			"unstable/org.matrix.msc4174/pushers/ack",
+			"v3/pushers/ack",
+		]) {
+			const res = await sessionFetch(session)(
+				`${session.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/${path}`,
+				{
+					method: "POST",
+					headers: {
+						Authorization: `Bearer ${session.accessToken}`,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						app_id: data.app_id,
+						ack_token: data.ack_token,
+					}),
+				},
+			).catch(() => null);
+			if (res?.ok) return;
+		}
+	}
+}
+
+// Everything a push does, for web push above and for DESKTOP_PUSH below.
+function handlePush(data, waitUntil) {
+	if (typeof data.ack_token === "string") {
+		waitUntil(
+			(async () => {
+				await confirmPusher(data).catch(() => {});
+				// A push must show something, as below.
+				await showAndCloseSilently().catch(() => {});
+			})(),
+		);
+		return;
+	}
 	// No room at all → a badge refresh, never a message. tuwunel sends one
 	// after every read receipt that moves, carrying only the account-wide
 	// unread count, which is rarely 0. It used to fall through to a generic
@@ -3188,8 +3519,8 @@ self.addEventListener("push", (event) => {
 	// which rooms still showing a notification are read now and close those.
 	// The silent placeholder keeps iOS Safari from revoking the subscription
 	// over a push that showed nothing (it sends one per read).
-	if (!data.room_id && !data.event_id && data.counts) {
-		event.waitUntil(
+	if (isBadgePush(data)) {
+		waitUntil(
 			(async () => {
 				await Promise.race([
 					authReady,
@@ -3219,7 +3550,10 @@ self.addEventListener("push", (event) => {
 	// cost of the feature, not a bug: a popup for a message the user already
 	// read is the worse outcome. This path returned without showing anything
 	// before the change too — the precedent is already here.
-	if (data.counts && data.counts.unread === 0) {
+	// A push that names an event is a message: its count can be 0 for other
+	// reasons, so it takes the normal path, which skips it once it is
+	// confirmed read.
+	if (!data.event_id && data.counts && data.counts.unread === 0) {
 		// Scoped to the room and account the push names. A clear push without
 		// a room_id tells us nothing about WHICH notification is stale, and
 		// closing all of them would hide genuinely unread rooms.
@@ -3229,7 +3563,7 @@ self.addEventListener("push", (event) => {
 			// synchronous throw (getNotifications absent), which would escape
 			// past the return and abort the whole push event.
 			try {
-				event.waitUntil(
+				waitUntil(
 					(async () => {
 						await Promise.race([
 							authReady,
@@ -3282,7 +3616,7 @@ self.addEventListener("push", (event) => {
 	// userVisibleOnly subscriptions REQUIRE a notification per push or the
 	// browser penalises/blocks the subscription — so always show something,
 	// even if enrichment fails.
-	event.waitUntil(
+	waitUntil(
 		(async () => {
 			if (duplicatePush) {
 				await showAndCloseSilently();
@@ -3316,7 +3650,7 @@ self.addEventListener("push", (event) => {
 				icon: "/favicon.png",
 				roomId: data.room_id,
 			}));
-			if (n.own) {
+			if (n.own || n.redacted) {
 				await showAndCloseSilently();
 				return;
 			}
@@ -3398,11 +3732,107 @@ self.addEventListener("push", (event) => {
 				await repeatCallRing(show, n.roomId, n.eventId, postedBy);
 				return;
 			}
+			// Reads and redactions in other rooms are picked up on every message
+			// push, not only on badge pushes. After the show, so it never delays
+			// the notification.
+			await closeReadRoomNotifications(session).catch(() => {});
 			void updateAppBadgeFromNotifications();
 			return;
 		})(),
 	);
-});
+}
+
+// ── Desktop pushes ──────────────────────────────────────────────────────────
+// The desktop app, started by a push while it was quit, has the worker build
+// the notification and shows it itself (electron/pushWake.cjs). In Electron a
+// worker's own notifications have no working getNotifications (the promise
+// never settles) and their clicks go nowhere, so the registration's two calls
+// are replaced with ones that talk to the app. Only the app sends these
+// messages, so nothing changes in a browser.
+const desktopShown = new Map();
+
+function desktopNotification(tag, data) {
+	return {
+		tag,
+		data,
+		close() {
+			if (!desktopShown.delete(tag)) return;
+			if (!tag.startsWith("silent:")) desktopPort?.postMessage({ type: "close", tag });
+		},
+	};
+}
+
+function useDesktopNotifications(port, shown) {
+	useDesktopPort(port);
+	for (const n of Array.isArray(shown) ? shown : []) {
+		desktopShown.set(n.tag, desktopNotification(n.tag, n.data));
+	}
+	self.registration.showNotification = async (title, options = {}) => {
+		const tag = options.tag || `untagged:${Date.now()}`;
+		const data = options.data || {};
+		desktopShown.set(tag, desktopNotification(tag, data));
+		if (tag.startsWith("silent:")) return;
+		desktopPort?.postMessage({
+			type: "show",
+			notification: {
+				tag,
+				title,
+				body: options.body || "",
+				data,
+				canReply:
+					!!data.roomId &&
+					!!data.userId &&
+					!!options.actions?.some((a) => a.action === "reply"),
+			},
+		});
+	};
+	self.registration.getNotifications = async (filter) =>
+		[...desktopShown.values()].filter((n) => !filter?.tag || n.tag === filter.tag);
+}
+
+async function handleDesktopPush(data, shown, port) {
+	port.postMessage({ type: "ack" });
+	useDesktopNotifications(port, shown);
+	const work = [];
+	try {
+		handlePush(unwrapPushPayload(data), (p) => work.push(p));
+		await Promise.allSettled(work);
+	} finally {
+		port.postMessage({ type: "done" });
+	}
+}
+
+/** A reply typed into a desktop notification. No page of the app is open, so it
+ *  is sent from here (src/lib/pushReplyHeadless.ts). */
+async function handleDesktopReply({ roomId, eventId, userId, text, txnId }, port) {
+	let sent = null;
+	useDesktopPort(port);
+	try {
+		await authReady;
+		const headless = self.pushDecryptHeadless;
+		let session = sessionForAccount(userId);
+		if (session && sessionNeedsRefresh(session, Date.now())) {
+			session = (await refreshSwSession(session)) || session;
+		}
+		if (headless && session?.deviceId) {
+			sent = await headless.replyHeadless({
+				homeserverUrl: session.homeserverUrl,
+				accessToken: session.accessToken,
+				userId: session.userId,
+				deviceId: session.deviceId,
+				roomId,
+				eventId: eventId || undefined,
+				text,
+				txnId,
+				wasmUrl: new URL(headless.wasmPath, self.location.href).href,
+				fetchFn: sessionFetch(session),
+			});
+		}
+	} catch {
+		// Reported as not sent.
+	}
+	port.postMessage({ type: "replied", ok: !!sent });
+}
 
 // Quick-action handlers for notification actions (Reply / Mark as read).
 // Hand-mirrors the messageNotificationActions() contract from
@@ -3592,7 +4022,7 @@ async function addDirectRoom(session, userId, roomId) {
 		? session.homeserverUrl.slice(0, -1)
 		: session.homeserverUrl;
 	try {
-		await fetch(base + path, {
+		await sessionFetch(session)(base + path, {
 			method: "PUT",
 			headers: {
 				Authorization: `Bearer ${session.accessToken}`,

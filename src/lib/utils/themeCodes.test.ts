@@ -33,10 +33,19 @@ describe("findThemeCodeSpans", () => {
         expect(spans.map((s) => s.code)).toEqual([code, bare]);
     });
 
-    it("ignores a prefix glued to a word or a longer token", () => {
-        expect(findThemeCodeSpans(`x${code}`)).toEqual([]);
-        expect(findThemeCodeSpans(`${code}abc`)).toEqual([]);
-        expect(findThemeCodeSpans(`${code}-x`)).toEqual([]);
+    it("ignores a v1 prefix glued to a word or a longer token", () => {
+        const v1 =
+            "zam-theme:" +
+            btoa(
+                JSON.stringify({
+                    v: 1,
+                    base: "dark",
+                    colors: { accent: "#3366ff" },
+                }),
+            );
+        expect(findThemeCodeSpans(`x${v1}`)).toEqual([]);
+        expect(findThemeCodeSpans(`${v1}abc`)).toEqual([]);
+        expect(findThemeCodeSpans(`${v1}-x`)).toEqual([]);
     });
 
     it("ignores text that is not a decodable theme", () => {
@@ -124,5 +133,60 @@ describe("themeCodeChipsHtml", () => {
     it("does not touch attribute values that look like codes", () => {
         const html = `<span data-x="${code}">hi</span>`;
         expect(themeCodeChipsHtml(html, label)).toBe(html);
+    });
+});
+
+describe("findThemeCodeSpans v2", () => {
+    const v2 = encodeThemePreset({
+        name: "Dusk",
+        base: "dark",
+        colors: { accent: "#ff8800" } as never,
+        css: ".a { color: red; }",
+    });
+
+    it("is a v2 code", () => {
+        expect(v2.startsWith("zam-theme:2.")).toBe(true);
+    });
+
+    it("finds a v2 code in a sentence with exact offsets", () => {
+        const text = `try this ${v2} please`;
+        const spans = findThemeCodeSpans(text);
+        expect(spans).toHaveLength(1);
+        expect(spans[0].code).toBe(v2);
+        expect(text.slice(spans[0].start, spans[0].end)).toBe(v2);
+        expect(spans[0].preset.name).toBe("Dusk");
+        expect(spans[0].preset.css).toContain("color: red");
+    });
+
+    it("stops a v2 code at punctuation", () => {
+        const spans = findThemeCodeSpans(`here: ${v2}, or ${v2}.`);
+        expect(spans.map((s) => s.code)).toEqual([v2, v2]);
+    });
+
+    it("skips a v2 code glued to a word before it or to a pad or plus after it", () => {
+        expect(findThemeCodeSpans(`x${v2}`)).toEqual([]);
+        expect(findThemeCodeSpans(`-${v2}`)).toEqual([]);
+        expect(findThemeCodeSpans(`${v2}=`)).toEqual([]);
+        expect(findThemeCodeSpans(`${v2}+`)).toEqual([]);
+    });
+
+    it("ignores a malformed v2 prefix", () => {
+        expect(findThemeCodeSpans("zam-theme:2.")).toEqual([]);
+        expect(findThemeCodeSpans("zam-theme:2.!!!")).toEqual([]);
+        expect(findThemeCodeSpans("zam-theme:2.AAAA")).toEqual([]);
+    });
+
+    it("finds a v2 code next to a v1 code", () => {
+        const v1 =
+            "zam-theme:" +
+            btoa(
+                JSON.stringify({
+                    v: 1,
+                    base: "light",
+                    colors: { accent: "#3366ff" },
+                }),
+            );
+        const spans = findThemeCodeSpans(`${v2} then ${v1}`);
+        expect(spans.map((s) => s.code)).toEqual([v2, v1]);
     });
 });

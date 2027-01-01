@@ -23,7 +23,11 @@ import { fileURLToPath } from "node:url";
  * Reading the source is what makes a missed site impossible rather than merely
  * unlikely.
  *
- * CONVENTION THIS GUARD DEPENDS ON: in the three picker files, every prose
+ * EmojiPicker and StickerPicker share their cursor (utils/pickerGrid.svelte.ts),
+ * so the guard reads that module for them, and checks that neither component
+ * keeps a cursor of its own. GifPicker keeps its own.
+ *
+ * CONVENTION THIS GUARD DEPENDS ON: in the files read here, every prose
  * mention of the cursor variable is backtick-wrapped -- `selectedIndex`, never
  * bare. The matcher below reads the file as TEXT, not as a parse tree, so it
  * cannot tell code from a comment or a string literal: a comment reading
@@ -33,13 +37,15 @@ import { fileURLToPath } from "node:url";
  * it), whereas stripping comments and strings properly would mean carrying a
  * parser in a guard whose whole point is that it is dumb enough to be certain.
  */
-const PICKERS = ["EmojiPicker", "StickerPicker", "GifPicker"] as const;
+const CURSOR_OWNERS = [
+    "../../utils/pickerGrid.svelte.ts",
+    "./GifPicker.svelte",
+] as const;
 
-function source(name: string): string {
-    return readFileSync(
-        fileURLToPath(new URL(`./${name}.svelte`, import.meta.url)),
-        "utf8",
-    );
+const GRID_PICKERS = ["EmojiPicker", "StickerPicker"] as const;
+
+function source(path: string): string {
+    return readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 }
 
 /**
@@ -51,9 +57,9 @@ function source(name: string): string {
  * matcher's own coverage is therefore pinned by fixtures (see the "ASSIGNMENT
  * matcher" describe at the bottom) -- narrowing it silently is not possible.
  *
- * A leading `.` is excluded along with `\w` and `$`: the cursor is a
- * module-level `let` inside a Svelte component, so no object path can ever
- * reach it, while `someSelectEl.selectedIndex = 0` is a real DOM API that could
+ * A leading `.` is excluded along with `\w` and `$`: the cursor is a local
+ * `let`, so no object path can ever reach it, while
+ * `someSelectEl.selectedIndex = 0` is a real DOM API that could
  * plausibly turn up here one day. Excluding it can hide no real write and
  * removes a whole class of false positive.
  */
@@ -92,8 +98,8 @@ function writeSites(src: string): string[] {
     return src.match(ASSIGNMENT) ?? [];
 }
 
-describe.each(PICKERS)("%s cursor funnel", (name) => {
-    const src = source(name);
+describe.each(CURSOR_OWNERS)("%s cursor funnel", (path) => {
+    const src = source(path);
 
     it("assigns selectedIndex in exactly one place", () => {
         // One declaration (`let selectedIndex = $state(-1)`) + one write
@@ -103,8 +109,9 @@ describe.each(PICKERS)("%s cursor funnel", (name) => {
 
     it("keeps that one write inside moveCursor, at the top level", () => {
         // BOTH ends are anchored to a 4-space indent (.prettierrc pins
-        // tabWidth 4 / useTabs false), which is the top level of the <script>
-        // block. Anchoring only the closing brace fails in the wrong
+        // tabWidth 4 / useTabs false), which is the top level of a component's
+        // <script> block, or of `createPickerGrid`. Anchoring only the closing
+        // brace fails in the wrong
         // direction: if `moveCursor` were ever nested inside another function,
         // a lazy `[\s\S]*?` would run past the setter's own closing brace to
         // the ENCLOSING function's column-4 one, and that oversized region
@@ -116,7 +123,7 @@ describe.each(PICKERS)("%s cursor funnel", (name) => {
         );
         expect(
             setter,
-            "moveCursor(next: number) must be declared at the top level of the <script> block (4-space indent). If it was moved or nested, update this guard deliberately -- do not just loosen the anchors.",
+            "moveCursor(next: number) must be declared at the top level of the <script> block or of createPickerGrid (4-space indent). If it was moved or nested, update this guard deliberately -- do not just loosen the anchors.",
         ).not.toBeNull();
         expect(setter![0]).toContain("selectedIndex = next;");
     });
@@ -132,7 +139,9 @@ describe.each(PICKERS)("%s cursor funnel", (name) => {
         expect(src).toContain("anchoredActiveIndex(");
         expect(src).not.toContain("clampActiveIndex(selectedIndex");
     });
+});
 
+describe("GifPicker markup", () => {
     it("never drives aria-selected or the focus ring from the raw index", () => {
         // The markup must compare against the ANCHORED index. Reading the raw
         // one is how aria-selected and aria-activedescendant drift apart:
@@ -145,6 +154,7 @@ describe.each(PICKERS)("%s cursor funnel", (name) => {
         // the <script> block BELOW the markup, so that refactor is legal.
         // The last one: a `<script module>` block comes before the instance
         // script.
+        const src = source("./GifPicker.svelte");
         const scriptEnd = src.lastIndexOf("</script>");
         expect(
             scriptEnd,
@@ -152,6 +162,18 @@ describe.each(PICKERS)("%s cursor funnel", (name) => {
         ).toBeGreaterThan(-1);
         const markup = src.slice(scriptEnd);
         expect(markup).not.toContain("selectedIndex");
+    });
+});
+
+describe.each(GRID_PICKERS)("%s cursor", (name) => {
+    const src = source(`./${name}.svelte`);
+
+    it("comes from the shared grid", () => {
+        expect(src).toContain("createPickerGrid(");
+    });
+
+    it("has no raw index of its own to read or write", () => {
+        expect(src).not.toContain("selectedIndex");
     });
 });
 

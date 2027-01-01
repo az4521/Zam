@@ -119,7 +119,7 @@
             type="button"
             onclick={addToMine}
             disabled={adding}
-            class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0 disabled:opacity-40"
+            class="icon-button p-1.5 flex-shrink-0"
             title={t("soundMessage.addToMine", { name: sound.name })}
             aria-label={t("soundMessage.addToMine", { name: sound.name })}
         >

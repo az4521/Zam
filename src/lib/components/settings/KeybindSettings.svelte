@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     // Settings > Keybinds: every keyboard shortcut, Discord's defaults, and
     // a recorder to change them. Push to talk / push to mute also take a bare
@@ -35,6 +36,7 @@
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import { refreshMicGate } from "$lib/stores/voiceCall.svelte";
     import { setPushToTalk } from "$lib/stores/settings.svelte";
+    import { RotateCcw, X } from "lucide-svelte";
     import KeyCaps from "$lib/components/keybinds/KeyCaps.svelte";
     import { Capacitor } from "@capacitor/core";
 
@@ -214,7 +216,7 @@
             <button
                 type="button"
                 onclick={resetAll}
-                class="flex-shrink-0 px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                class="button button-secondary flex-shrink-0"
                 >{t("keybinds.resetAll")}</button
             >
         </div>
@@ -227,115 +229,109 @@
 
     {#each groups as g (g.category)}
         <section data-setting-anchor="keybinds-{g.category}">
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-            >
+            <p class="section-heading mb-2">
                 {keybindCategoryLabel(g.category)}
             </p>
             {#if g.category === "voice" && globalHotkeysState.status}
                 {@const status = globalHotkeysState.status}
-                <div class="py-2 border-b border-zam-divider">
-                    {#if status.state === "wayland"}
-                        <p class="text-sm text-zam-textPrimary">
-                            {t("keybinds.globalVoice")}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t("keybinds.globalWayland")}
-                        </p>
-                    {:else}
-                        <div class="flex items-center gap-3">
-                            <div class="flex-1">
-                                <p class="text-sm text-zam-textPrimary">
-                                    {t("keybinds.globalVoice")}
-                                </p>
-                                <p class="text-xs text-zam-textMuted">
-                                    {status.backend === "portal"
-                                        ? t("keybinds.globalPortalHint")
-                                        : t("keybinds.globalVoiceHint")}
-                                </p>
-                            </div>
-                            <ToggleSwitch
-                                checked={keybindsState.globalVoice}
-                                onChange={setGlobalVoiceKeybinds}
-                                label={t("keybinds.globalVoice")}
-                            />
-                        </div>
-                        {#if keybindsState.globalVoice && status.state === "permission"}
-                            <div
-                                class="mt-2 flex flex-wrap items-center gap-2"
-                                role="status"
-                            >
-                                <p
-                                    class="flex-1 min-w-[12rem] text-xs text-zam-warning"
+                {#if status.state === "wayland"}
+                    <SettingRow
+                        title={t("keybinds.globalVoice")}
+                        hint={t("keybinds.globalWayland")}
+                    />
+                {:else}
+                    <SettingRow
+                        title={t("keybinds.globalVoice")}
+                        hint={status.backend === "portal"
+                            ? t("keybinds.globalPortalHint")
+                            : t("keybinds.globalVoiceHint")}
+                    >
+                        {#snippet details()}
+                            {#if keybindsState.globalVoice && status.state === "permission"}
+                                <div
+                                    class="mt-2 flex flex-wrap items-center gap-2"
+                                    role="status"
                                 >
-                                    {t("keybinds.globalPermission")}
-                                </p>
-                                <button
-                                    type="button"
-                                    onclick={() =>
-                                        void requestGlobalHotkeyPermission()}
-                                    class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
-                                    >{t("keybinds.globalOpenSettings")}</button
-                                >
-                            </div>
-                        {:else if keybindsState.globalVoice && status.state === "error"}
-                            <p
-                                class="mt-2 text-xs text-zam-warning"
-                                role="status"
-                            >
-                                {t(
-                                    status.backend === "portal"
-                                        ? "keybinds.globalPortalError"
-                                        : "keybinds.globalError",
-                                    { error: status.error ?? "" },
-                                )}
-                            </p>
-                        {:else if keybindsState.globalVoice && status.state === "active" && status.backend === "portal"}
-                            <div class="mt-2 flex flex-col gap-1" role="status">
-                                <p class="text-xs text-zam-textMuted">
-                                    {t("keybinds.globalPortalAssigned")}
-                                </p>
-                                {#each status.shortcuts ?? [] as s (s.id)}
-                                    <p class="text-xs text-zam-textPrimary">
-                                        {isKeybindAction(s.id)
-                                            ? keybindLabel(s.id)
-                                            : s.id}:
-                                        <span
-                                            class={s.trigger
-                                                ? "font-medium"
-                                                : "text-zam-textMuted"}
-                                            >{s.trigger ||
-                                                t("keybinds.notSet")}</span
-                                        >
+                                    <p
+                                        class="flex-1 min-w-[12rem] text-xs text-zam-warning"
+                                    >
+                                        {t("keybinds.globalPermission")}
                                     </p>
-                                {/each}
-                                {#if hasMouseVoiceBinding}
-                                    <p class="text-xs text-zam-warning">
-                                        {t("keybinds.globalPortalMouse")}
-                                    </p>
-                                {/if}
-                                {#if status.configurable}
                                     <button
                                         type="button"
-                                        onclick={configureGlobalShortcuts}
-                                        class="self-start mt-1 px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                                        onclick={() =>
+                                            void requestGlobalHotkeyPermission()}
+                                        class="button button-secondary"
                                         >{t(
-                                            "keybinds.globalPortalConfigure",
+                                            "keybinds.globalOpenSettings",
                                         )}</button
                                     >
-                                {/if}
-                            </div>
-                        {/if}
-                    {/if}
-                </div>
+                                </div>
+                            {:else if keybindsState.globalVoice && status.state === "error"}
+                                <p
+                                    class="mt-2 text-xs text-zam-warning"
+                                    role="status"
+                                >
+                                    {t(
+                                        status.backend === "portal"
+                                            ? "keybinds.globalPortalError"
+                                            : "keybinds.globalError",
+                                        { error: status.error ?? "" },
+                                    )}
+                                </p>
+                            {:else if keybindsState.globalVoice && status.state === "active" && status.backend === "portal"}
+                                <div
+                                    class="mt-2 flex flex-col gap-1"
+                                    role="status"
+                                >
+                                    <p class="text-xs text-zam-textMuted">
+                                        {t("keybinds.globalPortalAssigned")}
+                                    </p>
+                                    {#each status.shortcuts ?? [] as s (s.id)}
+                                        <p class="text-xs text-zam-textPrimary">
+                                            {isKeybindAction(s.id)
+                                                ? keybindLabel(s.id)
+                                                : s.id}:
+                                            <span
+                                                class={s.trigger
+                                                    ? "font-medium"
+                                                    : "text-zam-textMuted"}
+                                                >{s.trigger ||
+                                                    t("keybinds.notSet")}</span
+                                            >
+                                        </p>
+                                    {/each}
+                                    {#if hasMouseVoiceBinding}
+                                        <p class="text-xs text-zam-warning">
+                                            {t("keybinds.globalPortalMouse")}
+                                        </p>
+                                    {/if}
+                                    {#if status.configurable}
+                                        <button
+                                            type="button"
+                                            onclick={configureGlobalShortcuts}
+                                            class="button button-secondary self-start mt-1"
+                                            >{t(
+                                                "keybinds.globalPortalConfigure",
+                                            )}</button
+                                        >
+                                    {/if}
+                                </div>
+                            {/if}
+                        {/snippet}
+                        <ToggleSwitch
+                            checked={keybindsState.globalVoice}
+                            onChange={setGlobalVoiceKeybinds}
+                            label={t("keybinds.globalVoice")}
+                        />
+                    </SettingRow>
+                {/if}
             {/if}
             {#each g.rows as row (row.def.id)}
                 {@const id = row.def.id}
                 {@const recording = recordingId === id}
-                <div
-                    class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-b border-zam-divider"
-                >
-                    <div class="flex-1 min-w-[10rem]">
+                <div class="setting-row group gap-1">
+                    <div class="flex-1 min-w-0 pe-2">
                         <p class="text-sm text-zam-textPrimary">
                             {keybindLabel(id)}
                         </p>
@@ -345,6 +341,32 @@
                             </p>
                         {/if}
                     </div>
+                    {#if !row.isDefault}
+                        <button
+                            type="button"
+                            onclick={() => reset(id)}
+                            title={t("keybinds.reset")}
+                            aria-label={t("keybinds.resetFor", {
+                                action: keybindLabel(id),
+                            })}
+                            class="icon-button flex-shrink-0 p-1.5"
+                        >
+                            <RotateCcw size={16} />
+                        </button>
+                    {/if}
+                    {#if row.binding}
+                        <button
+                            type="button"
+                            onclick={() => clear(id)}
+                            title={t("keybinds.clear")}
+                            aria-label={t("keybinds.clearFor", {
+                                action: keybindLabel(id),
+                            })}
+                            class="icon-button flex-shrink-0 p-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
+                        >
+                            <X size={16} />
+                        </button>
+                    {/if}
                     <button
                         type="button"
                         onclick={() =>
@@ -353,12 +375,12 @@
                             action: keybindLabel(id),
                         })}
                         aria-pressed={recording}
-                        class="min-w-[9rem] px-2 py-1 rounded border text-start {recording
-                            ? 'border-zam-accent bg-zam-backgroundTertiary'
-                            : 'border-transparent bg-zam-backgroundTertiary hover:border-zam-divider'}"
+                        class="row-control flex-shrink-0 {recording
+                            ? 'ring-1 ring-zam-accent'
+                            : ''}"
                     >
                         {#if recording}
-                            <span class="text-xs text-zam-accent"
+                            <span class="text-zam-accent"
                                 >{isHold(id)
                                     ? t("keybinds.pressKeyOrButton")
                                     : t("keybinds.pressKey")}</span
@@ -366,55 +388,11 @@
                         {:else if row.binding}
                             <KeyCaps binding={row.binding} />
                         {:else}
-                            <span class="text-xs text-zam-textMuted"
+                            <span class="text-zam-textMuted"
                                 >{t("keybinds.notSet")}</span
                             >
                         {/if}
                     </button>
-                    <div class="flex items-center gap-1 w-[4.5rem] justify-end">
-                        {#if row.binding}
-                            <button
-                                type="button"
-                                onclick={() => clear(id)}
-                                title={t("keybinds.clear")}
-                                aria-label={t("keybinds.clearFor", {
-                                    action: keybindLabel(id),
-                                })}
-                                class="p-1 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover"
-                            >
-                                <svg
-                                    class="w-4 h-4"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                    aria-hidden="true"
-                                    ><path
-                                        d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"
-                                    /></svg
-                                >
-                            </button>
-                        {/if}
-                        {#if !row.isDefault}
-                            <button
-                                type="button"
-                                onclick={() => reset(id)}
-                                title={t("keybinds.reset")}
-                                aria-label={t("keybinds.resetFor", {
-                                    action: keybindLabel(id),
-                                })}
-                                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
-                            >
-                                <svg
-                                    class="w-4 h-4"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                    aria-hidden="true"
-                                    ><path
-                                        d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"
-                                    /></svg
-                                >
-                            </button>
-                        {/if}
-                    </div>
                 </div>
             {/each}
         </section>

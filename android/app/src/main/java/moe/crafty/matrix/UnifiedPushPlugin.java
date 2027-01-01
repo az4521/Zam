@@ -1,7 +1,6 @@
 package moe.crafty.matrix;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 
@@ -15,12 +14,17 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.unifiedpush.android.connector.UnifiedPush;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Web-layer bridge for UnifiedPush (see src/lib/unifiedPush.ts). Lists the
- * installed distributors, registers with the chosen one and reports the
- * endpoint back; UnifiedPushService does the actual receiving.
+ * installed distributors, registers an account with the chosen one and reports
+ * its endpoint back; UnifiedPushService does the actual receiving.
  *
  * Endpoint changes are delivered as events ("endpoint", "unregistered",
  * "registrationFailed") retained until a listener consumes them, and the
@@ -60,42 +64,86 @@ public class UnifiedPushPlugin extends Plugin {
             d.put("label", appLabel(ctx, pkg));
             distributors.put(d);
         }
-        SharedPreferences prefs = UnifiedPushService.prefs(ctx);
+        String userId = call.getString("userId");
         JSObject ret = new JSObject();
         ret.put("distributors", distributors);
         ret.put("savedDistributor", UnifiedPush.getSavedDistributor(ctx));
         ret.put("ackDistributor", UnifiedPush.getAckDistributor(ctx));
-        ret.put("endpoint", prefs.getString(UnifiedPushService.KEY_ENDPOINT, null));
-        ret.put("gateway", prefs.getString(UnifiedPushService.KEY_GATEWAY, null));
+        ret.put("endpoint", userId == null ? null : UnifiedPushService.endpointOf(ctx, userId));
+        ret.put("gateway", userId == null ? null : UnifiedPushService.gatewayOf(ctx, userId));
+        JSArray accounts = new JSArray();
+        for (String id : UnifiedPushService.registered(ctx)) {
+            JSObject a = UnifiedPushService.address(ctx, id);
+            if (a != null) accounts.put(a);
+        }
+        ret.put("accounts", accounts);
         ret.put("fcmAvailable", fcmAvailable(ctx));
+        ret.put("fcmDistributor", hasPlayServices(ctx) ? ctx.getPackageName() : null);
         call.resolve(ret);
     }
 
     /**
-     * Register with `distributor` (a package name), or with the previously
-     * saved one, or with the only one installed. Resolves once the request is
-     * sent; the endpoint arrives later as an "endpoint" event.
+     * Register `userId`, which is open, and `accounts`, all that are signed
+     * in, with `distributor` (a package name), or with the previously saved
+     * one, or with the only one installed. Resolves once the requests are sent;
+     * each endpoint arrives later as an "endpoint" event. `vapids` has the
+     * server key to register an account for, by account; null is none, and one
+     * that is not in it keeps what it has.
      */
     @PluginMethod
     public void register(PluginCall call) {
         Context ctx = getContext();
+        String userId = call.getString("userId");
+        if (userId == null || userId.isEmpty()) {
+            call.reject("No account to register");
+            return;
+        }
+        Set<String> signedIn = new HashSet<>();
+        signedIn.add(userId);
+        JSArray accounts = call.getArray("accounts", new JSArray());
+        for (int i = 0; i < accounts.length(); i++) {
+            String account = accounts.optString(i, "");
+            if (!account.isEmpty()) signedIn.add(account);
+        }
         List<String> available = externalDistributors(ctx);
         String distributor = call.getString("distributor");
         if (distributor == null) distributor = UnifiedPush.getSavedDistributor(ctx);
         if (distributor == null && available.size() == 1) distributor = available.get(0);
-        if (distributor == null || !available.contains(distributor)) {
+        // This app is its own distributor for Web Push through FCM.
+        boolean ownFcm = ctx.getPackageName().equals(distributor) && hasPlayServices(ctx);
+        if (distributor == null || !(ownFcm || available.contains(distributor))) {
             call.reject("No UnifiedPush distributor available", "NO_DISTRIBUTOR");
             return;
         }
         String previous = UnifiedPush.getSavedDistributor(ctx);
         if (previous != null && !previous.equals(distributor)) {
-            // The old distributor's endpoint is about to be replaced; don't
-            // let the web layer register a pusher for it in the meantime.
-            UnifiedPushService.clearStored(ctx);
+            // The old distributor's endpoints are about to be replaced; don't
+            // let the web layer register a pusher for one in the meantime.
+            UnifiedPushService.unregisterAll(ctx);
+        }
+        JSObject vapids = call.getObject("vapids", new JSObject());
+        Map<String, String> keys = new HashMap<>();
+        for (String account : signedIn) {
+            String has = UnifiedPushService.vapidOf(ctx, account);
+            String wants = !vapids.has(account) ? has
+                : vapids.isNull(account) ? null : vapids.optString(account, null);
+            keys.put(account, wants);
+            // For another sender's key it is another registration: the push
+            // server may hold on to the key a token came with.
+            if (UnifiedPushService.registered(ctx).contains(account)
+                    && !Objects.equals(has, wants)) {
+                UnifiedPushService.unregister(ctx, account);
+            }
         }
         try {
+            // First: the connector forgets the distributor when the last
+            // registration goes.
+            UnifiedPushService.setAccounts(ctx, signedIn);
             UnifiedPush.saveDistributor(ctx, distributor);
-            UnifiedPush.register(ctx, UnifiedPushService.INSTANCE, null, null);
+            for (String account : signedIn) {
+                UnifiedPushService.setVapid(ctx, account, keys.get(account));
+                UnifiedPush.register(ctx, account, null, keys.get(account));
+            }
         } catch (Exception e) {
             call.reject("UnifiedPush registration failed: " + e.getMessage());
             return;
@@ -105,15 +153,42 @@ public class UnifiedPushPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    /** Drop the registration with the distributor and forget the endpoint. */
+    /** Drop `userId`'s registration with the distributor and forget its
+     *  endpoint; without one, those of every account. */
     @PluginMethod
     public void unregister(PluginCall call) {
         Context ctx = getContext();
-        try {
-            UnifiedPush.unregister(ctx, UnifiedPushService.INSTANCE);
-        } catch (Exception ignored) {}
-        UnifiedPushService.clearStored(ctx);
+        String userId = call.getString("userId");
+        if (userId != null) UnifiedPushService.unregister(ctx, userId);
+        else UnifiedPushService.unregisterAll(ctx);
         call.resolve();
+    }
+
+    /**
+     * Send this device a push through the relay at `url` and see how it comes:
+     * resolves {result}, one of "ok", "slow" (it came, but would not wake a
+     * sleeping phone), "lost" and "unsent" (the relay could not be asked).
+     * `body` is a push gateway request whose payload has `nonce` as
+     * WebPushTest.KEY.
+     */
+    @PluginMethod
+    public void testPush(PluginCall call) {
+        Context ctx = getContext();
+        String userId = call.getString("userId");
+        String url = call.getString("url");
+        String nonce = call.getString("nonce");
+        JSObject body = call.getObject("body");
+        if (userId == null || url == null || nonce == null || body == null) {
+            call.reject("userId, url, nonce and body are required");
+            return;
+        }
+        new Thread(() -> {
+            String result = WebPushTest.run(ctx, userId, url, nonce, body.toString());
+            PushLog.log(ctx, "relay test push: " + result);
+            JSObject ret = new JSObject();
+            ret.put("result", result);
+            call.resolve(ret);
+        }, "zam-push-test").start();
     }
 
     /** Installed distributors, excluding this app itself. */
@@ -144,7 +219,10 @@ public class UnifiedPushPlugin extends Plugin {
      */
     static boolean fcmAvailable(Context ctx) {
         int id = ctx.getResources().getIdentifier("google_app_id", "string", ctx.getPackageName());
-        if (id == 0) return false;
+        return id != 0 && hasPlayServices(ctx);
+    }
+
+    private static boolean hasPlayServices(Context ctx) {
         try {
             ctx.getPackageManager().getPackageInfo("com.google.android.gms", 0);
             return true;

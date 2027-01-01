@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+    coverImageUsage,
     applyPackMeta,
     hasEmoteRoom,
     hasPackContent,
@@ -227,6 +228,35 @@ describe("mergePackContent", () => {
     });
 });
 
+describe("coverImageUsage", () => {
+    const img = (usage?: string[]) => ({
+        url: "mxc://x/a",
+        ...(usage ? { usage } : {}),
+    });
+    it("states the usage of a new pack", () => {
+        const out = coverImageUsage(
+            { images: { a: img(["sticker"]) }, pack: { display_name: "P" } },
+            true,
+        );
+        expect(out.pack).toEqual({ display_name: "P", usage: ["sticker"] });
+    });
+    it("leaves a pack for everything alone", () => {
+        const content = { images: { a: img(["sticker"]) }, pack: {} };
+        expect(coverImageUsage(content)).toBe(content);
+    });
+    it("widens a narrow pack and keeps what its other images were for", () => {
+        const out = coverImageUsage({
+            pack: { usage: ["sticker", "x.sound"] },
+            images: { old: img(), added: img(["emoticon"]) },
+        });
+        expect(out.pack?.usage).toEqual(["x.sound", "sticker", "emoticon"]);
+        expect(out.images).toEqual({
+            old: img(["sticker", "x.sound"]),
+            added: img(["emoticon"]),
+        });
+    });
+});
+
 describe("packWriteTypes", () => {
     const pack = { images: { a: { url: "mxc://x/a" } } };
     const STABLE = "m.room.image_pack";
@@ -242,8 +272,13 @@ describe("packWriteTypes", () => {
             LEGACY,
         ]);
     });
-    it("leaves a legacy-only pack legacy-only", () => {
-        expect(packWriteTypes(undefined, pack)).toEqual([LEGACY]);
+    it("adds the stable event to a legacy-only pack", () => {
+        expect(packWriteTypes(undefined, pack)).toEqual([STABLE, LEGACY]);
+    });
+    it("keeps a legacy-only pack that way when only that level is ours", () => {
+        expect(packWriteTypes(undefined, pack, (t) => t === LEGACY)).toEqual([
+            LEGACY,
+        ]);
     });
     it("never copies a stable-only pack into the legacy event", () => {
         expect(packWriteTypes(pack, undefined)).toEqual([STABLE]);

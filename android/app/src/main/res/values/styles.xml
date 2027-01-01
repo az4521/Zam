@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Zam's dark theme, until the page sets its own (WindowColorPlugin). -->
+        <item name="android:windowBackground">@color/window</item>
     </style>
 
 

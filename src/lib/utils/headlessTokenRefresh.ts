@@ -15,6 +15,9 @@
 // its whole life (appPageLock.ts) and re-reads the registry once it has it,
 // so a page booting meanwhile waits for the refresh and then sees its result.
 //
+// While an app page IS open, inactiveAccountTokens.ts uses refreshStoredAccount
+// for the accounts that page does not run.
+//
 // Pure apart from the injected fetch: storage I/O stays with the caller.
 
 import {
@@ -44,10 +47,17 @@ export type HeadlessRefreshOutcome =
           accessToken: string;
           /** Epoch ms the access token stops working, when known. */
           expiresAt?: number;
+          /** The rotated refresh token, when the provider sent one. */
+          refreshToken?: string;
           /** The registry to store; null when nothing changed. */
           registryRaw: string | null;
       }
-    | { ok: false; reason: string };
+    | {
+          ok: false;
+          reason: string;
+          /** The provider ended the session: another try cannot succeed. */
+          refused?: boolean;
+      };
 
 interface AuthMetadata {
     issuer?: unknown;
@@ -158,14 +168,23 @@ export async function refreshStoredAccount(opts: {
     const call = async (
         url: string,
         init?: RequestInit,
-    ): Promise<Response | null> => {
+    ): Promise<{ ok: boolean; status: number; body: unknown } | null> => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
         try {
-            return await opts.fetchFn(url, {
+            const res = await opts.fetchFn(url, {
                 ...init,
                 signal: controller.signal,
             });
+            // Read under the same timeout: a body can stall after its headers.
+            const text = await res.text();
+            let body: unknown;
+            try {
+                body = JSON.parse(text);
+            } catch {
+                body = undefined;
+            }
+            return { ok: res.ok, status: res.status, body };
         } catch {
             return null;
         } finally {
@@ -178,13 +197,9 @@ export async function refreshStoredAccount(opts: {
     if (!metaRes) return { ok: false, reason: "metadata unreachable" };
     if (!metaRes.ok)
         return { ok: false, reason: `metadata HTTP ${metaRes.status}` };
-    let metadata: unknown;
-    try {
-        metadata = await metaRes.json();
-    } catch {
+    if (metaRes.body === undefined)
         return { ok: false, reason: "metadata not JSON" };
-    }
-    const endpoint = tokenEndpointFor(metadata, account.oauth.issuer);
+    const endpoint = tokenEndpointFor(metaRes.body, account.oauth.issuer);
     if (!endpoint) return { ok: false, reason: "no matching token endpoint" };
 
     const params = new URLSearchParams();
@@ -200,20 +215,25 @@ export async function refreshStoredAccount(opts: {
         body: params.toString(),
     });
     if (!res) return { ok: false, reason: "token endpoint unreachable" };
-    if (!res.ok) return { ok: false, reason: `token HTTP ${res.status}` };
-    let body: unknown;
-    try {
-        body = await res.json();
-    } catch {
-        return { ok: false, reason: "token answer not JSON" };
+    if (!res.ok) {
+        const error = (res.body as { error?: unknown } | null | undefined)
+            ?.error;
+        return {
+            ok: false,
+            reason: `token HTTP ${res.status}`,
+            ...(error === "invalid_grant" ? { refused: true } : {}),
+        };
     }
-    const tokens = parseTokenResponse(body, opts.now);
+    if (res.body === undefined)
+        return { ok: false, reason: "token answer not JSON" };
+    const tokens = parseTokenResponse(res.body, opts.now);
     if (!tokens) return { ok: false, reason: "token answer unusable" };
     const next = updateAccountTokens(registry, opts.userId, tokens);
     return {
         ok: true,
         accessToken: tokens.accessToken,
         expiresAt: tokens.expiresAt,
+        ...(tokens.refreshToken ? { refreshToken: tokens.refreshToken } : {}),
         registryRaw: JSON.stringify(next),
     };
 }

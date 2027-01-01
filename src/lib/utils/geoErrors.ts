@@ -9,6 +9,7 @@
  */
 
 /** Structural stand-in for GeolocationPositionError (jsdom lacks the class). */
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 export interface GeoErrorLike {
     code: number;
@@ -38,6 +39,6 @@ export function geoErrorMessage(
 /** Message for when navigator.geolocation itself is missing. */
 export function geolocationUnavailableMessage(secureContext: boolean): string {
     return secureContext
-        ? t("geoErrors.locationIsnTAvailableInThis")
+        ? tForPlatform("geoErrors.locationIsnTAvailableInThis")
         : HTTPS_HINT;
 }

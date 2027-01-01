@@ -44,6 +44,7 @@
         | "scanNumber"
         | "number"
         | "approval"
+        | "sharing"
         | "finishing"
     >("preparing");
     // The server supports scanning a code a signed-in device shows.
@@ -119,6 +120,7 @@
                     approvalCode = c ?? "";
                     step = "approval";
                 },
+                onWaitingForSecrets: () => (step = "sharing"),
             });
             step = "finishing";
             await onSignedIn(result);
@@ -165,6 +167,7 @@
                     approvalCode = c ?? "";
                     step = "approval";
                 },
+                onWaitingForSecrets: () => (step = "sharing"),
             });
             step = "finishing";
             await onSignedIn(result);
@@ -281,7 +284,7 @@
                     rows="3"
                     autocomplete="off"
                     spellcheck="false"
-                    class="w-full px-3 py-2 font-mono text-xs break-all bg-zam-backgroundTertiary text-zam-textPrimary rounded border border-zam-divider focus:border-zam-accent focus:outline-none"
+                    class="field w-full font-mono h-auto py-2"
                 ></textarea>
                 <button
                     type="submit"
@@ -329,6 +332,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="qr-number"
                 bind:value={typed}
                 inputmode="numeric"
@@ -363,6 +367,13 @@
                 {approvalCode}
             </p>
         {/if}
+    {:else if step === "sharing"}
+        <div class="mt-5 flex justify-center">
+            <Loader2 size={28} class="animate-spin text-zam-accent" />
+        </div>
+        <p class="mt-2 text-center text-sm text-zam-textSecondary">
+            {t("qrLogin.waitingSecrets")}
+        </p>
     {:else}
         <div class="mt-5 flex justify-center">
             <Loader2 size={28} class="animate-spin text-zam-accent" />
@@ -375,7 +386,7 @@
     <button
         type="button"
         onclick={close}
-        class="mt-5 w-full py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm"
+        class="mt-5 w-full py-2 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm"
     >
         {t("qrLogin.cancel")}
     </button>

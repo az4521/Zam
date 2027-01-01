@@ -243,6 +243,53 @@ describe("safeMediaBlob with hostile uploads in an image field", () => {
     });
 });
 
+describe("sanitizedSvgBlob embedded data", () => {
+    const clean = async (body: string) =>
+        (await sanitizedSvgBlob(
+            new TextEncoder().encode(
+                `<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`,
+            ),
+        )!.text()) as string;
+
+    it("keeps fonts embedded in a stylesheet", async () => {
+        for (const type of [
+            "font/woff2",
+            "application/font-woff",
+            "application/x-font-ttf",
+            "application/vnd.ms-opentype",
+        ]) {
+            for (const q of ["", "'", '"']) {
+                const src = `url(${q}data:${type};base64,d09GMgAB${q})`;
+                const out = await clean(
+                    `<style>@font-face{font-family:a;src:${src} format("woff2")}</style><text font-family="a">x</text>`,
+                );
+                expect(out).toContain(`url("data:${type};base64,d09GMgAB")`);
+            }
+        }
+    });
+
+    it("still strips external fonts, also beside an embedded one", async () => {
+        const out = await clean(
+            '<style>@font-face{font-family:a;src:url(data:font/woff2;base64,AAAA), url( "https://evil.example/f.woff2")}</style>',
+        );
+        expect(out).toContain("data:font/woff2;base64,AAAA");
+        expect(out).not.toContain("evil.example");
+    });
+
+    it("keeps embedded JPEG XL and AVIF pictures, not SVG or HTML ones", async () => {
+        const out = await clean(
+            '<image href="data:image/jxl;base64,/woI"/>' +
+                '<image href="data:image/avif;base64,AAAA"/>' +
+                '<image href="data:image/svg+xml;base64,BBBB"/>' +
+                '<image href="data:text/html;base64,CCCC"/>',
+        );
+        expect(out).toContain("data:image/jxl;base64,/woI");
+        expect(out).toContain("data:image/avif;base64,AAAA");
+        expect(out).not.toContain("BBBB");
+        expect(out).not.toContain("CCCC");
+    });
+});
+
 describe("sanitizedSvgBlob animation and shared hooks", () => {
     const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -544,6 +591,17 @@ describe("displayMsgtype", () => {
             "m.text",
         );
         expect(displayMsgtype(undefined, 5, null)).toBe("");
+    });
+
+    it("shows a HEIF file as an image and an AVC sequence as a video", () => {
+        const generic = "application/octet-stream";
+        expect(displayMsgtype("m.file", generic, "a.avci")).toBe("m.image");
+        expect(displayMsgtype("m.file", generic, "a.HEIC")).toBe("m.image");
+        expect(displayMsgtype("m.file", generic, "clip.avcs")).toBe("m.video");
+        expect(displayMsgtype("m.image", "image/avcs", "x")).toBe("m.video");
+        // jsdom plays no HEVC: the sequence stays a still image.
+        expect(displayMsgtype("m.file", generic, "a.heics")).toBe("m.image");
+        expect(displayMsgtype("m.audio", generic, "a.avcs")).toBe("m.audio");
     });
 });
 

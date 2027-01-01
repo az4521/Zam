@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
     import SoundConfetti from "./SoundConfetti.svelte";
@@ -6,7 +8,6 @@
     import { scale } from "svelte/transition";
     import type { Room } from "matrix-js-sdk";
     import {
-        MessageSquare,
         Mic,
         MicOff,
         Headphones,
@@ -29,6 +30,7 @@
         ExternalLink,
         PictureInPicture2,
         LayoutGrid,
+        MessageSquare,
     } from "lucide-svelte";
     import { longPress } from "$lib/actions/longPress";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -68,6 +70,7 @@
         getMemberAvatar,
         resumeVoicePlayback,
         getDirectRoomIds,
+        getShownUnreadInfo,
     } from "$lib/matrix/client";
     import {
         voiceCallState,
@@ -92,7 +95,10 @@
         callControlMode,
         isRecentlyLeftHere,
     } from "$lib/utils/voiceCall";
-    import { screenShareSupportedHere } from "$lib/utils/videoTiles";
+    import {
+        assignCameras,
+        screenShareSupportedHere,
+    } from "$lib/utils/videoTiles";
     import { widgetIdFromTileKey } from "$lib/utils/callWidgets";
     import {
         canManageWidgets,
@@ -206,22 +212,26 @@
     // here. Split so a camera can replace a participant's avatar while their
     // screenshare gets its own tile. Gated on voiceTick like every other
     // live-object read.
-    const cameraByIdentity = $derived(
+    const cameras = $derived(
         (void voiceCallState.voiceTick,
-        new Map(
+        assignCameras(
+            participants,
             inThisCall
-                ? voiceCallState.videoTiles
-                      .filter((t) => t.source === "camera")
-                      .map((t) => [t.identity, t])
+                ? voiceCallState.videoTiles.filter((t) => t.source === "camera")
                 : [],
         )),
     );
+    // Tiles of their own: screenshares, and the cameras of a participant's
+    // further devices.
     const screenTiles = $derived(
         (void voiceCallState.voiceTick,
         inThisCall
-            ? voiceCallState.videoTiles.filter(
-                  (t) => t.source === "screenshare",
-              )
+            ? [
+                  ...voiceCallState.videoTiles.filter(
+                      (t) => t.source === "screenshare",
+                  ),
+                  ...cameras.extra,
+              ]
             : []),
     );
     const focusedTile = $derived(
@@ -263,6 +273,9 @@
             canManageWidgets(room.roomId)
         );
     });
+    const chatUnread = $derived(
+        (void roomsState.unreadTick, getShownUnreadInfo(room)),
+    );
     function openWidgetsInChat(): void {
         showChatView();
         openSidebar("widgets", () => {});
@@ -301,18 +314,28 @@
         identity: string,
         source: "camera" | "screenshare",
     ): string {
-        const userId = identity.slice(0, identity.lastIndexOf(":"));
-        if (userId === auth.userId)
-            return source === "screenshare"
-                ? t("callView.yourScreen")
-                : t("callView.you");
+        const split = identity.lastIndexOf(":");
+        const userId = identity.slice(0, split);
         const name = getMemberName(room, userId);
-        return source === "screenshare"
-            ? t("callView.sScreen", { name })
-            : name;
-    }
-    function isLocalIdentity(identity: string): boolean {
-        return identity.slice(0, identity.lastIndexOf(":")) === auth.userId;
+        const label =
+            userId === auth.userId
+                ? source === "screenshare"
+                    ? t("callView.yourScreen")
+                    : t("callView.you")
+                : source === "screenshare"
+                  ? t("callView.sScreen", { name })
+                  : name;
+        // Joined from several devices: say which one this is.
+        const devices = devicesOf.get(userId) ?? [];
+        if (devices.length < 2) return label;
+        const [device] = callDeviceLabelsFor(
+            userId,
+            devices.filter((d) => d.deviceId === identity.slice(split + 1)),
+            auth.userId,
+            getOwnDeviceId(),
+            t("callView.thisDevice"),
+        );
+        return device ? `${label} (${device})` : label;
     }
 
     // A tile's primary action lives on its wrapper <div> (click, contextmenu,
@@ -533,18 +556,19 @@
         {#if isMobile}
             <button
                 onclick={onMenuOpen}
-                class="p-1.5 -ms-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                class="icon-button relative p-1.5 -ms-1 flex-shrink-0"
                 title={t("common.openRoomList")}
                 aria-label={t("common.openRoomList")}
             >
                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
                 </svg>
+                <MenuAttentionDot />
             </button>
         {/if}
         <Volume2 size={20} class="text-zam-textMuted flex-shrink-0" />
         <h2 class="font-semibold text-zam-textPrimary truncate">
-            {roomName}
+            {@html renderPlainTextWithTwemoji(roomName)}
         </h2>
         {#if inThisCall}
             <CallEncryptionBadge roomId={room.roomId} showLabel={!isMobile} />
@@ -558,7 +582,7 @@
         {#if popout}
             <button
                 onclick={popout.onReturn}
-                class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                class="icon-button p-1.5"
                 title={t("callPopout.returnToMain")}
                 aria-label={t("callPopout.returnToMain")}
             >
@@ -568,7 +592,7 @@
             {#if !isMobile && inThisCall && callPopoutSupported()}
                 <button
                     onclick={() => void openCallPopout(room.roomId)}
-                    class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="icon-button p-1.5"
                     title={t("callPopout.popOut")}
                     aria-label={t("callPopout.popOut")}
                 >
@@ -578,20 +602,32 @@
             {#if showHeaderWidgets}
                 <button
                     onclick={openWidgetsInChat}
-                    class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="icon-button p-1.5"
                     title={t("messageArea.widgets")}
                     aria-label={t("messageArea.widgets")}
                 >
                     <LayoutGrid size={20} />
                 </button>
             {/if}
+            <!-- To the room's text chat. The call (if any) keeps running in
+                 the banner; this only closes the call screen. -->
             <button
                 onclick={showChatView}
-                class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
-                title={t("callView.showChat")}
-                aria-label={t("callView.showChat")}
+                class="icon-button relative flex-shrink-0 p-1.5"
+                title={t("callView.openChat")}
+                aria-label={chatUnread.unread
+                    ? `${t("callView.openChat")}, ${t("messageArea.unreadNotifications")}`
+                    : t("callView.openChat")}
             >
                 <MessageSquare size={20} />
+                {#if chatUnread.unread}
+                    <span
+                        class="absolute end-0.5 top-0.5 h-2 w-2 rounded-full ring-2 ring-zam-background {chatUnread.highlight >
+                        0
+                            ? 'bg-zam-danger'
+                            : 'bg-zam-accent'}"
+                    ></span>
+                {/if}
             </button>
         {/if}
     </div>
@@ -646,7 +682,7 @@
                             focusedTile.source,
                         )}
                         mirror={focusedTile.source === "camera" &&
-                            isLocalIdentity(focusedTile.identity) &&
+                            focusedTile.isLocal &&
                             settingsState.mirrorCamera}
                     />
                     <button
@@ -679,7 +715,7 @@
                         animate:flip={tileFlip()}
                         in:scale={tileIn()}
                         out:scale={tileOut()}
-                        class="relative h-20 aspect-video flex-shrink-0 rounded-md overflow-hidden bg-black cursor-pointer border-2 {tile.key ===
+                        class="relative h-20 aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-black cursor-pointer border-2 {tile.key ===
                         voiceCallState.focusedTileKey
                             ? 'border-zam-accent'
                             : 'border-transparent'}"
@@ -703,8 +739,11 @@
                             {tile}
                             label={tileLabel(tile.identity, tile.source)}
                             compact
+                            mirror={tile.source === "camera" &&
+                                tile.isLocal &&
+                                settingsState.mirrorCamera}
                         />
-                        {#if isLocalIdentity(tile.identity)}
+                        {#if tile.isLocal && tile.source === "screenshare"}
                             <button
                                 type="button"
                                 class="{TILE_MENU_BTN} top-0.5 start-0.5 p-1"
@@ -735,14 +774,13 @@
                         animate:flip={tileFlip()}
                         in:scale={tileIn()}
                         out:scale={tileOut()}
-                        class="relative h-20 aspect-video flex-shrink-0 rounded-md overflow-hidden bg-black border-2 border-transparent flex items-center justify-center"
+                        class="relative h-20 aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-black border-2 border-transparent flex items-center justify-center"
                     >
                         {@render widgetSlotNote()}
                     </div>
                 {/each}
                 {#each participants as p (p.userId)}
-                    {@const identity = `${p.userId}:${p.deviceId}`}
-                    {@const cam = cameraByIdentity.get(identity)}
+                    {@const cam = cameras.byUser.get(p.userId)}
                     {@const name =
                         (void roomsState.roomsTick,
                         getMemberName(room, p.userId))}
@@ -755,7 +793,7 @@
                         animate:flip={tileFlip()}
                         in:scale={tileIn()}
                         out:scale={tileOut()}
-                        class="relative h-20 aspect-video flex-shrink-0 rounded-md overflow-hidden bg-zam-backgroundSecondary flex items-center justify-center cursor-pointer border-2 {speaking.has(
+                        class="relative h-20 aspect-video flex-shrink-0 rounded-lg overflow-hidden bg-zam-backgroundSecondary flex items-center justify-center cursor-pointer border-2 {speaking.has(
                             p.userId,
                         ) ||
                         (cam && cam.key === voiceCallState.focusedTileKey)
@@ -783,7 +821,7 @@
                                 tile={cam}
                                 label={name}
                                 compact
-                                mirror={isLocalIdentity(identity) &&
+                                mirror={cam.isLocal &&
                                     settingsState.mirrorCamera}
                             />
                             <button
@@ -865,8 +903,11 @@
                         <VideoTile
                             {tile}
                             label={tileLabel(tile.identity, tile.source)}
+                            mirror={tile.source === "camera" &&
+                                tile.isLocal &&
+                                settingsState.mirrorCamera}
                         />
-                        {#if isLocalIdentity(tile.identity)}
+                        {#if tile.isLocal && tile.source === "screenshare"}
                             <button
                                 type="button"
                                 class="{TILE_MENU_BTN} top-0.5 start-0.5 p-1"
@@ -905,8 +946,7 @@
                 {/each}
 
                 {#each participants as p (p.userId)}
-                    {@const identity = `${p.userId}:${p.deviceId}`}
-                    {@const cam = cameraByIdentity.get(identity)}
+                    {@const cam = cameras.byUser.get(p.userId)}
                     {@const name =
                         (void roomsState.roomsTick,
                         getMemberName(room, p.userId))}
@@ -914,7 +954,7 @@
                         (void roomsState.roomsTick,
                         getMemberAvatar(room, p.userId))}
                     {@const status = callTileStatus({
-                        isOwn: isLocalIdentity(identity),
+                        isOwn: p.userId === auth.userId,
                         remoteMuted: muted.has(p.userId),
                         speaking: speaking.has(p.userId),
                         locallyMuted: participantAudioFor(p.userId).muted,
@@ -962,7 +1002,7 @@
                             <VideoTile
                                 tile={cam}
                                 label={name}
-                                mirror={isLocalIdentity(identity) &&
+                                mirror={cam.isLocal &&
                                     settingsState.mirrorCamera}
                             />
                             <button
@@ -1051,7 +1091,9 @@
                                     >
                                 {/if}
                                 <span class="text-xs text-white truncate"
-                                    >{name}</span
+                                    >{@html renderPlainTextWithTwemoji(
+                                        name,
+                                    )}</span
                                 >
                             </div>
                             {#if status.multiDevice}
@@ -1158,11 +1200,11 @@
         {/if}
         {#if controlMode === "controls"}
             <div
-                class="flex items-center gap-2 px-2 py-2 rounded-full bg-zam-backgroundSecondary"
+                class="flex flex-wrap items-center justify-center gap-2 px-2 py-2 rounded-3xl max-w-full bg-zam-backgroundSecondary"
             >
                 <button
                     onclick={toggleCallMute}
-                    class="p-3 rounded-full hover:bg-zam-messageHover {voiceCallState.micMuted
+                    class="p-3 rounded-full hover:bg-hover {voiceCallState.micMuted
                         ? 'text-zam-danger'
                         : 'text-zam-textPrimary'}"
                     title={voiceCallState.micMuted
@@ -1178,7 +1220,7 @@
                 </button>
                 <button
                     onclick={toggleCallDeafen}
-                    class="p-3 rounded-full hover:bg-zam-messageHover {voiceCallState.deafened
+                    class="p-3 rounded-full hover:bg-hover {voiceCallState.deafened
                         ? 'text-zam-danger'
                         : 'text-zam-textPrimary'}"
                     title={voiceCallState.deafened
@@ -1197,7 +1239,7 @@
                          headset), through the system call stack. -->
                     <button
                         onclick={toggleSpeaker}
-                        class="p-3 rounded-full hover:bg-zam-messageHover {voiceCallState.audioRoute ===
+                        class="p-3 rounded-full hover:bg-hover {voiceCallState.audioRoute ===
                         'speaker'
                             ? 'text-zam-accent'
                             : 'text-zam-textPrimary'}"
@@ -1221,7 +1263,7 @@
                 {#if !settingsState.cameraDisabled}
                     <button
                         onclick={() => void toggleCamera()}
-                        class="p-3 rounded-full hover:bg-zam-messageHover {voiceCallState.cameraOn
+                        class="p-3 rounded-full hover:bg-hover {voiceCallState.cameraOn
                             ? 'text-zam-accent'
                             : 'text-zam-textPrimary'}"
                         title={voiceCallState.cameraOn
@@ -1239,7 +1281,7 @@
                 {#if screenShareSupported}
                     <button
                         onclick={onShareBtnClick}
-                        class="p-3 rounded-full hover:bg-zam-messageHover {voiceCallState.screenSharing
+                        class="p-3 rounded-full hover:bg-hover {voiceCallState.screenSharing
                             ? 'text-zam-accent'
                             : 'text-zam-textPrimary'}"
                         title={voiceCallState.screenSharing
@@ -1261,7 +1303,7 @@
                 {#if fileShareSupported}
                     <button
                         onclick={() => toggleFileShare()}
-                        class="p-3 rounded-full hover:bg-zam-messageHover {fileShareState.active
+                        class="p-3 rounded-full hover:bg-hover {fileShareState.active
                             ? 'text-zam-accent'
                             : 'text-zam-textPrimary'}"
                         title={fileShareState.active
@@ -1277,7 +1319,7 @@
                 {#if voiceCallState.screenSharing && voiceCallState.ownShareAudio}
                     <button
                         onclick={() => toggleShareAudioMute()}
-                        class="p-3 rounded-full hover:bg-zam-messageHover {voiceCallState.shareAudioMuted
+                        class="p-3 rounded-full hover:bg-hover {voiceCallState.shareAudioMuted
                             ? 'text-zam-textMuted'
                             : 'text-zam-textPrimary'}"
                         title={voiceCallState.shareAudioMuted
@@ -1294,20 +1336,20 @@
                 {/if}
                 <SoundboardButton
                     {room}
-                    buttonClass="p-3 rounded-full hover:bg-zam-messageHover"
+                    buttonClass="p-3 rounded-full hover:bg-hover"
                     idleClass="text-zam-textPrimary"
                 />
                 {#if !popout}
                     <CallWidgetsButton
                         {room}
-                        buttonClass="p-3 rounded-full hover:bg-zam-messageHover"
+                        buttonClass="p-3 rounded-full hover:bg-hover"
                         idleClass="text-zam-textPrimary"
                     />
                 {/if}
                 {#each callControlItems(room.roomId) as c (c.key)}
                     <button
                         onclick={(e) => c.click(e.currentTarget)}
-                        class="p-3 rounded-full hover:bg-zam-messageHover {c.active
+                        class="p-3 rounded-full hover:bg-hover {c.active
                             ? 'text-zam-accent'
                             : 'text-zam-textPrimary'}"
                         title={c.label}
@@ -1340,14 +1382,25 @@
                 </button>
             </div>
         {:else if controlMode === "join"}
-            <button
-                onclick={() => joinCall(room.roomId)}
-                disabled={voiceCallState.joinPendingRoomId !== null}
-                class="flex items-center gap-2 px-6 py-2.5 rounded-full bg-zam-accent hover:bg-zam-accentHover text-white font-medium transition-colors disabled:opacity-60"
-            >
-                <Phone size={20} />
-                {joining ? t("common.joining") : t("callView.joinCall")}
-            </button>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button
+                    onclick={() => joinCall(room.roomId)}
+                    disabled={voiceCallState.joinPendingRoomId !== null}
+                    class="flex items-center gap-2 px-6 py-2.5 rounded-full bg-zam-accent hover:bg-zam-accentHover text-white font-medium transition-colors disabled:opacity-60"
+                >
+                    <Phone size={20} />
+                    {joining ? t("common.joining") : t("callView.joinCall")}
+                </button>
+                {#if !popout}
+                    <button
+                        onclick={showChatView}
+                        class="flex items-center gap-2 px-6 py-2.5 rounded-full border border-zam-divider bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary font-medium"
+                    >
+                        <MessageSquare size={20} />
+                        {t("callView.openChat")}
+                    </button>
+                {/if}
+            </div>
         {/if}
     </div>
 </div>

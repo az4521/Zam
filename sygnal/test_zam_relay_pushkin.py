@@ -7,6 +7,7 @@ from sygnal.zam_relay_pushkin import (
     summarize_notification,
     build_bark_request,
     build_ntfy_request,
+    ntfy_sequence_id,
     ZamRelayPushkin,
 )
 
@@ -207,8 +208,10 @@ class TestZamRelayPushkin(unittest.TestCase):
         device_data = {"ntfy_token": "secrettoken123"}
         req = build_ntfy_request(target, summary, device_data)
         self.assertIsNotNone(req)
-        url, headers, body = req
+        url, headers, body, method = req
         self.assertEqual(url, target)
+        self.assertEqual(method, "POST")
+        self.assertEqual(headers["X-Sequence-ID"], ntfy_sequence_id("!room:ex.com", None))
         self.assertEqual(headers["Title"], "General")
         self.assertEqual(headers["Priority"], "default")
         self.assertEqual(headers["Authorization"], "Bearer secrettoken123")
@@ -216,17 +219,57 @@ class TestZamRelayPushkin(unittest.TestCase):
 
         # Call request
         summary_call = dict(summary, is_call=True)
-        _, headers_call, _ = build_ntfy_request(target, summary_call, device_data)
+        _, headers_call, _, _ = build_ntfy_request(target, summary_call, device_data)
         self.assertEqual(headers_call["Priority"], "urgent")
         self.assertEqual(headers_call["Tags"], "telephone_receiver")
 
-        # Clear returns None
+        # Clear without a room has nothing to target
         summary_clear = {"kind": "clear"}
         self.assertIsNone(build_ntfy_request(target, summary_clear, device_data))
+
+        # Clear for a room dismisses that room's notification by sequence id
+        seq = ntfy_sequence_id("!room:ex.com", "tag1")
+        url_c, headers_c, body_c, method_c = build_ntfy_request(
+            target + "/",
+            {"kind": "clear", "room_id": "!room:ex.com", "push_tag": "tag1"},
+            device_data,
+        )
+        self.assertEqual(url_c, f"{target}/{seq}/clear")
+        self.assertEqual(method_c, "PUT")
+        self.assertEqual(body_c, b"")
+        self.assertEqual(headers_c["Authorization"], "Bearer secrettoken123")
+
+        # Badge-only pushes send nothing
+        self.assertIsNone(build_ntfy_request(target, {"kind": "badge"}, device_data))
 
         # CRLF in token rejected
         with self.assertRaises(ValueError):
             build_ntfy_request(target, summary, {"ntfy_token": "token\r\ninjected"})
+
+    def test_ntfy_sequence_id(self):
+        a = ntfy_sequence_id("!room:ex.com", "tag1")
+        self.assertRegex(a, r"^zam-[0-9a-f]{40}$")
+        self.assertEqual(a, ntfy_sequence_id("!room:ex.com", "tag1"))
+        self.assertNotEqual(a, ntfy_sequence_id("!room:ex.com", "tag2"))
+        self.assertNotEqual(a, ntfy_sequence_id("!other:ex.com", "tag1"))
+        self.assertIsNone(ntfy_sequence_id(None, "tag1"))
+
+    def test_hide_body(self):
+        notif = {
+            "event_id": "$ev1",
+            "room_id": "!room:ex.com",
+            "type": "m.room.message",
+            "sender": "@alice:ex.com",
+            "sender_display_name": "Alice",
+            "room_name": "General",
+            "content": {"msgtype": "m.text", "body": "secret text"},
+        }
+        shown = summarize_notification(notif, {"data": {}})
+        self.assertEqual(shown["body"], "Alice: secret text")
+        hidden = summarize_notification(notif, {"data": {"zam_hide_body": True}})
+        self.assertEqual(hidden["title"], "General")
+        self.assertEqual(hidden["body"], "Alice: New message")
+
 
     def test_attribute_notification_object(self):
         class CountsObj:

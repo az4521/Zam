@@ -29,6 +29,32 @@ describe("cancelOffscreenImage: broken-image flag", () => {
         action.destroy();
     });
 
+    it("keeps the reserved box of an image with nothing to paint", () => {
+        const img = image();
+        img.setAttribute("width", "512");
+        img.setAttribute("height", "384");
+        const action = cancelOffscreenImage(img, SRC);
+        expect(img.style.aspectRatio).toBe("512 / 384");
+        // The owner rewrote the style attribute meanwhile.
+        img.removeAttribute("style");
+        img.dispatchEvent(new Event("error"));
+        expect(img.style.aspectRatio).toBe("512 / 384");
+        action.destroy();
+    });
+
+    it("lets a loaded image take its own ratio, and holds the box again if it fails", () => {
+        const img = image();
+        img.setAttribute("width", "400");
+        img.setAttribute("height", "300");
+        const action = cancelOffscreenImage(img, SRC);
+        expect(img.style.aspectRatio).toBe("400 / 300");
+        img.dispatchEvent(new Event("load"));
+        expect(img.style.aspectRatio).toBe("");
+        img.dispatchEvent(new Event("error"));
+        expect(img.style.aspectRatio).toBe("400 / 300");
+        action.destroy();
+    });
+
     it("stops listening once destroyed", () => {
         const img = image();
         cancelOffscreenImage(img, SRC).destroy();

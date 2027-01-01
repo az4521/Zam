@@ -1,5 +1,6 @@
 import type { MatrixEvent } from "matrix-js-sdk";
 import { t } from "$lib/i18n";
+import { originalRelation } from "$lib/utils/eventRelation";
 import { eventPreviewText } from "$lib/utils/eventPreviewText";
 import { displayContent } from "$lib/utils/displayContent";
 import { belongsToMainTimeline } from "$lib/utils/threadModel";
@@ -21,12 +22,15 @@ const SCAN_LIMIT = 50;
  */
 export function latestMessage(
     events: readonly MatrixEvent[],
+    /** Senders to pass over: a hidden message is no row's newest. */
+    isHidden?: (senderId: string | undefined) => boolean,
 ): { event: MatrixEvent; text: string } | null {
     const stop = Math.max(0, events.length - SCAN_LIMIT);
     for (let i = events.length - 1; i >= stop; i--) {
         const ev = events[i];
         if (ev.isState() || ev.isRedacted()) continue;
-        const relatesTo = ev.getOriginalContent()?.["m.relates_to"];
+        if (isHidden?.(ev.getSender())) continue;
+        const relatesTo = originalRelation(ev);
         if (relatesTo?.rel_type === "m.replace") continue;
         // A hidden-history placeholder whose real content has not arrived is
         // skipped, so the row shows the previous message rather than "_".

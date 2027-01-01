@@ -25,6 +25,7 @@ vi.mock("$lib/stores/toasts.svelte", () => ({
     showErrorToast: showErrorToastMock,
 }));
 
+import { longPress } from "$lib/actions/longPress";
 import {
     cancelStickerDrag,
     isStickerHiddenForMove,
@@ -322,4 +323,90 @@ describe("stickerDrag move / pick mode", () => {
         expect(isStickerHiddenForMove("$old-fail")).toBe(false);
         expect(showErrorToastMock).toHaveBeenCalled();
     });
+
+    function touchEvent(type: string, id: number, down: number[]): TouchEvent {
+        const touch = (identifier: number) => ({
+            identifier,
+            clientX: 150,
+            clientY: 220,
+        });
+        const ev = new Event(type, { bubbles: true, cancelable: true });
+        Object.assign(ev, {
+            touches: down.map(touch),
+            changedTouches: [touch(id)],
+        });
+        return ev as TouchEvent;
+    }
+
+    function startTouchDrag(mode: "drag" | "pick"): void {
+        startStickerDrag({
+            roomId: "!room:example.org",
+            sticker,
+            pointerId: mode === "pick" ? -1 : 1,
+            pointerType: "touch",
+            clientX: 150,
+            clientY: 220,
+            mode,
+        });
+    }
+
+    it.each(["drag", "pick"] as const)(
+        "keeps a finger held on a message from long-pressing it (%s mode)",
+        (mode) => {
+            vi.useFakeTimers();
+            const onTrigger = vi.fn();
+            const action = longPress(surfaceEl, { onTrigger });
+            try {
+                startTouchDrag(mode);
+                surfaceEl.dispatchEvent(touchEvent("touchstart", 5, [5]));
+                vi.advanceTimersByTime(1000);
+                expect(onTrigger).not.toHaveBeenCalled();
+
+                // The drag ends on pointerup, before this touch's touchend.
+                cancelStickerDrag();
+                const onEnd = vi.fn();
+                surfaceEl.addEventListener("touchend", onEnd);
+                const end = touchEvent("touchend", 5, []);
+                surfaceEl.dispatchEvent(end);
+                expect(end.defaultPrevented).toBe(true);
+                expect(onEnd).not.toHaveBeenCalled();
+
+                // The next touch is an ordinary one again.
+                surfaceEl.dispatchEvent(touchEvent("touchstart", 5, [5]));
+                vi.advanceTimersByTime(1000);
+                expect(onTrigger).toHaveBeenCalledOnce();
+            } finally {
+                action.destroy();
+                vi.useRealTimers();
+            }
+        },
+    );
+
+    it("does not swallow a later touch when an earlier one never ended", () => {
+        startTouchDrag("pick");
+        surfaceEl.dispatchEvent(touchEvent("touchstart", 0, [0]));
+        cancelStickerDrag();
+
+        surfaceEl.dispatchEvent(touchEvent("touchstart", 0, [0]));
+        const end = touchEvent("touchend", 0, []);
+        surfaceEl.dispatchEvent(end);
+        expect(end.defaultPrevented).toBe(false);
+    });
+
+    it.each(["drag", "pick"] as const)(
+        "suppresses the native touch long-press menu without cancelling (%s mode)",
+        (mode) => {
+            startTouchDrag(mode);
+            const onMenu = vi.fn();
+            surfaceEl.addEventListener("contextmenu", onMenu);
+            const ctx = new MouseEvent("contextmenu", {
+                bubbles: true,
+                cancelable: true,
+            });
+            surfaceEl.dispatchEvent(ctx);
+            expect(ctx.defaultPrevented).toBe(true);
+            expect(onMenu).not.toHaveBeenCalled();
+            expect(stickerDragState.active).not.toBeNull();
+        },
+    );
 });

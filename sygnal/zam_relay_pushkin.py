@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import hashlib
 import ipaddress
 import json
 import logging
@@ -183,6 +184,9 @@ def summarize_notification(notif: dict, device: dict) -> dict:
     device_data = device.get("data") or {}
     default_payload = device_data.get("default_payload") or {}
     push_tag = default_payload.get("zam_tag")
+    # The account's "hide message text" setting. Only matters when the pusher
+    # sends content (no event_id_only): the banner keeps sender and room.
+    hide_body = device_data.get("zam_hide_body") is True
 
     # Detect call
     notif_type = notif.get("type")
@@ -246,6 +250,9 @@ def summarize_notification(notif: dict, device: dict) -> dict:
         else:
             if len(msg_body) > 500:
                 msg_body = msg_body[:497] + "..."
+
+        if hide_body:
+            msg_body = "New message"
 
         title = room_name or sender_name or "Zam"
         if room_name and sender_name and room_name != sender_name:
@@ -324,13 +331,26 @@ def build_bark_request(target_url: str, summary: dict) -> Optional[Tuple[str, Di
     return (target_url, headers, payload)
 
 
-def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Optional[Tuple[str, Dict[str, str], bytes]]:
-    """Build ntfy webhook request (URL, headers, encoded bytes body)."""
+def ntfy_sequence_id(room_id: Optional[str], push_tag: Optional[str]) -> Optional[str]:
+    """ntfy sequence id for a room: one notification per room and account.
+
+    ntfy (server 2.16+) replaces the notification that shares a sequence id and
+    can clear it later. Room ids hold characters a URL path segment can't take
+    as is, so the id is a hash; the push tag keeps two accounts that share a
+    topic apart.
+    """
+    if not room_id:
+        return None
+    digest = hashlib.sha256(f"{push_tag or ''}|{room_id}".encode("utf-8")).hexdigest()
+    return f"zam-{digest[:40]}"
+
+
+def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Optional[Tuple[str, Dict[str, str], bytes, str]]:
+    """Build ntfy webhook request (URL, headers, encoded bytes body, HTTP method)."""
     if not summary:
         return None
 
-    if summary["kind"] in ("clear", "badge"):
-        # Do not send phantom banners on clear or badge-only pushes for ntfy
+    if summary["kind"] == "badge":
         return None
 
     device_data = device_data or {}
@@ -339,6 +359,19 @@ def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Opt
     if ntfy_token:
         if not isinstance(ntfy_token, str) or "\r" in ntfy_token or "\n" in ntfy_token:
             raise ValueError("ntfy_token contains illegal newline characters (CRLF)")
+
+    seq = ntfy_sequence_id(summary.get("room_id"), summary.get("push_tag"))
+
+    if summary["kind"] == "clear":
+        # The room was read elsewhere: dismiss its notification
+        # (PUT /<topic>/<sequence_id>/clear). Servers before 2.16 answer 404,
+        # which the caller ignores for clears.
+        if not seq:
+            return None
+        clear_headers = {"User-Agent": "Zam-Sygnal-Relay/1.0"}
+        if ntfy_token:
+            clear_headers["Authorization"] = f"Bearer {ntfy_token}"
+        return (f"{target_url.rstrip('/')}/{seq}/clear", clear_headers, b"", "PUT")
 
     is_call = summary.get("is_call", False)
     priority = "urgent" if is_call else "default"
@@ -351,6 +384,9 @@ def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Opt
         "Tags": tags,
         "User-Agent": "Zam-Sygnal-Relay/1.0",
     }
+
+    if seq:
+        headers["X-Sequence-ID"] = seq
 
     if ntfy_token:
         headers["Authorization"] = f"Bearer {ntfy_token}"
@@ -365,7 +401,7 @@ def build_ntfy_request(target_url: str, summary: dict, device_data: dict) -> Opt
         cleaned_headers[k] = cleaned_val
 
     body_bytes = summary["body"].encode("utf-8")
-    return (target_url, cleaned_headers, body_bytes)
+    return (target_url, cleaned_headers, body_bytes, "POST")
 
 
 class ZamRelayPushkin(_BasePushkin):
@@ -465,11 +501,12 @@ class ZamRelayPushkin(_BasePushkin):
                 return []  # Nothing to send (e.g. clear without room_id)
             url, headers, json_body = req_info
             body_data = json.dumps(json_body).encode("utf-8")
+            method = "POST"
         elif mode == "ntfy":
             req_info = build_ntfy_request(validated_url, summary, device_data)
             if not req_info:
                 return []  # Nothing to send (e.g. clear on ntfy)
-            url, headers, body_data = req_info
+            url, headers, body_data, method = req_info
         else:
             raise NotificationDispatchException(f"Unknown relay mode '{mode}'")
 
@@ -484,7 +521,7 @@ class ZamRelayPushkin(_BasePushkin):
                     {k.encode("utf-8"): [v.encode("utf-8")] for k, v in headers.items()}
                 )
                 d = self.http_agent.request(
-                    b"POST",
+                    method.encode("ascii"),
                     url.encode("utf-8"),
                     headers=twisted_headers,
                     bodyProducer=FileBodyProducer(BytesIO(body_data)),
@@ -493,6 +530,9 @@ class ZamRelayPushkin(_BasePushkin):
                     d.addTimeout(self.timeout_seconds, self.sygnal.reactor)
                 response = await d
                 resp_body = await readBody(response)
+                if summary["kind"] == "clear" and mode == "ntfy" and response.code == 404:
+                    # Nothing to clear, or a server without sequence ids.
+                    return []
                 if response.code >= 400:
                     snippet = resp_body.decode("utf-8", errors="replace")[:200]
                     raise IOError(f"Relay returned HTTP status {response.code}: {snippet}")

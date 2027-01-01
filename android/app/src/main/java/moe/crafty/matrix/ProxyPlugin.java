@@ -26,6 +26,9 @@ public class ProxyPlugin extends Plugin {
         ret.put("mode", p.mode);
         ret.put("rules", p.rules);
         ret.put("bypass", p.bypass);
+        ret.put("username", p.username);
+        ret.put("password", p.password);
+        ret.put("isolate", p.isolate);
         ret.put("pacUrl", "");
         ret.put("calls", p.calls);
         ret.put("launchFlags", new JSArray());
@@ -36,6 +39,8 @@ public class ProxyPlugin extends Plugin {
         String err = ZamProxy.lastError();
         ret.put("error", err == null ? JSObject.NULL : err);
         ret.put("supported", ZamProxy.supported());
+        ret.put("isolated", ZamProxy.isolated());
+        ret.put("accountRequests", true);
         JSArray modes = new JSArray();
         modes.put("system");
         modes.put("direct");
@@ -59,9 +64,39 @@ public class ProxyPlugin extends Plugin {
                 call.getString("mode", "system"),
                 call.getString("rules", ""),
                 call.getString("bypass", ""),
-                call.getString("calls", "default"));
+                call.getString("calls", "default"),
+                call.getString("username", ""),
+                call.getString("password", ""),
+                Boolean.TRUE.equals(call.getBoolean("isolate", false)));
         ZamProxy.set(next);
         call.resolve(info());
+    }
+
+    /** Whose traffic follows, for circuit isolation ("" = signing in). */
+    @PluginMethod
+    public void account(PluginCall call) {
+        ProxyRelay.setAccount(call.getString("name", ""));
+        call.resolve();
+    }
+
+    /**
+     * A request for an account that isn't the active one, on its own circuits.
+     * No answer when accounts aren't kept apart: the page then sends it itself.
+     */
+    @PluginMethod
+    public void accountRequest(PluginCall call) {
+        // Off the thread every plugin call shares.
+        AccountRequest.start(call.getData(), answer -> {
+            JSObject ret = new JSObject();
+            if (answer != null) ret.put("answer", answer);
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void accountCancel(PluginCall call) {
+        AccountRequest.cancel(call.getString("id", ""));
+        call.resolve();
     }
 
     @PluginMethod

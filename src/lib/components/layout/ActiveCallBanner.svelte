@@ -99,7 +99,7 @@
              room, so showCallView alone suffices (no navigateToRoom). -->
         <button
             onclick={() => showCallView(room.roomId)}
-            class="flex items-center gap-3 min-w-0 flex-1 overflow-hidden text-start -mx-1 px-1 py-1 rounded hover:bg-zam-messageHover transition-colors"
+            class="flex items-center gap-3 min-w-0 flex-1 overflow-hidden text-start -mx-1 px-1 py-1 rounded hover:bg-hover transition-colors"
             title={t("activeCallBanner.openCall")}
         >
             <div class="flex -space-x-1.5 mirror:space-x-reverse">
@@ -140,7 +140,7 @@
                 {#if !settingsState.cameraDisabled}
                     <button
                         onclick={() => void toggleCamera()}
-                        class="p-1.5 rounded hover:bg-zam-messageHover {voiceCallState.cameraOn
+                        class="p-1.5 rounded hover:bg-hover {voiceCallState.cameraOn
                             ? 'text-zam-accent'
                             : 'text-zam-textMuted hover:text-zam-textPrimary'}"
                         title={voiceCallState.cameraOn
@@ -158,7 +158,7 @@
                 {#if screenShareSupported}
                     <button
                         onclick={() => void toggleScreenShare()}
-                        class="p-1.5 rounded hover:bg-zam-messageHover {voiceCallState.screenSharing
+                        class="p-1.5 rounded hover:bg-hover {voiceCallState.screenSharing
                             ? 'text-zam-accent'
                             : 'text-zam-textMuted hover:text-zam-textPrimary'}"
                         title={voiceCallState.screenSharing
@@ -174,7 +174,7 @@
                 <SoundboardButton
                     {room}
                     size={16}
-                    buttonClass="p-1.5 rounded hover:bg-zam-messageHover"
+                    buttonClass="p-1.5 rounded hover:bg-hover"
                     idleClass="text-zam-textMuted hover:text-zam-textPrimary"
                 />
             </div>
@@ -182,7 +182,7 @@
              couldn't find the call view. -->
             <button
                 onclick={() => showCallView(room.roomId)}
-                class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-medium transition-colors flex-shrink-0"
+                class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm font-medium transition-colors flex-shrink-0"
                 title={t("activeCallBanner.openCall")}
             >
                 <Maximize2 size={14} />
@@ -203,7 +203,7 @@
              couldn't find the call view. -->
             <button
                 onclick={() => showCallView(room.roomId)}
-                class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-medium transition-colors flex-shrink-0"
+                class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm font-medium transition-colors flex-shrink-0"
                 title={t("activeCallBanner.openCall")}
             >
                 <Maximize2 size={14} />

@@ -83,6 +83,7 @@
                 >{:else}<Smile size={16} />{/if}
         </button>
         <input
+            enterkeyhint="done"
             bind:value={text}
             maxlength={MAX_STATUS_TEXT_LENGTH}
             placeholder={t("ownStatusEditor.whatSHappening")}
@@ -90,7 +91,7 @@
             onkeydown={(e) => {
                 if (e.key === "Enter") void save();
             }}
-            class="flex-1 min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2.5 py-1.5 outline-none"
+            class="field flex-1 min-w-0"
         />
     </div>
     <div class="flex gap-1.5">

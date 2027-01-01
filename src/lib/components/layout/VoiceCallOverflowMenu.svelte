@@ -6,6 +6,7 @@
     import { scale } from "svelte/transition";
     import { motionOK } from "$lib/utils/motionPreference";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { placeMenu } from "$lib/actions/placeMenu";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
     import { Check } from "lucide-svelte";
     import { openModal, clearModalIfOwner } from "$lib/stores/interface.svelte";
@@ -49,45 +50,6 @@
         };
     });
 
-    // Anchored at the "More" button, which sits at the bottom of the sidebar,
-    // so the menu opens upward. Clamps into the viewport like the share
-    // quality popover does.
-    function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
-        let raf = 0;
-        function place(p: { x: number; y: number }) {
-            node.style.visibility = "hidden";
-            node.style.left = "0px";
-            node.style.top = "0px";
-            node.style.maxHeight = "";
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() => {
-                const vw = window.innerWidth;
-                const vh = window.innerHeight;
-                const w = node.offsetWidth;
-                const h = node.offsetHeight;
-                let left = Math.min(p.x, vw - w - 4);
-                if (left < 4) left = 4;
-                let top = p.y;
-                if (top + h > vh - 4) top = p.y - h;
-                if (top < 4) top = 4;
-                const maxH = vh - top - 4;
-                if (h > maxH) node.style.maxHeight = maxH + "px";
-                node.style.left = left + "px";
-                node.style.top = top + "px";
-                node.style.visibility = "";
-            });
-        }
-        place(pos);
-        return {
-            update(next: { x: number; y: number }) {
-                place(next);
-            },
-            destroy() {
-                cancelAnimationFrame(raf);
-            },
-        };
-    }
-
     function choose(id: string) {
         // Close first, as the room header menu does, so the chosen action can
         // open its own popover without this one tearing it down.
@@ -104,7 +66,7 @@
                 role={entry.toggle ? "menuitemcheckbox" : "menuitem"}
                 aria-checked={entry.toggle ? entry.active : undefined}
                 onclick={() => choose(entry.id)}
-                class="w-full flex items-center gap-3 px-4 py-2.5 text-start text-sm transition-colors hover:bg-zam-messageHover {entry.active
+                class="w-full flex items-center gap-3 px-4 py-2.5 text-start text-sm transition-colors hover:bg-hover {entry.active
                     ? entry.activeClass
                     : 'text-zam-textPrimary'}"
             >
@@ -125,7 +87,7 @@
         </BottomSheet>
     {:else}
         <div
-            use:positionMenu={{ x, y }}
+            use:placeMenu={{ x, y }}
             use:focusTrap={{ onEscape: onClose }}
             use:dismissOnOutsidePointer={{ onDismiss: onClose }}
             in:scale|global={{

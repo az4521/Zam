@@ -36,7 +36,7 @@
     import { settingsState } from "$lib/stores/settings.svelte";
     import { auth } from "$lib/stores/auth.svelte";
     import { pickPipTile } from "$lib/utils/videoTiles";
-    import { shareViewers } from "$lib/utils/shareWatchers";
+    import { shareAudience } from "$lib/utils/shareWatchers";
     import {
         createPipHud,
         PIP_ACTIVITY_EVENT,
@@ -86,8 +86,12 @@
     });
 
     const isShare = $derived(tile?.source === "screenshare" && !tile.unwatched);
-    const viewers = $derived(
-        tile ? shareViewers(voiceCallState.shareWatchers, tile.identity) : [],
+    const audience = $derived(
+        shareAudience(
+            voiceCallState.shareWatchers,
+            voiceCallState.silentDevices,
+            tile?.identity ?? "",
+        ),
     );
 
     // Window mode only. The controls hide after a spell with no input in this
@@ -283,7 +287,7 @@
         >
             <div class="min-w-0">
                 {#if isShare}
-                    <WatcherStack {viewers} max={3} />
+                    <WatcherStack {...audience} max={3} />
                 {/if}
             </div>
             {#if mode === "window"}

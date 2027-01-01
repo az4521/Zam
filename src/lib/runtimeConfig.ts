@@ -9,12 +9,22 @@
 // See SELF_HOSTING.md for the key reference.
 
 import { Capacitor } from "@capacitor/core";
+import {
+    parseAppearanceDefaults,
+    type AppearanceDefaults,
+} from "./appearanceDefaults";
+import { parseHomeLinks, type HomeLink } from "./homeLinks";
+import { parseSettingDefaults, type SettingDefaults } from "./settingDefaults";
 
 export interface RuntimeConfig {
     /** Homeserver pre-filled on the login screen. */
     defaultHomeserver?: string;
     /** Pin sign-in and registration to `defaultHomeserver`. */
     disableCustomHomeserver?: boolean;
+    /** Leave registration off the login screen. */
+    disableRegistration?: boolean;
+    /** Leave out everything about other homeservers. */
+    disableFederation?: boolean;
     /** Sygnal notify endpoint web push pushers are registered against. */
     pushGatewayUrl?: string;
     /** VAPID public key; null turns web push off. */
@@ -31,6 +41,12 @@ export interface RuntimeConfig {
     discordRefreshUrl?: string | null;
     /** Shared key sent to both of those services. */
     serviceKey?: string;
+    /** Appearance for users who have not chosen their own. */
+    appearance?: AppearanceDefaults;
+    /** Other settings, likewise. */
+    settings?: SettingDefaults;
+    /** Links shown on the home page. */
+    homeLinks?: HomeLink[];
 }
 
 const CACHE_KEY = "zam_runtime_config";
@@ -80,6 +96,8 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
     // Locking needs a server to lock to.
     if (r.disable_custom_homeserver === true && homeserver)
         out.disableCustomHomeserver = true;
+    if (r.disable_registration === true) out.disableRegistration = true;
+    if (r.disable_federation === true) out.disableFederation = true;
 
     const gateway = httpUrl(r.push_gateway_url);
     if (gateway) out.pushGatewayUrl = gateway;
@@ -106,6 +124,14 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
     if (discord !== undefined) out.discordRefreshUrl = discord;
     const serviceKey = token(r.service_key, /^[\x21-\x7e]{1,256}$/);
     if (serviceKey) out.serviceKey = serviceKey;
+
+    const appearance = parseAppearanceDefaults(r.appearance);
+    if (Object.keys(appearance).length > 0) out.appearance = appearance;
+    const settings = parseSettingDefaults(r.default_settings);
+    if (Object.keys(settings).length > 0) out.settings = settings;
+
+    const homeLinks = parseHomeLinks(r.home_links);
+    if (homeLinks.length > 0) out.homeLinks = homeLinks;
 
     return out;
 }
@@ -178,7 +204,7 @@ export async function fetchRuntimeConfig(
 }
 
 /**
- * Loads the settings at boot, before the login screen renders. With a copy
+ * Loads the settings at boot, before any app module reads them. With a copy
  * cached by an earlier visit, that copy applies at once and the file is
  * refreshed in the background (an edit applies from the next load), so boot
  * never waits on it. A first visit waits for the file, up to a few seconds.

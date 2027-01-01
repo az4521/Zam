@@ -56,6 +56,7 @@ describe("schema defaults", () => {
             otherAction: "reaction",
             reaction: "👍",
             swipeEnabled: true,
+            swipeEditDistance: 50,
         });
     });
 });

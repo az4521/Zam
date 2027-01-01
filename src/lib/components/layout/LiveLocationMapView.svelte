@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { ExternalLink } from "lucide-svelte";
@@ -73,14 +74,16 @@
 <!-- Escape and the mobile back button are handled centrally by AppShell's
      dismissTopmost(): this view occupies the shared modal slot (see
      $lib/stores/liveMap.svelte). Do not add a local keydown handler. -->
-<div class="fixed inset-0 z-[70] flex flex-col bg-zam-background">
+<div
+    class="fixed inset-0 z-[70] flex flex-col pt-safe pb-safe bg-zam-background"
+>
     <!-- Header -->
     <div
         class="h-12 px-2 flex items-center gap-2 border-b border-zam-divider flex-shrink-0"
     >
         <button
             onclick={onClose}
-            class="p-2 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            class="icon-button p-2"
             title={t("liveLocationMapView.back")}
         >
             <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -94,7 +97,7 @@
         </span>
         <button
             onclick={() => mapEl?.recenter()}
-            class="ms-auto p-2 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            class="icon-button ms-auto p-2"
             title={t("liveLocationMapView.recenter")}
         >
             <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
@@ -162,7 +165,7 @@
                     type="button"
                     disabled={ownStop?.phase === "stopping"}
                     onclick={() => stopShare(room.roomId)}
-                    class="ms-auto rounded bg-zam-danger px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    class="ms-auto rounded bg-zam-danger px-3 py-1 text-xs font-semibold text-white hover:bg-zam-dangerHover disabled:opacity-60"
                 >
                     {ownStop
                         ? stopButtonLabel(ownStop)
@@ -173,7 +176,9 @@
         {#each sharers.filter((s) => !s.isSelf) as s (s.id)}
             <div class="flex items-center gap-2 text-xs text-zam-textMuted">
                 <span class="font-medium text-zam-textSecondary">
-                    {getMemberName(room, s.owner)}
+                    {@html renderPlainTextWithTwemoji(
+                        getMemberName(room, s.owner),
+                    )}
                 </span>
                 {#if s.description}
                     <span class="truncate">· {s.description}</span>

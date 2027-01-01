@@ -53,7 +53,11 @@ describe("autostart", () => {
             inFlatpak: false,
             platform: "win32",
         });
-        expect(autostart.info()).toEqual({ available: false, enabled: false });
+        expect(autostart.info()).toEqual({
+            available: false,
+            enabled: false,
+            startMinimized: false,
+        });
         await autostart.set(true);
         expect(setLoginItemSettings).not.toHaveBeenCalled();
     });
@@ -76,6 +80,7 @@ describe("autostart", () => {
         expect(setLoginItemSettings).toHaveBeenCalledWith({
             path: "D:\\Zam-Portable.exe",
             name: "Zam",
+            args: ["--autostart"],
             openAtLogin: true,
         });
         // Registered, but switched off in Task Manager.
@@ -105,7 +110,7 @@ describe("autostart", () => {
             expect(autostart.info().enabled).toBe(false);
             expect((await autostart.set(true)).enabled).toBe(true);
             expect(readFileSync(file, "utf8")).toContain(
-                'Exec="/apps/Zam-1.AppImage"',
+                'Exec="/apps/Zam-1.AppImage" --autostart',
             );
             expect((await autostart.set(false)).enabled).toBe(false);
             expect(existsSync(file)).toBe(false);
@@ -144,9 +149,18 @@ describe("autostart", () => {
             expect(autostart.info()).toEqual({
                 available: true,
                 enabled: false,
+                startMinimized: false,
             });
             expect((await autostart.set(true)).enabled).toBe(true);
             expect(requestPortal).toHaveBeenCalledWith(true);
+            // Registered with the flag: nothing to redo on the next launch.
+            createAutostart({
+                app,
+                inFlatpak: true,
+                platform: "linux",
+                requestPortal,
+            }).refresh();
+            expect(requestPortal).toHaveBeenCalledTimes(1);
             // A portal can't be asked, so a later launch reads the file.
             expect(
                 createAutostart({
@@ -178,6 +192,71 @@ describe("autostart", () => {
             });
             await expect(autostart.set(true)).rejects.toThrow("no portal");
             expect(autostart.info().enabled).toBe(false);
+        });
+    });
+
+    describe("start minimised", () => {
+        function windows(entries: Record<string, boolean> = {}) {
+            const setLoginItemSettings = vi.fn();
+            const app = fakeApp({
+                setLoginItemSettings,
+                getLoginItemSettings: (t: { args?: string[] }) => {
+                    const on = !!entries[t.args ? "flag" : "legacy"];
+                    return { openAtLogin: on, executableWillLaunchAtLogin: on };
+                },
+            });
+            const make = () =>
+                createAutostart({ app, inFlatpak: false, platform: "win32" });
+            return { make, setLoginItemSettings };
+        }
+
+        it("keeps only a login launch in the tray, and only when on", () => {
+            const { make } = windows({ flag: true });
+            const autostart = make();
+            expect(autostart.startHidden(["zam.exe", "--autostart"])).toBe(
+                false,
+            );
+            expect(autostart.setStartMinimized(true).startMinimized).toBe(true);
+            expect(make().startHidden(["zam.exe", "--autostart"])).toBe(true);
+            expect(make().startHidden(["zam.exe"])).toBe(false);
+        });
+
+        it("re-registers a login entry from before the flag", () => {
+            const { make, setLoginItemSettings } = windows({ legacy: true });
+            make().refresh();
+            expect(setLoginItemSettings).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    args: ["--autostart"],
+                    openAtLogin: true,
+                }),
+            );
+        });
+
+        it("leaves a current or absent login entry alone", () => {
+            for (const entries of [{ flag: true }, {}] as Record<
+                string,
+                boolean
+            >[]) {
+                const { make, setLoginItemSettings } = windows(entries);
+                make().refresh();
+                expect(setLoginItemSettings).not.toHaveBeenCalled();
+            }
+        });
+
+        it("uses macOS's own login report", () => {
+            const app = fakeApp({
+                getLoginItemSettings: () => ({
+                    openAtLogin: true,
+                    wasOpenedAtLogin: true,
+                }),
+            });
+            const autostart = createAutostart({
+                app,
+                inFlatpak: false,
+                platform: "darwin",
+            });
+            autostart.setStartMinimized(true);
+            expect(autostart.startHidden(["Zam"])).toBe(true);
         });
     });
 });

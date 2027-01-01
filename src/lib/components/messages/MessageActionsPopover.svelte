@@ -19,6 +19,7 @@
     import { t } from "$lib/i18n";
     import Portal from "$lib/components/ui/Portal.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { isRtl, placeMenu, type MenuPoint } from "$lib/actions/placeMenu";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
     import type {
         MessageActionKey,
@@ -30,6 +31,7 @@
     } from "./messageActionIcons";
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
     import { noteMenuRightDismiss } from "$lib/utils/messageContextMenu";
+    import { SquareCheckBig } from "lucide-svelte";
 
     interface Props {
         rows: MessageActionRow[];
@@ -43,6 +45,8 @@
         point?: { x: number; y: number } | null;
         onChoose: (key: MessageActionKey) => void;
         onChoosePlugin?: (key: string) => void;
+        /** Enter multi-select mode with this message. Unset hides the row. */
+        onSelectMessages?: () => void;
         onClose: () => void;
         /** A right-click on the menu itself (desktop: hand over to the
          *  native menu). Unset: the browser's own menu. */
@@ -56,6 +60,7 @@
         point = null,
         onChoose,
         onChoosePlugin,
+        onSelectMessages,
         onClose,
         onContextMenu,
     }: Props = $props();
@@ -63,43 +68,28 @@
     const safeRows = $derived(rows.filter((r) => !r.danger));
     const dangerRows = $derived(rows.filter((r) => r.danger));
 
-    // End-aligned under the anchor; flipped above it when there is no room
-    // below, and clamped to the viewport. A pointer point opens at its
-    // top-left corner instead.
-    function place(node: HTMLElement) {
-        const raf = requestAnimationFrame(() => {
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const w = node.offsetWidth;
-            const h = node.offsetHeight;
-            const rtl = getComputedStyle(node).direction === "rtl";
-            let left: number;
-            let top: number;
-            if (anchor) {
-                const a = anchor.getBoundingClientRect();
-                left = rtl ? a.left : a.right - w;
-                top = a.bottom + 4;
-                if (top + h > vh - 4 && a.top - h - 4 >= 4) top = a.top - h - 4;
-            } else {
-                const p = point ?? { x: 0, y: 0 };
-                left = rtl ? p.x - w : p.x;
-                top = p.y;
-                if (top + h > vh - 4 && p.y - h >= 4) top = p.y - h;
-            }
-            left = Math.max(4, Math.min(left, vw - w - 4));
-            top = Math.max(4, top);
-            if (top + h > vh - 4) node.style.maxHeight = vh - top - 4 + "px";
-            node.style.left = left + "px";
-            node.style.top = top + "px";
-            node.style.visibility = "";
-        });
-        return { destroy: () => cancelAnimationFrame(raf) };
+    // End-aligned under the anchor, or at the pointer.
+    function menuPoint(): MenuPoint {
+        const rtl = isRtl();
+        if (!anchor) return { x: point?.x ?? 0, y: point?.y ?? 0, endAtX: rtl };
+        const a = anchor.getBoundingClientRect();
+        return {
+            x: rtl ? a.left : a.right,
+            y: a.bottom + 4,
+            aboveY: a.top - 4,
+            endAtX: !rtl,
+        };
     }
 
     function run(key: MessageActionKey) {
         // Close first: an action that opens a dialog claims the modal slot.
         onClose();
         onChoose(key);
+    }
+
+    function selectMessages() {
+        onClose();
+        onSelectMessages?.();
     }
 
     function runPlugin(key: string) {
@@ -117,7 +107,7 @@
     <button
         role="menuitem"
         {onclick}
-        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-zam-messageHover {danger
+        class="w-full flex items-center gap-2.5 px-3 py-1.5 text-start text-sm transition-colors hover:bg-hover {danger
             ? 'text-zam-danger'
             : 'text-zam-textSecondary hover:text-zam-textPrimary'}"
     >
@@ -153,7 +143,7 @@
         role="menu"
         tabindex="-1"
         aria-label={t("messageActionsSheet.messageActions")}
-        use:place
+        use:placeMenu={menuPoint()}
         use:focusTrap={{ onEscape: onClose }}
         use:dismissOnOutsidePointer={{
             onDismiss: (e) => {
@@ -180,6 +170,14 @@
                 run(row.key),
             )}
         {/each}
+        {#if onSelectMessages}
+            {@render item(
+                t("messageActionsMenu.selectMessages"),
+                SquareCheckBig,
+                false,
+                selectMessages,
+            )}
+        {/if}
         {#if pluginRows.length > 0}
             <div class="h-px bg-zam-divider my-1"></div>
             {#each pluginRows as row (row.entryId)}

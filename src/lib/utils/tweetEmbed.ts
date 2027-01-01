@@ -108,6 +108,21 @@ const TWEET_HOSTS = new Set([
     "fixvx.com",
 ]);
 
+/**
+ * A host as `fxStatusApiUrl` compares it (lower case, no "www."), from a
+ * hostname or a pasted URL. Null if it isn't one.
+ */
+export function normalizeTweetHost(v: unknown): string | null {
+    const s = str(v)?.trim();
+    if (!s) return null;
+    try {
+        const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+        return u.hostname.replace(/^www\./, "") || null;
+    } catch {
+        return null;
+    }
+}
+
 // A trailing language segment, as FxTwitter takes it: /status/<id>/en,
 // /status/<id>/pt-br, also after /photo/1 and the like.
 const LANG_SEGMENT_RE = /\/([a-z]{2,3}(?:[-_][a-z0-9]{2,4})?)\/?$/i;
@@ -115,8 +130,12 @@ const LANG_SEGMENT_RE = /\/([a-z]{2,3}(?:[-_][a-z0-9]{2,4})?)\/?$/i;
 /**
  * The FxTwitter v2 API URL for a tweet link, or null if it isn't one. A
  * trailing language code (FxTwitter's translate feature) becomes `?lang=`.
+ * `extraHosts` are further mirrors, normalized, that plugins added.
  */
-export function fxStatusApiUrl(rawUrl: string): string | null {
+export function fxStatusApiUrl(
+    rawUrl: string,
+    extraHosts: readonly string[] = [],
+): string | null {
     let u: URL;
     try {
         u = new URL(rawUrl);
@@ -124,7 +143,8 @@ export function fxStatusApiUrl(rawUrl: string): string | null {
         return null;
     }
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-    if (!TWEET_HOSTS.has(u.hostname.replace(/^www\./, ""))) return null;
+    const host = u.hostname.replace(/^www\./, "");
+    if (!TWEET_HOSTS.has(host) && !extraHosts.includes(host)) return null;
     // /{user}/status/{id}, /i/status/{id}, /i/web/status/{id}, with
     // anything after (/photo/1, /video/1, a language suffix...).
     const m = u.pathname.match(/^\/(?:[^/]+\/|i\/web\/)?status(?:es)?\/(\d+)/);
@@ -250,6 +270,28 @@ function urlDisplays(rawText: unknown): Map<string, string> {
     return map;
 }
 
+/**
+ * The @mentions X puts in front of a reply's text and hides (the card names
+ * the parent in its "Replying to" line instead). FxTwitter leaves them in
+ * `text`; `display_text_range` says where the shown text starts.
+ */
+function hiddenReplyMentions(rawText: unknown): string {
+    const raw = obj(rawText);
+    const text = str(raw?.text);
+    const range = raw?.display_text_range;
+    const start = Array.isArray(range) ? num(range[0]) : undefined;
+    if (!text || !start || start < 0) return "";
+    const prefix = text.slice(0, start).trim();
+    return /^@\w+(?:\s+@\w+)*$/.test(prefix) ? prefix : "";
+}
+
+/** `text` without a leading `prefix`, when it starts with it as whole words. */
+function withoutPrefix(text: string, prefix: string): string {
+    if (!prefix || !text.startsWith(prefix)) return text;
+    const rest = text.slice(prefix.length);
+    return rest === "" || /^\s/.test(rest) ? rest.trim() : text;
+}
+
 function parseMediaItem(v: unknown): TweetMedia | null {
     const m = obj(v);
     if (!m) return null;
@@ -341,9 +383,10 @@ function parsePoll(v: unknown): TweetPoll | null {
 function parseTranslation(
     v: unknown,
     original: string,
+    hiddenPrefix: string,
 ): TweetTranslation | null {
     const tr = obj(v);
-    const text = str(tr?.text)?.trim();
+    const text = withoutPrefix(str(tr?.text)?.trim() ?? "", hiddenPrefix);
     const sourceLang = str(tr?.source_lang);
     // FxTwitter echoes the original when it is already in the target
     // language; nothing to show then.
@@ -423,8 +466,6 @@ export function parseFxStatus(v: unknown, depth = 0): TweetEmbed | null {
     const url = httpsUrl(s.url);
     if (!author || !handle || !url) return null;
 
-    const text = (str(s.text) ?? "").trim();
-
     let quote: TweetEmbed["quote"] = null;
     const rawQuote = obj(s.quote);
     if (rawQuote && depth === 0) {
@@ -449,6 +490,10 @@ export function parseFxStatus(v: unknown, depth = 0): TweetEmbed | null {
                   `https://x.com/${encodeURIComponent(replyHandle)}`,
           }
         : null;
+
+    // Only when the card says who is being replied to, so the name isn't lost.
+    const hiddenPrefix = replyingTo ? hiddenReplyMentions(s.raw_text) : "";
+    const text = withoutPrefix((str(s.text) ?? "").trim(), hiddenPrefix);
 
     const card =
         cardFromCard(s.card) ??
@@ -475,7 +520,7 @@ export function parseFxStatus(v: unknown, depth = 0): TweetEmbed | null {
         communityNote: noteText
             ? tweetSegments(noteText, urlDisplays(note))
             : null,
-        translation: parseTranslation(s.translation, text),
+        translation: parseTranslation(s.translation, text, hiddenPrefix),
         ...(card ? { card } : {}),
         replies: count(s.replies),
         reposts: count(s.reposts),

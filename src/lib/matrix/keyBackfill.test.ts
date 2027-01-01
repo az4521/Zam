@@ -4,6 +4,25 @@ import { EventEmitter } from "events";
 const h = vi.hoisted(() => ({
     blocked: new Set<string>(),
     scoped: new Map<string, string>(),
+    records: new Map<string, { roomId: string; at: number; users: string[] }>(),
+}));
+
+vi.mock("$lib/utils/roomKeyRecipients", async (original) => ({
+    ...(await original<object>()),
+    loadRoomKeyRecipients: (_user: string, sessionId: string) =>
+        Promise.resolve(h.records.get(sessionId) ?? null),
+    saveRoomKeyRecipients: (
+        _user: string,
+        sessionId: string,
+        record: { roomId: string; at: number; users: string[] },
+    ) => {
+        h.records.set(sessionId, record);
+        return Promise.resolve();
+    },
+}));
+vi.mock("@matrix-org/matrix-sdk-crypto-wasm", () => ({
+    UserId: class {},
+    DeviceId: class {},
 }));
 
 vi.mock("$lib/stores/ignoredUsers.svelte", () => ({
@@ -15,6 +34,8 @@ vi.mock("$lib/utils/scopedStorage", () => ({
 
 import {
     answerRefusal,
+    keyWasForDevice,
+    recordKeyRecipients,
     responseRefusal,
     createRateLimit,
     attachKeyBackfill,
@@ -32,6 +53,7 @@ const ok = {
     requesterJoined: true,
     historyVisibility: "shared",
     ownKey: true,
+    wasRecipient: true,
     deviceAllowed: true,
 };
 
@@ -59,9 +81,89 @@ describe("answerRefusal", () => {
         ["requesterBlocked", true],
         ["requesterJoined", false],
         ["ownKey", false],
+        ["wasRecipient", false],
         ["deviceAllowed", false],
     ] as const)("refuses when %s is %s", (field, value) => {
         expect(answerRefusal({ ...ok, [field]: value })).not.toBeNull();
+    });
+});
+
+describe("keyWasForDevice", () => {
+    const base = {
+        ownVerifiedDevice: false,
+        roomId: "!r",
+        requester: "@bob:x",
+        record: { roomId: "!r", at: 1000, users: ["@alice:x", "@bob:x"] },
+        deviceFirstSeen: 500,
+        signedByOwner: false,
+    };
+
+    it("covers a recipient on a device known when the key was made", () => {
+        expect(keyWasForDevice(base)).toBe(true);
+    });
+
+    it("excludes a member who came after the key was made", () => {
+        expect(
+            keyWasForDevice({
+                ...base,
+                requester: "@late:x",
+                signedByOwner: true,
+            }),
+        ).toBe(false);
+    });
+
+    it("covers a recipient's newer device only when they signed it", () => {
+        const newer = { ...base, deviceFirstSeen: 1500 };
+        expect(keyWasForDevice(newer)).toBe(false);
+        expect(keyWasForDevice({ ...newer, signedByOwner: true })).toBe(true);
+    });
+
+    it("excludes everyone from a key without a record for that room", () => {
+        expect(keyWasForDevice({ ...base, record: null })).toBe(false);
+        expect(keyWasForDevice({ ...base, roomId: "!other" })).toBe(false);
+    });
+
+    it("always covers our own verified sessions", () => {
+        expect(
+            keyWasForDevice({ ...base, record: null, ownVerifiedDevice: true }),
+        ).toBe(true);
+    });
+});
+
+describe("recordKeyRecipients", () => {
+    const recipients = Promise.resolve(["@alice:x", "@bob:x"]);
+    const encrypted = (index: number) => ({
+        getWireContent: () => ({
+            session_id: "S1",
+            ciphertext: btoa(
+                String.fromCharCode(3, 8, index, 0x12, 1, 1, 1, 1, 1),
+            ),
+        }),
+    });
+
+    beforeEach(() => h.records.clear());
+
+    it("records the members at a key's first message", async () => {
+        await recordKeyRecipients(
+            "@alice:x",
+            encrypted(0) as never,
+            "!r",
+            recipients,
+        );
+        expect(h.records.get("S1")).toMatchObject({
+            roomId: "!r",
+            users: ["@alice:x", "@bob:x"],
+        });
+    });
+
+    it("records nothing for a key already in use", async () => {
+        await recordKeyRecipients(
+            "@alice:x",
+            encrypted(4) as never,
+            "!r",
+            recipients,
+        );
+        expect(h.records.size).toBe(0);
     });
 });
 
@@ -175,9 +277,12 @@ function makeClient(opts: {
             ),
         getDeviceVerificationStatus: () =>
             Promise.resolve({ isVerified: () => false, signedByOwner: true }),
+        getUserVerificationStatus: () =>
+            Promise.resolve({ needsUserApproval: false }),
         encryptToDeviceMessages,
         importRoomKeys,
         olmMachine: {
+            getDevice: () => Promise.resolve({ firstTimeSeen: () => 0n }),
             exportRoomKeys: async (
                 predicate: (s: {
                     sessionId: string;
@@ -227,6 +332,12 @@ describe("attachKeyBackfill: answering", () => {
     beforeEach(() => {
         h.blocked.clear();
         h.scoped.clear();
+        h.records.clear();
+        h.records.set("S1", {
+            roomId: "!r",
+            at: 1000,
+            users: ["@alice:x", "@bob:x"],
+        });
     });
 
     const request = (
@@ -277,6 +388,27 @@ describe("attachKeyBackfill: answering", () => {
             },
         );
         expect(c.queueToDevice).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't re-send a key made before the requester joined", async () => {
+        h.records.set("S1", { roomId: "!r", at: 1000, users: ["@alice:x"] });
+        const c = makeClient({
+            userId: "@alice:x",
+            deviceId: "ALICE",
+            curve25519: "aliceCurve",
+            room: {
+                members: { "@bob:x": "join" },
+                historyVisibility: "shared",
+            },
+            sessions: [
+                { sessionId: "S1", roomId: "!r", senderKey: "aliceCurve" },
+            ],
+        });
+        const detach = attachKeyBackfill(c.client as never);
+        c.client.emit("receivedToDeviceMessage", request());
+        await flush();
+        detach();
+        expect(c.queueToDevice).not.toHaveBeenCalled();
     });
 
     it("doesn't re-send a key some other session created", async () => {

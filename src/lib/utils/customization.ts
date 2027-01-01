@@ -23,8 +23,12 @@ export interface ClientCustomization {
     showMatrixIds?: boolean;
     rightAlignOwnBubbles?: boolean;
     bubbleAllMessages?: boolean;
+    floatingComposer?: boolean;
+    hideEmojiCodes?: boolean;
+    highlightMentions?: boolean;
     showNameColours?: boolean;
     showJoinEvents?: boolean;
+    hideReadOnlyJoins?: boolean;
     showLeaveEvents?: boolean;
     shareCallStatus?: boolean;
     themePresets?: Record<string, CustomPreset>;
@@ -47,8 +51,12 @@ export const OWNED_CUSTOMIZATION_KEYS: readonly (keyof ClientCustomization)[] =
         "showMatrixIds",
         "rightAlignOwnBubbles",
         "bubbleAllMessages",
+        "floatingComposer",
+        "hideEmojiCodes",
+        "highlightMentions",
         "showNameColours",
         "showJoinEvents",
+        "hideReadOnlyJoins",
         "showLeaveEvents",
         "shareCallStatus",
         "themePresets",
@@ -124,8 +132,12 @@ export function sanitizeCustomization(raw: unknown): ClientCustomization {
         showMatrixIds: bool(r.showMatrixIds),
         rightAlignOwnBubbles: bool(r.rightAlignOwnBubbles),
         bubbleAllMessages: bool(r.bubbleAllMessages),
+        floatingComposer: bool(r.floatingComposer),
+        hideEmojiCodes: bool(r.hideEmojiCodes),
+        highlightMentions: bool(r.highlightMentions),
         showNameColours: bool(r.showNameColours),
         showJoinEvents: bool(r.showJoinEvents),
+        hideReadOnlyJoins: bool(r.hideReadOnlyJoins),
         showLeaveEvents: bool(r.showLeaveEvents),
         shareCallStatus: bool(r.shareCallStatus),
         themePresets: themePresetsMap(r.themePresets),

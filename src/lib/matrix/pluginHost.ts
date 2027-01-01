@@ -27,7 +27,8 @@ import {
     type PluginTimelineRecord,
 } from "../plugins/pluginTimeline";
 import { exceedsUploadLimit, FileTooLargeError } from "$lib/utils/uploadLimits";
-import { isMidiAttachment, midiSendMimetype } from "$lib/utils/midi";
+import { isMidiAttachment } from "$lib/utils/midi";
+import { audioSendMimetype } from "$lib/utils/matroskaAudio";
 import { withThreadRelation } from "$lib/utils/threadContent";
 import {
     createMediaOwnership,
@@ -443,7 +444,7 @@ export async function sendPluginMedia(
             maxUploadSize as number,
         );
     }
-    const fileType = midiSendMimetype(
+    const fileType = audioSendMimetype(
         opts.type || blob.type || "application/octet-stream",
         fileName,
     );

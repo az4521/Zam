@@ -8,6 +8,7 @@
  * binds the call with bindPluginCallHost, routes packets and data-track events
  * in here, and this module never imports it back.
  */
+import { memberIdentity } from "$lib/utils/rtcIdentity";
 import type { Disposable } from "$lib/plugins/types";
 
 export const PLUGIN_WIRE_PREFIX = "zam.plugin/";
@@ -337,7 +338,7 @@ export async function sendPluginCallData(
         const wanted = new Set(opts.to);
         destinationIdentities = h
             .participantIdentities()
-            .filter((id) => wanted.has(userIdOfIdentity(id)));
+            .filter((id) => wanted.has(userIdOfIdentity(memberIdentity(id))));
         // Addressed only to people who aren't here: nothing to send.
         if (destinationIdentities.length === 0) return;
     }
@@ -432,7 +433,7 @@ function pumpFrames(
 
 function makeRemoteHandle(entry: RemoteEntry): PluginRemoteDataTrackHandle {
     const info = entry.track.info;
-    const identity = entry.track.publisherIdentity;
+    const identity = memberIdentity(entry.track.publisherIdentity);
     return {
         name: parsePluginWireName(info.name)?.name ?? info.name,
         userId: userIdOfIdentity(identity),

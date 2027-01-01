@@ -1,4 +1,7 @@
 <script lang="ts">
+    import ChoiceList from "$lib/components/settings/ChoiceList.svelte";
+    import IgnoredUsersSettings from "$lib/components/settings/IgnoredUsersSettings.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
@@ -41,22 +44,22 @@
     const editHistoryOptions: Array<{
         value: EditHistoryMode;
         label: string;
-        title: string;
+        hint: string;
     }> = [
         {
             value: "full",
             label: t("privacySafetySettings.editHistoryFull"),
-            title: t("privacySafetySettings.editHistoryFullHint"),
+            hint: t("privacySafetySettings.editHistoryFullHint"),
         },
         {
             value: "latest",
             label: t("privacySafetySettings.editHistoryLatest"),
-            title: t("privacySafetySettings.editHistoryLatestHint"),
+            hint: t("privacySafetySettings.editHistoryLatestHint"),
         },
         {
             value: "hidden",
             label: t("privacySafetySettings.editHistoryHidden"),
-            title: t("privacySafetySettings.editHistoryHiddenHint"),
+            hint: t("privacySafetySettings.editHistoryHiddenHint"),
         },
     ];
 
@@ -146,158 +149,79 @@
 
 <div class="space-y-6">
     <section data-setting-anchor="notif-privacy">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("privacySafetySettings.privacy")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("privacySafetySettings.streamerMode")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("privacySafetySettings.streamerModeHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("privacySafetySettings.streamerMode")}
+            hint={t("privacySafetySettings.streamerModeHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.streamerMode}
                 onChange={onToggleStreamerMode}
                 label={t("privacySafetySettings.streamerMode")}
             />
-        </div>
+        </SettingRow>
         {#if captureProtectionSupported()}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("privacySafetySettings.hideFromCapture")}
+                hint={t("privacySafetySettings.hideFromCaptureHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("privacySafetySettings.hideFromCapture")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("privacySafetySettings.hideFromCaptureHint")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.hideFromCapture}
                     onChange={setHideFromCapture}
                     label={t("privacySafetySettings.hideFromCapture")}
                 />
-            </div>
+            </SettingRow>
         {/if}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("privacySafetySettings.privateReadReceipts")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("privacySafetySettings.hideYourReadReceiptsFromOther")}
-                    {t("privacySafetySettings.receiptsOverrideHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("privacySafetySettings.privateReadReceipts")}
+            hint={t("privacySafetySettings.hideYourReadReceiptsFromOther")}
+        >
             <ToggleSwitch
                 checked={settingsState.privateReadReceipts}
                 onChange={onTogglePrivateReadReceipts}
                 label={t("privacySafetySettings.privateReadReceipts")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("privacySafetySettings.sendTypingIndicators")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("privacySafetySettings.letOthersInARoomSee")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("privacySafetySettings.sendTypingIndicators")}
+            hint={t("privacySafetySettings.letOthersInARoomSee")}
+        >
             <ToggleSwitch
                 checked={settingsState.sendTypingIndicators}
                 onChange={setSendTypingIndicators}
                 label={t("privacySafetySettings.sendTypingIndicators")}
             />
-        </div>
-        <div class="py-2 border-b border-zam-divider">
-            <span
-                id="edit-history-label"
-                class="block text-sm text-zam-textPrimary"
-                >{t("privacySafetySettings.editHistory")}</span
-            >
-            <div
-                class="mt-2 space-y-1.5"
-                role="radiogroup"
-                aria-labelledby="edit-history-label"
-            >
-                {#each editHistoryOptions as option (option.value)}
-                    <label class="flex items-start gap-2.5 cursor-pointer">
-                        <input
-                            type="radio"
-                            name="edit-history-mode"
-                            class="mt-1 accent-zam-accent"
-                            checked={settingsState.editHistoryMode ===
-                                option.value}
-                            onchange={() => setEditHistoryMode(option.value)}
-                        />
-                        <span class="flex-1 min-w-0">
-                            <span class="block text-sm text-zam-textPrimary"
-                                >{option.label}</span
-                            >
-                            <span class="block text-xs text-zam-textMuted"
-                                >{option.title}</span
-                            >
-                        </span>
-                    </label>
-                {/each}
-            </div>
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("privacySafetySettings.indexEncryptedRooms")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("privacySafetySettings.indexEncryptedRoomsHint")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("privacySafetySettings.indexEncryptedRooms")}
+            hint={t("privacySafetySettings.indexEncryptedRoomsHint")}
+        >
             <ToggleSwitch
                 checked={settingsState.indexEncryptedRooms}
                 onChange={onToggleIndexEncryptedRooms}
                 label={t("privacySafetySettings.indexEncryptedRooms")}
             />
-        </div>
+        </SettingRow>
         {#if settingsState.indexEncryptedRooms}
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("privacySafetySettings.pauseIndexOnMetered")}
+                hint={t("privacySafetySettings.pauseIndexOnMeteredHint")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("privacySafetySettings.pauseIndexOnMetered")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("privacySafetySettings.pauseIndexOnMeteredHint")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.pauseIndexOnMetered}
                     onChange={onTogglePauseIndexOnMetered}
                     label={t("privacySafetySettings.pauseIndexOnMetered")}
                 />
-            </div>
+            </SettingRow>
             {#if historyPrefetchAvailable()}
-                <div
-                    class="flex items-center gap-3 py-2 border-b border-zam-divider"
+                <SettingRow
+                    title={t("privacySafetySettings.backgroundHistoryPrefetch")}
+                    hint={t(
+                        "privacySafetySettings.backgroundHistoryPrefetchHint",
+                    )}
                 >
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {t(
-                                "privacySafetySettings.backgroundHistoryPrefetch",
-                            )}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t(
-                                "privacySafetySettings.backgroundHistoryPrefetchHint",
-                            )}
-                        </p>
-                    </div>
                     <ToggleSwitch
                         checked={settingsState.backgroundHistoryPrefetch}
                         onChange={onToggleBackgroundHistoryPrefetch}
@@ -305,18 +229,13 @@
                             "privacySafetySettings.backgroundHistoryPrefetch",
                         )}
                     />
-                </div>
+                </SettingRow>
             {/if}
         {/if}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("privacySafetySettings.hideMessageTextInNotifications")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("privacySafetySettings.notificationsOnThisDeviceSayWho")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("privacySafetySettings.hideMessageTextInNotifications")}
+            hint={t("privacySafetySettings.notificationsOnThisDeviceSayWho")}
+        >
             <ToggleSwitch
                 checked={settingsState.hideNotificationBody}
                 onChange={onToggleHideNotificationBody}
@@ -324,77 +243,71 @@
                     "privacySafetySettings.hideMessageTextInNotifications",
                 )}
             />
-        </div>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+        </SettingRow>
+        <SettingRow
+            title={t("privacySafetySettings.linkPreviewMedia")}
+            hint={t("privacySafetySettings.previewImagesAndVideosUsuallyCome")}
         >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("privacySafetySettings.linkPreviewMedia")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t(
-                        "privacySafetySettings.previewImagesAndVideosUsuallyCome",
-                    )}
-                </p>
-            </div>
             <OptionSelector
+                collapse
                 value={settingsState.linkPreviewMedia}
                 options={linkPreviewOptions}
                 onChange={setLinkPreviewMedia}
                 ariaLabel={t("privacySafetySettings.linkPreviewMedia")}
             />
-        </div>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+        </SettingRow>
+        <SettingRow
+            title={t("privacySafetySettings.gifPickerMedia")}
+            hint={t("privacySafetySettings.gifPickerMediaHint")}
         >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("privacySafetySettings.gifPickerMedia")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t("privacySafetySettings.gifPickerMediaHint")}
-                </p>
-            </div>
             <OptionSelector
+                collapse
                 value={settingsState.gifPickerMedia}
                 options={gifPickerOptions}
                 onChange={setGifPickerMedia}
                 ariaLabel={t("privacySafetySettings.gifPickerMedia")}
             />
-        </div>
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="edit-history">
+        <p class="section-heading mb-2">
+            {t("privacySafetySettings.editHistory")}
+        </p>
+        <ChoiceList
+            label={t("privacySafetySettings.editHistory")}
+            value={settingsState.editHistoryMode}
+            choices={editHistoryOptions}
+            onChange={setEditHistoryMode}
+        />
     </section>
 
     <section data-setting-anchor="block-invites">
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("inviteBlocking.blockAllInvites")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {inviteBlockingState.support === "none"
-                        ? t("inviteBlocking.blockAllInvitesHintClient")
-                        : t("inviteBlocking.blockAllInvitesHintServer")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("inviteBlocking.blockAllInvites")}
+            hint={inviteBlockingState.support === "none"
+                ? t("inviteBlocking.blockAllInvitesHintClient")
+                : t("inviteBlocking.blockAllInvitesHintServer")}
+        >
             <ToggleSwitch
                 checked={inviteBlockingState.blocked}
                 onChange={setInvitesBlockedOptimistic}
                 label={t("inviteBlocking.blockAllInvites")}
             />
-        </div>
+        </SettingRow>
     </section>
 
-    <h3
-        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-    >
+    <h3 class="section-heading">
+        {t("ignoredUsers.title")}
+    </h3>
+    <IgnoredUsersSettings />
+
+    <h3 class="section-heading">
         {t("privacySafetySettings.blockedUsers")}
     </h3>
     <BlockedUsersSettings />
 
-    <h3
-        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-    >
+    <h3 class="section-heading">
         {t("privacySafetySettings.hiddenStickerSenders")}
     </h3>
     <HiddenStickerSendersSettings />

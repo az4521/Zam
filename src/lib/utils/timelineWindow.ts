@@ -5,6 +5,9 @@
 
 /** Rows mounted on entering a room, before anything has been measured. */
 export const INITIAL_WINDOW_ROWS = 40;
+/** The same on phones, whose screens show about ten rows. The window grows to
+ *  its margins right after the first frame. */
+export const INITIAL_WINDOW_ROWS_MOBILE = 24;
 /** Height assumed for a row that has never been measured. */
 export const DEFAULT_ROW_HEIGHT = 72;
 /** Mounted beyond each edge of the viewport: this many viewport heights, but
@@ -110,6 +113,17 @@ export function nextWindow(input: WindowInput): RowWindow {
         next = { start: at, end: at + 1 };
     }
     return next;
+}
+
+/** The newest `rows` rows, reaching back to `pinned` rows that must stay
+ *  mounted. */
+export function tailWindow(
+    n: number,
+    rows = INITIAL_WINDOW_ROWS,
+    pinned: RowWindow | null = null,
+): RowWindow {
+    const start = Math.max(0, n - rows);
+    return { start: pinned ? Math.min(start, pinned.start) : start, end: n };
 }
 
 /** A window of about `rows` rows centred on `index`. */

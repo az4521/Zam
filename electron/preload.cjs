@@ -76,6 +76,13 @@ ipcRenderer.on("native-share:port", (e, meta) => {
 
 contextBridge.exposeInMainWorld("desktop", {
     showWindow: () => ipcRenderer.send("show-window"),
+    // The system's microphone and camera permission pages.
+    permissionSettings: {
+        available:
+            process.platform === "win32" || process.platform === "darwin",
+        open: (permission) =>
+            ipcRenderer.send("permission-settings:open", String(permission)),
+    },
     // Discord's synced favourite GIFs (discordFavourites.cjs).
     discordFavourites: {
         read: () => ipcRenderer.invoke("discord-favourites:read"),
@@ -156,6 +163,12 @@ contextBridge.exposeInMainWorld("desktop", {
             return () => ipcRenderer.removeListener("plugin-sockets:event", h);
         },
     },
+    // Plugins' HTTP requests (pluginFetch.cjs, zam.network.fetch).
+    pluginFetch: {
+        open: (req) => ipcRenderer.invoke("plugin-fetch:open", req),
+        read: (id) => ipcRenderer.invoke("plugin-fetch:read", id),
+        cancel: (id) => ipcRenderer.invoke("plugin-fetch:cancel", id),
+    },
     // Plugins' rules for embedded pages (pluginFrames.cjs, zam.frames).
     pluginFrames: {
         add: (rule) => ipcRenderer.invoke("plugin-frames:add", rule),
@@ -180,8 +193,9 @@ contextBridge.exposeInMainWorld("desktop", {
         // Applies what was downloaded: a restart into a new installer, or just
         // a reload for a web bundle (the status says which).
         restartToInstall: () => ipcRenderer.send("updates:quit-and-install"),
-        setAutoDownload: (enabled) =>
-            ipcRenderer.send("updates:set-auto", !!enabled),
+        // onMetered: also download by itself on a metered connection.
+        setAutoDownload: (enabled, onMetered) =>
+            ipcRenderer.send("updates:set-auto", !!enabled, !!onMetered),
         // The page loaded, so a web bundle just applied is good.
         bundleReady: () => ipcRenderer.send("updates:bundle-ready"),
         onStatus: (cb) => {
@@ -202,6 +216,13 @@ contextBridge.exposeInMainWorld("desktop", {
             const h = (_e, requestId) => cb(requestId);
             ipcRenderer.on("screenshare:cancel", h);
             return () => ipcRenderer.removeListener("screenshare:cancel", h);
+        },
+        // The applications with audio, looked up again while the picker is open.
+        onAudioApps: (cb) => {
+            const h = (_e, update) => cb(update);
+            ipcRenderer.on("screenshare:audio-apps", h);
+            return () =>
+                ipcRenderer.removeListener("screenshare:audio-apps", h);
         },
         // sourceId null = the user cancelled.
         // audio: the picker's audio choice (electron/shareAudio.cjs).
@@ -246,6 +267,72 @@ contextBridge.exposeInMainWorld("desktop", {
             const h = (_e, ev) => cb(ev);
             ipcRenderer.on("notify:event", h);
             return () => ipcRenderer.removeListener("notify:event", h);
+        },
+    },
+    // Notifications while Zam is quit (desktopPush.cjs, windowsPush.cjs).
+    push: {
+        // A portable build unpacks somewhere else at each start, so Windows
+        // could not start it for a push.
+        supported:
+            process.platform === "linux" ||
+            (process.platform === "win32" &&
+                !process.env.PORTABLE_EXECUTABLE_FILE),
+        service: process.platform === "win32" ? "wns" : "unifiedpush",
+        info: () => ipcRenderer.invoke("desktop-push:info"),
+        signedIn: () => ipcRenderer.send("desktop-push:signed-in"),
+        // A registration for each account: Windows has one for all of Zam.
+        ...(process.platform === "linux"
+            ? {
+                  account: (userId, accounts, vapids) =>
+                      ipcRenderer.invoke(
+                          "desktop-push:account",
+                          userId,
+                          accounts,
+                          vapids,
+                      ),
+                  // The homeserver's test push of a new pusher.
+                  onAck: (cb) => {
+                      const h = (_e, ack) => cb(ack);
+                      ipcRenderer.on("desktop-push:ack", h);
+                      return () =>
+                          ipcRenderer.removeListener("desktop-push:ack", h);
+                  },
+                  forget: (userId) =>
+                      ipcRenderer.send("desktop-push:forget", userId),
+              }
+            : {}),
+        setEnabled: (enabled, distributor) =>
+            ipcRenderer.invoke("desktop-push:set", !!enabled, distributor),
+        onStatus: (cb) => {
+            const h = (_e, status) => cb(status);
+            ipcRenderer.on("desktop-push:status", h);
+            return () => ipcRenderer.removeListener("desktop-push:status", h);
+        },
+        // A notification from before the window opened was clicked.
+        onOpen: (cb) => {
+            const h = (_e, hash) => cb(hash);
+            ipcRenderer.on("desktop-push:open", h);
+            return () => ipcRenderer.removeListener("desktop-push:open", h);
+        },
+        // A push that arrived while Zam runs, as JSON.
+        onMessage: (cb) => {
+            const h = (_e, message) => cb(message);
+            ipcRenderer.on("desktop-push:message", h);
+            ipcRenderer.send("desktop-push:takes-messages", true);
+            return () => {
+                ipcRenderer.removeListener("desktop-push:message", h);
+                ipcRenderer.send("desktop-push:takes-messages", false);
+            };
+        },
+        // A reply typed into such a notification.
+        onReply: (cb) => {
+            const h = (_e, reply) => cb(reply);
+            ipcRenderer.on("desktop-push:reply", h);
+            ipcRenderer.send("desktop-push:takes-replies", true);
+            return () => {
+                ipcRenderer.removeListener("desktop-push:reply", h);
+                ipcRenderer.send("desktop-push:takes-replies", false);
+            };
         },
     },
     // Hide every window from screenshots and recordings (main.cjs).
@@ -313,6 +400,8 @@ contextBridge.exposeInMainWorld("desktop", {
     autostart: {
         info: () => ipcRenderer.invoke("autostart:info"),
         set: (enabled) => ipcRenderer.invoke("autostart:set", !!enabled),
+        setStartMinimized: (on) =>
+            ipcRenderer.invoke("autostart:set-start-minimized", !!on),
     },
     // Settings > General > Network: Zam's proxy setting and call routing
     // (proxy.cjs). callTargets names the call servers about to be used so
@@ -325,6 +414,13 @@ contextBridge.exposeInMainWorld("desktop", {
                 "proxy:call-targets",
                 Array.isArray(hosts) ? hosts.map(String) : [],
             ),
+        // Whose traffic follows, for Tor circuit isolation ("" = signing in).
+        account: (name) => ipcRenderer.invoke("proxy:account", String(name)),
+        // A request for an account that isn't the active one, on its own
+        // circuits (accountRequests.cjs).
+        accountRequest: (request) =>
+            ipcRenderer.invoke("proxy:account-request", request),
+        accountCancel: (id) => ipcRenderer.send("proxy:account-cancel", id),
         // How a request to `url` is routed now: "DIRECT", "PROXY h:p", ...
         route: (url) => ipcRenderer.invoke("proxy:route", String(url)),
     },
@@ -368,8 +464,22 @@ contextBridge.exposeInMainWorld("desktop", {
             ipcRenderer.invoke("gpu:set-game-auto", !!enabled),
         setSkiaGraphite: (enabled) =>
             ipcRenderer.invoke("gpu:set-skia-graphite", !!enabled),
+        webnn: {
+            active: () => ipcRenderer.invoke("gpu:webnn-active"),
+            info: () => ipcRenderer.invoke("gpu:webnn-info"),
+            set: (enabled) => ipcRenderer.invoke("gpu:set-webnn", !!enabled),
+        },
+        setImagesAnimated: (animated) =>
+            ipcRenderer.invoke("gpu:set-images-animated", !!animated),
         setNvidiaVideo: (mode) =>
             ipcRenderer.invoke("gpu:set-nvidia-video", String(mode)),
+        // GPU experiments (gpuDebug.cjs), on the next start.
+        debug: {
+            get: () => ipcRenderer.invoke("gpu:debug-get"),
+            set: (options) => ipcRenderer.invoke("gpu:debug-set", options),
+            readLog: () => ipcRenderer.invoke("gpu:debug-log"),
+            clearLog: () => ipcRenderer.invoke("gpu:debug-log-clear"),
+        },
         relaunch: () => ipcRenderer.send("app:relaunch"),
         // Restart the GPU process so the window is drawn again from scratch.
         repaint: () => ipcRenderer.invoke("gpu:repaint"),
@@ -439,16 +549,26 @@ contextBridge.exposeInMainWorld("desktop", {
         },
         // Right-click "Copy image": main copies the image as shown, then
         // asks for the original (a tile shows a smaller copy); the page
-        // answers with its PNG bytes, which replace the clipboard image.
+        // answers with it as PNG, plus its own bytes when it is a JPEG,
+        // which replace the clipboard image.
         onCopyImage: (cb) => {
             const h = (_e, id, url) => cb(id, url);
             ipcRenderer.on("context-menu:copy-image", h);
             return () =>
                 ipcRenderer.removeListener("context-menu:copy-image", h);
         },
-        copyImageData: (id, png) => {
-            ipcRenderer.send("context-menu:copy-image-data", id, png);
+        copyImageData: (id, png, jpeg, name) => {
+            ipcRenderer.send(
+                "context-menu:copy-image-data",
+                id,
+                png,
+                jpeg,
+                name,
+            );
         },
+        // Zam's own "Copy image": the page's clipboard API refuses JPEG.
+        writeImage: (png, jpeg, name) =>
+            ipcRenderer.invoke("context-menu:write-image", png, jpeg, name),
         // Message actions (React, Reply, Edit, ...) for the next right-click.
         // sendSync so main has the items stored before Chromium's own
         // context-menu event for the same click fires.

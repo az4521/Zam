@@ -12,8 +12,12 @@
  * the CPU engine's output before first use; a GPU that is missing, fails
  * that check, or later can't keep up falls back to the CPU worklet (the
  * caller's onFailure).
+ *
+ * The same worker can run the network through WebNN instead (the "webnn"
+ * backend, for NPUs; see webnnAccess for when it is offered).
  */
 import type {
+    FeBackend,
     FeGpuWorkerEvent,
     FeGpuWorkerMessage,
 } from "$lib/workers/fastenhancerGpu.worker";
@@ -43,7 +47,18 @@ export function fastEnhancerGpuSupported(): boolean {
 }
 
 let worker: Worker | null = null;
-const engines = new Map<FastEnhancerModel, Promise<void>>();
+/** By engine key: a backend and a model size. */
+const engines = new Map<string, Promise<void>>();
+const engineKey = (backend: FeBackend, model: FastEnhancerModel) =>
+    `${backend}:${model}`;
+
+function backendSupported(backend: FeBackend): boolean {
+    return backend === "webnn"
+        ? fastEnhancerSupported() &&
+              typeof navigator !== "undefined" &&
+              "ml" in navigator
+        : fastEnhancerGpuSupported();
+}
 
 function getWorker(): Worker {
     if (!worker) {
@@ -71,20 +86,24 @@ export function releaseFastEnhancerGpu(): void {
     setTimeout(() => w.terminate(), 5000);
 }
 
-/** Starts `model` on the GPU, once per page (again after a failure). */
-function startEngine(model: FastEnhancerModel): Promise<void> {
-    let p = engines.get(model);
+/** Starts `model` on a backend, once per page (again after a failure). */
+function startEngine(
+    model: FastEnhancerModel,
+    backend: FeBackend,
+): Promise<void> {
+    const key = engineKey(backend, model);
+    let p = engines.get(key);
     if (p) return p;
     p = loadFastEnhancerFiles(model).then(
         ([wasm, weights]) =>
             new Promise<void>((resolve, reject) => {
                 const w = getWorker();
                 const onMessage = (e: MessageEvent<FeGpuWorkerEvent>) => {
-                    if (e.data.model !== model) return;
+                    if (e.data.model !== key) return;
                     w.removeEventListener("message", onMessage);
                     if (e.data.type === "engine-ready") {
                         console.info(
-                            `FastEnhancer (${model}) on the GPU: ${e.data.detail}, ` +
+                            `FastEnhancer (${key}): ${e.data.detail}, ` +
                                 `${e.data.snrDb.toFixed(0)} dB against the CPU engine`,
                         );
                         resolve();
@@ -95,16 +114,17 @@ function startEngine(model: FastEnhancerModel): Promise<void> {
                 w.addEventListener("message", onMessage);
                 w.postMessage({
                     type: "engine",
-                    model,
+                    model: key,
+                    backend,
                     wasm,
                     weights,
                     dims: fastEnhancerDims(model),
                 } satisfies FeGpuWorkerMessage);
             }),
     );
-    engines.set(model, p);
+    engines.set(key, p);
     p.catch(() => {
-        if (engines.get(model) === p) engines.delete(model);
+        if (engines.get(key) === p) engines.delete(key);
     });
     return p;
 }
@@ -113,9 +133,10 @@ function startEngine(model: FastEnhancerModel): Promise<void> {
  *  self-test); false where it can't run. */
 export function prepareFastEnhancerGpu(
     model: FastEnhancerModel,
+    backend: FeBackend = "webgpu",
 ): Promise<boolean> {
-    if (!fastEnhancerGpuSupported()) return Promise.resolve(false);
-    return startEngine(model).then(
+    if (!backendSupported(backend)) return Promise.resolve(false);
+    return startEngine(model, backend).then(
         () => true,
         () => false,
     );
@@ -124,11 +145,16 @@ export function prepareFastEnhancerGpu(
 export async function createFastEnhancerGpuNode(
     ctx: AudioContext,
     model: FastEnhancerModel,
+    backend: FeBackend = "webgpu",
 ): Promise<FastEnhancerGpuNode> {
-    if (!fastEnhancerGpuSupported()) throw new Error("no WebGPU here");
+    if (!backendSupported(backend)) throw new Error(`no ${backend} here`);
+    const key = engineKey(backend, model);
     if (ctx.sampleRate !== FE_SAMPLE_RATE)
         throw new Error(`FastEnhancer needs 48 kHz, got ${ctx.sampleRate}`);
-    await Promise.all([loadFastEnhancerWorklet(ctx), startEngine(model)]);
+    await Promise.all([
+        loadFastEnhancerWorklet(ctx),
+        startEngine(model, backend),
+    ]);
     const node = new AudioWorkletNode(ctx, "zam-fastenhancer-gpu", {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -139,7 +165,7 @@ export async function createFastEnhancerGpuNode(
     });
     const ch = new MessageChannel();
     getWorker().postMessage(
-        { type: "connect", model } satisfies FeGpuWorkerMessage,
+        { type: "connect", model: key } satisfies FeGpuWorkerMessage,
         [ch.port1],
     );
     node.port.postMessage({ type: "backend" }, [ch.port2]);
@@ -159,10 +185,10 @@ export async function createFastEnhancerGpuNode(
     node.port.onmessage = (e) => {
         if (e.data?.type === "failed") {
             // A lost GPU: drop the failed engine and start again for the next chain.
-            engines.delete(model);
+            engines.delete(key);
             worker?.postMessage({
                 type: "drop-engine",
-                model,
+                model: key,
             } satisfies FeGpuWorkerMessage);
             const cb = res.onFailure;
             res.onFailure = null;

@@ -5,8 +5,9 @@
  * a folder goes through here there. The grant is persisted natively, so a
  * folder's tree URI can be re-read later for "Reload".
  */
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { registerPlugin } from "@capacitor/core";
 import { base64ToBytes } from "$lib/utils/decryptAttachment";
+import { isMobileNative } from "$lib/utils/mobileNative";
 
 interface PickedFolder {
     cancelled?: boolean;
@@ -23,7 +24,7 @@ const FolderPicker = registerPlugin<FolderPickerPlugin>("FolderPicker");
 
 export function canPickAndroidFolder(): boolean {
     try {
-        return Capacitor.getPlatform() === "android";
+        return isMobileNative();
     } catch {
         return false;
     }

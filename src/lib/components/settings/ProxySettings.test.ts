@@ -83,9 +83,43 @@ describe("ProxySettings", () => {
             mode: "manual",
             rules: "socks5://127.0.0.1:9050",
             bypass: "",
+            username: "",
+            password: "",
+            isolate: false,
             pacUrl: "",
             calls: "direct",
         });
+    });
+
+    it("saves a sign-in, or isolation in its place", async () => {
+        const proxy = setup(info({ username: "", password: "" }));
+        await render();
+        select("proxy-mode", "manual");
+        type("proxy-rules", "socks5://127.0.0.1:9050");
+        type("proxy-username", "az");
+        type("proxy-password", " pw ");
+        saveButton().click();
+        await vi.waitFor(() => expect(proxy.set).toHaveBeenCalled());
+        expect(proxy.set.mock.calls[0][0]).toMatchObject({
+            username: "az",
+            password: " pw ",
+            isolate: false,
+        });
+        await vi.waitFor(() => expect(saveButton().disabled).toBe(true));
+        host!.querySelector<HTMLButtonElement>("[role=switch]")!.click();
+        flushSync();
+        expect(host!.querySelector("#proxy-username")).toBeNull();
+        saveButton().click();
+        await vi.waitFor(() => expect(proxy.set).toHaveBeenCalledTimes(2));
+        expect(proxy.set.mock.calls[1][0]).toMatchObject({ isolate: true });
+    });
+
+    it("hides the sign-in when the native app is too old for it", async () => {
+        setup(info({ mode: "manual" }));
+        await render();
+        expect(host!.querySelector("#proxy-rules")).not.toBeNull();
+        expect(host!.querySelector("#proxy-username")).toBeNull();
+        expect(host!.querySelector("[role=switch]")).toBeNull();
     });
 
     it("shows the launch flags in system mode", async () => {

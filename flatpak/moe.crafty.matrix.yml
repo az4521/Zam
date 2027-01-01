@@ -56,6 +56,10 @@ finish-args:
     # it may talk to, so without this ListNames shows no media players
     # (electron/mediaSession.cjs).
     - --talk-name=org.mpris.MediaPlayer2.*
+    # Notifications while Zam is quit: the UnifiedPush distributor
+    # (electron/unifiedPush.cjs). It starts Zam through the D-Bus service file
+    # installed below.
+    - --talk-name=org.unifiedpush.Distributor.*
     # Tray icon (StatusNotifierItem).
     - --talk-name=org.kde.StatusNotifierWatcher
     - --env=ELECTRON_TRASH=gio
@@ -76,8 +80,10 @@ modules:
     # NVIDIA hardware video decode: nvidia-vaapi-driver, the same release the
     # runtime's org.freedesktop.Platform.VAAPI.nvidia extension ships, plus
     # NVD_LINEAR (nvidia-vaapi-driver/linear-surfaces.patch) for Chromium's
-    # Vulkan video path, and decodes finished before Chromium can show them
-    # (nvidia-vaapi-driver/sync-resolve.patch: frames jumped back otherwise).
+    # Vulkan video path, decodes finished before Chromium can show them
+    # (nvidia-vaapi-driver/sync-resolve.patch: frames jumped back otherwise),
+    # and 10-bit video decoded to 8-bit frames, the only kind known to get
+    # through that path (nvidia-vaapi-driver/ten-bit-nv12.patch, NVD_10BIT).
     # zam.sh points libva here on NVIDIA systems, so the extension no longer
     # has to be installed by hand.
     - name: nv-codec-headers
@@ -99,6 +105,8 @@ modules:
             path: nvidia-vaapi-driver/linear-surfaces.patch
           - type: patch
             path: nvidia-vaapi-driver/sync-resolve.patch
+          - type: patch
+            path: nvidia-vaapi-driver/ten-bit-nv12.patch
       build-commands:
           # meson would install into libva's driver dir under /usr; build and
           # install the module by hand instead.
@@ -136,6 +144,8 @@ modules:
           - type: file
             path: moe.crafty.matrix.metainfo.xml
           - type: file
+            path: moe.crafty.matrix.UnifiedPush.service
+          - type: file
             path: ../electron/icons/icon.png
       build-commands:
           - cp -a zam /app/zam
@@ -145,4 +155,5 @@ modules:
           - install -Dm755 zam.sh /app/bin/zam
           - install -Dm644 moe.crafty.matrix.desktop /app/share/applications/moe.crafty.matrix.desktop
           - install -Dm644 moe.crafty.matrix.metainfo.xml /app/share/metainfo/moe.crafty.matrix.metainfo.xml
+          - install -Dm644 moe.crafty.matrix.UnifiedPush.service /app/share/dbus-1/services/moe.crafty.matrix.UnifiedPush.service
           - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/moe.crafty.matrix.png

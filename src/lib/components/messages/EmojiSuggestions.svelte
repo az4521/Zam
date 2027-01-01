@@ -8,7 +8,12 @@
     import { SUGGESTION_LIST_CLASS } from "./suggestionList";
     import { keepSelectedVisible } from "$lib/utils/keepSelectedVisible";
     import { EMOJI_THUMB_SIZE } from "$lib/utils/pickerThumbCache";
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import type { EmojiCandidate } from "$lib/utils/emojiAutocomplete";
+    import {
+        candidateRowKeys,
+        rowShowsImage,
+    } from "$lib/utils/emojiSuggestionRows";
 
     /** The pack sprite for a suggested emote. Reading the tick makes the row
      *  re-draw when its sheet loads. */
@@ -28,13 +33,37 @@
         onPick: (candidate: EmojiCandidate) => void;
         class?: string;
     } = $props();
+
+    // Keyed rows: a candidate still in the list keeps its DOM node across
+    // keystrokes (see utils/emojiSuggestionRows).
+    const rowKeys = $derived(candidateRowKeys(candidates));
+    // Rows that have drawn their image. Plain, not state: it is only read to
+    // decide the next render, and pruned to the rows on screen.
+    const imageRows = new Set<string>();
+    // For each custom row, whether it draws an <img> (true) or the sprite.
+    const rowImage = $derived.by(() => {
+        const out = new Map<string, boolean>();
+        candidates.forEach((c, i) => {
+            if (c.kind !== "custom") return;
+            const sprite = c.mxcUrl ? suggestionSprite(c.mxcUrl) : null;
+            const key = rowKeys[i];
+            const img = rowShowsImage(
+                imageRows.has(key),
+                !!sprite && !sprite.animated,
+            );
+            if (img) imageRows.add(key);
+            out.set(key, img);
+        });
+        for (const key of imageRows) if (!out.has(key)) imageRows.delete(key);
+        return out;
+    });
 </script>
 
 <div
     class="{SUGGESTION_LIST_CLASS} {className}"
     use:keepSelectedVisible={selectedIdx}
 >
-    {#each candidates as candidate, i}
+    {#each candidates as candidate, i (rowKeys[i])}
         <button
             onmousedown={(e) => e.preventDefault()}
             onclick={() => onPick(candidate)}
@@ -44,18 +73,19 @@
         >
             {#if candidate.kind === "unicode"}
                 <span class="text-xl w-6 text-center flex-shrink-0"
-                    >{candidate.emoji}</span
+                    >{@html renderPlainTextWithTwemoji(
+                        candidate.emoji,
+                        "w-6 h-6 block",
+                    )}</span
                 >
                 <span class="text-sm text-zam-textPrimary truncate"
                     >:{candidate.name}:</span
-                >
-                <span class="text-xs text-zam-textMuted">{candidate.emoji}</span
                 >
             {:else}
                 {@const sprite = candidate.mxcUrl
                     ? suggestionSprite(candidate.mxcUrl)
                     : null}
-                {#if sprite && !sprite.animated}
+                {#if !(rowImage.get(rowKeys[i]) ?? true) && sprite}
                     <span
                         class="w-6 h-6 block flex-shrink-0"
                         style={sprite.style}

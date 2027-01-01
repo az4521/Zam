@@ -12,6 +12,7 @@ import type {
     RemoteParticipantView,
     RemoteTrackView,
 } from "./transport";
+import { memberIdentity } from "$lib/utils/rtcIdentity";
 
 type LivekitModule = typeof import("livekit-client");
 
@@ -56,12 +57,15 @@ export function livekitTransport(
     });
     room.on(E.TrackSubscribed, (track, pub, participant) => {
         if (track.kind === lk.Track.Kind.Video)
-            listener.videoSubscribed(viewOf(pub), participant.identity);
+            listener.videoSubscribed(
+                viewOf(pub),
+                memberIdentity(participant.identity),
+            );
         else if (track.kind === lk.Track.Kind.Audio)
             listener.audioSubscribed(
                 track,
                 livekitSourceOf(lk, pub.source),
-                participant.identity,
+                memberIdentity(participant.identity),
             );
         listener.changed();
     });
@@ -71,7 +75,7 @@ export function livekitTransport(
         listener.changed();
     });
     room.on(E.ActiveSpeakersChanged, (speakers) =>
-        listener.speakers(speakers.map((p) => p.identity)),
+        listener.speakers(speakers.map((p) => memberIdentity(p.identity))),
     );
     // A participant arriving already muted fires no mute event, and one
     // without a mic has no track to fire it about. A stopped share can
@@ -102,7 +106,11 @@ export function livekitTransport(
             topic?: string,
         ) => {
             if (participant)
-                listener.data(payload, participant.identity, topic);
+                listener.data(
+                    payload,
+                    memberIdentity(participant.identity),
+                    topic,
+                );
         },
     );
     return {
@@ -111,7 +119,7 @@ export function livekitTransport(
         pluginRoom: room,
         participants: (): RemoteParticipantView[] =>
             [...room.remoteParticipants.values()].map((p) => ({
-                identity: p.identity,
+                identity: memberIdentity(p.identity),
                 tracks: [...p.trackPublications.values()].map(viewOf),
             })),
         get playbackBlocked() {

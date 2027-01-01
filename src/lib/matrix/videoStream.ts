@@ -1,3 +1,5 @@
+import { isHeifBytes } from "$lib/utils/heif";
+import { heifSequenceVideo } from "$lib/utils/heifSequence";
 import { safeAttachmentMimeType } from "$lib/utils/attachmentMime";
 import type { EncryptedFileInfo } from "$lib/utils/decryptAttachment";
 import { isWebm, probeWebm } from "$lib/utils/webmProbe";
@@ -5,6 +7,7 @@ import { id3Size, isFlac } from "$lib/utils/flacProbe";
 import { isOgg, isWav } from "$lib/utils/audioProbe";
 import { WebmInterleaver } from "$lib/utils/webmInterleave";
 import type { DownloadProgress } from "$lib/utils/downloadProgress";
+import { throttleWhilePaused } from "$lib/utils/pausedThrottle";
 import { openAuthedReader, type ChunkReader } from "./mediaStream";
 import type { ISOFile, Movie } from "mp4box";
 import {
@@ -50,17 +53,12 @@ import {
  *     no MediaSource) is verified BEFORE it is handed to the element.
  *   - A faststart MP4 starts playing on unverified bytes, and if the hash then
  *     fails the stream is torn down and `onError` fires with the integrity
- *     error. Callers should therefore only opt in for files large enough to
- *     be worth it (see MessageVideo's STREAM_ENCRYPTED_MIN_BYTES).
+ *     error. There is no minimum size: on a slow connection even a small
+ *     file is a long wait, and the size is only the sender's claim.
+ *
+ * A download slows to a trickle while its player is paused with enough
+ * buffered (pausedThrottle.ts).
  */
-
-/**
- * Encrypted videos smaller than this are downloaded, verified and only then
- * played, exactly as before. Streaming plays unverified bytes until the hash
- * check at the end (see the file header), which is only worth risking when the
- * wait for the whole file would be long.
- */
-export { STREAM_ENCRYPTED_MIN_BYTES } from "$lib/utils/streamThresholds";
 
 /** True when this page has no service worker to authenticate `<video src>`. */
 export function videoNeedsAuthedStream(): boolean {
@@ -418,14 +416,34 @@ export function attachAuthedVideo(
         }
     }
 
+    /** Play as many times as the file says, whatever the element's `loop`. */
+    function repeatPlayback(plays: number) {
+        video.loop = plays === Infinity;
+        let left = plays - 1;
+        const onEnded = () => {
+            if (left-- <= 0) return;
+            video.currentTime = 0;
+            void video.play()?.catch(() => {});
+        };
+        video.addEventListener("ended", onEnded);
+        cleanups.push(() => video.removeEventListener("ended", onEnded));
+    }
+
     async function playAsBlob(reader: ChunkReader | null, parts: BlobPart[]) {
         if (reader) await readAll(reader, parts);
         if (disposed) return;
+        // A HEIF image sequence only plays once relabelled as a video.
+        const sequence = await heifSequenceVideo(parts);
+        if (disposed) return;
+        if (sequence) repeatPlayback(sequence.plays);
         setSrc(
             URL.createObjectURL(
-                new Blob(parts, {
-                    type: safeAttachmentMimeType(opts.mimetype ?? undefined),
-                }),
+                sequence?.video ??
+                    new Blob(parts, {
+                        type: safeAttachmentMimeType(
+                            opts.mimetype ?? undefined,
+                        ),
+                    }),
             ),
         );
     }
@@ -733,13 +751,16 @@ export function attachAuthedVideo(
     }
 
     async function run() {
+        const source = await openAuthedReader(httpUrl, {
+            decrypt: opts.decrypt,
+            expectedSize: opts.expectedSize,
+            onProgress: opts.onProgress,
+            signal: abort.signal,
+        });
+        // Only slows down once the element holds buffered media, so a file
+        // that has to arrive whole before it plays is never held back.
         const reader = teeReader(
-            await openAuthedReader(httpUrl, {
-                decrypt: opts.decrypt,
-                expectedSize: opts.expectedSize,
-                onProgress: opts.onProgress,
-                signal: abort.signal,
-            }),
+            throttleWhilePaused(source, video, abort.signal),
             opts,
         );
         if (opts.forceBlob || typeof MediaSource === "undefined") {
@@ -752,6 +773,7 @@ export function attachAuthedVideo(
         let first = await reader.read();
         if (first.done) return playAsBlob(null, held);
         held.push(ownBuffer(first.value));
+        if (isHeifBytes(first.value)) return playAsBlob(reader, held);
         if (!isMp4(first.value)) {
             if (isWebm(first.value)) return streamWebm(reader, held);
             if (looksLikeFlac(first.value, opts.mimetype))

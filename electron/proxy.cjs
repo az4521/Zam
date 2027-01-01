@@ -7,6 +7,8 @@
 //    launched with.
 //  - "direct": no proxy.
 //  - "manual": proxy rules ("socks5://127.0.0.1:9050") plus a bypass list.
+//    With a username and password, or `isolate` (Tor circuits per account),
+//    the rules point at a local relay that signs in (proxyRelay.cjs).
 //  - "pac": a proxy auto-config URL.
 //
 // Call routing (`calls`):
@@ -40,6 +42,8 @@
 const fs = require("fs");
 const path = require("path");
 const net = require("net");
+const crypto = require("crypto");
+const { createProxyRelay, canIsolate } = require("./proxyRelay.cjs");
 
 /** Bypass entries meaning "every IPv4 / IPv6 literal" (call media). */
 const ANY_IPV4 = "0.0.0.0/0";
@@ -52,6 +56,9 @@ const DEFAULTS = {
     mode: "system",
     rules: "",
     bypass: "",
+    username: "",
+    password: "",
+    isolate: false,
     pacUrl: "",
     calls: "default",
 };
@@ -66,10 +73,16 @@ function sanitizePrefs(raw) {
                   .trim()
                   .slice(0, max)
             : "";
+    // As typed: a password may start or end with a space.
+    const credential = (v) =>
+        typeof v === "string" ? v.replace(/[\r\n]/g, "").slice(0, 255) : "";
     return {
         mode: MODES.has(p.mode) ? p.mode : DEFAULTS.mode,
         rules: text(p.rules, 1000),
         bypass: text(p.bypass, 4000),
+        username: credential(p.username),
+        password: credential(p.password),
+        isolate: p.isolate === true,
         pacUrl: text(p.pacUrl, 2000),
         calls: CALL_MODES.has(p.calls) ? p.calls : DEFAULTS.calls,
     };
@@ -184,6 +197,21 @@ function createProxyManager({ app, session, getWindow, net: electronNet }) {
     const directHosts = new Set();
     let lastApplied = null;
     let lastError = null;
+    const relay = createProxyRelay();
+    // Account -> { session, applied, used, turn }: sessions for the requests
+    // of accounts that aren't the active one, while isolation is on.
+    const accountSessions = new Map();
+
+    const isolated = () =>
+        prefs.mode === "manual" && prefs.isolate && canIsolate(prefs.rules);
+
+    /** Close the relays neither the app nor an account session uses. */
+    function retainRelays(used) {
+        const all = new Set(used);
+        for (const entry of accountSessions.values())
+            for (const key of entry.used) all.add(key);
+        relay.retain(all);
+    }
 
     async function loadPac(url) {
         if (url.startsWith("file:")) {
@@ -202,12 +230,64 @@ function createProxyManager({ app, session, getWindow, net: electronNet }) {
         );
     }
 
+    const extraDirect = () =>
+        prefs.calls === "direct" ? [ANY_IPV4, ANY_IPV6, ...directHosts] : [];
+
+    /**
+     * The session that makes requests as `account`, on circuits of its own;
+     * null when accounts aren't kept apart. A separate session, so nothing
+     * (connections, TLS tickets) is shared with the active account either.
+     * Rejects when it can't be set up: never use another session instead.
+     */
+    async function accountSession(account) {
+        if (!isolated()) return null;
+        let entry = accountSessions.get(account);
+        if (!entry) {
+            const id = crypto.createHash("sha256").update(account);
+            entry = {
+                // No "persist:", so in memory only.
+                session: session.fromPartition(
+                    `zam-account-${id.digest("hex")}`,
+                    { cache: false },
+                ),
+                applied: null,
+                used: new Set(),
+                turn: Promise.resolve(),
+            };
+            entry.session.setUserAgent(session.defaultSession.getUserAgent());
+            accountSessions.set(account, entry);
+        }
+        // One at a time: two requests may both find new settings.
+        const ready = entry.turn.then(async () => {
+            const config = await buildProxyConfig(
+                prefs,
+                extraDirect(),
+                app.commandLine,
+                loadPac,
+            );
+            const { rules, used } = await relay.rewrite(
+                config.proxyRules,
+                prefs,
+                account,
+            );
+            entry.used = used;
+            config.proxyRules = rules;
+            const key = JSON.stringify(config);
+            if (key === entry.applied) return;
+            entry.applied = null;
+            await entry.session.setProxy(config);
+            await entry.session.closeAllConnections();
+            entry.applied = key;
+        });
+        entry.turn = ready.catch(() => {});
+        await ready;
+        return entry.session;
+    }
+
     async function apply() {
-        const extra =
-            prefs.calls === "direct"
-                ? [ANY_IPV4, ANY_IPV6, ...directHosts]
-                : [];
+        const extra = extraDirect();
         let config;
+        let relays = new Set();
         try {
             config = await buildProxyConfig(
                 prefs,
@@ -215,6 +295,14 @@ function createProxyManager({ app, session, getWindow, net: electronNet }) {
                 app.commandLine,
                 loadPac,
             );
+            if (prefs.mode === "manual" && config?.proxyRules) {
+                const { rules, used } = await relay.rewrite(
+                    config.proxyRules,
+                    prefs,
+                );
+                config.proxyRules = rules;
+                relays = used;
+            }
         } catch (err) {
             lastError = String(err?.message || err);
             console.error("Proxy config failed:", err);
@@ -233,6 +321,7 @@ function createProxyManager({ app, session, getWindow, net: electronNet }) {
             // and that would cut the SFU's signalling socket. New
             // connections use the new rules, which is what matters.
             await session.defaultSession.setProxy(effective);
+            retainRelays(relays);
         } catch (err) {
             lastError = String(err?.message || err);
             console.error("setProxy failed:", err);
@@ -262,8 +351,10 @@ function createProxyManager({ app, session, getWindow, net: electronNet }) {
         if (typeof url !== "string" || !/^(https?|wss?):\/\//.test(url))
             return null;
         try {
-            return await session.defaultSession.resolveProxy(
-                url.replace(/^ws/, "http"),
+            return relay.describe(
+                await session.defaultSession.resolveProxy(
+                    url.replace(/^ws/, "http"),
+                ),
             );
         } catch {
             return null;
@@ -302,22 +393,37 @@ function createProxyManager({ app, session, getWindow, net: electronNet }) {
             // the launch flags'.
             callBypassAvailable: !(prefs.mode === "system" && !flags),
             error: lastError,
+            isolated: isolated(),
+            accountRequests: true,
         };
     }
 
     async function set(next) {
         prefs = sanitizePrefs(next);
         try {
-            fs.writeFileSync(prefsPath(), JSON.stringify(prefs));
+            fs.writeFileSync(prefsPath(), JSON.stringify(prefs), {
+                mode: 0o600,
+            });
         } catch (err) {
             console.error("Couldn't save proxy prefs:", err);
         }
+        // Set up again, with the new settings, by their next request.
+        for (const entry of accountSessions.values()) entry.used = new Set();
         applyIpPolicy();
         await apply();
         return info();
     }
 
-    return { apply, applyIpPolicy, addCallTargets, route, info, set };
+    return {
+        apply,
+        applyIpPolicy,
+        addCallTargets,
+        route,
+        info,
+        set,
+        setAccount: relay.setAccount,
+        accountSession,
+    };
 }
 
 module.exports = {

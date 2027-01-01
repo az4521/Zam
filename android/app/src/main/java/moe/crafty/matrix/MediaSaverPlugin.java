@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.util.Log;
 
 import androidx.annotation.RequiresApi;
 
@@ -86,10 +87,36 @@ public class MediaSaverPlugin extends Plugin {
             resolver.delete(uri, null, null);
             throw e;
         }
+        try {
+            publish(resolver, uri, name);
+        } catch (RuntimeException e) {
+            resolver.delete(uri, null, null);
+            throw e;
+        }
+        return relPath;
+    }
+
+    /**
+     * Make a pending entry visible. MediaStore numbers a name that is taken,
+     * but gives up after 32 files ("Failed to build unique file"), which a
+     * common name such as image.png reaches. Then the time goes into the name.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    static void publish(ContentResolver resolver, Uri uri, String name) {
         ContentValues done = new ContentValues();
         done.put(MediaStore.MediaColumns.IS_PENDING, 0);
-        resolver.update(uri, done, null, null);
-        return relPath;
+        try {
+            resolver.update(uri, done, null, null);
+        } catch (IllegalStateException e) {
+            Log.w("MediaSaver", "publish failed, trying another name", e);
+            int dot = name.lastIndexOf('.');
+            String base = dot > 0 ? name.substring(0, dot) : name;
+            String ext = dot > 0 ? name.substring(dot) : "";
+            done.put(
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    base + "-" + System.currentTimeMillis() + ext);
+            resolver.update(uri, done, null, null);
+        }
     }
 
     private String saveLegacy(byte[] bytes, String name) throws Exception {

@@ -491,6 +491,24 @@ describe("installEncryptGuard", () => {
         expect(onCryptoEvent).toHaveBeenCalledTimes(1);
         expect(encryptEvent).toHaveBeenCalledTimes(2);
     });
+
+    it("reads a key's recipients before the key is shared", async () => {
+        const { backend, encryptEvent } = makeBackend();
+        const getEncryptionTargetMembers = vi.fn(() => Promise.resolve([]));
+        const room = { ...makeRoom({}), getEncryptionTargetMembers };
+        mod.installEncryptGuard(backend as never, "@me:example.org");
+        await send(backend, { getWireContent: () => ({}) }, room);
+        expect(
+            getEncryptionTargetMembers.mock.invocationCallOrder[0],
+        ).toBeLessThan(encryptEvent.mock.invocationCallOrder[0]);
+    });
+
+    it("still sends when the recipients can't be read", async () => {
+        const { backend, encryptEvent } = makeBackend();
+        mod.installEncryptGuard(backend as never, "@me:example.org");
+        await send(backend, { getWireContent: () => ({}) }, makeRoom({}));
+        expect(encryptEvent).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe("getEventShield", () => {
@@ -530,7 +548,12 @@ describe("getEventShield", () => {
     // A remote (already-sent) event. `status` is null on everything that came
     // down /sync — only local echo carries an EventStatus, which the wrapper
     // refuses to memoise.
-    const evt = (id: string) => ({ getId: () => id, status: null }) as never;
+    const evt = (id: string, sharedBy?: string) =>
+        ({
+            getId: () => id,
+            status: null,
+            getKeyForwardingUser: () => sharedBy,
+        }) as never;
 
     beforeEach(() => {
         vi.resetModules();
@@ -545,6 +568,7 @@ describe("getEventShield", () => {
         await expect(mod.getEventShield(evt("$a"))).resolves.toEqual({
             colour: 1,
             reason: 2,
+            sharedBy: null,
         });
     });
 
@@ -744,6 +768,16 @@ describe("getEventShield", () => {
         expect(spy).not.toHaveBeenCalled();
     });
 
+    it("says who shared the message's key", async () => {
+        const spy = vi.fn(() =>
+            Promise.resolve({ shieldColour: 1, shieldReason: 4 }),
+        );
+        const { mod } = await bootWithShield(spy);
+        await expect(
+            mod.getEventShield(evt("$shared", "@inviter:x")),
+        ).resolves.toEqual({ colour: 1, reason: 4, sharedBy: "@inviter:x" });
+    });
+
     it("passes a null shieldReason straight through", async () => {
         const spy = vi.fn(() =>
             Promise.resolve({ shieldColour: 1, shieldReason: null }),
@@ -752,6 +786,7 @@ describe("getEventShield", () => {
         await expect(mod.getEventShield(evt("$i"))).resolves.toEqual({
             colour: 1,
             reason: null,
+            sharedBy: null,
         });
     });
 
@@ -764,6 +799,7 @@ describe("getEventShield", () => {
         await expect(mod.getEventShield(evt("$j"))).resolves.toEqual({
             colour: 2,
             reason: null,
+            sharedBy: null,
         });
     });
 
@@ -786,7 +822,11 @@ describe("getEventShield", () => {
         settle({ shieldColour: 1, shieldReason: 1 });
 
         // The caller that asked still gets its answer...
-        await expect(pending).resolves.toEqual({ colour: 1, reason: 1 });
+        await expect(pending).resolves.toEqual({
+            colour: 1,
+            reason: 1,
+            sharedBy: null,
+        });
 
         // ...but it must not have survived the invalidation boundary.
         await mod.getEventShield(evt("$k"));

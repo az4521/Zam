@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
     import type { Room } from "matrix-js-sdk";
@@ -40,6 +41,7 @@
     } from "$lib/stores/hiddenStickerSenders.svelte";
     import { filterHiddenStickers } from "$lib/utils/hiddenStickerSenders";
     import { matrixErrorMessage } from "$lib/utils/knock";
+    import { onIosDevice } from "$lib/utils/mobileNative";
     import { motionOK } from "$lib/utils/motionPreference";
     import { mayRedactEvent } from "$lib/utils/redaction";
     import {
@@ -73,6 +75,13 @@
         hidden,
         onHide,
     }: Props = $props();
+
+    // WebKit draws the shadow again for every frame of an animated sticker, in
+    // several buffers of the sticker's full size. At a large scale that is
+    // enough memory for iOS to kill the page.
+    const shadow = onIosDevice()
+        ? ""
+        : "filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));";
 
     let anchorBox = $state<StickerBox>({
         left: 0,
@@ -411,9 +420,9 @@
                         name: sticker.body,
                     })}
                     title={sticker.body}
-                    class="pointer-events-auto absolute p-0 border-0 bg-transparent cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent rounded transition-transform duration-150 hover:z-[18] hover:scale-105"
+                    class="pointer-events-auto absolute p-0 border-0 bg-transparent select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent rounded transition-transform duration-150 hover:z-[18] hover:scale-105"
                     class:opacity-60={sticker.isPending}
-                    style="left: {layout.left}px; top: {layout.top}px; width: {layout.size}px; height: {layout.size}px; transform: translate(-50%, -50%) rotate({layout.rotation}deg); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));"
+                    style="left: {layout.left}px; top: {layout.top}px; width: {layout.size}px; height: {layout.size}px; transform: translate(-50%, -50%) rotate({layout.rotation}deg); {shadow}"
                 >
                     <StickerAttachmentImage
                         {src}
@@ -459,9 +468,11 @@
                         size={16}
                     />
                     <span class="text-xs text-zam-textSecondary truncate">
-                        {t("stickerAttachment.stuckBy", {
-                            name: activeSenderName,
-                        })}
+                        {@html renderPlainTextWithTwemoji(
+                            t("stickerAttachment.stuckBy", {
+                                name: activeSenderName,
+                            }),
+                        )}
                     </span>
                 </div>
                 {#if sticker.ts > 0}
@@ -479,7 +490,7 @@
                     type="button"
                     disabled={sticker.isPending}
                     onclick={(e) => handleMove(e, sticker)}
-                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-accent/15 text-zam-accent hover:bg-zam-accent/25 transition-colors disabled:opacity-50"
+                    class="flex-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap bg-zam-accent/15 text-zam-accent hover:bg-zam-accent/25 transition-colors disabled:opacity-50"
                 >
                     {t("stickerAttachment.move")}
                 </button>
@@ -489,7 +500,7 @@
                     type="button"
                     disabled={sticker.isPending}
                     onclick={() => void handleRemove(sticker)}
-                    class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-danger/15 text-zam-danger hover:bg-zam-danger/25 transition-colors disabled:opacity-50"
+                    class="flex-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap bg-zam-danger/15 text-zam-danger hover:bg-zam-danger/25 transition-colors disabled:opacity-50"
                 >
                     {t("stickerAttachment.remove")}
                 </button>
@@ -497,7 +508,7 @@
             <button
                 type="button"
                 onclick={handleHide}
-                class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                class="flex-1 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-hover transition-colors"
             >
                 {t("stickerAttachment.hideOnMessage")}
             </button>
@@ -505,7 +516,7 @@
                 <button
                     type="button"
                     onclick={() => handleHideSender(sticker)}
-                    class="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    class="w-full px-2.5 py-1.5 rounded text-xs font-medium bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-hover transition-colors"
                 >
                     {t("stickerAttachment.hideSender", {
                         name: activeSenderName,
@@ -540,7 +551,7 @@
                 }}
                 role="dialog"
                 aria-label={activeSticker.body}
-                class="fixed z-50 w-64 rounded-xl bg-zam-backgroundSecondary border border-zam-divider shadow-2xl overflow-hidden"
+                class="fixed z-50 w-64 rounded-lg bg-zam-backgroundSecondary border border-zam-divider shadow-2xl overflow-hidden"
             >
                 {@render infoBody(activeSticker)}
             </div>

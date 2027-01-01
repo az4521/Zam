@@ -311,6 +311,31 @@ describe("segmentCallSessions", () => {
         );
         expect(segs.length).toBe(2);
     });
+    it("starts a new call once a join that never left has expired", () => {
+        const content = { call_id: "", device_id: "A", expires: 1000 };
+        const segs = segmentCallSessions([
+            join({ eventId: "$1", ts: 1000, stateKey: "@a:s_A", content }),
+            join({ eventId: "$2", ts: 5000, stateKey: "@b:s_B", content }),
+        ]);
+        expect(segs.map((s) => s.map((e) => e.eventId))).toEqual([
+            ["$1"],
+            ["$2"],
+        ]);
+    });
+    it("keeps one call while a join is renewed", () => {
+        const content = { call_id: "", device_id: "A", expires: 1000 };
+        const segs = segmentCallSessions([
+            join({ eventId: "$1", ts: 1000, stateKey: "@a:s_A", content }),
+            join({
+                eventId: "$2",
+                ts: 1900,
+                stateKey: "@a:s_A",
+                content: { ...content, created_ts: 1000, expires: 2000 },
+            }),
+            join({ eventId: "$3", ts: 2500, stateKey: "@b:s_B", content }),
+        ]);
+        expect(segs.length).toBe(1);
+    });
     it("does not throw on a leave with no prior join", () => {
         expect(() =>
             segmentCallSessions([leave({ eventId: "$1", ts: 1000 })]),

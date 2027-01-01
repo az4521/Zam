@@ -21,7 +21,9 @@ import {
     type MSC3575RoomData,
 } from "matrix-js-sdk/lib/sliding-sync";
 import {
+    hasTimelineHole,
     hasUnflaggedScrollback,
+    isEmptyTimelineGap,
     isSlidingSyncUnsupportedError,
     isSlidingTimelineGap,
     nextWindowEnd,
@@ -29,6 +31,7 @@ import {
     shouldRecoverSkippedEvents,
 } from "$lib/utils/slidingSyncHelpers";
 import { bootMark } from "$lib/utils/bootTiming";
+import { getRoomNotificationSettingForClient } from "$lib/matrix/pushRules";
 import { describeSyncError, logSync } from "$lib/matrix/syncLog";
 import {
     startSlidingProbe,
@@ -463,6 +466,13 @@ export async function buildSlidingSync(
     // log only records a change rather than every response.
     const droppedCountLog = new Map<string, string>();
 
+    // Rooms whose last update skipped messages without delivering any (see
+    // isEmptyTimelineGap): their next events start after a gap.
+    const pendingGaps = new Set<string>();
+
+    // Whether this server fills in unread counts at all (Synapse does not).
+    let countsSeen = false;
+
     // Reset a room's live timeline when an update skips events, like classic
     // /sync does (see isSlidingTimelineGap for what the SDK gets wrong). This
     // listener is registered before startClient() builds the SDK's own
@@ -475,6 +485,8 @@ export async function buildSlidingSync(
         SlidingSyncEvent.RoomData,
         (roomId: string, roomData: MSC3575RoomData) => {
             try {
+                if (roomData.notification_count || roomData.highlight_count)
+                    countsSeen = true;
                 const room = client.getRoom(roomId);
                 if (!room) {
                     adoptUnknownRoom(roomId, roomData);
@@ -518,21 +530,55 @@ export async function buildSlidingSync(
                 const timelineEventIds = (roomData.timeline ?? [])
                     .map((e) => e.event_id)
                     .filter((id): id is string => !!id);
+                const liveIsEmpty =
+                    room.getLiveTimeline().getEvents().length === 0;
+                if (
+                    isEmptyTimelineGap(
+                        { limited: roomData.limited, timelineEventIds },
+                        liveIsEmpty,
+                    )
+                ) {
+                    delete roomData.limited;
+                    pendingGaps.add(roomId);
+                    logSync(`gap without events in ${roomId}`);
+                    return;
+                }
+                const afterGap =
+                    timelineEventIds.length > 0 && pendingGaps.delete(roomId);
                 const gap = isSlidingTimelineGap(
-                    { limited: roomData.limited, timelineEventIds },
                     {
-                        liveIsEmpty:
-                            room.getLiveTimeline().getEvents().length === 0,
+                        limited: roomData.limited || afterGap,
+                        timelineEventIds,
+                    },
+                    {
+                        liveIsEmpty,
                         isKnown: (id) => !!room.findEventById(id),
                     },
                 );
                 if (!gap) {
-                    const liveIds = new Set(
-                        room
-                            .getLiveTimeline()
-                            .getEvents()
-                            .map((e) => e.getId()),
-                    );
+                    const liveList = room
+                        .getLiveTimeline()
+                        .getEvents()
+                        .map((e) => e.getId()!);
+                    if (
+                        hasTimelineHole(
+                            (roomData.timeline ?? []).map((e) => ({
+                                id: e.event_id,
+                                isRelation:
+                                    !!e.content?.["m.relates_to"]?.rel_type,
+                            })),
+                            liveList,
+                            (id) => !!room.findEventById(id),
+                        )
+                    ) {
+                        logSync(`timeline reset (unflagged gap) in ${roomId}`);
+                        room.resetLiveTimeline(
+                            roomData.prev_batch ?? null,
+                            null,
+                        );
+                        return;
+                    }
+                    const liveIds = new Set(liveList);
                     // `limited` routes the update through the SDK's scrollback
                     // split. It also adopts prev_batch as the pagination token,
                     // so an update without one has to stay as it came.
@@ -567,6 +613,10 @@ export async function buildSlidingSync(
                     highlight: roomData.highlight_count,
                     total: serverTotal,
                     delivered: roomData.timeline?.length ?? 0,
+                    countsSeen,
+                    muted:
+                        getRoomNotificationSettingForClient(client, roomId) ===
+                        "mute",
                 });
                 logSync(`timeline reset (gap) in ${roomId}`);
                 room.resetLiveTimeline(roomData.prev_batch ?? null, null);

@@ -1,4 +1,7 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import OptionSelector from "$lib/components/ui/OptionSelector.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import {
@@ -33,15 +36,33 @@
         mergeRepoList,
         canAddRepo,
         sortInstalledPlugins,
+        type RepoHostKind,
     } from "$lib/plugins/repoList";
     import {
         normalizeRepoRef,
         repoKey,
         type PluginIndexEntry,
+        type ThemeIndexEntry,
         type WidgetIndexEntry,
     } from "$lib/plugins/repo";
-    import { fetchRepoIndex } from "$lib/plugins/repoIndex";
+    import {
+        fetchRepoIndex,
+        forgetStoredRepoIndex,
+        readStoredRepoIndex,
+    } from "$lib/plugins/repoIndex";
     import { installRepoWidget } from "$lib/plugins/widgetRepo";
+    import {
+        findRepoThemePreset,
+        installRepoTheme,
+        updateRepoTheme,
+    } from "$lib/plugins/themeRepo";
+    import { compareVersions } from "$lib/plugins/semver";
+    import {
+        settingsState,
+        setActivePreset,
+        deleteCustomPreset,
+    } from "$lib/stores/settings.svelte";
+    import { resolveEffectiveColors } from "$lib/utils/themePalette";
     import { listWidgetTargetRooms } from "$lib/matrix/widgetHost";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
@@ -59,6 +80,7 @@
         canPickAndroidFolder,
         pickAndroidFolder,
     } from "$lib/plugins/androidFolder";
+    import SkeletonRows from "$lib/components/ui/SkeletonRows.svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
         Settings,
@@ -75,7 +97,12 @@
     } from "$lib/stores/interface.svelte";
     import { untrack } from "svelte";
 
-    let { navSignal = 0 }: { navSignal?: number } = $props();
+    interface Props {
+        navSignal?: number;
+        /** Open with this plugin's settings form, on mount and on `navSignal`. */
+        openPluginId?: string | null;
+    }
+    let { navSignal = 0, openPluginId = null }: Props = $props();
 
     // Installed list — reactively sorted, re-renders on tick
     const installedList = $derived(
@@ -102,7 +129,9 @@
     let busy = $state<Record<string, boolean>>({});
 
     // The plugin whose settings form is open in place (null = manager list).
-    let settingsForPluginId = $state<string | null>(null);
+    let settingsForPluginId = $state<string | null>(
+        untrack(() => openPluginId),
+    );
 
     // Stable identity: it is the sub-page ownership token, so it must not be
     // recreated per render. Resets local state only (it runs from the store's own
@@ -138,13 +167,13 @@
     // Reselecting the "Plugins" tab (or navigating to it) bumps `navSignal` in
     // AppSettings. Without a remount, re-assigning the already-active tab is a
     // no-op, so a plugin's settings form / the sync sub-view would stay open.
-    // Snap back to the manager list whenever the signal changes. This reads ONLY
+    // Snap back to the manager list (or the form asked for) whenever the signal changes. This reads ONLY
     // `navSignal`; its writes (settingsForPluginId, syncView, pull*) don't feed
     // back into navSignal, so it cannot self-retrigger. On the initial mount the
     // list is already showing, so the reset is a harmless no-op.
     $effect(() => {
         void navSignal;
-        closeSettingsForm();
+        settingsForPluginId = untrack(() => openPluginId);
         closeSync();
     });
 
@@ -384,15 +413,23 @@
         }
     }
 
-    // Repos add
+    // Repos add: on GitHub (owner/repo or a GitHub URL), or a custom
+    // Forgejo or Gitea server (its https URL).
     let repoInput = $state("");
     let repoError = $state("");
+    let repoHostKind = $state<RepoHostKind>("github");
+
+    function setRepoHostKind(kind: RepoHostKind) {
+        repoHostKind = kind;
+        repoError = "";
+    }
 
     function submitAddRepo() {
         const res = canAddRepo(
             pluginRepos.refs,
             repoInput,
             import.meta.env.DEV,
+            repoHostKind,
         );
         if (!res.ok) {
             repoError = res.reason ?? t("pluginsSettings.cannotAddThisRepo");
@@ -406,24 +443,23 @@
 
     // Browse state per repo
     type BrowseState = {
+        /** Nothing to show yet, not even the list from last time. */
         loading: boolean;
         entries: PluginIndexEntry[];
         widgets: WidgetIndexEntry[];
+        themes: ThemeIndexEntry[];
         error: string | null;
     };
     let browse = $state<Record<string, BrowseState>>({});
 
-    // Browse tabs: plugins and themes share the plugin list, split by category.
+    // Browse tabs: plugins, colour themes and room widgets, one list per repo.
     type BrowseTab = "plugins" | "themes" | "widgets";
     const BROWSE_TABS: BrowseTab[] = ["plugins", "themes", "widgets"];
     let browseTab = $state<BrowseTab>("plugins");
 
-    /** Entries shown under the current browse tab for one repo. */
-    function visibleEntries(ref: string): PluginIndexEntry[] {
-        const category = browseTab === "themes" ? "theme" : "plugin";
-        return (browse[ref]?.entries ?? []).filter(
-            (e) => e.category === category,
-        );
+    /** The plugins a repo publishes (every index plugin entry is a plugin). */
+    function repoPlugins(ref: string): PluginIndexEntry[] {
+        return browse[ref]?.entries ?? [];
     }
 
     // Joined rooms the user can add widgets to. Recomputed when the tab opens.
@@ -462,24 +498,100 @@
         }
     }
 
+    // Repo themes: install, apply and update (see plugins/themeRepo.ts).
+    let themeBusy = $state<Record<string, boolean>>({});
+
+    async function addRepoTheme(
+        repoRef: string,
+        entry: ThemeIndexEntry,
+        key: string,
+    ) {
+        if (themeBusy[key]) return;
+        themeBusy[key] = true;
+        try {
+            const applied = await installRepoTheme(repoRef, entry);
+            showToast(t("themeCode.applied", { name: applied.name }), {
+                tone: "accent",
+                action: {
+                    label: t("themeCode.undo"),
+                    run: () => {
+                        if (!applied.reuse) deleteCustomPreset(applied.name);
+                        setActivePreset(applied.prevActive);
+                    },
+                },
+            });
+        } catch (err) {
+            showErrorToast(
+                matrixErrorMessage(err, t("pluginsSettings.installFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () => void addRepoTheme(repoRef, entry, key),
+                },
+            );
+        } finally {
+            themeBusy[key] = false;
+        }
+    }
+
+    async function refreshRepoTheme(
+        presetName: string,
+        repoRef: string,
+        entry: ThemeIndexEntry,
+        key: string,
+    ) {
+        if (themeBusy[key]) return;
+        themeBusy[key] = true;
+        try {
+            await updateRepoTheme(presetName, repoRef, entry);
+            showToast(
+                t("themeRepo.updated", {
+                    name: presetName,
+                    version: entry.version,
+                }),
+                { tone: "accent" },
+            );
+        } catch (err) {
+            showErrorToast(
+                matrixErrorMessage(err, t("pluginsSettings.updateFailed")),
+                {
+                    label: t("common.retry"),
+                    run: () =>
+                        void refreshRepoTheme(presetName, repoRef, entry, key),
+                },
+            );
+        } finally {
+            themeBusy[key] = false;
+        }
+    }
+
     async function loadRepo(ref: string) {
-        browse[ref] = { loading: true, entries: [], widgets: [], error: null };
+        const stored = readStoredRepoIndex(ref);
+        browse[ref] = {
+            loading: stored === null,
+            entries: stored?.plugins ?? [],
+            widgets: stored?.widgets ?? [],
+            themes: stored?.themes ?? [],
+            error: null,
+        };
         try {
             const index = await fetchRepoIndex(ref);
             browse[ref] = {
                 loading: false,
                 entries: index.plugins,
                 widgets: index.widgets,
+                themes: index.themes,
                 error: null,
             };
         } catch (e) {
-            browse[ref] = {
-                loading: false,
-                entries: [],
-                widgets: [],
-                error: (e as Error).message,
-            };
+            // a list from last time stays, with the error below it
+            browse[ref].loading = false;
+            browse[ref].error = (e as Error).message;
         }
+    }
+
+    function forgetRepo(ref: string) {
+        removeRepo(ref);
+        forgetStoredRepoIndex(ref);
     }
 
     // Initial Browse fetch on mount
@@ -492,11 +604,13 @@
         })();
     });
 
-    /** `owner/repo` for the installed row; the raw ref if it doesn't parse. */
+    /** `owner/repo` for the installed row, after the server when it isn't
+     *  GitHub; the raw ref if it doesn't parse. */
     function repoLabel(ref: string): string {
         try {
             const r = normalizeRepoRef(ref);
-            return `${r.owner}/${r.repo}`;
+            const ownerRepo = `${r.owner}/${r.repo}`;
+            return r.host ? `${r.host}/${ownerRepo}` : ownerRepo;
         } catch {
             return ref;
         }
@@ -551,10 +665,12 @@
 </script>
 
 {#if settingsForPluginId}
-    <PluginSettingsForm
-        pluginId={settingsForPluginId}
-        onBack={closeSettingsForm}
-    />
+    {#key settingsForPluginId}
+        <PluginSettingsForm
+            pluginId={settingsForPluginId}
+            onBack={closeSettingsForm}
+        />
+    {/key}
 {:else if syncView}
     <div class="space-y-4">
         <button
@@ -572,7 +688,7 @@
                 type="button"
                 onclick={doPush}
                 disabled={syncBusy}
-                class="flex-1 px-3 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                class="button button-primary flex-1"
             >
                 {t("pluginsSettings.pushToAccount")}
             </button>
@@ -580,7 +696,7 @@
                 type="button"
                 onclick={doPullPreview}
                 disabled={syncBusy}
-                class="flex-1 px-3 py-2 rounded text-sm font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50"
+                class="button button-secondary flex-1"
             >
                 {t("pluginsSettings.pullFromAccount")}
             </button>
@@ -607,7 +723,7 @@
         {/if}
         {#if pullSummary}
             <div
-                class="p-3 rounded bg-zam-backgroundTertiary space-y-2 text-sm"
+                class="p-3 rounded-lg bg-zam-backgroundTertiary space-y-2 text-sm"
             >
                 <p class="font-semibold text-zam-textPrimary">
                     {t("pluginsSettings.thisPullWill")}
@@ -684,7 +800,7 @@
                         type="button"
                         onclick={doApplyPull}
                         disabled={syncBusy}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                        class="button button-primary"
                     >
                         {t("pluginsSettings.apply")}
                     </button>
@@ -695,7 +811,7 @@
                             pullPayload = null;
                             failedPullPayload = null;
                         }}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
+                        class="button button-secondary"
                     >
                         {t("common.cancel")}
                     </button>
@@ -707,9 +823,7 @@
     <div class="space-y-6">
         <!-- Installed -->
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+            <p class="section-heading mb-3">
                 {t("pluginsSettings.installed")}
             </p>
             {#if installedList.length === 0}
@@ -717,232 +831,275 @@
                     {t("pluginsSettings.noPluginsInstalled")}
                 </p>
             {:else}
-                <div class="space-y-2">
+                <div>
                     {#each installedList as p (p.id)}
                         {@const hasSettings =
                             (installedPlugins[p.id]?.manifest.settings
                                 ?.length ?? 0) > 0}
-                        <div
-                            class="flex items-start gap-3 p-3 rounded bg-zam-backgroundTertiary"
-                        >
-                            <div class="flex-1 min-w-0">
-                                <p
-                                    class="text-sm font-medium text-zam-textPrimary"
-                                >
-                                    {p.name}
-                                </p>
-                                <p class="text-xs text-zam-textMuted">
-                                    v{p.version} · {p.author}
-                                    {#if p.source === "repo" && p.repoRef}
-                                        · {repoLabel(
-                                            p.repoRef,
-                                        )}{#if p.sha}@{p.sha.slice(0, 7)}{/if}
-                                    {:else if p.source === "local"}
-                                        · {t("pluginsSettings.localFolder")}
-                                    {/if}
-                                </p>
-                                {#if p.error}
-                                    <div
-                                        class="flex items-center gap-1.5 mt-1"
-                                        role="alert"
+                        <div class="setting-row setting-row-tall">
+                            <div class="flex items-start gap-3">
+                                <div class="flex-1 min-w-0">
+                                    <p
+                                        class="text-sm font-medium text-zam-textPrimary"
                                     >
-                                        <TriangleAlert
-                                            size={14}
-                                            class="text-zam-danger flex-shrink-0"
-                                        />
-                                        <p
-                                            class="text-xs text-zam-danger flex-1 min-w-0"
+                                        {p.name}
+                                    </p>
+                                    <p class="text-xs text-zam-textMuted">
+                                        v{p.version} · {p.author}
+                                        {#if p.source === "repo" && p.repoRef}
+                                            · {repoLabel(
+                                                p.repoRef,
+                                            )}{#if p.sha}@{p.sha.slice(
+                                                    0,
+                                                    7,
+                                                )}{/if}
+                                        {:else if p.source === "local"}
+                                            · {t("pluginsSettings.localFolder")}
+                                        {:else if p.source === "hosted"}
+                                            · {t("pluginsSettings.fromServer")}
+                                        {/if}
+                                    </p>
+                                    {#if p.error}
+                                        <div
+                                            class="flex items-center gap-1.5 mt-1"
+                                            role="alert"
                                         >
-                                            {p.error}
-                                        </p>
-                                        {#if p.source === "repo"}
+                                            <TriangleAlert
+                                                size={14}
+                                                class="text-zam-danger flex-shrink-0"
+                                            />
+                                            <p
+                                                class="text-xs text-zam-danger flex-1 min-w-0"
+                                            >
+                                                {p.error}
+                                            </p>
+                                            {#if p.source === "repo"}
+                                                <button
+                                                    type="button"
+                                                    onclick={() =>
+                                                        retryPluginError(p)}
+                                                    disabled={updateBusy[
+                                                        p.id
+                                                    ] || busy[p.id]}
+                                                    class="shrink-0 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50"
+                                                >
+                                                    {t("common.retry")}
+                                                </button>
+                                            {/if}
+                                        </div>
+                                    {/if}
+                                    {#if pluginUpdates.available[p.id] || pluginNeedsUpdate[p.id]}
+                                        <div
+                                            class="flex items-center gap-2 mt-1"
+                                        >
+                                            {#if pluginNeedsUpdate[p.id]}
+                                                <span
+                                                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zam-danger/20 text-zam-danger"
+                                                >
+                                                    {t(
+                                                        "pluginsSettings.needsUpdate",
+                                                    )}
+                                                </span>
+                                            {:else if pluginUpdates.available[p.id]}
+                                                <span
+                                                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zam-accent/20 text-zam-accent"
+                                                >
+                                                    {t(
+                                                        "pluginsSettings.updateToV",
+                                                        {
+                                                            value: pluginUpdates
+                                                                .available[
+                                                                p.id
+                                                            ],
+                                                        },
+                                                    )}
+                                                </span>
+                                            {/if}
                                             <button
                                                 type="button"
-                                                onclick={() =>
-                                                    retryPluginError(p)}
-                                                disabled={updateBusy[p.id] ||
-                                                    busy[p.id]}
+                                                onclick={() => doUpdate(p.id)}
+                                                disabled={updateBusy[p.id]}
+                                                class="text-xs text-zam-accent hover:underline disabled:opacity-50"
+                                            >
+                                                {updateBusy[p.id]
+                                                    ? t(
+                                                          "pluginsSettings.updating",
+                                                      )
+                                                    : t(
+                                                          "pluginsSettings.update",
+                                                      )}
+                                            </button>
+                                        </div>
+                                    {/if}
+                                    {#if updateError[p.id]}
+                                        <div
+                                            class="flex items-start gap-2 mt-1"
+                                            role="alert"
+                                        >
+                                            <p
+                                                class="text-xs text-zam-danger flex-1 min-w-0"
+                                            >
+                                                {updateError[p.id]}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onclick={() => doUpdate(p.id)}
+                                                disabled={updateBusy[p.id]}
                                                 class="shrink-0 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50"
                                             >
                                                 {t("common.retry")}
                                             </button>
-                                        {/if}
-                                    </div>
-                                {/if}
-                                {#if pluginUpdates.available[p.id] || pluginNeedsUpdate[p.id]}
-                                    <div class="flex items-center gap-2 mt-1">
-                                        {#if pluginNeedsUpdate[p.id]}
-                                            <span
-                                                class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zam-danger/20 text-zam-danger"
-                                            >
-                                                {t(
-                                                    "pluginsSettings.needsUpdate",
-                                                )}
-                                            </span>
-                                        {:else if pluginUpdates.available[p.id]}
-                                            <span
-                                                class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zam-accent/20 text-zam-accent"
-                                            >
-                                                {t(
-                                                    "pluginsSettings.updateToV",
-                                                    {
-                                                        value: pluginUpdates
-                                                            .available[p.id],
-                                                    },
-                                                )}
-                                            </span>
-                                        {/if}
-                                        <button
-                                            type="button"
-                                            onclick={() => doUpdate(p.id)}
-                                            disabled={updateBusy[p.id]}
-                                            class="text-xs text-zam-accent hover:underline disabled:opacity-50"
-                                        >
-                                            {updateBusy[p.id]
-                                                ? t("pluginsSettings.updating")
-                                                : t("pluginsSettings.update")}
-                                        </button>
-                                    </div>
-                                {/if}
-                                {#if updateError[p.id]}
-                                    <div
-                                        class="flex items-start gap-2 mt-1"
-                                        role="alert"
-                                    >
+                                        </div>
+                                    {/if}
+                                    {#if removeError[p.id]}
                                         <p
-                                            class="text-xs text-zam-danger flex-1 min-w-0"
+                                            class="text-xs text-zam-danger mt-1"
+                                            role="alert"
                                         >
-                                            {updateError[p.id]}
+                                            {removeError[p.id]}
                                         </p>
-                                        <button
-                                            type="button"
-                                            onclick={() => doUpdate(p.id)}
-                                            disabled={updateBusy[p.id]}
-                                            class="shrink-0 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50"
-                                        >
-                                            {t("common.retry")}
-                                        </button>
-                                    </div>
-                                {/if}
-                                {#if removeError[p.id]}
-                                    <p
-                                        class="text-xs text-zam-danger mt-1"
-                                        role="alert"
-                                    >
-                                        {removeError[p.id]}
-                                    </p>
-                                {/if}
-                            </div>
-                            <div class="flex items-center gap-2 flex-shrink-0">
-                                {#if hasSettings}
-                                    <button
-                                        type="button"
-                                        onclick={() =>
-                                            (settingsForPluginId = p.id)}
-                                        title={t(
-                                            "pluginsSettings.pluginSettings",
-                                        )}
-                                        class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                                    >
-                                        <Settings size={16} />
-                                    </button>
-                                {/if}
-                                <ToggleSwitch
-                                    checked={p.enabled}
-                                    onChange={(next) => toggle(p.id, next)}
-                                    label={t("pluginsSettings.enable2", {
-                                        name: p.name,
-                                    })}
-                                    title={busy[p.id]
-                                        ? t("pluginsSettings.working")
-                                        : undefined}
-                                />
-                                {#if p.source === "local"}
-                                    <button
-                                        type="button"
-                                        onclick={() => reloadLocal(p.id)}
-                                        disabled={localBusy !== null}
-                                        title={t(
-                                            "pluginsSettings.reloadFromFolder",
-                                        )}
-                                        class="px-2 py-1 rounded text-xs font-semibold text-zam-accent hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                                    >
-                                        {localBusy === p.id
-                                            ? t("pluginsSettings.reloading")
-                                            : t("pluginsSettings.reload")}
-                                    </button>
-                                {/if}
-                                {#if p.source === "repo"}
-                                    <select
-                                        value={overrideValue(p.id)}
-                                        onchange={(e) =>
-                                            setOverride(
-                                                p.id,
-                                                e.currentTarget.value,
-                                            )}
-                                        title={t(
-                                            "pluginsSettings.autoUpdateThisPlugin",
-                                        )}
-                                        class="text-xs rounded bg-zam-backgroundSecondary text-zam-textMuted border border-zam-divider px-1 py-0.5"
-                                    >
-                                        <option value="default"
-                                            >{t(
-                                                "pluginsSettings.autoDefault",
-                                            )}</option
-                                        >
-                                        <option value="on"
-                                            >{t(
-                                                "pluginsSettings.autoOn",
-                                            )}</option
-                                        >
-                                        <option value="off"
-                                            >{t(
-                                                "pluginsSettings.autoOff",
-                                            )}</option
-                                        >
-                                    </select>
-                                {/if}
-                                {#if p.source !== "builtin"}
-                                    {#if removePending === p.id}
+                                    {/if}
+                                </div>
+                                <div
+                                    class="flex items-center gap-2 flex-shrink-0"
+                                >
+                                    {#if hasSettings}
                                         <button
                                             type="button"
                                             onclick={() =>
-                                                (removePending = null)}
-                                            class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                                        >
-                                            {t("common.cancel")}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onclick={() => remove(p.id)}
-                                            aria-label={t(
-                                                "pluginsSettings.confirmRemove",
-                                                { name: p.name },
-                                            )}
-                                            class="px-2 py-1 rounded text-xs text-white bg-zam-danger hover:bg-zam-dangerHover transition-colors"
-                                        >
-                                            {t("common.remove")}
-                                        </button>
-                                    {:else}
-                                        <button
-                                            type="button"
-                                            onclick={() =>
-                                                (removePending = p.id)}
-                                            disabled={busy[p.id]}
+                                                (settingsForPluginId = p.id)}
                                             title={t(
-                                                "pluginsSettings.removePlugin",
+                                                "pluginsSettings.pluginSettings",
                                             )}
-                                            aria-label={t(
-                                                "pluginsSettings.remove",
-                                                { name: p.name },
-                                            )}
-                                            class="p-1.5 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover transition-colors disabled:opacity-50"
+                                            class="icon-button p-1.5"
                                         >
-                                            <Trash2 size={16} />
+                                            <Settings size={16} />
                                         </button>
                                     {/if}
-                                {/if}
+                                    <ToggleSwitch
+                                        checked={p.enabled}
+                                        onChange={(next) => toggle(p.id, next)}
+                                        label={t("pluginsSettings.enable2", {
+                                            name: p.name,
+                                        })}
+                                        title={busy[p.id]
+                                            ? t("pluginsSettings.working")
+                                            : undefined}
+                                    />
+                                </div>
                             </div>
+                            {#if p.source !== "builtin" && p.source !== "hosted"}
+                                <div class="flex items-center gap-2 mt-2">
+                                    {#if p.source === "repo"}
+                                        <label
+                                            class="flex items-center gap-2 min-w-0 text-xs text-zam-textMuted"
+                                        >
+                                            {t(
+                                                "pluginsSettings.autoUpdateThisPlugin",
+                                            )}
+                                            <Select
+                                                label={t(
+                                                    "pluginsSettings.autoUpdateThisPlugin",
+                                                )}
+                                                class="max-w-full"
+                                                value={overrideValue(p.id)}
+                                                onchange={(e) =>
+                                                    setOverride(
+                                                        p.id,
+                                                        e.currentTarget.value,
+                                                    )}
+                                            >
+                                                <option value="default"
+                                                    >{t(
+                                                        "pluginsSettings.autoDefault",
+                                                        {
+                                                            value: pluginPrefs.autoUpdate
+                                                                ? t(
+                                                                      "pluginsSettings.autoOn",
+                                                                  )
+                                                                : t(
+                                                                      "pluginsSettings.autoOff",
+                                                                  ),
+                                                        },
+                                                    )}</option
+                                                >
+                                                <option value="on"
+                                                    >{t(
+                                                        "pluginsSettings.autoOn",
+                                                    )}</option
+                                                >
+                                                <option value="off"
+                                                    >{t(
+                                                        "pluginsSettings.autoOff",
+                                                    )}</option
+                                                >
+                                            </Select>
+                                        </label>
+                                    {/if}
+                                    <div
+                                        class="flex items-center gap-2 flex-shrink-0 ms-auto"
+                                    >
+                                        {#if p.source === "local"}
+                                            <button
+                                                type="button"
+                                                onclick={() =>
+                                                    reloadLocal(p.id)}
+                                                disabled={localBusy !== null}
+                                                title={t(
+                                                    "pluginsSettings.reloadFromFolder",
+                                                )}
+                                                class="px-2 py-1 rounded text-xs font-semibold text-zam-accent hover:bg-hover transition-colors disabled:opacity-50"
+                                            >
+                                                {localBusy === p.id
+                                                    ? t(
+                                                          "pluginsSettings.reloading",
+                                                      )
+                                                    : t(
+                                                          "pluginsSettings.reload",
+                                                      )}
+                                            </button>
+                                        {/if}
+                                        {#if removePending === p.id}
+                                            <button
+                                                type="button"
+                                                onclick={() =>
+                                                    (removePending = null)}
+                                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
+                                            >
+                                                {t("common.cancel")}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onclick={() => remove(p.id)}
+                                                aria-label={t(
+                                                    "pluginsSettings.confirmRemove",
+                                                    { name: p.name },
+                                                )}
+                                                class="button button-small button-danger"
+                                            >
+                                                {t("common.remove")}
+                                            </button>
+                                        {:else}
+                                            <button
+                                                type="button"
+                                                onclick={() =>
+                                                    (removePending = p.id)}
+                                                disabled={busy[p.id]}
+                                                title={t(
+                                                    "pluginsSettings.removePlugin",
+                                                )}
+                                                aria-label={t(
+                                                    "pluginsSettings.remove",
+                                                    { name: p.name },
+                                                )}
+                                                class="icon-button p-1.5"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        {/if}
+                                    </div>
+                                </div>
+                            {/if}
                         </div>
                     {/each}
                 </div>
@@ -951,9 +1108,7 @@
 
         <!-- Browse -->
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+            <p class="section-heading mb-3">
                 {t("pluginsSettings.browse")}
             </p>
             {#if installError}
@@ -987,7 +1142,7 @@
                         onclick={() => (browseTab = tab)}
                         class="flex-1 py-1 text-xs rounded transition-colors {browseTab ===
                         tab
-                            ? 'bg-zam-messageHover text-zam-textPrimary'
+                            ? 'bg-zam-accent text-white font-medium'
                             : 'text-zam-textMuted hover:text-zam-textPrimary'}"
                     >
                         {tab === "plugins"
@@ -1000,6 +1155,12 @@
             </div>
             <div class="space-y-4">
                 {#each repoList as repo (repo.ref)}
+                    {@const listed = {
+                        plugins: browse[repo.ref]?.entries,
+                        themes: browse[repo.ref]?.themes,
+                        widgets: browse[repo.ref]?.widgets,
+                    }[browseTab]}
+                    {@const error = browse[repo.ref]?.error}
                     <div>
                         <p
                             class="text-sm font-semibold text-zam-textPrimary mb-2"
@@ -1007,13 +1168,12 @@
                             {repo.ref}
                         </p>
                         {#if browse[repo.ref]?.loading}
-                            <p class="text-xs text-zam-textMuted">
-                                {t("pluginsSettings.loading")}
+                            <p class="sr-only" role="status">
+                                {t("common.loading")}
                             </p>
-                        {:else if browse[repo.ref]?.error}
-                            <p class="text-xs text-zam-textMuted">
-                                {browse[repo.ref].error}
-                            </p>
+                            <SkeletonRows count={8} variant="plugin" />
+                        {:else if error && !listed?.length}
+                            <p class="text-xs text-zam-textMuted">{error}</p>
                         {:else if browseTab === "widgets"}
                             {#if !browse[repo.ref]?.widgets.length}
                                 <p class="text-xs text-zam-textMuted">
@@ -1029,11 +1189,11 @@
                                         )}
                                     </p>
                                 {/if}
-                                <div class="space-y-2">
+                                <div>
                                     {#each browse[repo.ref].widgets as widget (widget.id)}
                                         {@const key = `${repo.ref}|${widget.id}`}
                                         <div
-                                            class="flex flex-col gap-2 p-2 rounded bg-zam-backgroundSecondary"
+                                            class="setting-row setting-row-tall space-y-2"
                                         >
                                             <div>
                                                 <p
@@ -1055,18 +1215,18 @@
                                             <div
                                                 class="flex items-center gap-2"
                                             >
-                                                <select
+                                                <Select
+                                                    label={t(
+                                                        "pluginsSettings.addWidgetToRoom",
+                                                        { name: widget.name },
+                                                    )}
+                                                    class="flex-1 min-w-0"
                                                     value={widgetTarget[key] ??
                                                         ""}
                                                     onchange={(e) =>
                                                         (widgetTarget[key] =
                                                             e.currentTarget.value)}
-                                                    aria-label={t(
-                                                        "pluginsSettings.addWidgetToRoom",
-                                                        { name: widget.name },
-                                                    )}
                                                     disabled={!targetRooms.length}
-                                                    class="flex-1 min-w-0 text-xs rounded bg-zam-backgroundTertiary text-zam-textPrimary border border-zam-divider px-1 py-1"
                                                 >
                                                     <option value=""
                                                         >{t(
@@ -1079,7 +1239,7 @@
                                                             >{room.name}</option
                                                         >
                                                     {/each}
-                                                </select>
+                                                </Select>
                                                 <button
                                                     type="button"
                                                     onclick={() =>
@@ -1091,7 +1251,7 @@
                                                     disabled={!widgetTarget[
                                                         key
                                                     ] || widgetBusy[key]}
-                                                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                    class="button button-small button-primary"
                                                     >{t(
                                                         "pluginsSettings.addToRoom",
                                                     )}</button
@@ -1101,22 +1261,149 @@
                                     {/each}
                                 </div>
                             {/if}
-                        {:else if !visibleEntries(repo.ref).length}
+                        {:else if browseTab === "themes"}
+                            {#if !browse[repo.ref]?.themes.length}
+                                <p class="text-xs text-zam-textMuted">
+                                    {t("pluginsSettings.noThemesInThisRepoYet")}
+                                </p>
+                            {:else}
+                                <div>
+                                    {#each browse[repo.ref].themes as theme (theme.id)}
+                                        {@const key = `${repo.ref}|${theme.id}`}
+                                        {@const installedName =
+                                            findRepoThemePreset(
+                                                settingsState.themePresets,
+                                                repo.ref,
+                                                theme.id,
+                                            )}
+                                        {@const installedSource = installedName
+                                            ? settingsState.themePresets[
+                                                  installedName
+                                              ]?.source
+                                            : undefined}
+                                        {@const palette =
+                                            resolveEffectiveColors(
+                                                theme.base,
+                                                theme.colors,
+                                            )}
+                                        <div
+                                            class="setting-row items-start py-2.5"
+                                        >
+                                            <!-- A column as tall as the row, so the
+                                                 swatches can stay at its bottom
+                                                 (theme-swatches in app.css). -->
+                                            <div
+                                                class="flex-1 min-w-0 self-stretch flex flex-col"
+                                            >
+                                                <p
+                                                    class="text-sm font-medium text-zam-textPrimary"
+                                                >
+                                                    {theme.name}
+                                                </p>
+                                                <p
+                                                    class="text-xs text-zam-textMuted"
+                                                >
+                                                    v{theme.version} · {theme.author}
+                                                </p>
+                                                <p
+                                                    class="text-xs text-zam-textSecondary mt-0.5"
+                                                >
+                                                    {theme.description}
+                                                </p>
+                                                <div
+                                                    class="theme-swatches flex gap-1 pt-1.5"
+                                                    aria-hidden="true"
+                                                >
+                                                    {#each [palette.accent, palette.background, palette.backgroundSecondary, palette.textPrimary] as swatch, i (i)}
+                                                        <span
+                                                            class="w-4 h-4 rounded-sm border border-zam-divider"
+                                                            style:background-color={swatch}
+                                                        ></span>
+                                                    {/each}
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="flex flex-col items-end gap-1 shrink-0"
+                                            >
+                                                {#if !installedName}
+                                                    <button
+                                                        type="button"
+                                                        onclick={() =>
+                                                            addRepoTheme(
+                                                                repo.ref,
+                                                                theme,
+                                                                key,
+                                                            )}
+                                                        disabled={themeBusy[
+                                                            key
+                                                        ]}
+                                                        class="button button-small button-primary"
+                                                        >{t(
+                                                            "pluginsSettings.install",
+                                                        )}</button
+                                                    >
+                                                {:else}
+                                                    <span
+                                                        class="py-1 text-xs font-semibold text-zam-textMuted"
+                                                        >{t(
+                                                            "pluginsSettings.installed",
+                                                        )}</span
+                                                    >
+                                                    {#if installedName !== settingsState.activePreset}
+                                                        <button
+                                                            type="button"
+                                                            onclick={() =>
+                                                                setActivePreset(
+                                                                    installedName,
+                                                                )}
+                                                            class="button button-small button-secondary"
+                                                            >{t(
+                                                                "themeRepo.apply",
+                                                            )}</button
+                                                        >
+                                                    {/if}
+                                                    {#if installedSource && compareVersions(theme.version, installedSource.version) > 0}
+                                                        <button
+                                                            type="button"
+                                                            onclick={() =>
+                                                                refreshRepoTheme(
+                                                                    installedName,
+                                                                    repo.ref,
+                                                                    theme,
+                                                                    key,
+                                                                )}
+                                                            disabled={themeBusy[
+                                                                key
+                                                            ]}
+                                                            title={t(
+                                                                "themeRepo.updateHint",
+                                                                {
+                                                                    version:
+                                                                        theme.version,
+                                                                },
+                                                            )}
+                                                            class="button button-small button-primary"
+                                                            >{t(
+                                                                "pluginsSettings.update",
+                                                            )}</button
+                                                        >
+                                                    {/if}
+                                                {/if}
+                                            </div>
+                                        </div>
+                                    {/each}
+                                </div>
+                            {/if}
+                        {:else if !repoPlugins(repo.ref).length}
                             <p class="text-xs text-zam-textMuted">
-                                {browseTab === "themes"
-                                    ? t("pluginsSettings.noThemesInThisRepoYet")
-                                    : t(
-                                          "pluginsSettings.noPluginsInThisRepoYet",
-                                      )}
+                                {t("pluginsSettings.noPluginsInThisRepoYet")}
                             </p>
                         {:else}
-                            <div class="space-y-2">
-                                {#each visibleEntries(repo.ref) as entry (entry.id)}
+                            <div>
+                                {#each repoPlugins(repo.ref) as entry (entry.id)}
                                     {@const alreadyInstalled =
                                         entry.id in installedPlugins}
-                                    <div
-                                        class="flex items-start gap-3 p-2 rounded bg-zam-backgroundSecondary"
-                                    >
+                                    <div class="setting-row items-start py-2.5">
                                         <div class="flex-1 min-w-0">
                                             <p
                                                 class="text-sm font-medium text-zam-textPrimary"
@@ -1136,7 +1423,7 @@
                                         </div>
                                         {#if alreadyInstalled}
                                             <span
-                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundTertiary text-zam-textMuted"
+                                                class="py-1 text-xs font-semibold text-zam-textMuted"
                                                 >{t(
                                                     "pluginsSettings.installed",
                                                 )}</span
@@ -1147,7 +1434,7 @@
                                                 disabled={installBusy !== null}
                                                 onclick={() =>
                                                     install(repo.ref, entry)}
-                                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                                                class="button button-small button-primary"
                                                 >{t(
                                                     "pluginsSettings.install",
                                                 )}</button
@@ -1157,6 +1444,11 @@
                                 {/each}
                             </div>
                         {/if}
+                        {#if error && listed?.length}
+                            <p class="mt-2 text-xs text-zam-textMuted">
+                                {error}
+                            </p>
+                        {/if}
                     </div>
                 {/each}
             </div>
@@ -1164,12 +1456,10 @@
 
         <!-- Local folder (plugin development) -->
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+            <p class="section-heading mb-3">
                 {t("pluginsSettings.localFolder")}
             </p>
-            <div class="p-3 rounded bg-zam-backgroundTertiary space-y-3">
+            <div class="setting-row setting-row-tall space-y-3">
                 <p class="text-xs text-zam-textPrimary font-medium">
                     {t("pluginsSettings.loadFromFolder")}
                 </p>
@@ -1188,7 +1478,7 @@
                     type="button"
                     onclick={() => chooseFolder()}
                     disabled={localBusy !== null}
-                    class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50"
+                    class="button button-primary"
                     >{t("pluginsSettings.chooseFolder")}</button
                 >
                 {#if localError}
@@ -1200,54 +1490,76 @@
         </section>
 
         <!-- Repos -->
-        <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+        <section data-setting-anchor="plugins-repos">
+            <p class="section-heading mb-3">
                 {t("pluginsSettings.repos")}
             </p>
-            <div class="space-y-2 mb-4">
-                {#each repoList as repo (repo.ref)}
-                    <div
-                        class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-                    >
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm text-zam-textPrimary truncate">
-                                {repo.ref}
+            {#each repoList as repo (repo.ref)}
+                <div class="setting-row">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-zam-textPrimary truncate">
+                            {repo.ref}
+                        </p>
+                        {#if repo.official}
+                            <p class="text-xs text-zam-textMuted">
+                                {t("pluginsSettings.official")}
                             </p>
-                            {#if repo.official}
-                                <p class="text-xs text-zam-textMuted">
-                                    {t("pluginsSettings.official")}
-                                </p>
-                            {/if}
-                        </div>
-                        {#if !repo.official}
-                            <button
-                                type="button"
-                                onclick={() => removeRepo(repo.ref)}
-                                title={t("pluginsSettings.removeRepo")}
-                                class="p-1.5 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover transition-colors"
-                            >
-                                <Trash2 size={16} />
-                            </button>
                         {/if}
                     </div>
-                {/each}
-            </div>
-
-            <div class="p-3 rounded bg-zam-backgroundTertiary space-y-3">
+                    {#if !repo.official}
+                        <button
+                            type="button"
+                            onclick={() => forgetRepo(repo.ref)}
+                            title={t("pluginsSettings.removeRepo")}
+                            class="icon-button p-1.5"
+                        >
+                            <Trash2 size={16} />
+                        </button>
+                    {/if}
+                </div>
+            {/each}
+            <div class="setting-row setting-row-tall space-y-3">
                 <p class="text-xs text-zam-textPrimary font-medium">
                     {t("pluginsSettings.addARepo")}
                 </p>
                 <p class="text-xs text-zam-textMuted">
                     {t("pluginsSettings.thirdPartyReposRunFullTrust")}
                 </p>
+                <OptionSelector
+                    value={repoHostKind}
+                    options={[
+                        {
+                            value: "github",
+                            label: t("pluginsSettings.repoHostGithub"),
+                        },
+                        {
+                            value: "custom",
+                            label: t("pluginsSettings.repoHostCustom"),
+                        },
+                    ]}
+                    onChange={setRepoHostKind}
+                    ariaLabel={t("pluginsSettings.repoHost")}
+                />
+                {#if repoHostKind === "custom"}
+                    <p class="text-xs text-zam-textMuted">
+                        {t("pluginsSettings.customRepoHint")}
+                    </p>
+                {/if}
                 <div class="flex gap-2">
                     <input
-                        type="text"
+                        enterkeyhint="done"
+                        type={repoHostKind === "custom" ? "url" : "text"}
+                        autocapitalize="off"
+                        autocomplete="off"
+                        spellcheck="false"
                         bind:value={repoInput}
-                        placeholder={t("pluginsSettings.ownerRepoOrGithubUrl")}
-                        class="flex-1 px-2.5 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary border border-zam-divider focus:border-zam-accent outline-none"
+                        placeholder={repoHostKind === "custom"
+                            ? t("pluginsSettings.customRepoUrl")
+                            : t("pluginsSettings.ownerRepoOrGithubUrl")}
+                        aria-label={repoHostKind === "custom"
+                            ? t("pluginsSettings.customRepoUrl")
+                            : t("pluginsSettings.ownerRepoOrGithubUrl")}
+                        class="field flex-1"
                         onkeydown={(e) => {
                             if (e.key === "Enter") submitAddRepo();
                         }}
@@ -1255,7 +1567,7 @@
                     <button
                         type="button"
                         onclick={submitAddRepo}
-                        class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
+                        class="button button-primary"
                         >{t("pluginsSettings.addRepo")}</button
                     >
                 </div>
@@ -1267,16 +1579,14 @@
 
         <!-- Actions -->
         <section>
-            <p
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-            >
+            <p class="section-heading mb-3">
                 {t("common.actions")}
             </p>
             <div class="space-y-3">
                 <button
                     type="button"
                     onclick={openSync}
-                    class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded bg-zam-backgroundTertiary text-sm font-semibold text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    class="button button-secondary w-full"
                 >
                     <RefreshCw size={16} />
                     {t("pluginsSettings.syncPlugins")}
@@ -1285,31 +1595,24 @@
                 <button
                     type="button"
                     onclick={disableAll}
-                    class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded bg-zam-backgroundTertiary text-sm font-semibold text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                    class="button button-secondary w-full"
                 >
                     <Power size={16} />
                     {t("pluginsSettings.disableAllPlugins")}
                 </button>
 
-                <div
-                    class="flex items-center gap-3 py-2 border-t border-zam-divider pt-3"
+                <SettingRow
+                    title={t("pluginsSettings.autoUpdatePlugins")}
+                    hint={t(
+                        "pluginsSettings.automaticallyPullNewerVersionsOfRepo",
+                    )}
                 >
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {t("pluginsSettings.autoUpdatePlugins")}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t(
-                                "pluginsSettings.automaticallyPullNewerVersionsOfRepo",
-                            )}
-                        </p>
-                    </div>
                     <ToggleSwitch
                         checked={pluginPrefs.autoUpdate}
                         onChange={(next) => toggleAutoUpdate(next)}
                         label={t("pluginsSettings.autoUpdatePlugins")}
                     />
-                </div>
+                </SettingRow>
             </div>
         </section>
     </div>

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+    foldEditHits,
+    type SearchHitInput,
     buildSnippetSegments,
     hasHtmlLink,
     hasPlainLink,
@@ -520,5 +522,72 @@ describe("matchesParsedQuery — gallery item types", () => {
         expect(matchesParsedQuery(single, parseSearchQuery("has:image"))).toBe(
             true,
         );
+    });
+});
+
+const msg = (id: string, body: string): SearchHitInput => ({
+    id,
+    roomId: "!r",
+    content: { msgtype: "m.text", body },
+});
+const edit = (id: string, target: string, body: string): SearchHitInput => ({
+    id,
+    roomId: "!r",
+    content: {
+        msgtype: "m.text",
+        body: `* ${body}`,
+        "m.new_content": { msgtype: "m.text", body },
+    },
+    relatesTo: { rel_type: "m.replace", event_id: target },
+});
+
+describe("foldEditHits", () => {
+    it("shows an edit as the message it changed, with its new text", () => {
+        expect(foldEditHits([edit("$e", "$m", "new text")])).toEqual([
+            { index: 0, jumpId: "$m", body: "new text" },
+        ]);
+    });
+
+    it("shows a message once when it and its edits all match", () => {
+        const rows = foldEditHits([
+            edit("$e2", "$m", "third"),
+            edit("$e1", "$m", "second"),
+            msg("$m", "third"),
+            msg("$other", "other"),
+        ]);
+        expect(rows).toEqual([
+            { index: 0, jumpId: "$m", body: "third" },
+            { index: 3, jumpId: "$other", body: "other" },
+        ]);
+    });
+
+    it("falls back to the body without its star when new content is missing", () => {
+        const hit = edit("$e", "$m", "x");
+        delete hit.content["m.new_content"];
+        hit.content.body = "* fixed typo";
+        expect(foldEditHits([hit])[0].body).toBe("fixed typo");
+    });
+
+    it("keeps the same id apart in different rooms", () => {
+        expect(
+            foldEditHits([
+                msg("$a", "one"),
+                { ...msg("$a", "two"), roomId: "!s" },
+            ]),
+        ).toHaveLength(2);
+    });
+
+    it("drops hits without a string body", () => {
+        expect(foldEditHits([{ id: "$x", roomId: "!r", content: {} }])).toEqual(
+            [],
+        );
+    });
+
+    it("leaves replies and other relations as themselves", () => {
+        const hit = {
+            ...msg("$t", "in thread"),
+            relatesTo: { rel_type: "m.thread", event_id: "$root" },
+        };
+        expect(foldEditHits([hit])[0].jumpId).toBe("$t");
     });
 });

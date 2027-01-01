@@ -53,7 +53,7 @@
         {/if}
         {#if pending.serverMismatch}
             <p
-                class="mb-3 rounded border border-zam-danger/40 bg-zam-danger/10 px-3 py-2 text-sm text-zam-danger"
+                class="mb-3 rounded-lg border border-zam-danger/40 bg-zam-danger/10 px-3 py-2 text-sm text-zam-danger"
                 role="alert"
             >
                 {t("joinConsentDialog.warningThisLinkPointsAtA")}
@@ -70,7 +70,7 @@
             <button
                 type="button"
                 onclick={() => resolveJoinConsent(true)}
-                class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+                class="button button-primary"
             >
                 {t("joinConsentDialog.joinRoom")}
             </button>

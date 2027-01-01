@@ -4,11 +4,41 @@ import { decorateComposerText } from "./composerDecorate";
 const emojiSrc = (code: string) =>
     code === "blob" ? "https://x/blob.png" : null;
 
+/** With "Hide emoji codes" on, and off. */
+const BLOB =
+    '<img class="composer-emoji-only" src="https://x/blob.png" alt=":blob:" draggable="false" />';
+const BLOB_AND_CODE =
+    '<span class="composer-custom-emoji" spellcheck="false"><img class="composer-emoji-beside-code" src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span>';
+const hidden = { emojiSrc, hideEmojiCodes: true };
+
 describe("decorateComposerText", () => {
     it("shows a custom emote's image and keeps its token text", () => {
         expect(decorateComposerText("hi :blob: :nope:", { emojiSrc })).toBe(
-            'hi <span class="composer-custom-emoji"><img src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span> :nope:',
+            `hi ${BLOB_AND_CODE} :nope:`,
         );
+        expect(decorateComposerText("**a :blob:**", { emojiSrc })).toBe(
+            `<strong>**a ${BLOB_AND_CODE}**</strong>`,
+        );
+    });
+
+    it("shows a custom emote's image in place of its token", () => {
+        expect(decorateComposerText("hi :blob: :nope:", hidden)).toBe(
+            `hi ${BLOB} :nope:`,
+        );
+    });
+
+    it("shows emotes inside formatted text, but not in code", () => {
+        expect(decorateComposerText("**a :blob:** `:blob:`", hidden)).toBe(
+            `<strong>**a ${BLOB}**</strong> <code>\`:blob:\`</code>`,
+        );
+    });
+
+    it("keeps an emote while a name is typed in front of it", () => {
+        expect(decorateComposerText(":sm:blob:", hidden)).toBe(`:sm${BLOB}`);
+        expect(decorateComposerText(":blob:blob:", hidden)).toBe(
+            `:blob${BLOB}`,
+        );
+        expect(decorateComposerText(":blob::blob:", hidden)).toBe(BLOB + BLOB);
     });
 
     it("escapes text and keeps markdown markers", () => {
@@ -24,10 +54,12 @@ describe("decorateComposerText", () => {
     });
 
     it("highlights mentions only when asked", () => {
-        expect(decorateComposerText("@al", { emojiSrc })).toBe("@al");
+        expect(decorateComposerText("@al", { emojiSrc })).toBe(
+            '<span spellcheck="false">@al</span>',
+        );
         expect(
             decorateComposerText("@al", { emojiSrc, isMention: () => true }),
-        ).toBe('<span class="composer-mention">@al</span>');
+        ).toBe('<span class="composer-mention" spellcheck="false">@al</span>');
     });
 
     it("keeps a trailing newline visible", () => {
@@ -52,7 +84,7 @@ describe("decorateComposerText", () => {
 
     it("finds a token right after an underscore glued to a word", () => {
         expect(decorateComposerText("a_:blob:_", { emojiSrc })).toBe(
-            'a_<span class="composer-custom-emoji"><img src="https://x/blob.png" alt="" draggable="false" contenteditable="false" />:blob:</span>_',
+            `a_${BLOB_AND_CODE}_`,
         );
     });
 
@@ -66,7 +98,7 @@ describe("decorateComposerText", () => {
                 mentionTokens,
             }),
         ).toBe(
-            'join <span class="composer-mention">#My Cool Channel</span>! today',
+            'join <span class="composer-mention" spellcheck="false">#My Cool Channel</span>! today',
         );
     });
 
@@ -79,7 +111,9 @@ describe("decorateComposerText", () => {
                 isMention,
                 mentionTokens,
             }),
-        ).toBe('hi <span class="composer-mention">@John Doe</span>, welcome');
+        ).toBe(
+            'hi <span class="composer-mention" spellcheck="false">@John Doe</span>, welcome',
+        );
     });
 
     it("picks the longest matching mention when one is a prefix of another", () => {
@@ -92,7 +126,7 @@ describe("decorateComposerText", () => {
                 mentionTokens,
             }),
         ).toBe(
-            'see <span class="composer-mention">#My Channel 2</span> and <span class="composer-mention">#My Channel</span>!',
+            'see <span class="composer-mention" spellcheck="false">#My Channel 2</span> and <span class="composer-mention" spellcheck="false">#My Channel</span>!',
         );
     });
 
@@ -105,7 +139,7 @@ describe("decorateComposerText", () => {
                 isMention,
                 mentionTokens,
             }),
-        ).toBe("join #My Cool today");
+        ).toBe('join <span spellcheck="false">#My</span> Cool today');
     });
 
     it("keeps markdown-like characters inside multi-word room names intact and escaped", () => {
@@ -118,7 +152,7 @@ describe("decorateComposerText", () => {
                 mentionTokens,
             }),
         ).toBe(
-            '<span class="composer-mention">#Q&amp;A *live*</span> and <span class="composer-mention">#foo_bar_baz</span>',
+            '<span class="composer-mention" spellcheck="false">#Q&amp;A *live*</span> and <span class="composer-mention" spellcheck="false">#foo_bar_baz</span>',
         );
     });
 });

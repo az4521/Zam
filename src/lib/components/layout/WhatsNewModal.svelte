@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { X } from "lucide-svelte";
     import { onMount } from "svelte";
@@ -81,14 +82,14 @@
             type="button"
             onclick={onClose}
             aria-label={t("common.close")}
-            class="text-zam-textMuted hover:text-zam-textPrimary text-lg leading-none px-1"
+            class="icon-button text-lg leading-none px-1"
         >
             <X size={16} />
         </button>
     </header>
     <div class="overflow-y-auto px-4 py-3 flex-1 min-h-0">
         {#if loading}
-            <p class="text-sm text-zam-textMuted">{t("common.loading")}</p>
+            <LoadingMessage />
         {:else if failed}
             <p class="text-sm text-zam-textMuted">
                 {t("whatsNewModal.releaseNotesUnavailable")}
@@ -121,11 +122,7 @@
     <footer
         class="flex justify-end border-t border-zam-divider px-4 py-3 flex-shrink-0"
     >
-        <button
-            type="button"
-            onclick={onClose}
-            class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors"
-        >
+        <button type="button" onclick={onClose} class="button button-primary">
             {t("whatsNewModal.gotIt")}
         </button>
     </footer>

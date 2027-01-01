@@ -1,4 +1,7 @@
 <script lang="ts">
+    import SettingRow from "./SettingRow.svelte";
+    import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import { proxyBridge } from "$lib/proxyBridge";
@@ -9,10 +12,13 @@
     const bridge = proxyBridge();
 
     let info = $state<DesktopProxyInfo | null>(null);
-    let draft = $state<DesktopProxyPrefs>({
+    let draft = $state<Required<DesktopProxyPrefs>>({
         mode: "system",
         rules: "",
         bypass: "",
+        username: "",
+        password: "",
+        isolate: false,
         pacUrl: "",
         calls: "default",
     });
@@ -26,6 +32,9 @@
             mode: next.mode,
             rules: next.rules,
             bypass: next.bypass,
+            username: next.username ?? "",
+            password: next.password ?? "",
+            isolate: next.isolate ?? false,
             pacUrl: next.pacUrl,
             calls: next.calls,
         };
@@ -43,6 +52,9 @@
             (draft.mode !== info.mode ||
                 draft.rules !== info.rules ||
                 draft.bypass !== info.bypass ||
+                draft.username !== (info.username ?? "") ||
+                draft.password !== (info.password ?? "") ||
+                draft.isolate !== (info.isolate ?? false) ||
                 draft.pacUrl !== info.pacUrl ||
                 draft.calls !== info.calls),
     );
@@ -65,8 +77,6 @@
         }
     }
 
-    const selectClass =
-        "w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50";
     const inputClass =
         "w-full px-3 py-2 rounded text-sm bg-zam-backgroundTertiary text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-1 focus:ring-zam-accent";
     const labelClass = "block text-sm text-zam-textPrimary mb-1";
@@ -82,6 +92,9 @@
     // from Java, which can't use every proxy scheme.
     const android = $derived(!!info?.modes);
 
+    // A native app older than this page can't sign in to a proxy.
+    const canSignIn = $derived(info?.username !== undefined);
+
     const bypassUnavailable = $derived(
         draft.calls === "direct" &&
             draft.mode === "system" &&
@@ -91,9 +104,7 @@
 
 {#if bridge && info?.supported === false}
     <section data-setting-anchor="cust-network" class="space-y-2">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+        <p class="section-heading">
             {t("proxySettings.network")}
         </p>
         <p class="text-sm text-zam-textMuted">
@@ -102,9 +113,7 @@
     </section>
 {:else if bridge}
     <section data-setting-anchor="cust-network" class="space-y-4">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+        <p class="section-heading">
             {t("proxySettings.network")}
         </p>
 
@@ -112,14 +121,19 @@
             <label class={labelClass} for="proxy-mode"
                 >{t("proxySettings.proxy")}</label
             >
-            <select id="proxy-mode" class={selectClass} bind:value={draft.mode}>
+            <Select
+                label={t("proxySettings.proxy")}
+                class="w-full"
+                id="proxy-mode"
+                bind:value={draft.mode}
+            >
                 <option value="system">{t("proxySettings.modeSystem")}</option>
                 <option value="direct">{t("proxySettings.modeDirect")}</option>
                 <option value="manual">{t("proxySettings.modeManual")}</option>
                 {#if offers("pac")}
                     <option value="pac">{t("proxySettings.modePac")}</option>
                 {/if}
-            </select>
+            </Select>
             {#if draft.mode === "system" && info?.launchFlags.length}
                 <p class={hintClass}>
                     {t("proxySettings.launchFlagsInUse")}
@@ -134,6 +148,7 @@
                     >{t("proxySettings.server")}</label
                 >
                 <input
+                    enterkeyhint="next"
                     id="proxy-rules"
                     type="text"
                     class={inputClass}
@@ -149,11 +164,63 @@
                     </p>
                 {/if}
             </div>
+            {#if canSignIn}
+                {#if !draft.isolate}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class={labelClass} for="proxy-username"
+                                >{t("proxySettings.username")}</label
+                            >
+                            <input
+                                enterkeyhint="next"
+                                id="proxy-username"
+                                type="text"
+                                class={inputClass}
+                                spellcheck="false"
+                                autocapitalize="none"
+                                autocomplete="off"
+                                maxlength="255"
+                                bind:value={draft.username}
+                            />
+                        </div>
+                        <div>
+                            <label class={labelClass} for="proxy-password"
+                                >{t("proxySettings.password")}</label
+                            >
+                            <input
+                                enterkeyhint="next"
+                                id="proxy-password"
+                                type="password"
+                                class={inputClass}
+                                autocomplete="new-password"
+                                maxlength="255"
+                                bind:value={draft.password}
+                            />
+                        </div>
+                    </div>
+                {/if}
+                <SettingRow
+                    title={t("proxySettings.isolate")}
+                    hint={t("proxySettings.isolateHint")}
+                >
+                    <ToggleSwitch
+                        checked={draft.isolate}
+                        onChange={(on) => (draft.isolate = on)}
+                        label={t("proxySettings.isolate")}
+                    />
+                </SettingRow>
+                {#if draft.isolate && info && !info.accountRequests}
+                    <p class="text-xs text-zam-textMuted">
+                        {t("proxySettings.isolateUpdate")}
+                    </p>
+                {/if}
+            {/if}
             <div>
                 <label class={labelClass} for="proxy-bypass"
                     >{t("proxySettings.bypass")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="proxy-bypass"
                     type="text"
                     class={inputClass}
@@ -169,6 +236,7 @@
                     >{t("proxySettings.pacUrl")}</label
                 >
                 <input
+                    enterkeyhint="done"
                     id="proxy-pac"
                     type="text"
                     class={inputClass}
@@ -184,9 +252,10 @@
             <label class={labelClass} for="proxy-calls"
                 >{t("proxySettings.calls")}</label
             >
-            <select
+            <Select
+                label={t("proxySettings.calls")}
+                class="w-full"
                 id="proxy-calls"
-                class={selectClass}
                 bind:value={draft.calls}
             >
                 <option value="default"
@@ -198,7 +267,7 @@
                         >{t("proxySettings.callsProxy")}</option
                     >
                 {/if}
-            </select>
+            </Select>
             <p class={hintClass}>
                 {draft.calls === "direct"
                     ? t("proxySettings.callsDirectHint")
@@ -225,7 +294,7 @@
 
         <div class="flex items-center gap-3">
             <button
-                class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white disabled:opacity-50"
+                class="button button-primary"
                 disabled={!dirty || saving}
                 onclick={() => void save()}
             >

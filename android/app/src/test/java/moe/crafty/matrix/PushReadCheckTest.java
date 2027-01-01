@@ -67,7 +67,8 @@ public class PushReadCheckTest {
             Arrays.asList("!a:x", "!b:x")));
         JSONObject room = filter.getJSONObject("room");
         assertEquals(2, room.getJSONArray("rooms").length());
-        assertEquals(1, room.getJSONObject("timeline").getInt("limit"));
+        assertEquals(PushReadCheck.SLIDING_TIMELINE_LIMIT,
+            room.getJSONObject("timeline").getInt("limit"));
         assertTrue(room.getJSONObject("state").getBoolean("lazy_load_members"));
         assertFalse(room.getBoolean("include_leave"));
     }
@@ -258,5 +259,58 @@ public class PushReadCheckTest {
         assertNull(PushReadCheck.slidingSyncEventRead("bad", ROOM, ME, "$1", 0, false, null));
         assertNull(PushReadCheck.slidingSyncEventRead("{}", ROOM, ME, "$1", 0, false, null));
         assertFalse(PushReadCheck.slidingSyncNotificationRead("{}", ROOM, ME, null, 0));
+    }
+
+    @Test
+    public void redactedEventIdsReadsSlidingTimeline() throws Exception {
+        JSONArray timeline = new JSONArray()
+            .put(new JSONObject().put("event_id", "$a").put("type", "m.room.message"))
+            .put(new JSONObject().put("event_id", "$r1").put("type", "m.room.redaction")
+                .put("redacts", "$b"))
+            .put(new JSONObject().put("event_id", "$r2").put("type", "m.room.redaction")
+                .put("content", new JSONObject().put("redacts", "$c")))
+            .put(new JSONObject().put("event_id", "$d").put("type", "m.room.message")
+                .put("unsigned", new JSONObject().put("redacted_because",
+                    new JSONObject().put("event_id", "$r3"))))
+            .put(new JSONObject().put("event_id", "$e").put("type", "m.room.message")
+                .put("unsigned", new JSONObject().put("age", 5)));
+        String json = new JSONObject().put("rooms",
+            new JSONObject().put(ROOM, new JSONObject().put("timeline", timeline)))
+            .toString();
+        assertEquals(new java.util.HashSet<>(Arrays.asList("$b", "$c", "$d")),
+            new java.util.HashSet<>(PushReadCheck.redactedEventIds(json, ROOM)));
+        assertEquals(3, PushReadCheck.redactedEventIds(json, ROOM).size());
+    }
+
+    @Test
+    public void redactedEventIdsReadsClassicTimeline() throws Exception {
+        JSONArray events = new JSONArray()
+            .put(new JSONObject().put("event_id", "$r").put("type", "m.room.redaction")
+                .put("redacts", "$x"))
+            .put(new JSONObject().put("event_id", "$y").put("type", "m.room.message")
+                .put("unsigned", new JSONObject().put("redacted_because",
+                    new JSONObject().put("event_id", "$r2"))));
+        String json = new JSONObject().put("rooms", new JSONObject().put("join",
+            new JSONObject().put(ROOM, new JSONObject().put("timeline",
+                new JSONObject().put("events", events)))))
+            .toString();
+        assertEquals(Arrays.asList("$x", "$y"),
+            new java.util.ArrayList<>(PushReadCheck.redactedEventIds(json, ROOM)));
+    }
+
+    @Test
+    public void redactedEventIdsEmptyForMissingRoomOrGarbage() {
+        String other = "{\"rooms\":{\"!other:x\":{\"timeline\":[{\"event_id\":\"$a\","
+            + "\"type\":\"m.room.redaction\",\"redacts\":\"$b\"}]}}}";
+        assertTrue(PushReadCheck.redactedEventIds(other, ROOM).isEmpty());
+        assertTrue(PushReadCheck.redactedEventIds(null, ROOM).isEmpty());
+        assertTrue(PushReadCheck.redactedEventIds("bad", ROOM).isEmpty());
+        assertTrue(PushReadCheck.redactedEventIds("{}", ROOM).isEmpty());
+        assertTrue(PushReadCheck.redactedEventIds("{\"rooms\":[]}", ROOM).isEmpty());
+        assertTrue(PushReadCheck.redactedEventIds("{\"rooms\":{\"" + ROOM
+            + "\":{\"timeline\":[{\"type\":\"m.room.redaction\",\"redacts\":\"\"}]}}}", ROOM)
+            .isEmpty());
+        assertTrue(PushReadCheck.redactedEventIds(
+            "{\"rooms\":{\"" + ROOM + "\":{\"timeline\":[\"junk\", 3]}}}", null).isEmpty());
     }
 }

@@ -69,8 +69,10 @@ A tiny stateless Matrix Push Gateway (`/_matrix/push/v1/notify`) - or two ~25-li
     - When `counts.unread == 0`: `"id"` + `"delete": "1"` to clear notifications
 - **ntfy outgoing POST (HTTP headers + body):**
     - `Title`: `"Zam"`
-    - `Click`: `moe.crafty.matrix://open?room=<room_id>&event=<event_id>`
-    - `Priority`: `"urgent"` when `tweaks.sound == "ring"`
+    - `Click`: `moe.crafty.matrix://open?room=<room_id>&event=<event_id>&tag=<push tag>`
+    - `Priority`: `"urgent"` when `tweaks.sound == "ring"` (ntfy has no ringtone; on iOS max priority becomes a critical alert only if the user opted in inside the ntfy app)
+    - `X-Sequence-ID`: one per room and account (`zam-` + SHA-256 of tag and room id), so a newer message replaces the older one (server 2.16+)
+    - When `counts.unread == 0` for a room: `PUT <topic>/<sequence id>/clear` (a 404 from an older server is ignored; whether the ntfy iOS app removes the banner on clear is not documented)
     - Body: `"Incoming call"` or `"New message"`
 - **SSRF protection:** Because the gateway forwards HTTP requests to user-supplied pushkey URLs, it must reject loopback, RFC1918, and link-local IP addresses (or default to an allowlist such as `bark.crafty.moe`, `api.day.app`, and `ntfy.sh` with an explicit setting for custom hosts).
 
@@ -83,4 +85,4 @@ _(Note: Why not use ntfy's built-in `/_matrix/push/v1/notify` directly? It targe
 - **Call ringing vs CallKit:** True lock-screen CallKit ringing while Zam is suspended requires Apple PushKit VoIP pushes signed for Zam's own bundle ID. Bark's `call=1` 30-second looping ringtone + 1-tap open into Zam is the closest substitute when sideloaded. In-call CallKit UI and audio routing work once Zam opens.
 - **Screen sharing:** Not yet implemented on iOS. It requires a ReplayKit Broadcast Upload Extension target streaming frames over the App Group to WebRTC. Removing the unused `NotificationService` target frees up an App ID slot under free Apple ID sideloading limits (AltStore / SideStore impose a 3-app and 10-App-ID/week limit; `ios/App/Shared/AppGroup.swift` already supports `ALTAppGroups` rewriting).
 - **Bark APNs key dependency & token secrecy:** `finab/bark-server` embeds the `me.fin.bark` APNs credentials (`apns/apns_certs.go`), avoiding any third-party relay. If upstream rotates that key, updating the `bark-server` image picks it up without rebuilding the `.ipa`. Treat each user's Bark `device_key` / ntfy topic URL as a secret credential.
-- **Current `ios/` status:** The Swift plugins and `.github/workflows/ios.yml` have not yet been compiled on macOS or tested on a physical iOS device. `.github/workflows/release.yml` runs `ios` and `altstore` as non-blocking jobs (a failed iOS build still publishes the rest of the release without an IPA), `App.entitlements` requests only `com.apple.security.application-groups`, and `ios.yml` strips `NotificationService.appex` when packaging the sideloaded `.ipa`.
+- **Current `ios/` status:** `.github/workflows/ios.yml` compiles the project and produces the IPA on macOS CI. Nothing has been tested on a physical iOS device yet. `.github/workflows/release.yml` runs `ios` and `altstore` as non-blocking jobs (a failed iOS build still publishes the rest of the release without an IPA), `App.entitlements` requests only `com.apple.security.application-groups`, and `ios.yml` strips `NotificationService.appex` when packaging the sideloaded `.ipa`.

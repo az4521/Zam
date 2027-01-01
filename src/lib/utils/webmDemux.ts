@@ -35,6 +35,23 @@ export interface WebmVideoFile {
     alphaMode: boolean;
     durationMs: number;
     frames: WebmFrame[];
+    /** The first Opus audio track, when the file has one this reader can use. */
+    audio?: WebmAudioTrack;
+}
+
+export interface WebmAudioPacket {
+    timestampUs: number;
+    durationUs: number;
+    data: Uint8Array;
+}
+
+export interface WebmAudioTrack {
+    codec: "opus" | "vorbis";
+    /** Matroska CodecPrivate: the three Vorbis headers (Xiph lacing). */
+    codecPrivate?: Uint8Array;
+    channels: number;
+    sampleRate: number;
+    packets: WebmAudioPacket[];
 }
 
 /** The file is not a WebM this reader can play (wrong codec, laced, encrypted, ...). */
@@ -57,6 +74,10 @@ const ID_CODEC_ID = 0x86;
 const ID_DEFAULT_DURATION = 0x23e383;
 const ID_CONTENT_ENCODINGS = 0x6d80;
 const ID_VIDEO = 0xe0;
+const ID_AUDIO = 0xe1;
+const ID_CODEC_PRIVATE = 0x63a2;
+const ID_SAMPLING_FREQUENCY = 0xb5;
+const ID_CHANNELS = 0x9f;
 const ID_PIXEL_WIDTH = 0xb0;
 const ID_PIXEL_HEIGHT = 0xba;
 const ID_ALPHA_MODE = 0x53c0;
@@ -79,6 +100,7 @@ const CONTAINERS = new Set<number>([
     ID_TRACKS,
     ID_TRACK_ENTRY,
     ID_VIDEO,
+    ID_AUDIO,
     ID_CLUSTER,
     ID_BLOCK_GROUP,
     ID_BLOCK_ADDITIONS,
@@ -92,6 +114,9 @@ interface RawTrack {
     width: number;
     height: number;
     alphaMode: number;
+    channels: number;
+    sampleRate: number;
+    codecPrivate: Uint8Array | null;
     defaultDurationNs: number | null;
     encoded: boolean;
 }
@@ -121,6 +146,9 @@ function newTrack(): RawTrack {
         width: 0,
         height: 0,
         alphaMode: 0,
+        channels: 0,
+        sampleRate: 0,
+        codecPrivate: null,
         defaultDurationNs: null,
         encoded: false,
     };
@@ -259,6 +287,15 @@ export function demuxWebmVideo(buf: Uint8Array): WebmVideoFile {
             case ID_PIXEL_HEIGHT:
                 if (track) track.height = readUint(buf, body, end);
                 break;
+            case ID_CODEC_PRIVATE:
+                if (track) track.codecPrivate = buf.subarray(body, end);
+                break;
+            case ID_CHANNELS:
+                if (track) track.channels = readUint(buf, body, end);
+                break;
+            case ID_SAMPLING_FREQUENCY:
+                if (track) track.sampleRate = readFloat(buf, body, end) ?? 0;
+                break;
             case ID_ALPHA_MODE:
                 if (track) track.alphaMode = readUint(buf, body, end);
                 break;
@@ -352,7 +389,7 @@ export function demuxWebmVideo(buf: Uint8Array): WebmVideoFile {
     );
     const declared = durationTicks !== null ? toUs(durationTicks) : 0;
 
-    return {
+    const result: WebmVideoFile = {
         codec: video.codec === "V_VP8" ? "vp8" : "vp9",
         width: video.width,
         height: video.height,
@@ -360,4 +397,45 @@ export function demuxWebmVideo(buf: Uint8Array): WebmVideoFile {
         durationMs: Math.round(Math.max(lastEnd, declared) / 1000),
         frames,
     };
+
+    // Opus or Vorbis audio, for the media player. Anything else (laced or
+    // encrypted audio, Opus beyond stereo) is left out and the clip plays silent.
+    const audioTrack = tracks.find(
+        (t) =>
+            (t.codec === "A_OPUS" || t.codec === "A_VORBIS") &&
+            (t.type === 2 || t.type === null) &&
+            t.number !== null &&
+            !t.encoded &&
+            t.channels >= 1 &&
+            t.channels <= (t.codec === "A_OPUS" ? 2 : 6) &&
+            (t.codec === "A_OPUS" || t.codecPrivate !== null),
+    );
+    if (audioTrack) {
+        const raw = entries.filter(
+            (e): e is RawEntry & { data: Uint8Array } =>
+                e.data !== null && e.track === audioTrack.number,
+        );
+        if (raw.length > 0) {
+            const packets: WebmAudioPacket[] = raw.map((b, i) => {
+                const next = raw[i + 1];
+                let durationUs = 20_000;
+                if (b.durationTicks !== null)
+                    durationUs = toUs(b.durationTicks);
+                else if (next && next.ticks > b.ticks)
+                    durationUs = toUs(next.ticks - b.ticks);
+                else if (audioTrack.defaultDurationNs)
+                    durationUs = audioTrack.defaultDurationNs / 1000;
+                return { timestampUs: toUs(b.ticks), durationUs, data: b.data };
+            });
+            result.audio = {
+                codec: audioTrack.codec === "A_OPUS" ? "opus" : "vorbis",
+                channels: audioTrack.channels,
+                sampleRate: audioTrack.sampleRate || 48000,
+                packets,
+            };
+            if (audioTrack.codecPrivate)
+                result.audio.codecPrivate = audioTrack.codecPrivate;
+        }
+    }
+    return result;
 }

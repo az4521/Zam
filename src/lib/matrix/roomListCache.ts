@@ -8,6 +8,7 @@
 // ClientEvent.Room emission. client.ts instead consults these rooms as a
 // read-only fallback for the room-list helpers until the real list is complete.
 
+import { SOFT_IGNORE_TYPE } from "$lib/utils/softIgnore";
 import {
     EventType,
     MatrixEvent,
@@ -49,6 +50,8 @@ export const CACHED_ACCOUNT_DATA_TYPES = [
     "im.client.space_layout",
     "im.client.space_order",
     "chat.commet.sidebar_ordering",
+    // Or the DMs it hides show up until sync has it.
+    SOFT_IGNORE_TYPE,
 ];
 
 // A DM with more joined members than this is a group chat; don't cache its

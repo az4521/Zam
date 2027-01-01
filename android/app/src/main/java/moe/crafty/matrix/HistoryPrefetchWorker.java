@@ -167,7 +167,7 @@ public class HistoryPrefetchWorker extends Worker {
                 continue;
             }
             try {
-                ZamProxy.proxyFor(base);
+                ZamProxy.proxyFor(base, accountOf(p));
             } catch (IOException e) {
                 HistoryPrefetchStore.recordRun(p, "proxy-unsupported", null);
                 continue;
@@ -205,6 +205,7 @@ public class HistoryPrefetchWorker extends Worker {
         String result = "done";
         String error = null;
         Set<String> invalid = new HashSet<>();
+        Set<String> refreshed = new HashSet<>();
 
         while (!queue.isEmpty()) {
             if (isStopped()) {
@@ -291,6 +292,17 @@ public class HistoryPrefetchWorker extends Worker {
                 }
                 queue.addFirst(job);
             } else if (f.code == 401 || (f.code == 403 && "M_UNKNOWN_TOKEN".equals(errcode(f.body)))) {
+                // An OAuth token lives minutes and this runs hours later:
+                // refresh it once per run before giving the plan up.
+                if (refreshed.add(acctName)) {
+                    String fresh = MatrixMessagingService.tokenAfterRefusal(
+                        ctx, plan.userId, plan.accessToken);
+                    if (fresh != null) {
+                        HistoryPrefetchStore.replaceToken(plan, plan.accessToken, fresh);
+                        queue.addFirst(job);
+                        continue;
+                    }
+                }
                 invalid.add(acctName);
                 HistoryPrefetchStore.markTokenInvalid(job.plan, "token-invalid");
             } else if (f.code == 403 || f.code == 404) {
@@ -317,7 +329,7 @@ public class HistoryPrefetchWorker extends Worker {
     /** GET one page with the access token, through ZamProxy like every native request. */
     private static Fetch fetch(Plan p, String roomId, String from) throws IOException {
         URL url = messagesUrl(p.baseUrl, roomId, from, p.pageSize, p.filter);
-        HttpURLConnection conn = ZamProxy.open(url);
+        HttpURLConnection conn = ZamProxy.open(url, accountOf(p));
         try {
             conn.setConnectTimeout(CONNECT_TIMEOUT);
             conn.setReadTimeout(READ_TIMEOUT);
@@ -335,6 +347,11 @@ public class HistoryPrefetchWorker extends Worker {
         } finally {
             conn.disconnect();
         }
+    }
+
+    /** Whose circuits a plan's requests take. Old plans name no user. */
+    private static String accountOf(Plan p) {
+        return p.userId != null && !p.userId.isEmpty() ? p.userId : "plan:" + p.accountKey;
     }
 
     static URL messagesUrl(String baseUrl, String roomId, String from, int limit, String filter)

@@ -8,6 +8,58 @@ import { pushTagPayload, isValidPushTag } from "$lib/utils/pushTag";
 export const IOS_BARK_APP_ID = "moe.crafty.matrix.ios.bark";
 export const IOS_NTFY_APP_ID = "moe.crafty.matrix.ios.ntfy";
 export const IOS_PUSH_PWA_URL = "https://zam.crafty.moe/apns_pwa/";
+export const DEFAULT_RELAY_ALLOWED_HOSTS = [
+    "bark.crafty.moe",
+    "api.day.app",
+    "ntfy.sh",
+] as const;
+
+export function isDefaultRelayAllowedHost(rawUrl: string): boolean {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return false;
+    try {
+        const host = new URL(trimmed).hostname.toLowerCase();
+        return (DEFAULT_RELAY_ALLOWED_HOSTS as readonly string[]).includes(
+            host,
+        );
+    } catch {
+        return false;
+    }
+}
+
+export function findZamPushPwaDevice(
+    pushers: unknown[],
+): { deviceId: string; displayName: string } | null {
+    for (const entry of pushers) {
+        if (!entry || typeof entry !== "object") continue;
+        const displayName = (entry as Record<string, unknown>)
+            .device_display_name;
+        if (typeof displayName !== "string") continue;
+        const match = /^Zam Push \(([^)]+)\)$/.exec(displayName);
+        if (!match) continue;
+        const deviceId = match[1].trim();
+        if (deviceId) return { deviceId, displayName };
+    }
+    return null;
+}
+
+/**
+ * The push tags of the account's push PWAs. The PWA is a device of its own with
+ * its own tag, which it registers in its pusher (buildWebPushPusherBody in
+ * apns-pwa/src/helpers.ts). Only the account can read its pushers.
+ */
+export function zamPushPwaTags(pushers: unknown[]): string[] {
+    const tags = new Set<string>();
+    for (const entry of pushers) {
+        if (!findZamPushPwaDevice([entry])) continue;
+        const { data } = entry as {
+            data?: { default_payload?: { zam_tag?: unknown } | null } | null;
+        };
+        const tag = data?.default_payload?.zam_tag;
+        if (isValidPushTag(tag)) tags.add(tag);
+    }
+    return [...tags];
+}
 
 export type IosPushMode = "off" | "bark" | "ntfy" | "pwa";
 
@@ -128,6 +180,7 @@ export function buildIosSideloadPusherData(
     config: IosSideloadPushConfig,
     gatewayUrl: string,
     pushTag: string | null,
+    hideBody = false,
 ): Record<string, unknown> {
     const data: Record<string, unknown> = {
         url: gatewayUrl,
@@ -137,6 +190,11 @@ export function buildIosSideloadPusherData(
         ...pushTagPayload(pushTag),
         zam_relay_mode: config.mode,
     };
+    // Only meaningful when content is sent: the relay then shows sender and
+    // room but not the text (sygnal/zam_relay_pushkin.py).
+    if (hideBody && config.sendUnencryptedThroughGateway) {
+        data.zam_hide_body = true;
+    }
     if (config.mode === "ntfy") {
         const tVal = config.ntfyToken.trim();
         if (tVal) {
@@ -249,4 +307,31 @@ export function buildPushPwaSetupUrl(
     }
     const queryStr = params.toString();
     return queryStr ? `${IOS_PUSH_PWA_URL}#${queryStr}` : IOS_PUSH_PWA_URL;
+}
+
+/**
+ * The account a link is for, and whether it may join the call. Only a link
+ * with the account's push tag, or that of its push PWA, joins: those are random
+ * and known to the push services, while anyone can write a link with a user id.
+ * Without one the room opens, where the call can be answered.
+ */
+export function resolveZamDeepLink(
+    link: { userId?: string; pushTag?: string; joinCall: boolean },
+    accounts: readonly {
+        userId: string;
+        pushTag?: string;
+        pwaPushTags?: readonly string[];
+    }[],
+): { userId: string | undefined; joinCall: boolean } {
+    const tag = link.pushTag;
+    const tagged = tag
+        ? accounts.find(
+              (a) => a.pushTag === tag || a.pwaPushTags?.includes(tag),
+          )?.userId
+        : undefined;
+    const userId = link.userId ?? tagged;
+    return {
+        userId,
+        joinCall: link.joinCall && !!tagged && tagged === userId,
+    };
 }

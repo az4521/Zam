@@ -16,6 +16,12 @@ describe("nextBackfillLimit", () => {
         expect(nextBackfillLimit(30, INITIAL_VISIBLE_RATIO)).toBe(15);
     });
 
+    it("aims for the page size it is given", () => {
+        expect(nextBackfillLimit(90, INITIAL_VISIBLE_RATIO, 0, 40)).toBe(40);
+        expect(nextBackfillLimit(90, 0.5, 0, 40)).toBe(80);
+        expect(nextBackfillLimit(90, 0.01, 0, 40)).toBe(300);
+    });
+
     it("scales up when few events are visible, even when rowsNeeded is small", () => {
         // 1 in 4 visible: 15 rows need 60 events.
         expect(nextBackfillLimit(30, 0.25)).toBe(60);

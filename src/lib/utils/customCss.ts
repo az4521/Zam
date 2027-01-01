@@ -1,7 +1,8 @@
-// User and plugin stylesheets. Each owner gets one <style> element, appended to
-// <head> after the app's own CSS, so equal-specificity rules win and an owner's
-// changes never touch another's. (The theme colours are set inline on <html>,
-// so overriding one of those variables needs `!important`.)
+// Stylesheets owned by the theme and by plugins. Each owner gets one <style>
+// element, appended to <head> after the app's own CSS, so equal-specificity
+// rules win and an owner's changes never touch another's. (The theme colours
+// are set inline on <html>, so overriding one of those variables needs
+// `!important`.)
 
 const ATTR = "data-zam-css";
 
@@ -37,7 +38,7 @@ export function removeStyleSheet(id: string): void {
 }
 
 /** Escape hatch: a CSS rule that hides the settings page can't be undone from
- *  inside the app, so `?nocustomcss` loads the app with the custom CSS box off. */
+ *  inside the app, so `?nocustomcss` loads the app with theme CSS off. */
 export function customCssBlockedByUrl(): boolean {
     try {
         return new URLSearchParams(location.search).has("nocustomcss");

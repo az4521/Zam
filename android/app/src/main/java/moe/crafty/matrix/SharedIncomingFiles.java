@@ -45,11 +45,31 @@ final class SharedIncomingFiles {
     }
 
     /**
+     * Whether uri names one of Zam's private files. A shared item comes from
+     * another app, which has no reason to name them.
+     */
+    private static boolean isOwnFile(Context context, Uri uri) {
+        if (!"file".equalsIgnoreCase(uri.getScheme())) {
+            String authority = uri.getAuthority();
+            return authority != null && authority.contains(context.getPackageName());
+        }
+        String path = uri.getPath();
+        if (path == null) return true;
+        try {
+            String data = new File(context.getApplicationInfo().dataDir).getCanonicalPath();
+            return new File(path).getCanonicalPath().startsWith(data + File.separator);
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
+    /**
      * Stream uri into a new file in the staging folder with a fixed buffer.
      * Returns null, leaving no file behind, when the URI is unreadable or the
      * content is over maxBytes. Blocking: call off the UI thread.
      */
     static Staged stage(Context context, Uri uri, long maxBytes) {
+        if (isOwnFile(context, uri)) return null;
         File folder = dir(context);
         if (!folder.isDirectory() && !folder.mkdirs()) return null;
         File file = new File(folder, UUID.randomUUID().toString());

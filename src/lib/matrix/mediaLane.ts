@@ -9,7 +9,8 @@ import {
 // HTTP version (see requestLanes.ts), so media can never fill every connection
 // that sync needs. Only the network part of a download runs in the lane: the
 // lane is never held across decoding or decryption, and never by a streaming
-// video request, which would hold its slot for the whole playback.
+// video request, which would hold its slot for the whole playback. (A download
+// streamed to disk decrypts as it reads, so it does hold its slot throughout.)
 const lane = createRequestLimiter(() => {
     const hs = getClient()?.getHomeserverUrl();
     let origin = "";
@@ -52,6 +53,7 @@ export function fetchLaneBlob(
     url: string,
     headers: Record<string, string>,
     signal?: AbortSignal,
+    fetchFn: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<{ res: Response; raw: Blob | null }> {
     return runMediaRequest(async () => {
         const init: PriorityRequestInit = {
@@ -59,7 +61,7 @@ export function fetchLaneBlob(
             signal,
             priority: "low",
         };
-        const res = await fetch(url, init);
+        const res = await fetchFn(url, init);
         return { res, raw: res.ok ? await res.blob() : null };
     }, signal);
 }

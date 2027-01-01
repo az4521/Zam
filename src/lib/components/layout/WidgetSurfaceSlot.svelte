@@ -27,9 +27,16 @@
         /** Frame name of the widget window this slot is in; null for the
          *  main window. */
         hostName?: string | null;
+        /** Set while the slot is shown full screen: leaves it. */
+        exitFullscreen?: (() => void) | null;
     }
 
-    let { room, widget, hostName = null }: Props = $props();
+    let {
+        room,
+        widget,
+        hostName = null,
+        exitFullscreen = null,
+    }: Props = $props();
 
     let el = $state<HTMLDivElement | undefined>();
     let claim = $state.raw<WidgetSurfaceClaim | null>(null);
@@ -207,12 +214,13 @@
         const c = claim;
         const r = room;
         const w = widget;
-        if (c) untrack(() => c.update(r, w));
+        const exit = exitFullscreen;
+        if (c) untrack(() => c.update(r, w, exit));
     });
 </script>
 
 {#if failed}
-    <WidgetFrame {room} {widget} />
+    <WidgetFrame {room} {widget} {exitFullscreen} />
 {:else}
     <div bind:this={el} class="relative flex-1 min-h-0 w-full">
         {#if still}

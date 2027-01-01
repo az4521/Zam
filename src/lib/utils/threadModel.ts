@@ -45,22 +45,39 @@ export interface ThreadSummary {
     count: number;
     latestEventId: string | null;
     latestTs: number;
+    /** Who replied, the most recent first. At most {@link MAX_REPLIERS}. */
+    repliers: string[];
+}
+
+const MAX_REPLIERS = 2;
+
+/** The people who replied last. `senders` is in thread order, oldest first. */
+function latestRepliers(senders: readonly string[]): string[] {
+    const found: string[] = [];
+    for (let i = senders.length - 1; i >= 0; i--) {
+        if (found.length === MAX_REPLIERS) break;
+        if (!found.includes(senders[i])) found.push(senders[i]);
+    }
+    return found;
 }
 
 /**
  * Pure shape mapper from a live `Thread`'s fields to the wrapper's stable
- * `{count, latestEventId, latestTs}` summary, so `getThreadSummary` stays
+ * `ThreadSummary`, so `getThreadSummary` stays
  * trivially testable independent of the SDK object.
  */
 export function summarizeThread(input: {
     length: number;
     latestEventId: string | null;
     latestTs: number;
+    /** The sender of each known reply, oldest first. */
+    senders: readonly string[];
 }): ThreadSummary {
     return {
         count: input.length,
         latestEventId: input.latestEventId,
         latestTs: input.latestTs,
+        repliers: latestRepliers(input.senders),
     };
 }
 
@@ -82,6 +99,8 @@ export function sameThreadSummary(
     return (
         a.count === b.count &&
         a.latestEventId === b.latestEventId &&
-        a.latestTs === b.latestTs
+        a.latestTs === b.latestTs &&
+        a.repliers.length === b.repliers.length &&
+        a.repliers.every((userId, i) => userId === b.repliers[i])
     );
 }

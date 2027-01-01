@@ -1,6 +1,9 @@
-// Pure helpers for MSC2545 image packs: the `im.ponies.emote_rooms` account
-// data (packs a user has enabled globally), pack metadata edits and shortcode
-// de-duplication. Kept free of the Matrix client so it is unit-testable.
+// Pure helpers for image packs (spec v1.19, was MSC2545): the account data
+// listing the packs a user has enabled globally, pack metadata edits and
+// shortcode de-duplication. Kept free of the Matrix client so it is
+// unit-testable.
+
+import { MAX_IMAGE_SHORTCODE_LENGTH } from "./imageShortcode";
 
 // MSC2545 moved off the `im.ponies` prefix. Current clients (Sable) write the
 // stable names and only keep the old ones up to date where they already
@@ -129,14 +132,15 @@ export function mergePackContent<T extends PackContentLike>(
 
 /** The events a write to a pack has to touch, in order, given its current
  *  stable and legacy contents (undefined when there is no event). Nothing is
- *  ever copied into an event the pack doesn't already use.
+ *  ever copied into a legacy event the pack doesn't already use.
  *
  *  The stable event decides the merge whenever it exists, so it is written.
  *  The legacy one is written while it holds content, or an image removed from
  *  the stable event would come back through the merge (Sable keeps it updated
- *  for the same reason). An existing legacy-only pack stays legacy-only.
+ *  for the same reason).
  *
- *  A new pack is created under the stable name like Sable does, unless
+ *  A new pack is created under the stable name, and an existing legacy-only
+ *  one gets it too, as clients that follow the spec read nothing else, unless
  *  `maySend` says our power level only covers `im.ponies` (rooms that lowered
  *  just that level so members can add emotes keep working). */
 export function packWriteTypes(
@@ -149,10 +153,42 @@ export function packWriteTypes(
             ? [ROOM_PACK_TYPE, LEGACY_ROOM_PACK_TYPE]
             : [ROOM_PACK_TYPE];
     }
-    if (hasPackContent(legacy) || !maySend(ROOM_PACK_TYPE)) {
-        return [LEGACY_ROOM_PACK_TYPE];
+    if (!maySend(ROOM_PACK_TYPE)) return [LEGACY_ROOM_PACK_TYPE];
+    return hasPackContent(legacy)
+        ? [ROOM_PACK_TYPE, LEGACY_ROOM_PACK_TYPE]
+        : [ROOM_PACK_TYPE];
+}
+
+/**
+ * Pack content whose pack-level `usage` covers its images. The spec only has
+ * that list; the per-image `usage` Zam also writes is an extension, so a client
+ * without it would hide an emoji added to a stickers-only pack. A list that is
+ * too narrow is widened, and images that relied on it get the old one as their
+ * own. A `fresh` pack states what its images are for.
+ */
+export function coverImageUsage<T extends PackContentLike>(
+    content: T,
+    fresh = false,
+): T {
+    const images = isRecord(content.images) ? content.images : {};
+    const packUsage = usageList(content.pack?.usage);
+    if (!packUsage && !fresh) return content;
+    const used = new Set<KnownUsage>();
+    for (const image of Object.values(images)) {
+        if (!isRecord(image)) continue;
+        for (const u of resolveImageUsage(image.usage, packUsage)) used.add(u);
     }
-    return [ROOM_PACK_TYPE];
+    const had = packUsage ? packUsage.filter(isKnownUsage) : [];
+    if ([...used].every((u) => had.includes(u))) return content;
+    const usage = withKnownUsage(packUsage, [...new Set([...had, ...used])]);
+    const next: Record<string, unknown> = {};
+    for (const [shortcode, image] of Object.entries(images)) {
+        next[shortcode] =
+            packUsage && isRecord(image) && !usageList(image.usage)
+                ? { ...image, usage: packUsage }
+                : image;
+    }
+    return { ...content, pack: { ...content.pack, usage }, images: next };
 }
 
 /** Every (room, state key) pair the user has enabled globally. */
@@ -240,12 +276,17 @@ export function applyPackMeta<T extends PackContentLike>(
     return { ...content, pack };
 }
 
-/** `wanted`, or `wanted_2`, `wanted_3`... whichever is free in `taken`. */
+/** `wanted`, or `wanted_2`, `wanted_3`... whichever is free in `taken`, cut
+ *  where the number would make it too long for a shortcode. */
 export function uniqueShortcode(taken: Set<string>, wanted: string): string {
     if (!taken.has(wanted)) return wanted;
-    let n = 2;
-    while (taken.has(`${wanted}_${n}`)) n++;
-    return `${wanted}_${n}`;
+    for (let n = 2; ; n++) {
+        const suffix = `_${n}`;
+        const name =
+            wanted.slice(0, MAX_IMAGE_SHORTCODE_LENGTH - suffix.length) +
+            suffix;
+        if (!taken.has(name)) return name;
+    }
 }
 
 /** MSC2545 image `info` for an uploaded file: dimensions when the browser can

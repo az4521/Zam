@@ -4,6 +4,8 @@
  * looping and autoplaying with no controls, so its sound is never played.
  */
 
+import { isPlayableHeifSequence } from "./attachmentMime";
+
 /** The keys a GIF-like m.video carries in content.info. */
 export const GIF_VIDEO_INFO_FLAGS: Readonly<Record<string, true>> = {
     "fi.mau.gif": true,
@@ -18,4 +20,19 @@ export function isGifVideoInfo(info: unknown): boolean {
     if (typeof info !== "object" || info === null) return false;
     const r = info as Record<string, unknown>;
     return r["fi.mau.gif"] === true || r["fi.mau.autoplay"] === true;
+}
+
+/** Whether a message shown as a video is a HEIF image sequence, which plays
+ *  as a GIF does: it is a moving picture without sound. */
+export function isSequenceContent(
+    content: Record<string, unknown> | null | undefined,
+): boolean {
+    const mimetype = (
+        content?.info as { mimetype?: unknown } | null | undefined
+    )?.mimetype;
+    const name = content?.filename ?? content?.body;
+    return isPlayableHeifSequence(
+        typeof mimetype === "string" ? mimetype : null,
+        typeof name === "string" ? name : null,
+    );
 }

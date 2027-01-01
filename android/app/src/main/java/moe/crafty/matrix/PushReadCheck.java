@@ -6,9 +6,12 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Pure parsing and request-building for the "already read elsewhere" check,
@@ -61,7 +64,7 @@ final class PushReadCheck {
                 .put("lazy_load_members", true);
             JSONObject room = new JSONObject()
                 .put("rooms", rooms)
-                .put("timeline", new JSONObject().put("limit", 1))
+                .put("timeline", new JSONObject().put("limit", SLIDING_TIMELINE_LIMIT))
                 .put("state", state)
                 .put("ephemeral", none)
                 .put("account_data", none)
@@ -156,7 +159,7 @@ final class PushReadCheck {
         JSONObject roomReceipt = rooms != null ? rooms.optJSONObject(roomId) : null;
         JSONObject content = roomReceipt != null ? roomReceipt.optJSONObject("content") : null;
         if (content == null) return out;
-        java.util.Iterator<String> eventKeys = content.keys();
+        Iterator<String> eventKeys = content.keys();
         while (eventKeys.hasNext()) {
             String receiptEventId = eventKeys.next();
             if (receiptEventId == null || receiptEventId.isEmpty()) continue;
@@ -329,5 +332,58 @@ final class PushReadCheck {
             }
         }
         return false;
+    }
+
+    /**
+     * Event ids redacted (deleted) as far as a sync response's timeline shows:
+     * every `redacts` target of an m.room.redaction event (top level, else
+     * `content.redacts`), and every event carrying `unsigned.redacted_because`.
+     * Reads `rooms[roomId].timeline` (sliding sync) or
+     * `rooms.join[roomId].timeline.events` (classic sync). Never throws; an
+     * empty set on bad input.
+     */
+    static Set<String> redactedEventIds(String json, String roomId) {
+        Set<String> out = new LinkedHashSet<>();
+        if (json == null || roomId == null) return out;
+        try {
+            JSONObject root = new JSONObject(json);
+            JSONObject rooms = root.optJSONObject("rooms");
+            if (rooms == null) return out;
+            JSONArray events = null;
+            JSONObject slidingRoom = rooms.optJSONObject(roomId);
+            if (slidingRoom != null) events = slidingRoom.optJSONArray("timeline");
+            if (events == null) {
+                JSONObject joined = rooms.optJSONObject("join");
+                JSONObject classicRoom = joined != null ? joined.optJSONObject(roomId) : null;
+                JSONObject timeline = classicRoom != null
+                    ? classicRoom.optJSONObject("timeline") : null;
+                if (timeline != null) events = timeline.optJSONArray("events");
+            }
+            if (events == null) return out;
+            for (int i = 0; i < events.length(); i++) {
+                JSONObject ev = events.optJSONObject(i);
+                if (ev == null) continue;
+                if ("m.room.redaction".equals(ev.opt("type"))) {
+                    String target = nonEmptyString(ev.opt("redacts"));
+                    if (target == null) {
+                        JSONObject content = ev.optJSONObject("content");
+                        target = content != null ? nonEmptyString(content.opt("redacts")) : null;
+                    }
+                    if (target != null) out.add(target);
+                }
+                JSONObject unsigned = ev.optJSONObject("unsigned");
+                if (unsigned != null && unsigned.has("redacted_because")) {
+                    String id = nonEmptyString(ev.opt("event_id"));
+                    if (id != null) out.add(id);
+                }
+            }
+        } catch (Exception e) {
+            return new LinkedHashSet<>();
+        }
+        return out;
+    }
+
+    private static String nonEmptyString(Object value) {
+        return value instanceof String && !((String) value).isEmpty() ? (String) value : null;
     }
 }

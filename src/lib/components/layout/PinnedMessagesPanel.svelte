@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { t } from "$lib/i18n";
     import type { Room, MatrixEvent } from "matrix-js-sdk";
@@ -27,6 +29,10 @@
     }
 
     let { room, onClose, onJumpTo }: Props = $props();
+
+    const linkSize = $derived(
+        interfaceState.isTouchscreen ? "h-7 text-[13px]" : "text-xs",
+    );
 
     // getPinnedEventIds returns the state event's own `content.pinned` array
     // when pins exist — its identity is already stable across syncs, so the
@@ -146,7 +152,7 @@
                     {@const avatarUrl = getMemberAvatar(room, sender)}
                     {@const name = getMemberName(room, sender)}
                     <div
-                        class="p-2 rounded-lg hover:bg-zam-messageHover transition-colors group"
+                        class="p-2 rounded hover:bg-hover transition-colors group"
                     >
                         <div class="flex items-center gap-2 mb-1">
                             <Avatar
@@ -157,28 +163,38 @@
                             />
                             <span
                                 class="text-xs font-semibold text-zam-textPrimary truncate"
-                                >{name}</span
+                                >{@html renderPlainTextWithTwemoji(name)}</span
                             >
                             <span
                                 class="text-xs text-zam-textMuted ms-auto flex-shrink-0"
                                 >{pinnedDate(event.getTs())}</span
                             >
                         </div>
-                        <PinnedMessageContent {event} />
+                        {#if hiddenSenderText(sender)}
+                            <p class="text-xs italic text-zam-textMuted">
+                                {hiddenSenderText(sender)}
+                            </p>
+                        {:else}
+                            <PinnedMessageContent {event} />
+                        {/if}
                         <div
-                            class="flex gap-1 mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            class="flex mt-1.5 {interfaceState.isTouchscreen
+                                ? 'gap-3.5 -mb-1'
+                                : 'gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity'}"
                         >
                             <button
                                 onclick={() => {
                                     onJumpTo(event.getId()!);
                                     onClose();
                                 }}
-                                class="text-xs text-zam-accent hover:underline"
+                                class="{linkSize} text-zam-accent hover:underline"
                                 >{t("pinnedMessagesPanel.jump")}</button
                             >
                             {#if canPin}
-                                <span class="text-zam-textMuted text-xs">·</span
-                                >
+                                {#if !interfaceState.isTouchscreen}<span
+                                        class="text-zam-textMuted text-xs"
+                                        >·</span
+                                    >{/if}
                                 <button
                                     onclick={async () => {
                                         const id = event.getId()!;
@@ -208,7 +224,7 @@
                                         }
                                     }}
                                     disabled={pendingUnpin.has(event.getId()!)}
-                                    class="text-xs text-zam-textMuted hover:text-zam-danger transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    class="{linkSize} text-zam-textMuted hover:text-zam-danger transition-colors disabled:opacity-50"
                                     >{t("pinnedMessagesPanel.unpin")}</button
                                 >
                             {/if}

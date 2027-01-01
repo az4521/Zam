@@ -11,6 +11,7 @@
 
 /** Suffix used when the body is hidden or absent. */
 import { t } from "$lib/i18n";
+import { replyLine } from "./replyQuote";
 export const HIDDEN_BODY_SUFFIX = t("notificationPrivacy.sentAMessage");
 
 /** Last-resort text when there is neither a sender name nor a usable body. */
@@ -29,6 +30,8 @@ export interface NotificationBodyOptions {
      * an update".
      */
     emptySuffix?: string;
+    /** What the message replies to; a null sender is the user. */
+    quote?: { sender: string | null; text: string } | null;
 }
 
 export function notificationBody({
@@ -36,9 +39,15 @@ export function notificationBody({
     body,
     hideBody,
     emptySuffix = HIDDEN_BODY_SUFFIX,
+    quote,
 }: NotificationBodyOptions): string {
     const name = sender.trim();
     const text = hideBody ? "" : body.trim();
-    if (text) return name ? `${name}: ${text}` : text;
-    return name ? `${name} ${emptySuffix}` : GENERIC_NOTIFICATION_BODY;
+    // Under the message: a closed notification shows only the first line.
+    const reply =
+        quote && !hideBody
+            ? `\n${replyLine(quote.sender ?? t("callView.you"), quote.text)}`
+            : "";
+    if (text) return (name ? `${name}: ${text}` : text) + reply;
+    return name ? `${name} ${emptySuffix}${reply}` : GENERIC_NOTIFICATION_BODY;
 }

@@ -2098,6 +2098,7 @@ async function sendPrefetchPlan(s: Session): Promise<void> {
         );
         const plan: PrefetchPlanInput = {
             accountKey: s.dbName,
+            userId: s.client.getUserId() ?? "",
             baseUrl: s.client.baseUrl,
             accessToken,
             filter: JSON.stringify(

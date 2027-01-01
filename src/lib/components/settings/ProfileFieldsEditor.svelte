@@ -1,4 +1,8 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { onMount } from "svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import {
         fetchOwnExtendedProfile,
@@ -17,6 +21,10 @@
         settingsState,
     } from "$lib/stores/settings.svelte";
     import { setCachedProfile } from "$lib/stores/profileFields.svelte";
+    import {
+        readPageSnapshot,
+        writePageSnapshot,
+    } from "$lib/utils/pageSnapshot";
     import {
         DEFAULT_COLOUR_ON_DARK,
         DEFAULT_COLOUR_ON_LIGHT,
@@ -71,7 +79,16 @@
 
     // `extProfile` is the last server copy; the draft values are what the
     // inputs edit. Each field is dirty when its draft differs from the copy.
-    let extProfile = $state<ExtendedProfile | null>(null);
+    // Until the server answers, that copy is the one from last time, or an empty
+    // form on the first visit; null (no form at all) when there is no support.
+    const lastProfile = readPageSnapshot<{ profile: ExtendedProfile | null }>(
+        "profile",
+        auth.userId,
+    );
+    let extProfile = $state<ExtendedProfile | null>(
+        lastProfile ? lastProfile.profile : {},
+    );
+    let loading = $state(true);
     let pronounsText = $state("");
     let statusText = $state("");
     let statusEmoji = $state("");
@@ -314,7 +331,7 @@
                     () => {},
                 );
             }
-            extProfile = await fetchOwnExtendedProfile();
+            showLoadedProfile(await fetchOwnExtendedProfile());
             if (auth.userId) setCachedProfile(auth.userId, extProfile);
             resetDrafts();
             saved = true;
@@ -328,28 +345,37 @@
         }
     }
 
-    $effect(() => {
-        fetchOwnExtendedProfile()
-            .then((profile) => {
-                extProfile = profile;
-                resetDrafts();
-            })
-            .catch(() => {
-                extProfile = null;
-            });
-    });
+    function showLoadedProfile(profile: ExtendedProfile | null) {
+        extProfile = profile;
+        writePageSnapshot("profile", auth.userId, { profile });
+    }
+
+    async function load() {
+        try {
+            const profile = await fetchOwnExtendedProfile();
+            // someone who already started typing keeps their text
+            const edited = dirty;
+            showLoadedProfile(profile);
+            if (!edited) resetDrafts();
+        } catch {
+            if (!lastProfile) extProfile = null;
+        } finally {
+            loading = false;
+        }
+    }
+
+    resetDrafts();
+    onMount(() => void load());
 
     const inputClass =
         "w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none";
     const smallButtonClass =
-        "px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-30 transition-colors";
+        "px-2 py-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover disabled:opacity-30 transition-colors";
 </script>
 
 {#if extProfile}
-    <section class="space-y-4">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+    <section class="space-y-4" inert={loading && !lastProfile}>
+        <p class="section-heading">
             {t("profileFieldsEditor.moreAboutYou")}
         </p>
 
@@ -385,7 +411,7 @@
                         type="button"
                         onclick={() => bannerInput?.click()}
                         disabled={bannerUploading}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                        class="button button-primary"
                         >{bannerUploading
                             ? t("common.uploading")
                             : t("profileFieldsEditor.changeBanner")}</button
@@ -394,7 +420,7 @@
                         <button
                             type="button"
                             onclick={() => (bannerMxc = null)}
-                            class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                            class="button button-secondary"
                             >{t("common.remove")}</button
                         >
                     {/if}
@@ -410,21 +436,16 @@
         {/if}
 
         {#if allowed(PROFILE_FIELDS.call)}
-            <div class="flex items-center gap-3">
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("profileFieldsEditor.showWhenIAmInA")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("profileFieldsEditor.addsInACallToYour")}
-                    </p>
-                </div>
+            <SettingRow
+                title={t("profileFieldsEditor.showWhenIAmInA")}
+                hint={t("profileFieldsEditor.addsInACallToYour")}
+            >
                 <ToggleSwitch
                     checked={settingsState.shareCallStatus}
                     onChange={setShareCallStatus}
                     label={t("profileFieldsEditor.showWhenIAmInA")}
                 />
-            </div>
+            </SettingRow>
         {/if}
 
         {#if allowed(PROFILE_FIELDS.pronouns)}
@@ -433,6 +454,7 @@
                     >{t("profileFieldsEditor.pronouns")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:value={pronounsText}
                     placeholder={t("profileFieldsEditor.pronounsPlaceholder")}
                     class="mt-1 {inputClass}"
@@ -452,11 +474,12 @@
                 >
                 <div class="mt-1 flex gap-2">
                     <input
+                        enterkeyhint="done"
                         bind:value={statusEmoji}
                         maxlength={MAX_STATUS_EMOJI_LENGTH}
                         placeholder="🌴"
                         aria-label={t("profileFieldsEditor.statusEmoji")}
-                        class="w-16 bg-zam-backgroundTertiary text-zam-textPrimary text-sm text-center rounded px-2 py-2 outline-none"
+                        class="field w-16 text-center"
                     />
                     <button
                         type="button"
@@ -468,13 +491,14 @@
                         <Smile size={18} />
                     </button>
                     <input
+                        enterkeyhint="done"
                         bind:value={statusText}
                         maxlength={MAX_STATUS_TEXT_LENGTH}
                         placeholder={t(
                             "profileFieldsEditor.onHolidayUntilThe23rd",
                         )}
                         aria-label={t("profileFieldsEditor.statusText")}
-                        class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                        class="field flex-1"
                     />
                 </div>
                 {#if emojiPickerOpen}
@@ -516,12 +540,12 @@
                 >
                 <div class="mt-1 flex gap-2">
                     {#if timezones.length > 0}
-                        <select
+                        <Select
+                            label={t("profileFieldsEditor.timezoneRegion")}
+                            class="w-2/5"
                             value={tzRegion}
                             onchange={(e) =>
                                 chooseTzRegion(e.currentTarget.value)}
-                            aria-label={t("profileFieldsEditor.timezoneRegion")}
-                            class="w-2/5 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-2 outline-none"
                         >
                             <option value=""
                                 >{t("profileFieldsEditor.notSet")}</option
@@ -529,14 +553,14 @@
                             {#each tzGroups.regions as region (region)}
                                 <option value={region}>{region}</option>
                             {/each}
-                        </select>
-                        <select
+                        </Select>
+                        <Select
+                            label={t("profileFieldsEditor.timezoneCity")}
+                            class="flex-1 min-w-0"
                             value={tzCity}
                             onchange={(e) =>
                                 chooseTzCity(e.currentTarget.value)}
                             disabled={!tzRegion}
-                            aria-label={t("profileFieldsEditor.timezoneCity")}
-                            class="flex-1 min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-2 outline-none disabled:opacity-50"
                         >
                             <option value=""
                                 >{t("profileFieldsEditor.chooseACity")}</option
@@ -546,20 +570,21 @@
                                     >{timezoneCityLabel(city)}</option
                                 >
                             {/each}
-                        </select>
+                        </Select>
                     {:else}
                         <!-- Old engines cannot list zones: type the name. -->
                         <input
+                            enterkeyhint="done"
                             bind:value={timezoneText}
                             placeholder={t("profileFieldsEditor.europeLondon")}
                             aria-label={t("profileFieldsEditor.timezone")}
-                            class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                            class="field flex-1"
                         />
                     {/if}
                     <button
                         type="button"
                         onclick={useBrowserTimezone}
-                        class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                        class="button button-secondary"
                         >{t("profileFieldsEditor.useMine")}</button
                     >
                 </div>
@@ -583,12 +608,14 @@
                                 aria-label={t(
                                     "profileFieldsEditor.usernameColourOnDarkThemes",
                                 )}
-                                class="w-10 h-8 rounded cursor-pointer"
+                                class="w-10 h-8 rounded"
                             />
                             <span
                                 class="px-2 py-1 rounded text-sm font-medium"
                                 style="background: #1e1f22; color: {colourDark}"
-                                >{displayName || auth.userId}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    displayName || auth.userId || "",
+                                )}</span
                             >
                             <span class="text-xs text-zam-textMuted"
                                 >{t("profileFieldsEditor.darkThemes")}</span
@@ -601,12 +628,14 @@
                                 aria-label={t(
                                     "profileFieldsEditor.usernameColourOnLightThemes",
                                 )}
-                                class="w-10 h-8 rounded cursor-pointer"
+                                class="w-10 h-8 rounded"
                             />
                             <span
                                 class="px-2 py-1 rounded text-sm font-medium"
                                 style="background: #ffffff; color: {colourLight}"
-                                >{displayName || auth.userId}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    displayName || auth.userId || "",
+                                )}</span
                             >
                             <span class="text-xs text-zam-textMuted"
                                 >{t("profileFieldsEditor.lightThemes")}</span
@@ -625,7 +654,7 @@
                         <button
                             type="button"
                             onclick={chooseColour}
-                            class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+                            class="button button-secondary"
                             >{t("profileFieldsEditor.chooseAColour")}</button
                         >
                     </div>
@@ -645,13 +674,15 @@
                     {#each connectionRows as row, index (index)}
                         <div class="flex gap-2">
                             <input
+                                enterkeyhint="next"
                                 bind:value={row.description}
                                 maxlength={MAX_CONNECTION_DESCRIPTION}
                                 placeholder={t("profileFieldsEditor.label")}
                                 aria-label={t("profileFieldsEditor.linkLabel")}
-                                class="w-1/3 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                                class="field w-1/3"
                             />
                             <input
+                                enterkeyhint="done"
                                 bind:value={row.uri}
                                 placeholder={t(
                                     "profileFieldsEditor.httpsExampleOrg",
@@ -659,7 +690,7 @@
                                 aria-label={t(
                                     "profileFieldsEditor.linkAddress",
                                 )}
-                                class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none"
+                                class="field flex-1"
                             />
                             <button
                                 type="button"
@@ -674,7 +705,7 @@
                         type="button"
                         onclick={addConnection}
                         disabled={connectionRows.length >= MAX_CONNECTIONS}
-                        class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm disabled:opacity-50"
+                        class="button button-secondary"
                         >{t("profileFieldsEditor.addLink")}</button
                     >
                 </div>
@@ -687,8 +718,12 @@
         <div class="flex items-center gap-3">
             <button
                 onclick={save}
-                disabled={busy || !dirty || !!problem || bannerUploading}
-                class="px-4 py-2 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                disabled={loading ||
+                    busy ||
+                    !dirty ||
+                    !!problem ||
+                    bannerUploading}
+                class="button button-primary"
                 >{busy ? t("common.saving") : t("common.save")}</button
             >
             {#if error}<span class="text-xs text-zam-danger">{error}</span

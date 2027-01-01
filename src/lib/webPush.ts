@@ -1,14 +1,12 @@
 /**
- * Web Push (PWA) notifications via the standard Web Push API + a Sygnal
- * `webpush` app.
+ * Web Push (PWA) notifications via the standard Web Push API, sent by a Sygnal
+ * `webpush` app or by the homeserver itself (utils/pushRoute.ts).
  *
  * Flow:
  *   1. Ask for Notification permission.
- *   2. Subscribe the service worker's PushManager with the server's VAPID
- *      public key.
- *   3. Register a Matrix HTTP pusher whose pushkey is the subscription p256dh
- *      key and whose data carries endpoint/auth, in the shape Sygnal's webpush
- *      pushkin expects.
+ *   2. Subscribe the service worker's PushManager with the VAPID public key of
+ *      whoever sends.
+ *   3. Register a Matrix pusher whose pushkey is the subscription p256dh key.
  *
  * Server side you need a Sygnal `apps` entry of type `webpush` with a matching
  * `vapid_private_key` / `vapid_contact_email`, and the public key exposed to
@@ -20,38 +18,35 @@
 
 import { Capacitor } from "@capacitor/core";
 import { checkPusherGateway } from "$lib/utils/pusherVerification";
-import { ensurePushTag } from "$lib/stores/accounts.svelte";
-import { pushTagPayload } from "$lib/utils/pushTag";
-import { runtimeConfig } from "$lib/runtimeConfig";
+import { accountsState } from "$lib/stores/accounts.svelte";
+import {
+    vapidPublicKey,
+    webPushAppId,
+    webPushGatewayUrl,
+} from "$lib/webPushConfig";
+import {
+    accountPusher,
+    directFailed,
+    fallbackProblem,
+    loadServers,
+    pushRouteState,
+    serverOf,
+    showRoute,
+    type PushRouteProblem,
+} from "$lib/pushRoutes.svelte";
+import {
+    removeOtherPushers,
+    stopOtherPushers,
+    syncOtherPushers,
+    type AccountPusher,
+} from "$lib/otherAccountPushers";
+import {
+    chooseRoute,
+    routeVapid,
+    type PushAddress,
+    type PushRoute,
+} from "$lib/utils/pushRoute";
 import { subscriptionUsesKey, vapidKeyBytes } from "$lib/utils/vapidKey";
-
-// Build-time defaults; config.json overrides each one at runtime.
-const BUILD_PUSH_GATEWAY_URL =
-    (import.meta.env as Record<string, string | undefined>)
-        .VITE_PUSH_GATEWAY_URL ||
-    "https://sygnal.crafty.moe/_matrix/push/v1/notify";
-
-const BUILD_VAPID_PUBLIC_KEY =
-    (import.meta.env as Record<string, string | undefined>)
-        .VITE_VAPID_PUBLIC_KEY ||
-    "BHDunEhVBbl-lVD3ICUfxPlIavtUGZtlMQ5fGCgkstZ-bzyINux5N_SNpoO5apHAaPNf5NSBzBIcTBWdZY1trwI";
-
-// app_id for the Sygnal webpush app (distinct from the FCM/Android one).
-const BUILD_APP_ID = "moe.crafty.matrix.webpush";
-
-function pushGatewayUrl(): string {
-    return runtimeConfig().pushGatewayUrl ?? BUILD_PUSH_GATEWAY_URL;
-}
-
-function vapidPublicKey(): string | null {
-    const configured = runtimeConfig().webPushVapidPublicKey;
-    return configured === undefined ? BUILD_VAPID_PUBLIC_KEY : configured;
-}
-
-/** The Sygnal app_id this deployment's web push pushers use. */
-export function webPushAppId(): string {
-    return runtimeConfig().webPushAppId ?? BUILD_APP_ID;
-}
 
 /** Web push only applies to the browser/PWA build, and needs the platform APIs. */
 export function webPushSupported(): boolean {
@@ -154,14 +149,35 @@ export async function initWebPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
     if (!webPushSupported() || !webPushConfigured()) return;
+    // Electron has no push service; the desktop app has push.ts.
+    if (window.desktop) return;
     if (Notification.permission !== "granted") return;
 
+    const mine = ++generation;
+    const current = () => mine === generation;
     const reg = await navigator.serviceWorker.ready;
+    const userId = matrixClient.getUserId() ?? "";
+    const deviceId = matrixClient.getDeviceId() ?? "";
 
-    const key = vapidPublicKey()!;
+    const [confirms] = await Promise.all([
+        workerConfirms(reg),
+        loadServers(matrixClient),
+    ]);
+    if (!current()) return;
+    const { route, problem } = browserRoute(userId, confirms);
+    if (!route) {
+        pusherRegistered = false;
+        showRoute(null, null, problem);
+        await removeStaleWebPushers(matrixClient, deviceId, "");
+        void removeOtherPushers(userId, webPusherApp());
+        return;
+    }
+
+    const key = routeVapid(route, serverOf(userId), vapidPublicKey())!;
     let sub = await reg.pushManager.getSubscription();
-    // The deployment changed its VAPID key: the old subscription can no longer
-    // be signed for, so replace it (the stale pusher is cleaned up below).
+    // Made for another sender (another route, or the deployment changed its
+    // VAPID key), who can't be the one to send now: replace it. The stale
+    // pusher is cleaned up below.
     if (sub && !subscriptionUsesKey(sub.options?.applicationServerKey, key)) {
         await sub.unsubscribe().catch(() => false);
         sub = null;
@@ -172,76 +188,173 @@ export async function initWebPush(
             applicationServerKey: vapidKeyBytes(key).buffer as ArrayBuffer,
         });
     }
+    if (!current()) return;
 
-    await registerWebPusher(matrixClient, sub);
+    const json = sub.toJSON();
+    const { endpoint } = sub;
+    const address = (id: string): PushAddress => ({
+        userId: id,
+        endpoint,
+        gateway: null,
+        p256dh: json.keys?.p256dh ?? bufToBase64Url(sub.getKey("p256dh")),
+        auth: json.keys?.auth ?? bufToBase64Url(sub.getKey("auth")),
+        vapid: key,
+        // Servers push after every message sent and chat read, to update the
+        // count. iOS shows the placeholder that static/sw.js closes at once as
+        // "New message".
+        eventsOnly: isIosHomeScreenApp(),
+    });
+    const pusherOf = (id: string) =>
+        accountPusher(matrixClient, route, address(id), webPushAppId(), () => {
+            if (current()) void initWebPush(matrixClient).catch(console.error);
+        });
+
+    const own = pusherOf(userId);
+    if (!own) return;
+    showRoute(
+        route,
+        address(userId),
+        problem ?? fallbackProblem(userId, route),
+        !!own.confirmed,
+    );
+    await registerWebPusher(matrixClient, own, deviceId, (ok) => {
+        if (current())
+            showRoute(route, address(userId), ok ? null : "unconfirmed");
+    });
+    if (!current()) return;
+    // The subscription is the whole browser's: when it changes, the other
+    // accounts' pushers have to follow.
+    void syncOtherPushers(
+        userId,
+        accountsState.registry.accounts
+            .map((a) => pusherOf(a.userId))
+            .filter((p): p is AccountPusher => !!p),
+        webPusherApp(),
+    );
 }
+
+const webPusherApp = () => ({
+    appIds: [webPushAppId()],
+    deviceName: webPusherDisplayName,
+});
+
+/** Each initWebPush replaces the one before. */
+let generation = 0;
+
+/**
+ * The route for this browser. It has one push subscription for all accounts,
+ * made for one sender, so homeservers can only send themselves when all
+ * accounts are on the same one.
+ */
+function browserRoute(
+    userId: string,
+    workerCanConfirm: boolean,
+): { route: PushRoute | null; problem: PushRouteProblem | null } {
+    const ids = [
+        userId,
+        ...accountsState.registry.accounts.map((a) => a.userId),
+    ];
+    const server = serverOf(userId);
+    const shared =
+        !!server && ids.every((id) => serverOf(id)?.vapid === server.vapid);
+    // Not offered in a browser; and until an old worker is replaced, a homeserver
+    // would wait for an answer in vain.
+    const pref =
+        pushRouteState.pref === "gateway" ||
+        (pushRouteState.pref === "direct" && !workerCanConfirm)
+            ? "auto"
+            : pushRouteState.pref;
+    const route = chooseRoute(pref, {
+        server: shared && workerCanConfirm ? server : null,
+        directFailed: ids.some(directFailed),
+        decrypts: true,
+        relay: webPushConfigured(),
+        ownGateway: false,
+        plain: false,
+    });
+    return {
+        route,
+        problem: server && !shared ? "mixed" : route ? null : "unsupported",
+    };
+}
+
+/** Whether the running service worker answers homeservers' test pushes. */
+function workerConfirms(reg: ServiceWorkerRegistration): Promise<boolean> {
+    return new Promise((resolve) => {
+        const worker = reg.active;
+        if (!worker) return resolve(false);
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => resolve(false), 3000);
+        channel.port1.onmessage = () => {
+            clearTimeout(timer);
+            resolve(true);
+        };
+        worker.postMessage({ type: "CONFIRMS_PUSHERS" }, [channel.port2]);
+    });
+}
+
+let lastPushkey: string | null = null;
 
 async function registerWebPusher(
     matrixClient: import("matrix-js-sdk").MatrixClient,
-    sub: PushSubscription,
+    { pusher, confirmed }: AccountPusher,
+    deviceId: string,
+    onConfirmed: (ok: boolean) => void,
 ): Promise<void> {
-    const json = sub.toJSON();
-    const endpoint = sub.endpoint;
-    const p256dh = json.keys?.p256dh ?? bufToBase64Url(sub.getKey("p256dh"));
-    const auth = json.keys?.auth ?? bufToBase64Url(sub.getKey("auth"));
-    const deviceId = matrixClient.getDeviceId() ?? "";
-    const userId = matrixClient.getUserId();
-
-    try {
-        await (matrixClient as any).setPusher({
-            kind: "http",
-            app_id: webPushAppId(),
+    const url = String(pusher.data.url);
+    const set = () =>
+        (matrixClient as any).setPusher({
+            ...pusher,
             app_display_name: "Zam (Web)",
             // Carries the Matrix device id so a later registration can find
             // this browser's superseded pushers (removeStaleWebPushers). The
-            // display name stays between client and homeserver; `data` below
-            // is forwarded to the push gateway, so the id is not put there.
+            // display name stays between client and homeserver; `data` is
+            // forwarded to the push gateway, so the id is not put there.
             device_display_name: webPusherDisplayName(deviceId),
-            // Sygnal's webpush pushkin treats pushkey as the p256dh key.
-            pushkey: p256dh,
             lang: navigator.language || "en",
-            data: {
-                url: pushGatewayUrl(),
-                format: "event_id_only",
-                // Sygnal's webpush pushkin reads endpoint/auth from data and
-                // the p256dh key from the Matrix pusher pushkey.
-                endpoint,
-                auth,
-                // Names the account in every push: each account signed in in
-                // this browser shares the subscription, and static/sw.js picks
-                // the matching session by this (see push.ts for Android). A
-                // random per-account tag, not the user id (pushTag.ts).
-                ...pushTagPayload(userId ? ensurePushTag(userId) : null),
-            },
             // multi-account: false would delete other users' pushers for this token
             append: true,
         });
+    try {
+        await set();
+        lastPushkey = pusher.pushkey;
         console.log("[webpush] Pusher registered");
         pusherRegistered = true;
         // A rotated subscription leaves the previous p256dh registered, and
         // Sygnal then pushes this device twice for every message.
-        await removeStaleWebPushers(matrixClient, deviceId, p256dh);
-        // Re-read the pushers and warn if the homeserver routed us to a gateway
-        // other than the one we asked for (SEC-L4). Best-effort: never let a
+        const removeReplaced = () =>
+            removeStaleWebPushers(matrixClient, deviceId, pusher.pushkey);
+        if (confirmed)
+            // Not waited for: it takes up to a minute.
+            void confirmed(async () => {
+                // Not once pushes were turned off, or go another way.
+                if (pusherRegistered && lastPushkey === pusher.pushkey)
+                    await set();
+            }).then((ok) => {
+                onConfirmed(ok);
+                if (ok) return removeReplaced();
+            });
+        else await removeReplaced();
+        // Re-read the pushers and warn if the homeserver sends our pushes
+        // elsewhere than we asked for (SEC-L4). Best-effort: never let a
         // verification read undo a successful registration.
         try {
             const res = await (matrixClient as any).getPushers();
-            const list = ((res?.pushers ?? []) as any[]).map((p) => ({
-                app_id: p.app_id as string,
-                url: p.data?.url as string | undefined,
-                format: p.data?.format as string | undefined,
-                default_payload: p.data?.default_payload as unknown,
-            }));
-            const status = checkPusherGateway(
-                pushGatewayUrl(),
-                [webPushAppId()],
-                list,
-            );
+            const list = ((res?.pushers ?? []) as any[])
+                // Other devices may take another route.
+                .filter((p) => p.pushkey === pusher.pushkey)
+                .map((p) => ({
+                    app_id: p.app_id as string,
+                    url: p.data?.url as string | undefined,
+                    format: p.data?.format as string | undefined,
+                    default_payload: p.data?.default_payload as unknown,
+                }));
+            const status = checkPusherGateway(url, [pusher.app_id], list);
             if (status.status === "mismatch") {
                 console.warn(
                     `[webpush] Push gateway mismatch: the homeserver routes this device's pushes to ${status.mismatchedUrls.join(
                         ", ",
-                    )} instead of ${pushGatewayUrl()}`,
+                    )} instead of ${url}`,
                 );
             }
         } catch {
@@ -311,6 +424,9 @@ export async function teardownWebPush(
 ): Promise<void> {
     if (!webPushSupported()) return;
     pusherRegistered = false;
+    generation++;
+    stopOtherPushers();
+    showRoute(null, null);
     try {
         const reg = await navigator.serviceWorker.ready;
         const sub = await reg.pushManager.getSubscription();

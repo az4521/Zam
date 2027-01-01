@@ -1,4 +1,7 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import {
         MAX_QUICK_REACTIONS,
         RECENT_EMOJI_COUNT_OPTIONS,
@@ -14,6 +17,7 @@
         setShowMatrixIds,
         setShowReadReceiptAvatars,
         setShowJoinEvents,
+        setHideReadOnlyJoins,
         setShowLeaveEvents,
         setHoldToOpenMessageMenu,
         setSpellCheckEnabled,
@@ -26,6 +30,7 @@
         setStripMetadata,
         setRandomizeFileNames,
         setGifsAsGifv,
+        setHideEmojiCodes,
         setHideRecentEmoji,
         setRecentEmojiCount,
         setQuickReactionCount,
@@ -530,359 +535,123 @@
 
 <div class="space-y-6">
     <section data-setting-anchor="cust-messages">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
+        <p class="section-heading mb-3">
             {t("messagesMediaSettings.messages")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.showMatrixIds")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.showFullMatrixIdsLikeUser")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("messagesMediaSettings.showMatrixIds")}
+            hint={t("messagesMediaSettings.showFullMatrixIdsLikeUser")}
+        >
             <ToggleSwitch
                 checked={settingsState.showMatrixIds}
                 onChange={setShowMatrixIds}
                 label={t("messagesMediaSettings.showMatrixIds")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.readReceiptAvatars")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.showWhoHasReadEachMessage")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.readReceiptAvatars")}
+            hint={t("messagesMediaSettings.showWhoHasReadEachMessage")}
+        >
             <ToggleSwitch
                 checked={settingsState.showReadReceiptAvatars}
                 onChange={setShowReadReceiptAvatars}
                 label={t("messagesMediaSettings.readReceiptAvatars")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.showJoinEvents")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.showJoinEventsDesc")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.showJoinEvents")}
+            hint={t("messagesMediaSettings.showJoinEventsDesc")}
+        >
             <ToggleSwitch
                 checked={settingsState.showJoinEvents}
                 onChange={setShowJoinEvents}
                 label={t("messagesMediaSettings.showJoinEvents")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.showLeaveEvents")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.showLeaveEventsDesc")}
-                </p>
-            </div>
+        </SettingRow>
+        {#if settingsState.showJoinEvents}
+            <SettingRow
+                title={t("messagesMediaSettings.hideReadOnlyJoins")}
+                hint={t("messagesMediaSettings.hideReadOnlyJoinsDesc")}
+            >
+                <ToggleSwitch
+                    checked={settingsState.hideReadOnlyJoins}
+                    onChange={setHideReadOnlyJoins}
+                    label={t("messagesMediaSettings.hideReadOnlyJoins")}
+                />
+            </SettingRow>
+        {/if}
+        <SettingRow
+            title={t("messagesMediaSettings.showLeaveEvents")}
+            hint={t("messagesMediaSettings.showLeaveEventsDesc")}
+        >
             <ToggleSwitch
                 checked={settingsState.showLeaveEvents}
                 onChange={setShowLeaveEvents}
                 label={t("messagesMediaSettings.showLeaveEvents")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.pingOnReply")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.pingOnReplyDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.replyPingDefault}
-                onChange={setReplyPingDefault}
-                label={t("messagesMediaSettings.pingOnReply")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.holdToOpenMessageMenu")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.onTouchDevicesOpenAMessage")}
-                </p>
-            </div>
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.holdToOpenMessageMenu")}
+            hint={t("messagesMediaSettings.onTouchDevicesOpenAMessage")}
+        >
             <ToggleSwitch
                 checked={settingsState.holdToOpenMessageMenu}
                 onChange={setHoldToOpenMessageMenu}
                 label={t("messagesMediaSettings.holdToOpenMessageMenu")}
             />
-        </div>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.checkSpelling")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.underlineMisspelledWordsAnd")}
-                </p>
-            </div>
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-writing">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.writing")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.pingOnReply")}
+            hint={t("messagesMediaSettings.pingOnReplyDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.replyPingDefault}
+                onChange={setReplyPingDefault}
+                label={t("messagesMediaSettings.pingOnReply")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.checkSpelling")}
+            hint={t("messagesMediaSettings.underlineMisspelledWordsAnd")}
+        >
             <ToggleSwitch
                 checked={settingsState.spellCheckEnabled}
                 onChange={setSpellCheckEnabled}
                 label={t("messagesMediaSettings.checkSpelling")}
             />
-        </div>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.hideEmojiCodes")}
+            hint={t("messagesMediaSettings.hideEmojiCodesDesc")}
         >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("messagesMediaSettings.linkPreviews")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.whenOffNoLinkPreviewIs")}
-                </p>
-            </div>
             <ToggleSwitch
-                checked={settingsState.linkPreviewsEnabled}
-                onChange={setLinkPreviewsEnabled}
-                label={t("messagesMediaSettings.linkPreviews")}
+                checked={settingsState.hideEmojiCodes}
+                onChange={setHideEmojiCodes}
+                label={t("messagesMediaSettings.hideEmojiCodes")}
             />
-        </div>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-emoji">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.emojiReactions")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.quickReactions")}
+            hint={t("messagesMediaSettings.quickReactionsDescription")}
         >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("messagesMediaSettings.sendLinkPreviews")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.sendLinkPreviewsDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.sendLinkPreviews}
-                onChange={setSendLinkPreviews}
-                label={t("messagesMediaSettings.sendLinkPreviews")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.pauseVideosOffScreen")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.pauseAPlayingVideoWhenIt")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.pauseVideoOnScrollOff}
-                onChange={setPauseVideoOnScrollOff}
-                label={t("messagesMediaSettings.pauseVideosOffScreen")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.autoplayGifVideos")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.autoplayGifVideosDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.autoplayGifVideos}
-                onChange={setAutoplayGifVideos}
-                label={t("messagesMediaSettings.autoplayGifVideos")}
-            />
-        </div>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
-        >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("messagesMediaSettings.mediaPreviews")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.mediaPreviewsDescription")}
-                </p>
-            </div>
-            <OptionSelector
-                value={globalMediaPreviews()}
-                options={mediaPreviewOptions}
-                onChange={onMediaPreviewChange}
-                ariaLabel={t("messagesMediaSettings.mediaPreviews")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.inviteAvatars")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.inviteAvatarsDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={inviteAvatarsOn}
-                onChange={onInviteAvatarsChange}
-                label={t("messagesMediaSettings.inviteAvatars")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.fitImagesToScreen")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.fitImagesToScreenDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.lightboxFitToScreen}
-                onChange={setLightboxFitToScreen}
-                label={t("messagesMediaSettings.fitImagesToScreen")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.sendVideosThatStreamFaster")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.rearrangeMp4VideosYouSend")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.faststartVideos}
-                onChange={setFaststartVideos}
-                label={t("messagesMediaSettings.sendVideosThatStreamFaster")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.sendPhotosThatAppearSooner")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.rewriteJpegPhotosYouSend")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.progressiveJpegs}
-                onChange={setProgressiveJpegs}
-                label={t("messagesMediaSettings.sendPhotosThatAppearSooner")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.removeLocationAndMetadata")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.stripMetadataDescription")}
-                </p>
-                <p class="mt-1 text-xs font-semibold text-zam-danger">
-                    {t("messagesMediaSettings.stripMetadataWarning")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.stripMetadata}
-                onChange={setStripMetadata}
-                label={t("messagesMediaSettings.removeLocationAndMetadata")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.randomizeFileNames")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.randomizeFileNamesDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.randomizeFileNames}
-                onChange={setRandomizeFileNames}
-                label={t("messagesMediaSettings.randomizeFileNames")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.sendGifsAsGifv")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.sendGifsAsGifvDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.gifsAsGifv}
-                onChange={setGifsAsGifv}
-                label={t("messagesMediaSettings.sendGifsAsGifv")}
-            />
-        </div>
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.hideRecentEmoji")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.hideRecentEmojiDescription")}
-                </p>
-            </div>
-            <ToggleSwitch
-                checked={settingsState.hideRecentEmoji}
-                onChange={setHideRecentEmoji}
-                label={t("messagesMediaSettings.hideRecentEmoji")}
-            />
-        </div>
-        {#if !settingsState.hideRecentEmoji}
-            <div class="flex items-center gap-3 py-2">
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("messagesMediaSettings.recentEmojiCount")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("messagesMediaSettings.recentEmojiCountDescription")}
-                    </p>
-                </div>
-                <select
-                    class="bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent"
-                    value={settingsState.recentEmojiCount}
-                    onchange={(e) =>
-                        setRecentEmojiCount(Number(e.currentTarget.value))}
-                    aria-label={t("messagesMediaSettings.recentEmojiCount")}
-                >
-                    {#each RECENT_EMOJI_COUNT_OPTIONS as n (n)}
-                        <option value={n}>{n}</option>
-                    {/each}
-                </select>
-            </div>
-        {/if}
-        <div class="flex items-center gap-3 py-2">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("messagesMediaSettings.quickReactions")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.quickReactionsDescription")}
-                </p>
-            </div>
-            <select
-                class="bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent"
+            <Select
+                label={t("messagesMediaSettings.quickReactions")}
+                variant="row"
                 value={settingsState.quickReactionCount}
                 onchange={(e) =>
                     setQuickReactionCount(Number(e.currentTarget.value))}
-                aria-label={t("messagesMediaSettings.quickReactions")}
             >
                 {#each QUICK_REACTION_COUNT_OPTIONS as n (n)}
                     <option value={n}
@@ -891,61 +660,221 @@
                             : n}</option
                     >
                 {/each}
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.hideRecentEmoji")}
+            hint={t("messagesMediaSettings.hideRecentEmojiDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.hideRecentEmoji}
+                onChange={setHideRecentEmoji}
+                label={t("messagesMediaSettings.hideRecentEmoji")}
+            />
+        </SettingRow>
+        {#if !settingsState.hideRecentEmoji}
+            <SettingRow
+                title={t("messagesMediaSettings.recentEmojiCount")}
+                hint={t("messagesMediaSettings.recentEmojiCountDescription")}
+            >
+                <Select
+                    label={t("messagesMediaSettings.recentEmojiCount")}
+                    variant="row"
+                    value={settingsState.recentEmojiCount}
+                    onchange={(e) =>
+                        setRecentEmojiCount(Number(e.currentTarget.value))}
+                >
+                    {#each RECENT_EMOJI_COUNT_OPTIONS as n (n)}
+                        <option value={n}>{n}</option>
+                    {/each}
+                </Select>
+            </SettingRow>
+        {/if}
+    </section>
+
+    <section data-setting-anchor="cust-previews">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.previews")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.linkPreviews")}
+            hint={t("messagesMediaSettings.whenOffNoLinkPreviewIs")}
+        >
+            <ToggleSwitch
+                checked={settingsState.linkPreviewsEnabled}
+                onChange={setLinkPreviewsEnabled}
+                label={t("messagesMediaSettings.linkPreviews")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.sendLinkPreviews")}
+            hint={t("messagesMediaSettings.sendLinkPreviewsDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.sendLinkPreviews}
+                onChange={setSendLinkPreviews}
+                label={t("messagesMediaSettings.sendLinkPreviews")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.mediaPreviews")}
+            hint={t("messagesMediaSettings.mediaPreviewsDescription")}
+        >
+            <OptionSelector
+                collapse
+                value={globalMediaPreviews()}
+                options={mediaPreviewOptions}
+                onChange={onMediaPreviewChange}
+                ariaLabel={t("messagesMediaSettings.mediaPreviews")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.inviteAvatars")}
+            hint={t("messagesMediaSettings.inviteAvatarsDescription")}
+        >
+            <ToggleSwitch
+                checked={inviteAvatarsOn}
+                onChange={onInviteAvatarsChange}
+                label={t("messagesMediaSettings.inviteAvatars")}
+            />
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-viewing">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.viewingMedia")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.autoplayGifVideos")}
+            hint={t("messagesMediaSettings.autoplayGifVideosDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.autoplayGifVideos}
+                onChange={setAutoplayGifVideos}
+                label={t("messagesMediaSettings.autoplayGifVideos")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.pauseVideosOffScreen")}
+            hint={t("messagesMediaSettings.pauseAPlayingVideoWhenIt")}
+        >
+            <ToggleSwitch
+                checked={settingsState.pauseVideoOnScrollOff}
+                onChange={setPauseVideoOnScrollOff}
+                label={t("messagesMediaSettings.pauseVideosOffScreen")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.fitImagesToScreen")}
+            hint={t("messagesMediaSettings.fitImagesToScreenDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.lightboxFitToScreen}
+                onChange={setLightboxFitToScreen}
+                label={t("messagesMediaSettings.fitImagesToScreen")}
+            />
+        </SettingRow>
+    </section>
+
+    <section data-setting-anchor="cust-sending">
+        <p class="section-heading mb-3">
+            {t("messagesMediaSettings.sendingMedia")}
+        </p>
+        <SettingRow
+            title={t("messagesMediaSettings.sendVideosThatStreamFaster")}
+            hint={t("messagesMediaSettings.rearrangeMp4VideosYouSend")}
+        >
+            <ToggleSwitch
+                checked={settingsState.faststartVideos}
+                onChange={setFaststartVideos}
+                label={t("messagesMediaSettings.sendVideosThatStreamFaster")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.sendPhotosThatAppearSooner")}
+            hint={t("messagesMediaSettings.rewriteJpegPhotosYouSend")}
+        >
+            <ToggleSwitch
+                checked={settingsState.progressiveJpegs}
+                onChange={setProgressiveJpegs}
+                label={t("messagesMediaSettings.sendPhotosThatAppearSooner")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.sendGifsAsGifv")}
+            hint={t("messagesMediaSettings.sendGifsAsGifvDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.gifsAsGifv}
+                onChange={setGifsAsGifv}
+                label={t("messagesMediaSettings.sendGifsAsGifv")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.removeLocationAndMetadata")}
+            hint={t("messagesMediaSettings.stripMetadataDescription")}
+        >
+            {#snippet details()}
+                <p class="mt-1 text-xs font-semibold text-zam-danger">
+                    {t("messagesMediaSettings.stripMetadataWarning")}
+                </p>
+            {/snippet}
+            <ToggleSwitch
+                checked={settingsState.stripMetadata}
+                onChange={setStripMetadata}
+                label={t("messagesMediaSettings.removeLocationAndMetadata")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.randomizeFileNames")}
+            hint={t("messagesMediaSettings.randomizeFileNamesDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.randomizeFileNames}
+                onChange={setRandomizeFileNames}
+                label={t("messagesMediaSettings.randomizeFileNames")}
+            />
+        </SettingRow>
     </section>
 
     <section data-setting-anchor="cust-gifs">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
+        <p class="section-heading mb-3">
             {t("common.gifs")}
         </p>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+        <SettingRow
+            title={t("messagesMediaSettings.defaultTab")}
+            hint={t("messagesMediaSettings.whichTabTheGifPickerOpens")}
         >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("messagesMediaSettings.defaultTab")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t("messagesMediaSettings.whichTabTheGifPickerOpens")}
-                </p>
-            </div>
             <OptionSelector
+                collapse
                 value={settingsState.gifDefaultTab}
                 options={gifTabOptions}
                 onChange={setGifDefaultTab}
                 ariaLabel={t("messagesMediaSettings.defaultGifTab")}
             />
-        </div>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+        </SettingRow>
+        <SettingRow
+            title={t("privateData.toggleLabel")}
+            hint={t("privateData.toggleHelp")}
         >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("privateData.toggleLabel")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t("privateData.toggleHelp")}
-                </p>
+            {#snippet details()}
                 {#if confirmingEncryptionOff}
                     <p class="text-xs text-zam-textPrimary mt-1" role="alert">
                         {t("privateData.offWarning")}
                     </p>
                 {/if}
-            </div>
+            {/snippet}
             {#if confirmingEncryptionOff}
                 <div class="flex items-center gap-2 shrink-0">
                     <button
                         type="button"
-                        class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        class="button button-secondary"
                         onclick={() => (confirmingEncryptionOff = false)}
                         >{t("common.cancel")}</button
                     >
                     <button
                         type="button"
-                        class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                        class="button button-secondary"
                         onclick={() => setEncryption(false)}
                         disabled={encryptionBusy}
                         >{t("privateData.turnOff")}</button
@@ -972,18 +901,13 @@
                     </div>
                 </div>
             {/if}
-        </div>
+        </SettingRow>
         {#if discordImportAvailable}
-            <div
-                class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+            <SettingRow
+                title={t("messagesMediaSettings.discordImportTitle")}
+                hint={t("messagesMediaSettings.discordImportDescription")}
             >
-                <div class="flex-1 min-w-0">
-                    <span class="text-sm text-zam-textPrimary"
-                        >{t("messagesMediaSettings.discordImportTitle")}</span
-                    >
-                    <p class="text-xs text-zam-textMuted">
-                        {t("messagesMediaSettings.discordImportDescription")}
-                    </p>
+                {#snippet details()}
                     {#if discordBusy && discordProgress}
                         <p
                             class="text-xs text-zam-textMuted"
@@ -1002,10 +926,10 @@
                             {discordOutcome}
                         </p>
                     {/if}
-                </div>
+                {/snippet}
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                    class="button button-secondary"
                     onclick={importDiscordFavourites}
                     disabled={discordBusy}
                 >
@@ -1013,7 +937,7 @@
                         ? t("messagesMediaSettings.discordImportBusy")
                         : t("messagesMediaSettings.discordImportButton")}
                 </button>
-            </div>
+            </SettingRow>
             {#snippet refreshServiceField()}
                 <label
                     class="text-sm text-zam-textPrimary"
@@ -1032,6 +956,7 @@
                           )}
                 </p>
                 <input
+                    enterkeyhint="done"
                     id="discord-refresh-service"
                     type="url"
                     value={refreshServiceDraft}
@@ -1066,8 +991,8 @@
                     }}
                 >
                     <summary
-                        class="cursor-pointer text-xs text-zam-textMuted hover:text-zam-textPrimary"
-                        >{t(
+                        class=" text-xs text-zam-textMuted hover:text-zam-textPrimary"
+                        ><DisclosureArrow />{t(
                             "messagesMediaSettings.discordRefreshServiceUseOwn",
                         )}</summary
                     >
@@ -1084,29 +1009,21 @@
     </section>
 
     <section data-setting-anchor="cust-midi">
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
+        <p class="section-heading mb-3">
             {t("midiSoundBank.midi")}
         </p>
-        <div
-            class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+        <SettingRow
+            title={t("midiSoundBank.soundBank")}
+            hint={t("midiSoundBank.theInstrumentSoundsUsedTo")}
         >
-            <div class="flex-1 min-w-0">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("midiSoundBank.soundBank")}</span
-                >
-                <p class="text-xs text-zam-textMuted">
-                    {t("midiSoundBank.theInstrumentSoundsUsedTo")}
-                </p>
-            </div>
             <OptionSelector
+                collapse
                 value={effectiveSoundBank}
                 options={soundBankOptions}
                 onChange={chooseSoundBank}
                 ariaLabel={t("midiSoundBank.soundBank")}
             />
-        </div>
+        </SettingRow>
         {#if systemBankSupported && systemBankAvailable === false}
             <p class="text-xs text-zam-textMuted">
                 {t("midiSoundBank.noSystemSoundBankFound")}
@@ -1134,7 +1051,7 @@
                 {/if}
                 <button
                     type="button"
-                    class="px-3 py-1.5 rounded bg-zam-backgroundSecondary text-sm text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 transition-colors"
+                    class="button button-secondary"
                     onclick={() => bankFileInput?.click()}
                     disabled={bankUploadBusy}
                 >
@@ -1145,7 +1062,7 @@
                 {#if customBank}
                     <button
                         type="button"
-                        class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-danger hover:text-white disabled:opacity-50 transition-colors"
+                        class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-hover disabled:opacity-50 transition-colors"
                         onclick={removeCustomBank}
                         disabled={bankUploadBusy}
                     >

@@ -12,6 +12,7 @@
     } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import AccountAvatar from "$lib/components/layout/AccountAvatar.svelte";
+    import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import OwnStatusEditor from "$lib/components/layout/OwnStatusEditor.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -29,10 +30,9 @@
         getOwnAvatarUrl,
         getOwnDisplayName,
         mxcToHttp,
+        deleteStoredAccountData,
         signOutStoredAccount,
     } from "$lib/matrix/client";
-    import { deleteCryptoStore } from "$lib/matrix/crypto";
-    import { deleteEventIndex } from "$lib/matrix/eventIndex";
     import {
         changeOwnPresence,
         changeDoNotDisturb,
@@ -212,16 +212,25 @@
         // revoked at their provider). Local removal happens regardless:
         // the account leaves this device either way.
         await signOutStoredAccount(account);
-        // Wipe this account's rust-crypto store on its way off the device — it
-        // has no live client, so we delete the IndexedDB directly (keyed to
-        // this account, so it can't touch the active session's keys).
-        await deleteCryptoStore(account.userId, account.deviceId);
-        await deleteEventIndex(account.userId, account.deviceId);
-        removeAccountById(userId);
+        // It has no live client, so its databases are deleted directly. They
+        // are named after this account, so the active session's stay as is.
+        await deleteStoredAccountData(account.userId, account.deviceId);
+        await removeAccountById(userId);
     }
 
+    // On touch every other view replaces the card with a back button on top.
+    const showsCard = $derived(!isTouch || view === "main");
+    // In the sheet the banner tucks up under the grab handle (BottomSheet's
+    // pt-2 + handle + mb-2 = 1.25rem), and the rings match the sheet's surface.
+    const bannerEdge = $derived(isTouch ? "-mt-5" : "rounded-t-lg");
+    const ringColor = $derived(
+        isTouch
+            ? "border-zam-backgroundTertiary"
+            : "border-zam-backgroundSecondary",
+    );
+
     const rowClass =
-        "w-full flex items-center gap-3 px-3 py-2.5 text-start text-sm text-zam-textPrimary hover:bg-zam-messageHover transition-colors rounded-[inherit]";
+        "w-full flex items-center gap-3 px-3 py-2.5 text-start text-sm text-zam-textPrimary hover:bg-hover transition-colors rounded-[inherit]";
     const groupClass =
         "mx-2 mt-2 rounded-lg bg-zam-backgroundTertiary/60 divide-y divide-zam-divider";
     const flyoutClass =
@@ -233,7 +242,7 @@
         <button
             type="button"
             onclick={() => setPresence(option.value)}
-            class="w-full flex items-center gap-3 p-2 rounded text-start hover:bg-zam-messageHover transition-colors"
+            class="w-full flex items-center gap-3 p-2 rounded text-start hover:bg-hover transition-colors"
         >
             <span
                 class="w-3 h-3 rounded-full flex-shrink-0 {presenceDotClass(
@@ -256,7 +265,7 @@
     <button
         type="button"
         onclick={toggleDoNotDisturb}
-        class="w-full flex items-center gap-3 p-2 rounded text-start hover:bg-zam-messageHover transition-colors"
+        class="w-full flex items-center gap-3 p-2 rounded text-start hover:bg-hover transition-colors"
     >
         <span class="w-3 h-3 rounded-full flex-shrink-0 bg-zam-dnd"></span>
         <span class="flex-1 min-w-0">
@@ -280,7 +289,7 @@
     {#each accountsState.registry.accounts as account (account.userId)}
         {@const isActive = account.userId === auth.userId}
         <div
-            class="group/account flex items-center gap-2 rounded hover:bg-zam-messageHover transition-colors"
+            class="group/account flex items-center gap-2 rounded hover:bg-hover transition-colors"
         >
             <button
                 onclick={() => switchTo(account.userId)}
@@ -290,9 +299,11 @@
                 <span class="flex-1 min-w-0">
                     <span
                         class="block text-sm text-zam-textPrimary truncate streamer-hide"
-                        >{settingsState.streamerMode
-                            ? aliasUserLocalpart(account.userId)
-                            : (account.displayName ?? account.userId)}</span
+                        >{@html renderPlainTextWithTwemoji(
+                            settingsState.streamerMode
+                                ? aliasUserLocalpart(account.userId)
+                                : (account.displayName ?? account.userId),
+                        )}</span
                     >
                     <span
                         class="block text-xs text-zam-textMuted truncate streamer-hide"
@@ -331,7 +342,7 @@
 
     <button
         onclick={addAccount}
-        class="w-full flex items-center gap-2.5 p-2 rounded hover:bg-zam-messageHover text-start transition-colors"
+        class="w-full flex items-center gap-2.5 p-2 rounded hover:bg-hover text-start transition-colors"
     >
         <span
             class="w-8 h-8 rounded-full bg-zam-backgroundTertiary flex items-center justify-center text-zam-accent text-lg font-bold flex-shrink-0"
@@ -343,33 +354,10 @@
     </button>
 {/snippet}
 
-<Portal>
-    <!--
-      Anchored popover on desktop, bottom sheet on touch — not a centred
-      dialog, so the layer gets no flex centring and the panel is positioned
-      `absolute` INSIDE the shell's `fixed inset-0` layer. That layer spans the
-      viewport, so `bottom-16 left-2` / `inset-x-0 bottom-0` resolve exactly
-      where the old `fixed` panel sat. The backdrop stays invisible on desktop
-      (it is only a light-dismiss click catcher) and keeps its scrim on touch.
-      `cursor-default` on that invisible branch only: the shell's backdrop is a
-      real <button>, and preflight's `button{cursor:pointer}` would otherwise
-      turn the whole viewport into a pointer region with nothing visible under
-      it. The dimmed touch scrim keeps the pointer cursor, which is correct.
-      There is no heading element, so the dialog is named directly. Flyouts and
-      the emoji picker are absolutely positioned off this panel, so it must not
-      clip its overflow.
-    -->
-    <ModalDialog
-        onClose={closeModal}
-        label={t("accountSwitcher.accountMenu")}
-        layerClass="z-50"
-        backdropClass={isTouch ? "bg-black/40" : "cursor-default"}
-        panelClass="absolute bg-zam-backgroundSecondary border border-zam-divider shadow-xl {isTouch
-            ? 'inset-x-0 bottom-0 rounded-t-lg pb-4 max-h-[85dvh] overflow-y-auto'
-            : 'bottom-16 left-2 w-80 rounded-lg pb-2'}"
-        closeLabel={t("accountSwitcher.closeAccountMenu")}
-    >
-        {#if isTouch && (view === "presence" || view === "accounts" || view === "status")}
+{#snippet menu()}
+    <!-- data-zam-account-menu: a stable hook for plugins that draw on it. -->
+    <div data-zam-account-menu>
+        {#if !showsCard}
             <div class="p-2">
                 <button
                     type="button"
@@ -393,16 +381,16 @@
                     data-own-retry
                     onerror={bannerRetry.onError}
                     alt=""
-                    class="h-24 w-full object-cover rounded-t-lg"
+                    class="h-24 w-full object-cover {bannerEdge}"
                 />
             {:else}
-                <div class="h-24 rounded-t-lg bg-zam-accent"></div>
+                <div class="h-24 bg-zam-accent {bannerEdge}"></div>
             {/if}
 
             <div class="px-4">
                 <div class="flex items-start gap-2">
                     <div
-                        class="relative -mt-10 w-fit flex-shrink-0 rounded-full border-[5px] border-zam-backgroundSecondary"
+                        class="relative -mt-10 w-fit flex-shrink-0 rounded-full border-[5px] {ringColor}"
                     >
                         <Avatar
                             src={avatarSrc}
@@ -412,7 +400,7 @@
                         />
                         <span
                             title={presenceLabel(presenceValue)}
-                            class="absolute bottom-0.5 end-0.5 w-5 h-5 rounded-full border-4 border-zam-backgroundSecondary {presenceDotClass(
+                            class="absolute bottom-0.5 end-0.5 w-5 h-5 rounded-full border-4 {ringColor} {presenceDotClass(
                                 presenceDot(presenceValue),
                             )}"
                         ></span>
@@ -421,7 +409,7 @@
                         type="button"
                         onclick={() =>
                             open(view === "status" ? "main" : "status")}
-                        class="mt-1 max-w-[11rem] flex items-center gap-2 rounded-2xl bg-zam-backgroundTertiary/80 hover:bg-zam-messageHover px-3 py-2 text-start text-sm text-zam-textSecondary transition-colors"
+                        class="mt-1 max-w-[11rem] flex items-center gap-2 rounded-2xl bg-zam-backgroundTertiary/80 hover:bg-hover px-3 py-2 text-start text-sm text-zam-textSecondary transition-colors"
                         title={t("accountSwitcher.setYourStatus")}
                     >
                         {#if status}
@@ -443,7 +431,7 @@
                     class="mt-2 text-xl font-bold text-zam-textPrimary truncate"
                     style:color={nameColour}
                 >
-                    {displayName}
+                    {@html renderPlainTextWithTwemoji(displayName)}
                 </p>
                 <p class="text-sm text-zam-textSecondary truncate">
                     {me}{@html pronouns
@@ -546,5 +534,35 @@
                 </div>
             {/if}
         {/if}
-    </ModalDialog>
+    </div>
+{/snippet}
+
+<Portal>
+    <!--
+      An anchored popover on desktop, a bottom sheet on touch. In the popover the
+      panel is positioned `absolute` INSIDE the shell's `fixed inset-0` layer, so
+      `bottom-16 left-2` resolves against the viewport. Its backdrop is only an
+      invisible light-dismiss click catcher; `cursor-default` because the backdrop
+      is a real <button>, and preflight's `button{cursor:pointer}` would otherwise
+      turn the whole viewport into a pointer region with nothing visible under it.
+      There is no heading element, so the dialog is named directly. Flyouts and
+      the emoji picker are absolutely positioned off this panel, so it must not
+      clip its overflow.
+    -->
+    {#if isTouch}
+        <BottomSheet banner={showsCard} onClose={closeModal}>
+            {@render menu()}
+        </BottomSheet>
+    {:else}
+        <ModalDialog
+            onClose={closeModal}
+            label={t("accountSwitcher.accountMenu")}
+            layerClass="z-50"
+            backdropClass="cursor-default"
+            panelClass="absolute bottom-16 left-2 w-80 rounded-lg pb-2 bg-zam-backgroundSecondary border border-zam-divider shadow-xl"
+            closeLabel={t("accountSwitcher.closeAccountMenu")}
+        >
+            {@render menu()}
+        </ModalDialog>
+    {/if}
 </Portal>

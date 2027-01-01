@@ -135,3 +135,20 @@ export function deviceLabel(
     const name = displayName?.trim();
     return name ? name : deviceId;
 }
+
+/** Which video sources one roster row is publishing. Only known for the call
+ *  this device is in (its video tiles); membership state carries no share or
+ *  camera flag, so another room's call reads as neither. */
+export function rosterVideoStatus(
+    tiles: readonly { userId: string; source: string }[],
+    userId: string,
+): { sharing: boolean; camera: boolean } {
+    let sharing = false;
+    let camera = false;
+    for (const tile of tiles) {
+        if (tile.userId !== userId) continue;
+        if (tile.source === "screenshare") sharing = true;
+        else if (tile.source === "camera") camera = true;
+    }
+    return { sharing, camera };
+}

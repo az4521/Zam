@@ -24,6 +24,25 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -77,14 +96,20 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Zam saves images and videos you choose to keep to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Zam lets you pick photos and videos to send.</string>
+	<string>Zam shows your photos and videos in the attachment menu so you can pick some to send.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Zam uses your location only when you choose to share it in a chat.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Zam plugins you enable can connect to devices on your local network.</string>
+	<key>ZamAppGroup</key>
+	<string>$(ZAM_APP_GROUP)</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>

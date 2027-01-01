@@ -43,6 +43,7 @@
     import { untrack } from "svelte";
     import { t } from "$lib/i18n";
     import { saveBlob } from "$lib/utils/saveFile";
+    import { saveRemoteMedia } from "$lib/utils/saveRemoteMedia";
     import { fetchRawAttachment } from "$lib/matrix/media";
     import { isSameOrigin } from "$lib/utils/mxcUri";
     import { isTextOrJsonMime } from "$lib/utils/attachmentMime";
@@ -192,6 +193,17 @@
     const matchedEmbed = $derived.by(() => {
         void pluginRegistry.tick;
         return resolveEmbed(pluginRegistry.embeds, url);
+    });
+
+    // The tweet API URL for a status link on X, a known mirror or a host a
+    // plugin added. Derived to a string so that unrelated registry changes
+    // don't reload the preview.
+    const tweetApiUrl = $derived.by(() => {
+        void pluginRegistry.tick;
+        return fxStatusApiUrl(
+            url,
+            pluginRegistry.tweetHosts.flatMap((e) => e.value),
+        );
     });
 
     // A bundled encrypted image, decrypted into an object URL. It is loaded
@@ -368,29 +380,19 @@
     async function downloadGifSiteMedia(e: MouseEvent, src: string) {
         e.preventDefault();
         e.stopPropagation();
-        const quiet = e.shiftKey;
+        let name = "gif";
         try {
-            const res = await fetch(src, { referrerPolicy: "no-referrer" });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const blob = await res.blob();
-            let name = "gif";
-            try {
-                const last = new URL(src).pathname
-                    .split("/")
-                    .filter(Boolean)
-                    .pop();
-                if (last && /\.[a-z0-9]+$/i.test(last)) name = last;
-            } catch {
-                /* keep the fallback */
-            }
-            await saveBlob(blob, name, {
-                quiet,
-                mime: blob.type || undefined,
-            });
+            const last = new URL(src).pathname.split("/").filter(Boolean).pop();
+            if (last && /\.[a-z0-9]+$/i.test(last)) name = last;
+        } catch {
+            /* keep the fallback */
+        }
+        try {
+            if (await saveRemoteMedia(src, name, { quiet: e.shiftKey })) return;
         } catch (err) {
             console.error("Failed to download GIF", err);
-            window.open(src, "_blank", "noopener,noreferrer");
         }
+        window.open(src, "_blank", "noopener,noreferrer");
     }
 
     function getYoutubeEmbedUrl(rawUrl: string): string | null {
@@ -608,7 +610,7 @@
         // When FxTwitter fails or gives nothing usable, the homeserver's
         // preview is used instead. A failure is cached under the same key a
         // success is, so it is not asked for again on every mount.
-        const twitterApiUrl = allowEmbeds ? fxStatusApiUrl(currentUrl) : null;
+        const twitterApiUrl = allowEmbeds ? tweetApiUrl : null;
         if (twitterApiUrl) {
             const known = resolvedPreviews.get(twitterApiUrl);
             if (known?.tweet) {
@@ -751,10 +753,12 @@
             : isAuthedMediaUrl(current)
               ? await authedMediaBlobUrl(current)
               : null;
-        if (url && displayedImageSrc === current) {
+        if (displayedImageSrc !== current) {
+            // Another src took over meanwhile; its own load decides.
+            if (url) URL.revokeObjectURL(url);
+        } else if (url) {
             healedImage = { src: current, url };
         } else {
-            if (url) URL.revokeObjectURL(url);
             imageError = true;
         }
     }
@@ -808,7 +812,12 @@
         return () => {
             live = false;
             ac.abort();
-            if (made) URL.revokeObjectURL(made);
+            if (made) {
+                // Forget it too, or the same preview coming back would show
+                // the revoked URL until its new fetch is in.
+                URL.revokeObjectURL(made);
+                imageBlob = null;
+            }
             made = null;
         };
     });
@@ -883,8 +892,8 @@
     );
     const cardImgClass = $derived(
         cardImageBox
-            ? "relative block max-w-full h-auto max-h-72 rounded object-contain cursor-pointer"
-            : "relative block w-full aspect-[1200/630] bg-black/10 rounded object-contain cursor-pointer",
+            ? "block max-w-full h-auto max-h-72 rounded object-contain"
+            : "block w-full aspect-[1200/630] bg-black/10 rounded object-contain",
     );
 
     // What the preview most likely is, for the placeholder: media on its own
@@ -912,7 +921,7 @@
     const blockedEmbed = $derived(
         !embedsAllowed &&
             (getYoutubeEmbedUrl(url) !== null ||
-                fxStatusApiUrl(url) !== null ||
+                tweetApiUrl !== null ||
                 isDirectPbsImageUrl(url)),
     );
     // Preview media the policy suppressed. `preview` is homeserver-sourced, so
@@ -973,10 +982,11 @@
             }}
         >
             <img
+                data-tap-target
                 src={directEmbed.imageUrl}
                 use:cancelOffscreenImage={directEmbed.imageUrl}
                 alt=""
-                class="max-w-full max-h-96 rounded-lg object-contain cursor-pointer block"
+                class="max-w-full max-h-96 rounded-lg object-contain block"
                 loading="lazy"
                 referrerpolicy="no-referrer"
                 onerror={() => (imageError = true)}
@@ -987,7 +997,7 @@
             title={favourited
                 ? t("common.removeFromFavourites")
                 : t("common.addToFavourites")}
-            class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 transition-opacity hover:bg-black/70"
+            class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity hover:bg-black/70"
         >
             <svg
                 class="w-4 h-4"
@@ -1027,7 +1037,7 @@
 {:else if pending && !preview}
     {#if likelyMedia}
         <div
-            class="skeleton-delay mt-1 w-full max-w-[min(100%,32rem)] aspect-video rounded-lg bg-zam-backgroundSecondary"
+            class="skeleton-delay zam-sk-blur mt-1 w-full max-w-[min(100%,32rem)] aspect-video rounded-lg bg-zam-backgroundSecondary"
             aria-hidden="true"
         ></div>
     {:else}
@@ -1035,11 +1045,11 @@
              the fixed image box. -->
         <div class="skeleton-delay mt-2" aria-hidden="true">
             <div
-                class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+                class="flex max-w-lg rounded-lg overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
             >
                 <div class="w-1 flex-shrink-0 bg-zam-divider"></div>
                 <div class="flex flex-1 min-w-0 flex-col p-3 gap-3">
-                    <div class="flex-1 min-w-0 animate-pulse">
+                    <div class="flex-1 min-w-0 animate-pulse zam-sk-blur">
                         <p class="text-xs mb-0.5">
                             <span
                                 class="inline-block w-24 h-2.5 rounded bg-zam-divider"
@@ -1059,7 +1069,7 @@
                         </p>
                     </div>
                     <div
-                        class="w-full max-w-[480px] aspect-[1200/630] rounded mt-1 bg-black/10"
+                        class="w-full max-w-[480px] aspect-[1200/630] rounded mt-1 bg-black/10 zam-sk-blur"
                     ></div>
                 </div>
             </div>
@@ -1074,7 +1084,7 @@
              (e.g. an fxtwitter/fixvx preview that carries og:video + og:title). -->
         <div class="mt-2">
             <div
-                class="flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+                class="flex max-w-lg rounded-lg overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
             >
                 <!-- Left accent bar -->
                 <div class="w-1 flex-shrink-0 bg-zam-accent"></div>
@@ -1132,7 +1142,7 @@
                 {#if embedImageBox}
                     {@render previewImage(
                         "block w-fit max-w-full rounded-lg",
-                        "max-w-full h-auto rounded-lg object-contain cursor-pointer",
+                        "max-w-full h-auto rounded-lg object-contain",
                         "",
                         embedImageBox.width,
                         embedImageBox.height,
@@ -1140,7 +1150,7 @@
                 {:else}
                     {@render previewImage(
                         "block w-fit max-w-full max-h-96 rounded-lg",
-                        "max-w-full max-h-96 rounded-lg object-contain cursor-pointer",
+                        "max-w-full max-h-96 rounded-lg object-contain",
                         "",
                     )}
                 {/if}
@@ -1153,7 +1163,7 @@
                 title={favourited
                     ? t("common.removeFromFavourites")
                     : t("common.addToFavourites")}
-                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 transition-opacity hover:bg-black/70"
+                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity hover:bg-black/70"
             >
                 {#if favourited}
                     <svg
@@ -1197,7 +1207,7 @@
                 href={preview.canonicalUrl || url}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="relative flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary hover:bg-zam-messageHover transition-colors no-underline"
+                class="relative flex max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary hover:bg-hover transition-colors no-underline"
                 aria-busy={imageFetching}
             >
                 <!-- Left accent bar -->
@@ -1426,7 +1436,7 @@
                 <button
                     type="button"
                     aria-label={t("linkPreview.playVideo")}
-                    class="relative max-w-lg w-full max-h-96 rounded-lg overflow-hidden cursor-pointer bg-black block p-0 border-0"
+                    class="relative max-w-lg w-full max-h-96 rounded-lg overflow-hidden bg-black block p-0 border-0"
                     style={`aspect-ratio: ${videoAspect}; max-height: 24rem;`}
                     onclick={() => (videoPlaying = true)}
                 >
@@ -1490,7 +1500,7 @@
                 title={favourited
                     ? t("common.removeFromFavourites")
                     : t("common.addToFavourites")}
-                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 transition-opacity hover:bg-black/70"
+                class="absolute top-1.5 end-1.5 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity hover:bg-black/70"
             >
                 {#if favourited}
                     <svg
@@ -1540,7 +1550,7 @@
 
 {#snippet gifSiteOverlays(src: string)}
     <span
-        class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/media:opacity-100 transition-opacity"
+        class="absolute bottom-2 start-2 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-semibold tracking-wide pointer-events-none opacity-0 group-hover/media:opacity-100 group-data-[touched]/media:opacity-100 transition-opacity"
         >{t("messageItem.gifBadge")}</span
     >
     <button
@@ -1633,8 +1643,10 @@
         transform: scale(1.1);
     }
     /* The full image fades in over the placeholder. The app-wide
-       reduced-motion rule in app.css collapses this duration. */
+       reduced-motion rule in app.css collapses this duration. Positioned,
+       because an unpositioned image is painted under the absolute one. */
     .embed-full {
+        position: relative;
         transition: opacity 150ms ease-out;
     }
     .embed-full.embed-pending {

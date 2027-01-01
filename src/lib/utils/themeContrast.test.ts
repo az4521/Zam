@@ -21,9 +21,15 @@ const lightVars = {
     ...lightOnlyVars,
 };
 
+const amoledVars = {
+    ...darkVars,
+    ...extractCssVariables(css, ':root[data-theme="amoled"]'),
+};
+
 const THEMES = [
     { name: "dark", vars: darkVars },
     { name: "light", vars: lightVars },
+    { name: "amoled", vars: amoledVars },
 ] as const;
 
 /** Every pair must clear WCAG AA for normal text unless it declares otherwise. */
@@ -84,6 +90,14 @@ const PAIRS: {
     { fg: "--zam-danger-text", bg: "--zam-bg-secondary" },
     { fg: "--zam-danger-text", bg: "--zam-bg-tertiary" },
     { fg: "--zam-danger-text", bg: "--zam-bg-hover" },
+    // Settings rows are flat: they sit on the page (--zam-bg-secondary) or on a
+    // bottom sheet (--zam-bg-tertiary), with no fill of their own.
+    ...["--zam-bg-secondary", "--zam-bg-tertiary"].flatMap((bg) => [
+        { fg: "--zam-text-primary", bg },
+        { fg: "--zam-text-muted", bg },
+        { fg: "--zam-accent-text", bg },
+        { fg: "--zam-danger-text", bg },
+    ]),
 ];
 
 /** Tokens that exist twice: a hex form and an `R G B` form for Tailwind. */
@@ -236,14 +250,14 @@ describe("app.css palette", () => {
                     `--zam-text-secondary (${secondaryHex}) L=${secondary.toFixed(4)}, ` +
                     `--zam-text-primary (${primaryHex}) L=${primary.toFixed(4)}`;
 
-                if (theme.name === "dark") {
+                if (theme.name !== "light") {
                     expect(
                         muted,
-                        `dark theme: muted must be DARKER than secondary — ${ramp}`,
+                        `${theme.name} theme: muted must be DARKER than secondary — ${ramp}`,
                     ).toBeLessThan(secondary);
                     expect(
                         secondary,
-                        `dark theme: secondary must be DARKER than primary — ${ramp}`,
+                        `${theme.name} theme: secondary must be DARKER than primary — ${ramp}`,
                     ).toBeLessThan(primary);
                 } else {
                     expect(
@@ -414,7 +428,9 @@ describe("app.css reduced motion", () => {
 
         const props = universal[0].props;
         expect(props["animation-duration"]).toBe(COLLAPSED_DURATION);
-        expect(props["transition-duration"]).toBe(COLLAPSED_DURATION);
+        // Any duration above zero paints the old value for one more frame, so
+        // outlines flashed as fields lost focus.
+        expect(props["transition-duration"]).toBe("0s !important");
         expect(props["animation-iteration-count"]).toBe("1 !important");
         expect(props["scroll-behavior"]).toBe("auto !important");
     });

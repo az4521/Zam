@@ -1,4 +1,6 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { intlLocale, t } from "$lib/i18n";
     import { onMount } from "svelte";
     import {
@@ -42,16 +44,12 @@
 </script>
 
 <section>
-    <p
-        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-    >
+    <p class="section-heading mb-2">
         {t("whatsNew.whatSNew")}
     </p>
 
     {#if loading}
-        <p class="text-sm text-zam-textMuted">
-            {t("whatsNew.loadingReleaseNotes")}
-        </p>
+        <LoadingMessage message={t("whatsNew.loadingReleaseNotes")} />
     {:else if failed || releases.length === 0}
         <p class="text-sm text-zam-textMuted">
             {t("whatsNew.releaseNotesUnavailable")}
@@ -68,7 +66,7 @@
         </p>
     {:else}
         {#if current}
-            <div class="py-2 border-b border-zam-divider">
+            <div class="setting-row setting-row-tall">
                 <p class="text-sm font-semibold text-zam-textPrimary mb-1">
                     {current.name}
                     {#if formatDate(current.published_at)}
@@ -81,10 +79,9 @@
             </div>
         {/if}
         {#each older as r (r.tag_name)}
-            <details class="py-2 border-b border-zam-divider">
-                <summary
-                    class="text-sm text-zam-textPrimary cursor-pointer select-none"
-                >
+            <details class="setting-row setting-row-tall">
+                <summary class="text-sm text-zam-textPrimary select-none"
+                    ><DisclosureArrow />
                     {r.name}
                     {#if formatDate(r.published_at)}
                         <span class="text-xs text-zam-textMuted">

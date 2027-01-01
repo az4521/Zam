@@ -1,11 +1,11 @@
 import Foundation
-import Network
+import Darwin
 import CFNetwork
 import WebKit
 import Capacitor
 
 // Port of android/app/src/main/java/moe/crafty/matrix/ProxyPlugin.java and the
-// WebView half of ZamProxy.java. Contract: src/lib/proxyBridge.ts, and
+// WebView half of ZamProxy.java (the rest is Shared/ZamProxy.swift). Contract: src/lib/proxyBridge.ts, and
 // DesktopProxyPrefs / DesktopProxyInfo in src/app.d.ts.
 //
 // WebKit only takes proxies through WKWebsiteDataStore.proxyConfigurations
@@ -15,165 +15,55 @@ import Capacitor
 // Native code calls ProxyPlugin.applySaved(to:) once the web view exists, so a
 // saved setting is in force before the first page loads.
 
-private let proxyPrefsKey = "zam_proxy_prefs"
-
-/// Same normalisation as ZamProxy.Prefs on Android.
-private struct ProxyPrefs: Codable {
-    var mode: String
-    var rules: String
-    var bypass: String
-
-    init(mode: String?, rules: String?, bypass: String?) {
-        let m = mode ?? "system"
-        self.mode = (m == "direct" || m == "manual") ? m : "system"
-        self.rules = cleanText(rules, limit: 1000)
-        self.bypass = cleanText(bypass, limit: 4000)
-    }
-}
-
-private enum ProxyHop {
-    case direct
-    case server(socks: Bool, host: String, port: UInt16)
-}
-
-private struct ProxyRuleError: Error {
-    let message: String
-}
-
-private func cleanText(_ value: String?, limit: Int) -> String {
-    guard let value = value else { return "" }
-    let flat = value
-        .replacingOccurrences(of: "\r", with: " ")
-        .replacingOccurrences(of: "\n", with: " ")
-    let trimmed = flat.trimmingCharacters(in: .whitespacesAndNewlines)
-    return String(trimmed.prefix(limit))
-}
-
 private func errorText(_ error: Error) -> String {
     if let rule = error as? ProxyRuleError { return rule.message }
     return String(describing: error)
 }
 
-/// Chromium-style rules, as Android parses them: "socks5://h:p", "h:p" (HTTP),
-/// fallbacks separated by commas or spaces, and "http=..." / "https=..." scopes.
-private func parseRules(_ rules: String) throws -> [ProxyHop] {
-    var hops: [ProxyHop] = []
-    for rawPart in rules.components(separatedBy: ";") {
-        var part = rawPart.trimmingCharacters(in: .whitespacesAndNewlines)
-        if part.isEmpty { continue }
-        // WebKit has no per-scheme proxy, so a scope is checked and then ignored.
-        if let eq = part.firstIndex(of: "=") {
-            let scheme = part[..<eq].trimmingCharacters(in: .whitespaces).lowercased()
-            if !scheme.isEmpty && scheme.allSatisfy({ $0.isLetter }) {
-                if scheme != "http" && scheme != "https" {
-                    throw ProxyRuleError(message: "Unsupported rule scheme: \(scheme)")
-                }
-                part = String(part[part.index(after: eq)...])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-        }
-        let separators = CharacterSet(charactersIn: ", \t\r\n")
-        for url in part.components(separatedBy: separators) where !url.isEmpty {
-            hops.append(try parseHop(url))
-        }
+/// Hostname check for call-server bypass targets (same rules as ZamProxy.addCallTargets).
+private func isValidBypassHost(_ raw: String) -> String? {
+    let host = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard !host.isEmpty, host.count <= 255 else { return nil }
+    let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789.-")
+    guard host.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+    var v4 = in_addr()
+    var v6 = in6_addr()
+    if inet_pton(AF_INET, host, &v4) == 1 || inet_pton(AF_INET6, host, &v6) == 1 {
+        return nil
     }
-    if hops.isEmpty {
-        throw ProxyRuleError(message: "No proxy server given")
-    }
-    return hops
+    return host
 }
 
-private func parseHop(_ rule: String) throws -> ProxyHop {
-    var scheme = "http"
-    var rest = rule
-    if let range = rule.range(of: "://") {
-        scheme = rule[..<range.lowerBound].lowercased()
-        rest = String(rule[range.upperBound...])
-    }
-    if let slash = rest.firstIndex(of: "/") {
-        rest = String(rest[..<slash])
-    }
-    if scheme == "direct" { return .direct }
+/// Tor answers only once a circuit is up. The page gives up sooner.
+private let accountRequestTimeout: TimeInterval = 120
+private let maxAccountBody = 32 * 1024 * 1024
 
-    let socks: Bool
-    switch scheme {
-    case "http":
-        socks = false
-    case "socks", "socks5":
-        socks = true
-    default:
-        // https needs TLS to the proxy, which the iOS API call used here does not set up.
-        throw ProxyRuleError(message: "Unsupported proxy scheme: \(scheme)")
+/// Hands a redirect back: the page drops the token before another host.
+private final class ReturnRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
-
-    let bad = ProxyRuleError(message: "Bad proxy address: \(rule)")
-    var host = rest
-    var port = socks ? 1080 : 80
-    if rest.hasPrefix("[") {
-        guard let close = rest.firstIndex(of: "]") else { throw bad }
-        host = String(rest[rest.index(after: rest.startIndex)..<close])
-        let after = String(rest[rest.index(after: close)...])
-        if !after.isEmpty {
-            guard after.hasPrefix(":"), let p = Int(after.dropFirst()) else { throw bad }
-            port = p
-        }
-    } else {
-        let pieces = rest.split(separator: ":", omittingEmptySubsequences: false)
-        if pieces.count == 2 {
-            host = String(pieces[0])
-            guard let p = Int(pieces[1]) else { throw bad }
-            port = p
-        } else if pieces.count != 1 {
-            throw bad
-        }
-    }
-    guard !host.isEmpty, port >= 1, port <= 65535 else { throw bad }
-    return .server(socks: socks, host: host, port: UInt16(port))
 }
 
-/// Bypass list to WebKit's excludedDomains. CIDR ranges and <local> have no
-/// equivalent and are dropped.
-private func excludedDomains(_ bypass: String) -> [String] {
-    var out: [String] = []
-    let separators = CharacterSet(charactersIn: ",; \t\r\n")
-    for raw in bypass.components(separatedBy: separators) {
-        var entry = raw.lowercased()
-        if entry.isEmpty || entry == "<local>" { continue }
-        if let range = entry.range(of: "://") {
-            entry = String(entry[range.upperBound...])
-        }
-        if entry.contains("/") { continue }
-        if entry.hasPrefix("*.") {
-            entry = String(entry.dropFirst(2))
-        }
-        if entry.isEmpty || entry.contains("*") { continue }
-        out.append(entry)
-    }
-    return out
-}
+/// Running accountRequests, by the page's id.
+private enum AccountTasks {
+    private static let lock = NSLock()
+    private static var tasks: [String: URLSessionTask] = [:]
 
-/// The proxy list for `prefs`. Empty means WebKit's own handling: system proxy
-/// settings in "system", and "direct" (and manual with no rules) go direct.
-@available(iOS 17.0, *)
-private func proxyConfigurations(for prefs: ProxyPrefs) throws -> [ProxyConfiguration] {
-    guard prefs.mode == "manual", !prefs.rules.isEmpty else { return [] }
-    var configs: [ProxyConfiguration] = []
-    for hop in try parseRules(prefs.rules) {
-        switch hop {
-        case .direct:
-            // A direct rule ends the list: anything after it is never needed.
-            return configs
-        case let .server(socks, host, port):
-            guard let nwPort = NWEndpoint.Port(rawValue: port) else { continue }
-            let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: nwPort)
-            var config = socks
-                ? ProxyConfiguration(socksv5Proxy: endpoint)
-                : ProxyConfiguration(httpCONNECTProxy: endpoint)
-            config.excludedDomains = excludedDomains(prefs.bypass)
-            configs.append(config)
-        }
+    static func add(_ id: String, _ task: URLSessionTask) {
+        lock.lock()
+        defer { lock.unlock() }
+        tasks[id] = task
     }
-    return configs
+
+    @discardableResult
+    static func remove(_ id: String) -> URLSessionTask? {
+        lock.lock()
+        defer { lock.unlock() }
+        return tasks.removeValue(forKey: id)
+    }
 }
 
 @objc(ProxyPlugin)
@@ -184,10 +74,15 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "info", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "callTargets", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "account", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "accountRequest", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "accountCancel", returnType: CAPPluginReturnPromise),
     ]
 
     /// Main thread only (plugin calls and applySaved both run there).
-    private static var prefs: ProxyPrefs = loadSavedPrefs()
+    private static var prefs: ProxyPrefs = ZamProxy.loadPrefs()
+    /// Call-server hosts excluded from the proxy when calls == "direct" (max 64).
+    private static var directHosts: [String] = []
     /// Shown as `error` in info(). Nil when the setting is in force.
     private static var lastError: String? = nil
 
@@ -204,6 +99,8 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Apply the saved setting to a web view's data store. Call once the web
     /// view exists, before its first load.
     public static func applySaved(to webView: WKWebView?) {
+        // Extensions read the shared copy, which older versions did not write.
+        ZamProxy.savePrefs(prefs)
         do {
             lastError = try push(prefs, to: webView?.configuration.websiteDataStore)
         } catch {
@@ -221,14 +118,124 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
         let next = ProxyPrefs(
             mode: call.getString("mode"),
             rules: call.getString("rules"),
-            bypass: call.getString("bypass")
+            bypass: call.getString("bypass"),
+            calls: call.getString("calls"),
+            username: call.getString("username"),
+            password: call.getString("password"),
+            isolate: call.getBool("isolate")
         )
         ProxyPlugin.commit(next, store: bridge?.webView?.configuration.websiteDataStore)
         call.resolve(ProxyPlugin.infoPayload())
     }
 
+    /// Whose traffic follows, for circuit isolation ("" = signing in).
+    @objc func account(_ call: CAPPluginCall) {
+        if ZamProxy.setActiveAccount(call.getString("name") ?? ""), ProxyPlugin.prefs.isolate {
+            do {
+                ProxyPlugin.lastError = try ProxyPlugin.push(
+                    ProxyPlugin.prefs,
+                    to: bridge?.webView?.configuration.websiteDataStore
+                )
+            } catch {
+                ProxyPlugin.lastError = errorText(error)
+            }
+        }
+        call.resolve()
+    }
+
+    /// A request for an account that isn't the active one, on its own circuits.
+    /// No answer when accounts aren't kept apart: the page then sends it itself.
+    /// Requests and answers: src/lib/utils/hostFetch.ts.
+    @objc func accountRequest(_ call: CAPPluginCall) {
+        guard ZamProxy.isolated(ProxyPlugin.prefs) else {
+            call.resolve()
+            return
+        }
+        func fail(_ error: String) {
+            call.resolve(["answer": ["ok": false, "error": error] as [String: Any]])
+        }
+        guard let id = call.getString("id"), !id.isEmpty,
+              let account = call.getString("account"), !account.isEmpty,
+              let url = URL(string: call.getString("url") ?? ""),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              let method = call.getString("method") else {
+            fail("bad request")
+            return
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = accountRequestTimeout
+        do {
+            try ZamProxy.apply(to: config, account: account, directHosts: ProxyPlugin.directHosts)
+        } catch {
+            fail(errorText(error))
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        for header in call.getArray("headers", [String].self) ?? [] where header.count == 2 {
+            request.setValue(header[1], forHTTPHeaderField: header[0])
+        }
+        if let body = call.getString("body") { request.httpBody = Data(body.utf8) }
+
+        let session = URLSession(configuration: config, delegate: ReturnRedirects(), delegateQueue: nil)
+        let task = session.dataTask(with: request) { data, response, error in
+            AccountTasks.remove(id)
+            guard let http = response as? HTTPURLResponse, error == nil else {
+                fail(error?.localizedDescription ?? "no response")
+                return
+            }
+            let body = data ?? Data()
+            guard body.count <= maxAccountBody else {
+                fail("response too large")
+                return
+            }
+            var headers: [[String]] = []
+            for (name, value) in http.allHeaderFields {
+                headers.append([String(describing: name), String(describing: value)])
+            }
+            call.resolve(["answer": [
+                "ok": true,
+                "status": http.statusCode,
+                "headers": headers,
+                "body": body.base64EncodedString(),
+            ] as [String: Any]])
+        }
+        AccountTasks.add(id, task)
+        task.resume()
+        session.finishTasksAndInvalidate()
+    }
+
+    @objc func accountCancel(_ call: CAPPluginCall) {
+        AccountTasks.remove(call.getString("id") ?? "")?.cancel()
+        call.resolve()
+    }
+
     @objc func callTargets(_ call: CAPPluginCall) {
-        // iOS has no call bypass, so there is nothing to record.
+        if ProxyPlugin.prefs.calls == "direct" {
+            let hosts = call.getArray("hosts", String.self) ?? []
+            var changed = false
+            for raw in hosts {
+                if ProxyPlugin.directHosts.count >= 64 { break }
+                guard let host = isValidBypassHost(raw) else { continue }
+                if !ProxyPlugin.directHosts.contains(host) {
+                    ProxyPlugin.directHosts.append(host)
+                    changed = true
+                }
+            }
+            if changed {
+                do {
+                    ProxyPlugin.lastError = try ProxyPlugin.push(
+                        ProxyPlugin.prefs,
+                        to: bridge?.webView?.configuration.websiteDataStore
+                    )
+                } catch {
+                    ProxyPlugin.lastError = errorText(error)
+                }
+            }
+        }
         call.resolve()
     }
 
@@ -243,15 +250,20 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
             "mode": prefs.mode,
             "rules": prefs.rules,
             "bypass": prefs.bypass,
+            "username": prefs.username,
+            "password": prefs.password,
+            "isolate": prefs.isolate,
             "pacUrl": "",
-            "calls": "default",
+            "calls": prefs.calls,
             "launchFlags": [String](),
-            "callBypassAddresses": [String](),
-            "callBypassAvailable": false,
+            "callBypassAddresses": directHosts,
+            "callBypassAvailable": supported,
             "error": error,
+            "isolated": ZamProxy.isolated(prefs),
+            "accountRequests": true,
             "supported": supported,
             "modes": ["system", "direct", "manual"],
-            "callModes": ["default"],
+            "callModes": supported ? ["default", "direct"] : ["default"],
         ]
     }
 
@@ -261,7 +273,7 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
         do {
             lastError = try push(next, to: store)
             prefs = next
-            persist(next)
+            ZamProxy.savePrefs(next)
         } catch {
             lastError = errorText(error)
         }
@@ -271,7 +283,7 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
     /// when the rules can't be used. Returns the note to report, or nil.
     private static func push(_ p: ProxyPrefs, to store: WKWebsiteDataStore?) throws -> String? {
         if #available(iOS 17.0, *) {
-            let configs = try proxyConfigurations(for: p)
+            let configs = try ZamProxy.configurations(for: p, directHosts: directHosts)
             store?.proxyConfigurations = configs
             return directNote(for: p)
         }
@@ -285,7 +297,7 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private static func systemProxyEnabled() -> Bool {
-        guard let settings = CFNetworkCopySystemProxySettings() as? [String: Any] else {
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
             return false
         }
         for key in ["HTTPEnable", "HTTPSEnable", "SOCKSEnable", "ProxyAutoConfigEnable"] {
@@ -294,18 +306,5 @@ public class ProxyPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         return false
-    }
-
-    private static func loadSavedPrefs() -> ProxyPrefs {
-        guard let data = UserDefaults.standard.data(forKey: proxyPrefsKey),
-              let saved = try? JSONDecoder().decode(ProxyPrefs.self, from: data) else {
-            return ProxyPrefs(mode: nil, rules: nil, bypass: nil)
-        }
-        return ProxyPrefs(mode: saved.mode, rules: saved.rules, bypass: saved.bypass)
-    }
-
-    private static func persist(_ p: ProxyPrefs) {
-        guard let data = try? JSONEncoder().encode(p) else { return }
-        UserDefaults.standard.set(data, forKey: proxyPrefsKey)
     }
 }

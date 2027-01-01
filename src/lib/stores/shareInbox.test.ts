@@ -55,6 +55,7 @@ const sendShare = vi.fn(
         _roomId: string,
         _share: { caption: string; files: File[] },
         _onStepSent?: (i: number) => void,
+        _signal?: AbortSignal,
     ) => {},
 );
 vi.mock("$lib/matrix/client", () => ({
@@ -80,9 +81,13 @@ vi.mock("$lib/utils/sendGating", async (importOriginal) => {
 });
 
 const showErrorToast = vi.fn();
+const showToast = vi.fn((..._a: unknown[]) => 7);
+const retireToast = vi.fn();
 vi.mock("$lib/stores/toasts.svelte", () => ({
     // @ts-ignore - vitest mock wrapper
     showErrorToast: (...a: unknown[]) => showErrorToast(...a),
+    showToast: (...a: unknown[]) => showToast(...a),
+    retireToast: (...a: unknown[]) => retireToast(...a),
 }));
 
 vi.mock("$lib/utils/knock", () => ({
@@ -201,7 +206,9 @@ describe("shareInbox", () => {
             "!r:server",
             { caption: "caption", files: [f] },
             expect.any(Function),
+            expect.any(AbortSignal),
         );
+        expect(showToast).not.toHaveBeenCalled(); // sent at once: no notice
         expect(setDraft).not.toHaveBeenCalled();
         expect(addQueuedFile).not.toHaveBeenCalled();
         expect(navigateToRoom).toHaveBeenCalledWith("!r:server");
@@ -288,6 +295,39 @@ describe("shareInbox", () => {
         );
         expect(setDraft).not.toHaveBeenCalled(); // no text remainder
         expect(showErrorToast).toHaveBeenCalledWith("Network error");
+    });
+
+    it("a slow file share shows a notice whose cancel stages it, without an error", async () => {
+        vi.useFakeTimers();
+        try {
+            const f = new File([new Uint8Array([1])], "big.mp4");
+            receiveShare({ source: "web", text: "cap", files: [f] });
+            sendShare.mockImplementationOnce(
+                (_room, _share, _onStepSent, signal) =>
+                    new Promise((_, reject) =>
+                        signal!.addEventListener("abort", () =>
+                            reject(new DOMException("x", "AbortError")),
+                        ),
+                    ),
+            );
+            const done = deliverShareToRoom("!r:server", { send: true });
+            await vi.advanceTimersByTimeAsync(1500);
+            const opts = showToast.mock.calls[0][1] as {
+                action: { run: () => void };
+            };
+            opts.action.run();
+            await done;
+            expect(retireToast).toHaveBeenCalledWith(7);
+            expect(addQueuedFile).toHaveBeenCalledWith(
+                "!r:server",
+                f,
+                "big.mp4",
+                null,
+            );
+            expect(showErrorToast).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("non-send path still merges text and stages files", () => {

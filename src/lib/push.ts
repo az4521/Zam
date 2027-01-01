@@ -1,9 +1,10 @@
 /**
  * Push notification integration for Android. Two transports:
- *   - FCM via Capacitor, delivered through a Sygnal push gateway;
+ *   - Google: encrypted Web Push where it works (initFcmWebPush), else FCM
+ *     messages via Capacitor, delivered through a Sygnal push gateway;
  *   - UnifiedPush via a distributor app the user picks (ntfy, NextPush, ...),
- *     delivered through a Matrix gateway paired with the distributor's
- *     endpoint (see unifiedPush.ts). No Google services needed.
+ *     by one of the routes in utils/pushRoute.ts (see unifiedPush.ts). No Google
+ *     services needed.
  *
  * On startup (after login), call initPush(). It will:
  *   1. Request notification permission
@@ -19,16 +20,35 @@ import {
     mergeGatewayStatus,
     type PusherGatewayStatus,
 } from "$lib/utils/pusherVerification";
-import { webPushAppId } from "$lib/webPush";
+import { initWebPush } from "$lib/webPush";
+import { webPushAppId, webPushGatewayUrl } from "$lib/webPushConfig";
+import {
+    accountPusher,
+    confirmDirect,
+    fallbackProblem,
+    hasWrongVapid,
+    loadServers,
+    pushRouteState,
+    routeProblem,
+    setPushRoutePref,
+    showRoute,
+    testRelayIfDue,
+    unifiedPushRoute,
+    unifiedPushVapid,
+} from "$lib/pushRoutes.svelte";
+import type { PushAddress, PushRoutePref } from "$lib/utils/pushRoute";
 import { nativeNotificationIds } from "$lib/utils/nativeNotificationId";
-import { ensurePushTag } from "$lib/stores/accounts.svelte";
+import { accountsState, ensurePushTag } from "$lib/stores/accounts.svelte";
 import { pushTagPayload } from "$lib/utils/pushTag";
 import { navigateToRoom } from "$lib/stores/rooms.svelte";
 import { isIos } from "$lib/utils/mobileNative";
+import { forgetIosApns, probeIosApns } from "$lib/iosApns";
+import { notificationBodyHidden } from "$lib/stores/settings.svelte";
 import { iosNotificationHookCall } from "$lib/utils/iosNotificationAction";
 import { t } from "$lib/i18n";
 import {
     getIosSideloadPushConfig,
+    refreshPwaPushTags,
     setIosSideloadPushConfig,
 } from "$lib/iosSideloadPush";
 import {
@@ -41,6 +61,25 @@ import {
     IOS_NTFY_APP_ID,
     type IosSideloadPushConfig,
 } from "$lib/utils/iosSideloadPush";
+import {
+    removeOtherPushers,
+    resetOtherPushers,
+    stopOtherPushers,
+    syncOtherPushers,
+    type AccountPusher,
+    type PusherApp,
+} from "$lib/otherAccountPushers";
+import {
+    openDesktopPushAccount,
+    forgetDesktopPushAccount,
+    desktopPushSignedIn,
+    getDesktopPushStatus,
+    hasDesktopPush,
+    isWindowsPush,
+    onDesktopPushAck,
+    onDesktopPushStatus,
+    type DesktopPushStatus,
+} from "$lib/desktopPush";
 import {
     getPushProviderPref,
     getUnifiedPushStatus,
@@ -69,12 +108,19 @@ const PUSH_GATEWAY_URL =
 // Must match the app_id configured for this app in Sygnal. UnifiedPush pushers
 // use it too: Matrix gateways for UnifiedPush ignore the app_id. The iOS app
 // pushes through APNs, a separate Sygnal `apns` app entry (bundle id
-// moe.crafty.matrix, with the APNs key), so it needs its own app_id.
-const APP_ID = isIos() ? "moe.crafty.matrix.ios" : "moe.crafty.matrix";
+// moe.crafty.matrix, with the APNs key), so it needs its own app_id, and so does
+// Windows (sygnal/zam_wns_pushkin.py). A build signed with your own team has
+// its own bundle id and APNs key, so its own Sygnal app: VITE_IOS_APNS_APP_ID.
+const APP_ID = isIos()
+    ? (import.meta.env as Record<string, string | undefined>)
+          .VITE_IOS_APNS_APP_ID || "moe.crafty.matrix.ios"
+    : isWindowsPush()
+      ? "moe.crafty.matrix.windows"
+      : "moe.crafty.matrix";
 
 // Prefix of the pusher's device_display_name; stale-pusher cleanup and the
 // debug check match on it.
-const DEVICE_LABEL = isIos() ? "iOS" : "Android";
+const DEVICE_LABEL = isIos() ? "iOS" : hasDesktopPush() ? "Desktop" : "Android";
 
 // FCM push is only attempted when a real gateway is configured. Builds shipped
 // WITHOUT a Firebase google-services.json are caught natively instead
@@ -83,6 +129,30 @@ const DEVICE_LABEL = isIos() ? "iOS" : "Android";
 // and is gated on neither.
 const PUSH_ENABLED = !PUSH_GATEWAY_URL.includes("sygnal.example.com");
 
+/** This device's pushers. An encrypted UnifiedPush one has the Web Push app id. */
+const pusherAppIds = () => [APP_ID, webPushAppId()];
+const pusherApp = (): PusherApp => ({
+    appIds: pusherAppIds(),
+    deviceName: (deviceId) => `${DEVICE_LABEL} (${deviceId})`,
+});
+
+/** One address for the whole app (WNS, FCM), as every account's. */
+function sharedPushers(endpoint: string): AccountPusher[] {
+    return accountsState.registry.accounts.map(({ userId }) => ({
+        userId,
+        pusher: {
+            kind: "http",
+            app_id: APP_ID,
+            pushkey: endpoint,
+            data: {
+                url: PUSH_GATEWAY_URL,
+                format: "event_id_only",
+                ...pushTagPayload(ensurePushTag(userId)),
+            },
+        },
+    }));
+}
+
 let pushInitialised = false;
 
 // Which transport this session's pusher went through, so teardown undoes the
@@ -90,6 +160,8 @@ let pushInitialised = false;
 let activeProvider: "fcm" | "unifiedpush" | "ios-bark" | "ios-ntfy" | null =
     null;
 let stopUnifiedPushEvents: (() => Promise<void>) | null = null;
+let stopDesktopPushStatus: (() => void) | null = null;
+let stopDesktopPushAck: (() => void) | null = null;
 
 // The pushkey (FCM token or UnifiedPush endpoint) we actually registered this
 // run. Kept so unregister can delete the RIGHT pusher — deleting with an empty
@@ -122,7 +194,8 @@ export interface PushDebugState {
     provider: string | null;
     upDistributor: string | null;
     upEndpoint: string | null;
-    /** The Matrix gateway paired with upEndpoint. */
+    /** Where the homeserver sends pushes for upEndpoint: a gateway, or the
+     *  endpoint itself when it encrypts them. */
     upGateway: string | null;
 }
 
@@ -144,12 +217,15 @@ export const pushDebug: PushDebugState = {
 export async function initPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
+    if (hasDesktopPush()) return initDesktopPush(matrixClient);
     if (!Capacitor.isNativePlatform()) return;
     if (pushInitialised) return;
     pushInitialised = true;
 
     try {
-        if (isIos()) {
+        // Only a build signed with the aps-environment entitlement gets APNs
+        // pushes (iosApns.ts); the sideloaded one picks a relay instead.
+        if (isIos() && !(await probeIosApns())) {
             await initIosSideloadPush(matrixClient);
             return;
         }
@@ -170,8 +246,16 @@ export async function initPush(
         }
 
         // iOS has one transport: APNs through @capacitor/push-notifications
-        // (the "fcm" path below; the plugin hands back an APNs token there).
-        const status = await getUnifiedPushStatus();
+        // (initFcm; the plugin hands back an APNs token there).
+        if (isIos()) {
+            pushDebug.provider = "apns";
+            await initFcm(matrixClient, await getUnifiedPushStatus());
+            return;
+        }
+
+        const status = await getUnifiedPushStatus(
+            matrixClient.getUserId() ?? undefined,
+        );
         const provider = resolvePushProvider(
             getPushProviderPref(),
             status,
@@ -181,7 +265,7 @@ export async function initPush(
         if (provider.kind === "unifiedpush") {
             await initUnifiedPush(matrixClient, provider.distributor, status);
         } else if (provider.kind === "fcm") {
-            await initFcm(matrixClient);
+            await initFcm(matrixClient, status);
         } else {
             // Not latched either: after installing a distributor, picking it
             // in Settings retries.
@@ -198,11 +282,320 @@ export async function initPush(
     }
 }
 
+/** An account's address may need a new registration a few times (another route,
+ *  then another gateway), but a shell or service that never does as asked must
+ *  not make this go on. */
+const MAX_REREGISTERS = 3;
+
+/**
+ * Keep the pushers of all accounts in step with their UnifiedPush registrations.
+ * `register` asks for registrations for these server keys; new addresses then
+ * come through `update`.
+ */
+function followAddresses(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+    userId: string,
+    register: (vapids: Record<string, string | null>) => Promise<unknown>,
+    /** Stands in for the address of an account that has none yet. */
+    missing?: (userId: string) => PushAddress,
+) {
+    let addresses = new Map<string, PushAddress>();
+    let reregisters = 0;
+    let stopped = false;
+    let testing = false;
+    const vapids = () =>
+        Object.fromEntries(
+            [
+                userId,
+                ...accountsState.registry.accounts.map((a) => a.userId),
+            ].map((id) => [
+                id,
+                unifiedPushVapid(id, addresses.get(id) ?? missing?.(id)),
+            ]),
+        );
+    const apply = async (mayRegister = true): Promise<void> => {
+        if (stopped) return;
+        const usable = [...addresses.values()].filter((a) => !hasWrongVapid(a));
+        if (
+            mayRegister &&
+            usable.length < addresses.size &&
+            reregisters++ < MAX_REREGISTERS
+        )
+            void register(vapids()).catch((err) =>
+                console.warn("[push] could not register again:", err),
+            );
+        const pushers: AccountPusher[] = [];
+        const without: string[] = [];
+        const toTest = usable.find((a) => a.fcmToken !== undefined && a.p256dh);
+        if (toTest && !testing) {
+            testing = true;
+            // Not waited for: until it is known, pushes come as they did.
+            void testRelayIfDue(toTest)
+                .finally(() => (testing = false))
+                .then((tested) => (tested ? apply() : undefined))
+                .catch((err) =>
+                    console.warn("[push] relay test push failed:", err),
+                );
+        }
+        for (const address of usable) {
+            const route = unifiedPushRoute(address.userId, address);
+            // Plain FCM, and Firebase has not said where to yet.
+            if (route === "gateway" && address.fcmToken === null) continue;
+            const pusher =
+                route &&
+                accountPusher(matrixClient, route, address, APP_ID, () => {
+                    void apply();
+                });
+            if (address.userId !== userId) {
+                if (pusher) pushers.push(pusher);
+                else without.push(address.userId);
+                continue;
+            }
+            pushDebug.upEndpoint = address.endpoint;
+            pushDebug.upGateway = pusher
+                ? String(pusher.pusher.data.url)
+                : null;
+            if (!route || !pusher) {
+                showRoute(null, address, routeProblem(address));
+                pushDebug.lastError = "The chosen push route is not possible";
+                await removeOwnPushers(matrixClient);
+                continue;
+            }
+            const waits = !!pusher.confirmed;
+            const problem = fallbackProblem(userId, route, address);
+            showRoute(route, address, problem, waits);
+            await registerPusherCustom(
+                matrixClient,
+                pusher.pusher.app_id,
+                pusher.pusher.pushkey,
+                pusher.pusher.data,
+                String(pusher.pusher.data.url),
+                pusher.pusher.kind,
+                pusher.confirmed &&
+                    (async (again) => {
+                        const ok = await pusher.confirmed!(again);
+                        if (
+                            !stopped &&
+                            registeredPushkey === pusher.pusher.pushkey
+                        )
+                            showRoute(
+                                route,
+                                address,
+                                ok ? problem : "unconfirmed",
+                            );
+                        return ok;
+                    }),
+            );
+        }
+        void syncOtherPushers(userId, pushers, pusherApp(), without);
+    };
+    return {
+        vapids,
+        apply,
+        set(list: PushAddress[]) {
+            addresses = new Map(list.map((a) => [a.userId, a]));
+        },
+        update(address: PushAddress) {
+            addresses.set(address.userId, address);
+            return apply();
+        },
+        /** Change each address held, and use them as they are then. */
+        edit(change: (address: PushAddress) => PushAddress) {
+            for (const [id, a] of addresses) addresses.set(id, change(a));
+            return apply();
+        },
+        forget(id: string) {
+            addresses.delete(id);
+        },
+        stop() {
+            stopped = true;
+        },
+    };
+}
+
+let addressFollower: ReturnType<typeof followAddresses> | null = null;
+
+/** Remove every pusher this device has for the open account. */
+async function removeOwnPushers(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+): Promise<void> {
+    await deleteRegisteredPusher(matrixClient);
+    const deviceId = matrixClient.getDeviceId();
+    if (deviceId) await removeStaleDevicePushers(matrixClient, deviceId, "");
+}
+
+/** Settings: send pushes another way. */
+export async function switchPushRoute(
+    matrixClient: import("matrix-js-sdk").MatrixClient | null,
+    pref: PushRoutePref,
+): Promise<void> {
+    setPushRoutePref(pref);
+    if (!matrixClient) return;
+    if (!Capacitor.isNativePlatform() && !hasDesktopPush())
+        return initWebPush(matrixClient);
+    if (!activeProvider && !hasDesktopPush()) return;
+    await stopTransport();
+    pushDebug.lastError = null;
+    pushDebug.gatewayWarning = null;
+    await initPush(matrixClient);
+}
+
+/**
+ * Desktop: the main process holds the registration (electron/desktopPush.cjs)
+ * and reports the endpoint; this keeps the account's pusher in step with it.
+ */
+async function initDesktopPush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+): Promise<void> {
+    if (pushInitialised) return;
+    const userId = matrixClient.getUserId();
+    if (!userId) return;
+    pushInitialised = true;
+    const accounts = accountsState.registry.accounts.map((a) => a.userId);
+    let vapids: Record<string, string | null> | undefined;
+    if (!isWindowsPush()) {
+        const follower = (addressFollower = followAddresses(
+            matrixClient,
+            userId,
+            (keys) => openDesktopPushAccount(userId, accounts, keys),
+        ));
+        const [before] = await Promise.all([
+            getDesktopPushStatus().catch(() => null),
+            loadServers(matrixClient),
+        ]);
+        // Signed out meanwhile.
+        if (addressFollower !== follower) return;
+        follower.set(before?.accounts ?? []);
+        vapids = follower.vapids();
+        stopDesktopPushAck = onDesktopPushAck((ack) => {
+            confirmDirect(matrixClient, ack).catch((err) =>
+                console.warn("[push] could not confirm the test push:", err),
+            );
+        });
+    }
+    // One status at a time, so an older one can't finish last.
+    let applying = Promise.resolve();
+    const apply = (status: DesktopPushStatus) =>
+        (applying = applying.then(async () => {
+            // Signed out or switched off meanwhile.
+            if (!stopDesktopPushStatus) return;
+            // Another account's endpoint, from before this one was opened.
+            if (status.userId !== undefined && status.userId !== userId) return;
+            await applyDesktopPush(matrixClient, status);
+        }));
+    stopDesktopPushStatus = onDesktopPushStatus((s) => void apply(s));
+    const status = await openDesktopPushAccount(userId, accounts, vapids).catch(
+        () => null,
+    );
+    if (status) await apply(status);
+    desktopPushSignedIn();
+}
+
+/** On at some point since Zam started: switching it off then has the other
+ *  accounts' pushers to remove. */
+let desktopPushWasOn = false;
+
+async function applyDesktopPush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+    status: DesktopPushStatus,
+): Promise<void> {
+    const gateway = isWindowsPush() ? PUSH_GATEWAY_URL : status.gateway;
+    pushDebug.provider = status.enabled ? "unifiedpush" : "none";
+    pushDebug.upDistributor = status.distributor;
+    pushDebug.upEndpoint = status.endpoint;
+    pushDebug.upGateway = gateway;
+    pushDebug.lastError = status.error;
+    const userId = matrixClient.getUserId() ?? "";
+    if (status.enabled && status.endpoint && gateway) {
+        activeProvider = "unifiedpush";
+        if (isWindowsPush())
+            await registerPusher(matrixClient, status.endpoint, gateway);
+    }
+    if (status.enabled) {
+        desktopPushWasOn = true;
+        if (isWindowsPush())
+            void syncOtherPushers(
+                userId,
+                status.endpoint ? sharedPushers(status.endpoint) : [],
+                pusherApp(),
+            );
+        else {
+            const own: PushAddress[] =
+                status.endpoint && gateway
+                    ? [
+                          {
+                              userId,
+                              endpoint: status.endpoint,
+                              gateway,
+                              p256dh: status.p256dh,
+                              auth: status.auth,
+                              vapid: status.vapid,
+                          },
+                      ]
+                    : [];
+            addressFollower?.set([
+                ...(status.accounts ?? []).filter((a) => a.userId !== userId),
+                ...own,
+            ]);
+            await addressFollower?.apply();
+        }
+        // With no endpoint yet, the distributor will report one.
+        if (status.error !== "UNREGISTERED") return;
+    } else if (desktopPushWasOn) {
+        desktopPushWasOn = false;
+        void removeOtherPushers(userId, pusherApp());
+    }
+    if (!isWindowsPush()) showRoute(null, null);
+    // Also clears a pusher this account kept from before it was switched off
+    // under another account.
+    await removeOwnPushers(matrixClient);
+}
+
+/** The notification permission on iOS, asking first when `ask` and undecided. */
+async function iosNotificationPermission(ask: boolean): Promise<string> {
+    try {
+        let permission = await PushNotifications.checkPermissions();
+        if (ask && permission.receive === "prompt") {
+            permission = await PushNotifications.requestPermissions();
+        }
+        return permission.receive;
+    } catch {
+        return "unknown";
+    }
+}
+
+/** "Hide message text" as sent with the last Bark / ntfy pusher, or null. */
+let iosRegisteredHideBody: boolean | null = null;
+
+/**
+ * Follow the "hide message text" setting on iOS: the Bark / ntfy relay only
+ * sees text when the pusher sends content, and is told to leave it out there.
+ * Re-registers the pusher when the value differs from the registered one.
+ */
+export async function syncIosSideloadHideBody(
+    matrixClient: import("matrix-js-sdk").MatrixClient | null,
+    hide: boolean,
+): Promise<void> {
+    if (!isIos() || !matrixClient) return;
+    if (iosRegisteredHideBody === null || iosRegisteredHideBody === hide)
+        return;
+    pushInitialised = false;
+    await initPush(matrixClient);
+}
+
 async function initIosSideloadPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
     const config = getIosSideloadPushConfig();
-    pushDebug.permission = "granted";
+    // Lets a call tapped in the push PWA join (resolveZamDeepLink).
+    void refreshPwaPushTags(matrixClient);
+    // Bark, ntfy and the push PWA post through their own apps, so this
+    // permission does not gate delivery. It covers what Zam shows itself: the
+    // icon badge (appBadge.ts) and its own notifications. Asked once a push
+    // mode is chosen, which is when notifications are clearly wanted.
+    pushDebug.permission = await iosNotificationPermission(
+        config.mode !== "off",
+    );
 
     if (config.mode === "bark" || config.mode === "ntfy") {
         const validation =
@@ -260,6 +653,7 @@ async function initIosSideloadPush(
             fullConfig,
             PUSH_GATEWAY_URL,
             userId ? ensurePushTag(userId) : null,
+            notificationBodyHidden(),
         );
 
         await registerPusherCustom(
@@ -269,7 +663,9 @@ async function initIosSideloadPush(
             data,
             PUSH_GATEWAY_URL,
         );
+        iosRegisteredHideBody = notificationBodyHidden();
     } else {
+        iosRegisteredHideBody = null;
         // "off" or "pwa"
         await removeStaleDevicePushersCustom(
             matrixClient,
@@ -285,10 +681,37 @@ async function initIosSideloadPush(
     }
 }
 
+/**
+ * Google. It also takes Web Push, which it can't read: this app then registers
+ * with Play services as its own UnifiedPush distributor
+ * (embedded-fcm-distributor), and the routes are those of UnifiedPush. Plain FCM
+ * messages are the fallback: an account keeps them until its encrypted pushes
+ * are known to arrive, and gets them back when they stop working.
+ */
 async function initFcm(
     matrixClient: import("matrix-js-sdk").MatrixClient,
+    status: UnifiedPushStatus,
 ): Promise<void> {
     activeProvider = "fcm";
+    const own = status.fcmDistributor ?? null;
+    const encrypted = !!own && pushRouteState.pref !== "gateway";
+    if (own && !encrypted) {
+        if (status.savedDistributor === own) await unregisterUnifiedPush();
+        showRoute("gateway", null);
+    }
+    const onToken = encrypted
+        ? await initFcmWebPush(matrixClient, own, status)
+        : async (token: string) => {
+              await registerPusher(matrixClient, token, PUSH_GATEWAY_URL);
+              if (!isIos())
+                  void syncOtherPushers(
+                      matrixClient.getUserId() ?? "",
+                      sharedPushers(token),
+                      pusherApp(),
+                  );
+          };
+    // Signed out meanwhile.
+    if (!onToken || activeProvider !== "fcm") return;
 
     PushNotifications.addListener("registration", async (token: Token) => {
         // Never log the token itself: it's a long-lived device-correlating
@@ -296,11 +719,14 @@ async function initFcm(
         // remote debugging and crash reporters. Settings → Debug Info shows
         // a truncated form when a human actually needs to compare it.
         console.log("[push] FCM registration received");
-        pushDebug.fcmToken = token.value;
-        await registerPusher(matrixClient, token.value, PUSH_GATEWAY_URL);
+        // APNs tokens are hex; the plugin formats them in upper case.
+        const pushkey = isIos() ? token.value.toLowerCase() : token.value;
+        pushDebug.fcmToken = pushkey;
+        await onToken(pushkey);
     });
 
     PushNotifications.addListener("registrationError", (err) => {
+        if (isIos()) forgetIosApns();
         pushDebug.lastError = "FCM registration error: " + JSON.stringify(err);
         console.error("[push] Registration error:", err);
     });
@@ -341,11 +767,127 @@ async function initFcm(
     await PushNotifications.register();
 }
 
+/** For seconds after Google gave out an address, some of its servers answer
+ *  "410 Gone" for it (seen for up to 9), and homeservers and relays then drop
+ *  the pusher for good. */
+const SETTLE_MS = 20_000;
+
+/** Have the pushers set again, though they are the same. */
+function forgetAppliedPushers(): void {
+    registeredPushkey = null;
+    resetOtherPushers();
+}
+
+/** Web Push through Google. Returns what to do with the token for plain FCM
+ *  messages, or null when the account was left meanwhile. */
+async function initFcmWebPush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+    own: string,
+    status: UnifiedPushStatus,
+): Promise<((token: string) => Promise<void>) | null> {
+    const userId = matrixClient.getUserId();
+    if (!userId) return null;
+    const accounts = accountsState.registry.accounts.map((a) => a.userId);
+    const everyone = [...new Set([userId, ...accounts])];
+    let fcmToken: string | null = null;
+    const viaGoogle = (a: PushAddress): PushAddress => ({
+        ...a,
+        gateway: PUSH_GATEWAY_URL,
+        fcmToken,
+    });
+    /** Good for plain messages only. */
+    const plain = (id: string) =>
+        viaGoogle({ userId: id, endpoint: "", gateway: null });
+    // Only Automatic falls back: another choice is never swapped for plain FCM.
+    const fallsBack = pushRouteState.pref === "auto";
+
+    const register = (vapids: Record<string, string | null>) =>
+        registerUnifiedPush(own, userId, accounts, vapids);
+    const follower = (addressFollower = followAddresses(
+        matrixClient,
+        userId,
+        register,
+        plain,
+    ));
+    await loadServers(matrixClient, true);
+    if (addressFollower !== follower) return null;
+
+    const noAddress = (reason: string) => {
+        pushDebug.lastError = "No Web Push address from Google: " + reason;
+        console.warn("[push] no Web Push address from Google:", reason);
+        if (!fallsBack) {
+            // One it gave before still works.
+            if (!pushRouteState.route) showRoute(null, null, "noAddress");
+            return;
+        }
+        // One made for another sender is of no use without its successor.
+        void follower
+            .edit((a) => (hasWrongVapid(a) ? plain(a.userId) : a))
+            .then(() => {
+                if (pushRouteState.route === "gateway")
+                    showRoute("gateway", pushRouteState.address, "plain");
+            });
+    };
+    const held = new Map(
+        (status.savedDistributor === own ? (status.accounts ?? []) : []).map(
+            (a) => [a.userId, viaGoogle(a)],
+        ),
+    );
+    const settled = new Set([...held.values()].map((a) => a.endpoint));
+    const newest = new Map<string, string>();
+    const take = async (address: PushAddress) => {
+        const { userId: id, endpoint } = address;
+        newest.set(id, endpoint);
+        if (settled.has(endpoint)) return follower.update(viaGoogle(address));
+        // Plain FCM meanwhile. Another choice has nothing to stand in.
+        await follower.update(fallsBack ? plain(id) : viaGoogle(address));
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+        if (addressFollower !== follower || newest.get(id) !== endpoint) return;
+        settled.add(endpoint);
+        if (!fallsBack) forgetAppliedPushers();
+        await follower.update(viaGoogle(address));
+    };
+    stopUnifiedPushEvents = await onUnifiedPushEvents(userId, {
+        onEndpoint: (address) => {
+            console.log("[push] Web Push address received from Google");
+            void take({ ...address, userId });
+        },
+        onOtherEndpoint: ({ userId: other, ...address }) => {
+            if (other) void take({ ...address, userId: other });
+        },
+        onUnregistered: () => {
+            if (fallsBack) void follower.update(plain(userId));
+            else noAddress("unregistered");
+        },
+        onFailed: noAddress,
+    });
+    if (addressFollower !== follower) return null;
+
+    follower.set(
+        everyone.flatMap((id) => {
+            const last = held.get(id);
+            // Made for another sender, it is given up below.
+            const address =
+                last && !(fallsBack && hasWrongVapid(last))
+                    ? last
+                    : fallsBack
+                      ? plain(id)
+                      : null;
+            return address ? [address] : [];
+        }),
+    );
+    await follower.apply(false);
+    // The addresses come as events. Google gives the same ones again.
+    await register(follower.vapids()).catch((err) => noAddress(String(err)));
+    return async (token) => {
+        fcmToken = token;
+        await follower.edit((a) => ({ ...a, fcmToken: token }));
+    };
+}
+
 /**
- * UnifiedPush: the distributor hands us an endpoint URL, which becomes the
- * pushkey, and the homeserver POSTs to the Matrix gateway paired with it
- * (discovered natively, see UnifiedPushService.discoverGateway). The
- * notifications are posted by the same native code as FCM ones, so taps,
+ * UnifiedPush: the distributor hands us an endpoint URL, and the pusher depends on
+ * the route pushes take to it (utils/pushRoute.ts). The notifications are posted by the same native code as FCM ones, so taps,
  * replies and mark-as-read go through MainActivity as before.
  */
 async function initUnifiedPush(
@@ -353,17 +895,33 @@ async function initUnifiedPush(
     distributor: string,
     status: UnifiedPushStatus,
 ): Promise<void> {
+    const userId = matrixClient.getUserId();
+    if (!userId) return;
     activeProvider = "unifiedpush";
     pushDebug.upDistributor = distributor;
+    const accounts = accountsState.registry.accounts.map((a) => a.userId);
+    const register = (vapids: Record<string, string | null>) =>
+        registerUnifiedPush(distributor, userId, accounts, vapids);
+    const follower = (addressFollower = followAddresses(
+        matrixClient,
+        userId,
+        register,
+    ));
+    await loadServers(matrixClient);
+    // Signed out meanwhile.
+    if (addressFollower !== follower) return;
 
-    stopUnifiedPushEvents = await onUnifiedPushEvents({
-        onEndpoint: ({ endpoint, gateway }) => {
+    stopUnifiedPushEvents = await onUnifiedPushEvents(userId, {
+        onEndpoint: (address) => {
             console.log("[push] UnifiedPush endpoint received");
-            pushDebug.upEndpoint = endpoint;
-            pushDebug.upGateway = gateway;
-            void registerPusher(matrixClient, endpoint, gateway);
+            void follower.update({ ...address, userId });
+        },
+        onOtherEndpoint: ({ userId: other, ...address }) => {
+            if (other) void follower.update({ ...address, userId: other });
         },
         onUnregistered: () => {
+            follower.forget(userId);
+            showRoute(null, null);
             pushDebug.upEndpoint = null;
             pushDebug.upGateway = null;
             pushDebug.lastError =
@@ -376,22 +934,32 @@ async function initUnifiedPush(
         },
     });
 
-    // An endpoint we already hold (possibly delivered while the app was not
-    // running): register it now rather than waiting on the distributor.
-    if (
-        status.endpoint &&
-        status.gateway &&
-        status.savedDistributor === distributor
-    ) {
-        pushDebug.upEndpoint = status.endpoint;
-        pushDebug.upGateway = status.gateway;
-        await registerPusher(matrixClient, status.endpoint, status.gateway);
+    // Endpoints we already hold (possibly delivered while the app was not
+    // running): use them now rather than waiting on the distributor.
+    if (status.savedDistributor === distributor) {
+        const held = status.accounts ?? [];
+        follower.set(
+            status.endpoint &&
+                status.gateway &&
+                !held.some((a) => a.userId === userId)
+                ? [
+                      ...held,
+                      {
+                          userId,
+                          endpoint: status.endpoint,
+                          gateway: status.gateway,
+                      },
+                  ]
+                : held,
+        );
+        // Those for another server key are replaced below.
+        await follower.apply(false);
     }
 
     // Re-register on every start, as the UnifiedPush spec asks: it is how a
     // distributor that lost its state gets us back. An unchanged endpoint
-    // makes registerPusher a no-op.
-    await registerUnifiedPush(distributor);
+    // changes no pusher.
+    await register(follower.vapids());
 }
 
 /**
@@ -464,12 +1032,15 @@ async function registerPusherCustom(
     pushkey: string,
     data: Record<string, unknown>,
     gatewayUrl: string,
+    kind = "http",
+    /** Resolves once the server sends to it: older pushers stay until then. */
+    confirmed?: AccountPusher["confirmed"],
 ): Promise<void> {
     const deviceId = matrixClient.getDeviceId();
     const userId = matrixClient.getUserId();
     if (!deviceId || !userId) return;
 
-    const dataSig = JSON.stringify(data);
+    const dataSig = JSON.stringify([kind, data]);
     if (
         pushkey === registeredPushkey &&
         gatewayUrl === registeredGateway &&
@@ -479,9 +1050,9 @@ async function registerPusherCustom(
         return;
     }
 
-    try {
-        await (matrixClient as any).setPusher({
-            kind: "http",
+    const set = () =>
+        (matrixClient as any).setPusher({
+            kind,
             app_id: appId,
             app_display_name: "Zam",
             device_display_name: `${DEVICE_LABEL} (${deviceId})`,
@@ -490,6 +1061,8 @@ async function registerPusherCustom(
             data,
             append: true,
         });
+    try {
+        await set();
         registeredPushkey = pushkey;
         registeredGateway = gatewayUrl;
         registeredAppId = appId;
@@ -499,14 +1072,25 @@ async function registerPusherCustom(
 
         const targetAppIds = isIos()
             ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID]
-            : [APP_ID];
-        await removeStaleDevicePushersCustom(
-            matrixClient,
-            deviceId,
-            targetAppIds,
-            pushkey,
-            appId,
-        );
+            : pusherAppIds();
+        const removeReplaced = () =>
+            removeStaleDevicePushersCustom(
+                matrixClient,
+                deviceId,
+                targetAppIds,
+                pushkey,
+                appId,
+            );
+        if (confirmed)
+            // Not waited for: it takes up to a minute.
+            void confirmed(async () => {
+                // Not one that was replaced meanwhile.
+                if (registeredPushkey === pushkey) await set();
+            }).then((ok) => {
+                if (ok && registeredPushkey === pushkey)
+                    return removeReplaced();
+            });
+        else await removeReplaced();
 
         try {
             const status = await verifyPushGateways(matrixClient);
@@ -536,7 +1120,7 @@ async function removeStaleDevicePushers(
 ): Promise<void> {
     const targetAppIds = isIos()
         ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID]
-        : [APP_ID];
+        : pusherAppIds();
     await removeStaleDevicePushersCustom(
         matrixClient,
         deviceId,
@@ -627,6 +1211,13 @@ async function stopTransport(): Promise<void> {
     if (activeProvider === "fcm") {
         await PushNotifications.removeAllListeners().catch(() => {});
     }
+    stopOtherPushers();
+    stopDesktopPushStatus?.();
+    stopDesktopPushStatus = null;
+    stopDesktopPushAck?.();
+    stopDesktopPushAck = null;
+    addressFollower?.stop();
+    addressFollower = null;
     if (stopUnifiedPushEvents) {
         await stopUnifiedPushEvents().catch(() => {});
         stopUnifiedPushEvents = null;
@@ -673,10 +1264,26 @@ function toNotificationPermission(receive: string): NotificationPermission {
 export async function checkNativeNotificationPermission(): Promise<NotificationPermission> {
     try {
         const p = await PushNotifications.checkPermissions();
+        pushDebug.permission = p.receive;
         return toNotificationPermission(p.receive);
     } catch {
         return "default";
     }
+}
+
+/** The permission as last read since the app started. Counts as granted until
+ *  then, so the row that asks for it does not flash in. */
+export function lastNativeNotificationPermission(): NotificationPermission {
+    if (pushDebug.permission === "unknown") return "granted";
+    return toNotificationPermission(pushDebug.permission);
+}
+
+/** Read what Settings → Notifications shows before the user gets there, so
+ *  that the page does not move once it is open. */
+export function preloadNotificationSettings(): void {
+    if (!Capacitor.isNativePlatform()) return;
+    void checkNativeNotificationPermission();
+    void getUnifiedPushStatus();
 }
 
 /** Ask for the OS permission, then (if granted) finish push setup that
@@ -695,16 +1302,43 @@ export async function requestNativeNotificationPermission(
     return toNotificationPermission(receive);
 }
 
+/** On Android each account registers by itself, but for plain FCM messages. */
+const hasOwnRegistrations = () =>
+    (activeProvider === "unifiedpush" || activeProvider === "fcm") &&
+    !hasDesktopPush();
+
+/** Notifications are off on this device: no account gets pushes here. */
+export async function disableDevicePush(
+    matrixClient: import("matrix-js-sdk").MatrixClient,
+): Promise<void> {
+    if (!Capacitor.isNativePlatform() && !hasDesktopPush()) return;
+    const perAccount = hasOwnRegistrations();
+    await unregisterPush(matrixClient);
+    const userId = matrixClient.getUserId() ?? "";
+    for (const a of accountsState.registry.accounts) {
+        if (a.userId === userId) continue;
+        forgetDesktopPushAccount(a.userId);
+        if (perAccount) void unregisterUnifiedPush(a.userId);
+    }
+    if (!isIos()) await removeOtherPushers(userId, pusherApp());
+}
+
 export async function unregisterPush(
     matrixClient: import("matrix-js-sdk").MatrixClient,
 ): Promise<void> {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!Capacitor.isNativePlatform() && !hasDesktopPush()) return;
     const deviceId = matrixClient.getDeviceId();
     if (!deviceId) return;
 
-    // The UnifiedPush registration itself is kept: its endpoint is not tied
-    // to an account, and the next login reuses it.
-    await deleteRegisteredPusher(matrixClient);
+    // The UnifiedPush registration is this account's own. Before the pusher:
+    // signing out does not wait for the homeserver.
+    const userId = matrixClient.getUserId();
+    if (userId) {
+        forgetDesktopPushAccount(userId);
+        if (hasOwnRegistrations()) void unregisterUnifiedPush(userId);
+    }
+    // With those it was about to replace.
+    await removeOwnPushers(matrixClient);
     await stopTransport();
 }
 
@@ -828,9 +1462,9 @@ export async function fetchRegisteredPushers(
  *
  * UnifiedPush pushers (pushkey = the endpoint URL; an FCM token or webpush
  * key never is one) each route to the gateway paired with THEIR device's
- * distributor, which only that device knows. So this device's own is checked
- * against the gateway it registered, and other devices' are left out rather
- * than flagged as reroutes.
+ * distributor, and those of kind webpush to their push server, which only that
+ * device knows. So this device's own is checked against the URL it registered,
+ * and other devices' are left out rather than flagged as reroutes.
  */
 export async function verifyPushGateways(
     matrixClient: import("matrix-js-sdk").MatrixClient,
@@ -838,6 +1472,7 @@ export async function verifyPushGateways(
     try {
         const res = await (matrixClient as any).getPushers();
         const pushers = ((res?.pushers ?? []) as any[]).map((p) => ({
+            kind: p.kind as string | undefined,
             app_id: p.app_id as string,
             url: p.data?.url as string | undefined,
             format: p.data?.format as string | undefined,
@@ -852,27 +1487,47 @@ export async function verifyPushGateways(
         // their own device knows, so they are left out. Excluding every APP_ID
         // pusher with a URL-shaped pushkey would also hide a rerouted pusher of
         // ours.
-        const isUnifiedPush = (p: { app_id: string; pushkey: string }) =>
-            p.app_id === APP_ID && /^https?:\/\//.test(p.pushkey);
+        const isUnifiedPush = (p: {
+            kind?: string;
+            app_id: string;
+            pushkey: string;
+        }) =>
+            (p.app_id === APP_ID && /^https?:\/\//.test(p.pushkey)) ||
+            (pusherAppIds().includes(p.app_id) &&
+                /webpush$/.test(p.kind ?? ""));
         const ownUp = pushers.filter(
             (p) =>
                 isUnifiedPush(p) &&
-                (p.pushkey === pushDebug.upEndpoint ||
+                (p.pushkey === registeredPushkey ||
                     p.device_display_name === ownDevice),
         );
         const appIds = isIos()
-            ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID, webPushAppId()]
-            : [APP_ID, webPushAppId()];
+            ? [APP_ID, IOS_BARK_APP_ID, IOS_NTFY_APP_ID]
+            : [APP_ID];
         const allowFullFormat = isIos()
             ? getIosSideloadPushConfig().sendUnencryptedThroughGateway
             : false;
-        const sygnal = checkPusherGateway(
+        const viaSygnal = pushers.filter((p) => !isUnifiedPush(p));
+        const native = checkPusherGateway(
             PUSH_GATEWAY_URL,
             appIds,
-            pushers.filter((p) => !isUnifiedPush(p)),
+            viaSygnal,
             null,
             allowFullFormat,
         );
+        // Web pushers go through their own gateway: a self-hosted deployment
+        // sets it in config.json. First in the merge on the web, so the
+        // expected URL is the one this app uses.
+        const web = checkPusherGateway(
+            webPushGatewayUrl(),
+            [webPushAppId()],
+            viaSygnal,
+            null,
+            allowFullFormat,
+        );
+        const sygnal = Capacitor.isNativePlatform()
+            ? mergeGatewayStatus(native, web)
+            : mergeGatewayStatus(web, native);
         // The pushers list is account-wide and each device keeps its own
         // zam_tag, so the tag is not compared here (it would flag every other
         // device). Our UnifiedPush pushers are only checkable once this device
@@ -880,13 +1535,13 @@ export async function verifyPushGateways(
         if (!ownUp.length || !pushDebug.upGateway) return sygnal;
         return mergeGatewayStatus(
             sygnal,
-            checkPusherGateway(pushDebug.upGateway, [APP_ID], ownUp),
+            checkPusherGateway(pushDebug.upGateway, pusherAppIds(), ownUp),
         );
     } catch {
         return {
             status: "none",
             ours: 0,
-            expectedUrl: PUSH_GATEWAY_URL,
+            expectedUrl: activePushGatewayUrl(),
             mismatchedUrls: [],
         };
     }
@@ -905,7 +1560,7 @@ export interface GatewayHealth {
 export async function checkGatewayHealth(): Promise<GatewayHealth> {
     let healthUrl: string;
     try {
-        const u = new URL(PUSH_GATEWAY_URL);
+        const u = new URL(activePushGatewayUrl());
         healthUrl = `${u.origin}/health`;
     } catch {
         return {
@@ -955,6 +1610,17 @@ export async function checkGatewayHealth(): Promise<GatewayHealth> {
     }
 }
 
-/** The configured gateway notify endpoint (for display). */
-export const PUSH_GATEWAY_NOTIFY_URL = PUSH_GATEWAY_URL;
-export const PUSH_APP_ID = APP_ID;
+/** The gateway notify endpoint this app's pushes go through: the web build's
+ *  can be set by the deployment's config.json. */
+export function activePushGatewayUrl(): string {
+    return Capacitor.isNativePlatform()
+        ? PUSH_GATEWAY_URL
+        : webPushGatewayUrl();
+}
+
+/** The app_id this app registers its pusher under. */
+export function activePushAppId(): string {
+    // The open account's own, which is the Web Push one on an encrypted route.
+    if (registeredAppId) return registeredAppId;
+    return Capacitor.isNativePlatform() ? APP_ID : webPushAppId();
+}

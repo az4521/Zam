@@ -31,6 +31,11 @@
    paint nothing instead of the broken glyph and file name, so the blurred
    stand-in background shows until it heals. A gradient, not a data: URL,
    so no img-src rule is involved. */
+/* The same for an image with no source yet, such as one waiting for its
+   authenticated download. Chromium otherwise draws a 1px light frame round it
+   when it has no alt text, and the broken glyph and file name when it does. */
+img:not([src]):not([srcset]),
+img[src=""]:not([srcset]),
 img[data-img-broken] {
     content: linear-gradient(transparent, transparent);
 }
@@ -69,6 +74,18 @@ html,
 
 .message-highlight {
     animation: message-highlight-fade 2s ease-out forwards;
+}
+
+/* Fades back to the element's own background, which a setting row has. */
+@keyframes setting-highlight-fade {
+    0%,
+    70% {
+        background-color: rgb(var(--zam-mention-highlight-rgb) / 0.35);
+    }
+}
+
+.setting-highlight {
+    animation: setting-highlight-fade 2s ease-out;
 }
 
 :root {
@@ -186,6 +203,21 @@ html,
     --avatar-color-7: #23a559;
 }
 
+/* Corner radii, the same in every theme. Tailwind's `rounded-*` classes read
+   these (tailwind.config.js), so changing one here, or in a theme's own CSS,
+   changes every corner of that size. `rounded-full` stays fixed: it is what
+   makes circles and pills. Kept out of the block above because the light
+   theme must repeat every token there. */
+:root {
+    --zam-radius-inline: 3px; /* inline code, mentions and spoilers */
+    --zam-radius-sm: 0.125rem;
+    --zam-radius: 0.25rem; /* rows, buttons, fields, badges */
+    --zam-radius-lg: 0.5rem; /* panels, cards, boxes, media */
+    --zam-radius-xl: 0.75rem; /* the selected space icon */
+    --zam-radius-2xl: 1rem; /* bubbles, sheets, space icons */
+    --zam-radius-3xl: 1.5rem; /* the call control bar */
+}
+
 :root[data-theme="light"] {
     color-scheme: light;
 
@@ -278,14 +310,40 @@ html,
     /* Divider visible against pure black */
     --zam-divider: #23262c;
 
-    /* Spoiler cover on true black */
-    --zam-spoiler-bg: #000000;
+    /* Spoiler cover: lighter than the hover and selected shades and the
+       neutral bubble, so it shows on all of them */
+    --zam-spoiler-bg: #363a43;
 
     --zam-own-bubble: var(--zam-accent-fill);
+    /* The tertiary surface is #000 too, so the neutral bubble would vanish
+       into the AMOLED background. Use the selected shade (visibly elevated). */
+    --zam-other-bubble: var(--zam-bg-selected);
 }
 
 * {
     box-sizing: border-box;
+}
+
+/* What the home indicator takes from the bottom of the screen. Nothing while the
+   app is fitted above the on-screen keyboard, which covers it. */
+:root {
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+[data-keyboard-open] {
+    --safe-bottom: 0px;
+}
+
+/* A chat whose message box can float over its end, see floatOverChat. The space
+   after the newest message lets it be scrolled clear of the box, and jumps and the
+   page keys go by what is not covered. */
+.chat-behind-box {
+    scroll-padding-bottom: var(--covered-end, 0px);
+}
+.chat-behind-box::after {
+    content: "";
+    display: block;
+    flex-shrink: 0;
+    height: var(--covered-end, 0px);
 }
 
 html,
@@ -344,7 +402,7 @@ body {
 
 ::-webkit-scrollbar-thumb {
     background-color: var(--zam-bg-tertiary);
-    border-radius: 4px;
+    border-radius: var(--zam-radius);
     border: 2px solid transparent;
     background-clip: content-box;
 }
@@ -503,12 +561,61 @@ body {
     width: fit-content;
     margin-inline-start: auto; /* end-align within the content column */
     padding: 0.5rem 0.75rem;
-    border-radius: 1rem;
+    border-radius: var(--zam-radius-2xl);
     background: var(--zam-own-bubble, var(--zam-accent-fill));
     color: #fff;
 }
 .own-bubble .message-body {
     color: #fff;
+}
+/* Reply quote and its muted icon sit inside the bubble too: keep them
+   readable against the accent fill instead of the theme's secondary grey. */
+.own-bubble .reply-quote {
+    color: #fff;
+}
+.own-bubble .reply-quote .text-zam-textSecondary,
+.own-bubble .reply-quote .text-zam-textMuted {
+    color: rgb(255 255 255 / 0.82);
+}
+/* Inside a bubble the quote shares the message's background, so it gets a
+   frame of its own. Outside bubbles it stays a plain line. */
+.own-bubble .reply-quote,
+.other-bubble .reply-quote {
+    padding: 0.375rem 0.5rem;
+    border-radius: var(--zam-radius-lg);
+}
+.own-bubble .reply-quote {
+    border: 1px solid rgb(255 255 255 / 0.3);
+    background: rgb(0 0 0 / 0.15);
+}
+.other-bubble .reply-quote {
+    border: 1px solid var(--zam-divider);
+    background: rgb(128 128 128 / 0.12);
+}
+/* The muted and accent colours disappear on the accent-coloured bubble. */
+.own-bubble .poll-footer,
+.own-bubble .poll-footer button,
+.own-bubble .poll-question svg {
+    color: rgb(255 255 255 / 0.85);
+}
+/* Solid white: 85% white on the accent fill is under 4.5:1. */
+.own-bubble .edited-marker,
+.own-bubble .forward-source {
+    color: #fff;
+}
+.own-bubble .poll-question {
+    color: #fff;
+}
+/* A card inside the bubble paints the theme's own background, so its text must
+   not inherit the bubble's white. No specificity: any colour the card sets
+   itself wins. */
+:where(.own-bubble)
+    :where(
+        .bg-zam-background,
+        .bg-zam-backgroundSecondary,
+        .bg-zam-backgroundTertiary
+    ) {
+    color: var(--zam-text-primary);
 }
 /* Links in own bubbles: white + underline (computed link colour is ~1.8:1 on the bubble). */
 .own-bubble .message-body .room-mention,
@@ -549,8 +656,8 @@ body {
     max-width: min(80%, 42rem);
     width: fit-content;
     padding: 0.5rem 0.75rem;
-    border-radius: 1rem;
-    background: var(--zam-bg-tertiary);
+    border-radius: var(--zam-radius-2xl);
+    background: var(--zam-other-bubble, var(--zam-bg-tertiary));
 }
 .own-bubble.own-bubble-start {
     margin-inline-start: 0;
@@ -575,6 +682,38 @@ body {
 :focus-visible {
     outline: 2px solid var(--zam-accent);
     outline-offset: 2px;
+}
+
+/* These fields already change their border on focus, so the outline above would
+   be a second one. */
+.input-dark:focus-visible,
+:is(input, textarea, select)[class*="focus:border-zam-accent"]:focus-visible {
+    outline: none;
+}
+
+/* Expandable rows: ui/DisclosureArrow.svelte replaces the browser's triangle. */
+summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+.disclosure-arrow {
+    flex: none;
+    transition: transform 0.15s;
+}
+
+.disclosure-arrow:dir(rtl) {
+    transform: rotate(180deg);
+}
+
+details[open] > summary > .disclosure-arrow {
+    transform: rotate(90deg);
 }
 
 /* Button hover effects. The canonical white-on-accent surface, so it takes
@@ -616,12 +755,13 @@ body {
 
 /* iOS Safari (and therefore installed PWAs) auto-zooms the viewport when a
    focused field's text is under 16px, and never zooms back out. Enforce the
-   floor on touch devices, where our text-xs/text-sm fields would otherwise
-   trip it. `!important` is required: these are element selectors and would
-   lose to Tailwind's class-based text-* utilities on specificity alone.
+   floor there, where our text-xs/text-sm fields would otherwise trip it. Only
+   iOS supports `-webkit-touch-callout`. `!important` is required: these are
+   element selectors and would lose to Tailwind's class-based text-* utilities
+   on specificity alone.
    The composer (.composer-text) is exempt: its own rule already floors at 16px
    and must still follow the message text scale. */
-@media (pointer: coarse) {
+@supports (-webkit-touch-callout: none) {
     input:not(.composer-text),
     textarea:not(.composer-text),
     select,
@@ -630,7 +770,437 @@ body {
     }
 }
 
+/* A long press on a label or button in an app does not select it. Text worth
+   copying stays selectable: fields, code, IDs, addresses and keys, and anything
+   marked `select-text`. Messages have their own text view in the message menu. */
+@media (hover: none) and (pointer: coarse) {
+    body {
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    :where(
+        input,
+        textarea,
+        [contenteditable]:not([contenteditable="false"]),
+        :is(code, pre, .font-mono):not(.message-body *),
+        .select-text,
+        .select-all
+    ) {
+        user-select: text;
+        -webkit-user-select: text;
+        -webkit-touch-callout: default;
+    }
+
+    img,
+    svg {
+        -webkit-user-drag: none;
+    }
+}
+
+/* The selected room. Unlayered so it beats Tailwind's background and border
+   utilities on the row. */
+.selected-room {
+    border-inline-start: 3px solid var(--zam-accent);
+    background: linear-gradient(
+        to var(--end-side),
+        var(--zam-bg-selected) 85%,
+        var(--zam-bg-secondary)
+    );
+}
+
+/* Everything that reacts to a click gets the hand cursor. */
+@layer base {
+    button,
+    [role="button"],
+    [role="option"],
+    [role="slider"],
+    [data-tap-target],
+    select,
+    summary,
+    input:is(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"]
+    ) {
+        cursor: pointer;
+    }
+
+    /* A label that only names a field is text. */
+    label:has(input, button) {
+        cursor: pointer;
+    }
+
+    :is(button, input, select):disabled,
+    [role][aria-disabled="true"] {
+        cursor: default;
+    }
+}
+
 @layer components {
+    /* A button that is only an icon: muted, without a background until it is
+       hovered. Size and padding come from utilities. Touchscreens keep `:hover`
+       on the last thing tapped, so there it shows while the finger is down. */
+    .icon-button {
+        border-radius: var(--zam-radius);
+        color: var(--zam-text-muted);
+    }
+
+    @media (hover: hover) {
+        .icon-button:hover:not(:disabled) {
+            background-image: theme("backgroundImage.hover");
+            color: var(--zam-text-primary);
+        }
+    }
+
+    .icon-button:active:not(:disabled) {
+        background-image:
+            theme("backgroundImage.hover"), theme("backgroundImage.hover");
+        color: var(--zam-text-primary);
+    }
+
+    .icon-button:disabled {
+        opacity: 0.5;
+    }
+
+    /* Rows of a context menu. BottomSheet shows the same rows on phones, with
+       larger text and the sheet's wider margin. */
+    .menu-row {
+        padding: 6px 12px;
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .menu-heading {
+        padding: 4px 12px;
+    }
+
+    /* The small capitals above a group of settings. Margins and layout come from
+       utilities. */
+    .section-heading {
+        @apply text-xs font-semibold uppercase tracking-wide text-zam-textMuted;
+    }
+
+    /* A page that slides in over another one, see pageSlide. */
+    .page-above {
+        box-shadow: 0 0 20px rgb(0 0 0 / 0.5);
+    }
+
+    /* On true black the pop-up needs an outline to stand out from the page. The
+       other themes keep the space for it. */
+    @media (min-width: 768px) {
+        .settings-dialog {
+            border: 1px solid transparent;
+        }
+
+        :root[data-theme="amoled"] .settings-dialog {
+            border-color: var(--zam-divider);
+        }
+    }
+
+    /* Grouped rows are flat. They sit on the background of the page or sheet
+       they are in, and a 1px divider separates neighbours. Section headings
+       do the grouping, so rows carry no fill and no box of their own. Only
+       clickable rows get the hover colour, from their markup. */
+    .row-group {
+        display: grid;
+    }
+
+    .row-group > *,
+    .value-group > *,
+    .setting-row {
+        min-width: 0;
+        /* Square, or the dividers would curve at their ends. */
+        border-radius: 0;
+        background-color: transparent;
+    }
+
+    .row-group > * + *,
+    .value-group > :nth-child(n + 3),
+    .setting-row + .setting-row {
+        border-top: 1px solid var(--zam-divider);
+    }
+
+    /* The same, side by side: buttons with an icon above a short label. */
+    .tile-group {
+        display: flex;
+        gap: 2px;
+    }
+
+    /* The same in two columns: a name, and a value that ends the row. The values
+       are all as wide as the widest one. */
+    .value-group {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .value-group > * {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 6px 12px;
+    }
+
+    .value-group > :nth-child(even) {
+        min-width: 128px;
+        justify-content: center;
+    }
+
+    /* A value cell is the one part of a row that is a box: a tint of its text
+       colour over whatever the row sits on. */
+    @supports (color: color-mix(in srgb, red, blue)) {
+        .value-group > :nth-child(even) {
+            background-color: color-mix(in srgb, currentColor 15%, transparent);
+        }
+    }
+
+    /* One setting. Neighbouring rows look like a .row-group without a wrapper, so
+       rows can come and go with their conditions. */
+    .setting-row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 6px 12px;
+    }
+
+    /* :where() keeps this weak enough for a margin utility to win. */
+    :where(:not(.setting-row)) + .setting-row,
+    .setting-row + :where(:not(.setting-row)) {
+        margin-top: 8px;
+    }
+
+    @media (min-width: 768px) {
+        .setting-row {
+            padding-inline: 14px;
+        }
+    }
+
+    /* A row with more than one line of content below each other. */
+    .setting-row-tall {
+        display: block;
+        padding-block: 12px;
+    }
+
+    @media (max-width: 767px) {
+        .setting-row-stacked {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 8px;
+            padding-block: 8px;
+        }
+    }
+
+    /* A field, and the buttons that can stand next to it at the same height. */
+    .field,
+    .button {
+        height: 36px;
+        border-radius: var(--zam-radius);
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .field {
+        /* An input is about 20 characters wide by default and will not shrink
+           below that, which pushes the button beside it out of the row. */
+        min-width: 0;
+        padding: 0 10px;
+        border: 1px solid var(--zam-divider);
+        background-color: var(--zam-bg-tertiary);
+        color: var(--zam-text-primary);
+    }
+
+    /* A value at the end of a setting row that can be changed: a dropdown or a
+       key combination. */
+    .row-control {
+        height: 32px;
+        padding-inline: 10px;
+        border: 1px solid var(--zam-divider);
+        border-radius: var(--zam-radius);
+        background-color: var(--zam-bg-tertiary);
+        color: var(--zam-text-primary);
+        font-size: 14px;
+        line-height: 20px;
+        white-space: nowrap;
+    }
+
+    .row-control:disabled {
+        opacity: 0.5;
+    }
+
+    /* Select draws the chevron in the space at the end. Browsers without
+       `field-sizing` make it as wide as its longest option. */
+    .row-select {
+        appearance: none;
+        field-sizing: content;
+        min-width: 0;
+        max-width: 100%;
+        padding-inline-end: 28px;
+        text-overflow: ellipsis;
+    }
+
+    /* The list that opens takes its colours from the options. */
+    .row-select option {
+        background-color: var(--zam-bg-tertiary);
+        color: var(--zam-text-primary);
+    }
+
+    @media (hover: hover) {
+        .row-control:hover:enabled {
+            background-image: theme("backgroundImage.hover");
+        }
+    }
+
+    /* A short status, tinted in its own text colour. */
+    .chip {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        height: 20px;
+        padding-inline: 6px;
+        border-radius: var(--zam-radius);
+        background-color: var(--zam-bg-tertiary);
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* Chips below each other at the end of rows have the same width. */
+    .chip-column {
+        min-width: 104px;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    @supports (color: color-mix(in srgb, red, blue)) {
+        .chip {
+            background-color: color-mix(in srgb, currentColor 15%, transparent);
+        }
+    }
+
+    /* The colour itself is the button that opens the colour picker. */
+    .color-swatch {
+        appearance: none;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 1px solid var(--zam-divider);
+        border-radius: var(--zam-radius);
+        background: none;
+        overflow: hidden;
+    }
+
+    .color-swatch::-webkit-color-swatch-wrapper {
+        padding: 0;
+    }
+
+    /* Separate rules: a browser skips a whole rule with a selector it lacks. */
+    .color-swatch::-webkit-color-swatch {
+        border: none;
+        border-radius: 0;
+    }
+
+    .color-swatch::-moz-color-swatch {
+        border: none;
+        border-radius: 0;
+    }
+
+    .field:focus-visible {
+        border-color: var(--zam-accent);
+        outline: none;
+    }
+
+    .field::placeholder {
+        color: var(--zam-text-muted);
+    }
+
+    /* A sheet has the field's own colour, and the sign-in form has
+       the main background. */
+    :is([data-bottom-sheet], .login-page) :is(.field, .button-secondary) {
+        background-color: var(--zam-bg-secondary);
+    }
+
+    .button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 14px;
+        font-weight: 500;
+        white-space: nowrap;
+        transition: background-color 0.15s;
+    }
+
+    .button-small {
+        height: 32px;
+        padding: 0 10px;
+        font-size: 13px;
+    }
+
+    .button:disabled {
+        opacity: 0.5;
+    }
+
+    .button-primary {
+        background-color: var(--zam-accent-fill);
+        color: #fff;
+    }
+
+    .button-secondary {
+        border: 1px solid var(--zam-divider);
+        background-color: var(--zam-bg-tertiary);
+        color: var(--zam-text-primary);
+    }
+
+    .button-danger {
+        background-color: var(--zam-danger-fill);
+        color: #fff;
+    }
+
+    @media (hover: hover) {
+        .button-primary:hover:enabled {
+            background-color: var(--zam-accent-fill-hover);
+        }
+
+        .button-secondary:hover:enabled {
+            background-image: theme("backgroundImage.hover");
+        }
+
+        .button-danger:hover:enabled {
+            background-color: var(--zam-danger-fill-hover);
+        }
+    }
+
+    .button:active:enabled {
+        filter: brightness(0.88);
+    }
+
+    @media (min-width: 768px) {
+        .field,
+        .button {
+            height: 32px;
+        }
+
+        .button-small {
+            height: 28px;
+        }
+    }
+
+    [data-bottom-sheet] .menu-row {
+        padding: 7px 16px;
+        font-size: 15px;
+        line-height: 22px;
+    }
+
+    [data-bottom-sheet] .menu-heading {
+        padding-inline: 16px;
+    }
+
     /* Centred single-glyph text in an icon or avatar box (placeholder initials,
        letter icons). Put it on the glyph inside a flex or grid box that centres
        it. The line box centres font metrics, which are wrong for many custom
@@ -651,7 +1221,51 @@ body {
        and no padding extension, so those sheets silently got no inset.
        Define it once here. */
     .pb-safe {
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-bottom: var(--safe-bottom);
+    }
+
+    /* Below the message box. */
+    .pb-composer {
+        padding-bottom: calc(1rem + var(--safe-bottom));
+    }
+    @media (min-width: 768px) {
+        .pb-composer {
+            padding-bottom: calc(0.5rem + var(--safe-bottom));
+        }
+    }
+    /* With the "Floating message box" setting. */
+    [data-floating-composer] .pb-composer {
+        --composer-gap: max(0.5rem, var(--safe-bottom));
+        padding-bottom: var(--composer-gap);
+    }
+    /* Only on touchscreens: a desktop window made shorter looks like a keyboard. */
+    @media (pointer: coarse) {
+        [data-floating-composer][data-keyboard-open] .pb-composer {
+            --composer-gap: 0.625rem;
+        }
+        /* iOS 26 (the first with anchor-name) floats a bar with arrows and a check
+           mark above the keyboard, which a web page can't remove. It has that gap
+           already. */
+        @supports (-webkit-touch-callout: none) and (anchor-name: --a) {
+            [data-floating-composer][data-keyboard-open] .pb-composer {
+                --composer-gap: 0px;
+            }
+        }
+    }
+    /* Only a cut-off strip of text would show there, so it is solid, up to where
+       the box's corners start. */
+    [data-floating-composer] .pb-composer::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
+        height: calc(var(--composer-gap) + 1rem);
+        background-color: var(--zam-bg);
+        pointer-events: auto;
+    }
+
+    .pt-safe {
+        padding-top: env(safe-area-inset-top, 0px);
     }
 }
 
@@ -662,6 +1276,13 @@ body {
 
    `!important` is required: it has to beat Tailwind's `animate-*`
    utilities and component-scoped `<style>` blocks alike. */
+/* Loading placeholders are soft-focused, like content not yet readable. Every
+   skeleton takes its blur from here so they all match. Put it on a group of
+   shapes rather than on each one, and not on a real border or card. */
+.zam-sk-blur {
+    filter: blur(1.5px);
+}
+
 /* Streamer mode (applyStreamerMode in utils/theme.ts): blur private values.
    No hover reveal — a stream shows the pointer too. */
 :root[data-streamer-mode="true"] .streamer-hide {
@@ -680,7 +1301,7 @@ body {
     *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        transition-duration: 0s !important;
         scroll-behavior: auto !important;
     }
 
@@ -708,19 +1329,35 @@ body {
    the @media block so it fires on the toggle regardless of OS state, and
    so both carve-outs (spinner keeps turning; message-highlight lands on
    its final transparent frame via the collapsed duration, never frozen at
-   frame 0) stay identical. `!important` for the same reasons as above. */
+   frame 0) stay identical. `!important` for the same reasons as above.
+   The iPhone app sets data-low-power while Low Power Mode is on
+   (ZamViewController.swift), which suppresses motion the same way. */
 :root[data-reduce-motion="true"] *,
 :root[data-reduce-motion="true"] *::before,
-:root[data-reduce-motion="true"] *::after {
+:root[data-reduce-motion="true"] *::after,
+:root[data-low-power] *,
+:root[data-low-power] *::before,
+:root[data-low-power] *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
 }
 
-:root[data-reduce-motion="true"] .animate-spin {
+:root[data-reduce-motion="true"] .animate-spin,
+:root[data-low-power] .animate-spin {
     animation-duration: 1.5s !important;
     animation-iteration-count: infinite !important;
+}
+
+/* A game is running and Zam isn't focused (gameQuiet.ts): the same rule, so
+   nothing redraws the window over and over. Spinners stop too. */
+:root[data-game-quiet="true"] *,
+:root[data-game-quiet="true"] *::before,
+:root[data-game-quiet="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
 }
 
 /* Rich contenteditable editor: the composer (MessageInput), which also edits
@@ -754,14 +1391,10 @@ body {
 
 .composer-editor .composer-mention {
     padding: 0 0.2rem;
-    border-radius: 3px;
+    border-radius: var(--zam-radius-inline);
     color: rgb(var(--zam-accent-rgb));
     background-color: rgb(var(--zam-accent-rgb) / 0.18);
     font-weight: 500;
-}
-
-.composer-editor .composer-custom-emoji {
-    color: var(--zam-text-primary);
 }
 
 .composer-editor .composer-link {
@@ -770,7 +1403,11 @@ body {
     text-underline-offset: 2px;
 }
 
-.composer-editor .composer-custom-emoji img {
+.composer-editor .composer-custom-emoji {
+    color: var(--zam-text-primary);
+}
+
+.composer-editor .composer-emoji-beside-code {
     display: inline-block;
     width: auto;
     height: 1.25em;
@@ -779,17 +1416,30 @@ body {
     object-fit: contain;
 }
 
+/* Stands for its code ("Hide emoji codes"). */
+.composer-editor .composer-emoji-only {
+    display: inline-block;
+    width: auto;
+    /* Keeps its place until the image has loaded. */
+    min-width: 1.25em;
+    height: 1.25em;
+    margin-inline: 0.05em;
+    /* A click goes to the text, which puts the caret before or after it. */
+    pointer-events: none;
+    vertical-align: -0.25em;
+    object-fit: contain;
+}
+
+/* See-through: the writer must be able to read what they are editing. */
 .composer-editor .composer-spoiler {
     padding: 0 3px;
-    border-radius: 3px;
-    color: transparent;
-    background-color: var(--zam-spoiler-bg);
-    text-shadow: none;
+    border-radius: var(--zam-radius-inline);
+    background-color: var(--zam-spoiler-revealed-bg);
 }
 
 .composer-editor code {
     padding: 0.05rem 0.25rem;
-    border-radius: 3px;
+    border-radius: var(--zam-radius-inline);
     background-color: var(--zam-bg-tertiary);
     font-family:
         ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
@@ -802,7 +1452,74 @@ body {
 }
 
 /* AMOLED: every surface is #000, so the server rail needs a hairline to
-   separate it from the channel list beside it. */
+   separate it from the channel list beside it. The rail also lies behind the
+   phone's status bar, where the line would show, so it starts below that. */
 :root[data-theme="amoled"] .space-rail {
-    border-inline-end: 1px solid rgba(255, 255, 255, 0.15);
+    border-inline-end: 1px solid;
+    border-image: linear-gradient(
+            transparent env(safe-area-inset-top, 0px),
+            rgba(255, 255, 255, 0.15) 0
+        )
+        0 1;
+}
+
+/* ── Edge to edge (iPhone on iOS 27.1+, utils/edgeToEdge.ts) ─────────── */
+/* Dialog content stays inside the safe area; the dimming behind it doesn't. */
+:root[data-edge] .fixed.inset-0.flex.p-4,
+:root[data-edge] .fixed.inset-0.overflow-y-auto {
+    padding: max(1rem, env(safe-area-inset-top))
+        max(1rem, env(safe-area-inset-right))
+        max(1rem, env(safe-area-inset-bottom))
+        max(1rem, env(safe-area-inset-left));
+}
+/* As far from the bottom as from the sides: clear of the round screen corners
+   and the home indicator, without giving up the whole safe area. */
+:root[data-edge] [data-zam-region="composer"] {
+    padding-bottom: clamp(0.75rem, env(safe-area-inset-bottom), 1rem);
+}
+:root[data-edge][data-keyboard] [data-zam-region="composer"] {
+    padding-bottom: 0.5rem;
+}
+/* Same distance from the bottom as the composer, so the two line up. */
+:root[data-edge] [data-edge-footer] {
+    height: calc(3.5rem + clamp(0.75rem, env(safe-area-inset-bottom), 1rem));
+    padding-bottom: clamp(0.75rem, env(safe-area-inset-bottom), 1rem);
+}
+/* The rest of the app gives the whole safe area to the bars (pt-safe and the
+   side padding on the app root). Here only what a block would cover moves,
+   so those come off. Bottom padding stays: the home indicator spans the width.
+   Full-screen settings keep theirs: no header of theirs is moved here. */
+:root[data-edge] .pt-safe:not(.settings-dialog) {
+    padding-top: 0;
+}
+:root[data-edge] [data-zam-region="app"] {
+    /* Set inline on the element, hence !important. */
+    padding-inline: 0 !important;
+}
+:root[data-edge] [data-zam-region="space-sidebar"] {
+    padding-top: 0.75rem;
+}
+/* Settings pages only scroll up and down. A line sliding aside for a block
+   (utils/settingsClearance.ts) can stick out past the edge for a moment, and
+   would otherwise let a finger drag the whole page sideways. */
+:root[data-edge] .settings-dialog .overflow-y-auto {
+    overflow-x: hidden;
+}
+/* Full-screen settings sit above the app, so they don't shrink with it when
+   the keyboard opens (keepBarsInView in utils/edgeToEdge.ts). Fit them into
+   what the keyboard leaves too, or a field at the end of a page (adding a
+   plugin repo, say) can't be scrolled out from under it. */
+@media (max-width: 767px) {
+    :root[data-edge][data-keyboard] .settings-dialog {
+        align-self: flex-start;
+        height: var(--keyboard-top, 100dvh);
+        --safe-bottom: 0px;
+    }
+}
+/* A repo theme's colour swatches stay at the bottom of its row. The row keeps
+   the height its text needs when it moves in from the camera (see
+   utils/settingsClearance.ts), so the text wraps into that space and the
+   swatches below it don't move down and back up as the row slides. */
+:root[data-edge] .theme-swatches {
+    margin-top: auto;
 }

@@ -11,6 +11,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { rememberCallForUpdate } from "$lib/updateRejoin";
+import { isMobileNative } from "$lib/utils/mobileNative";
 
 export interface WebBundleCheck {
     /** "bundle": this shell can take it. "shell": newer, but needs the APK. */
@@ -34,11 +35,9 @@ interface WebBundlePlugin {
 
 const WebBundle = registerPlugin<WebBundlePlugin>("WebBundle");
 
-/** True only on a native Android build, where the plugin is registered. */
+/** True on native Android and iOS builds, where the WebBundle plugin is registered. */
 export function isAndroidWebBundle(): boolean {
-    return (
-        Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android"
-    );
+    return Capacitor.isNativePlatform() && isMobileNative();
 }
 
 export async function webBundleCheck(): Promise<WebBundleCheck> {

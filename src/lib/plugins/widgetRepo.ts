@@ -16,6 +16,7 @@ import type { RoomWidget } from "$lib/utils/widgets";
 import { resolveCommitSha } from "./commitSha";
 import { fetchRepoIndex } from "./repoIndex";
 import {
+    formatRepoRef,
     normalizeRepoRef,
     parseIndex,
     pinnedFileUrl,
@@ -127,6 +128,18 @@ async function downloadPinnedWidget(
     if (!res.ok) {
         throw new Error(t("widgetRepo.fetchFailed", { status: res.status }));
     }
+    return readVerifiedFile(res, entry);
+}
+
+/**
+ * Reads a pinned file's response and verifies it against the index entry's
+ * size and SHA-256. Shared by widget and theme installs. Throws on any
+ * mismatch, or when the body is over the declared size.
+ */
+export async function readVerifiedFile(
+    res: Response,
+    entry: Pick<WidgetIndexEntry, "size" | "sha256">,
+): Promise<ArrayBuffer> {
     // Content-Length is the compressed size when the response is encoded (for
     // example gzip on raw.githubusercontent.com), so only use it to reject early
     // for an identity-encoded body. The streaming read below is the real cap.
@@ -182,7 +195,8 @@ function bundleSource(
     sha: string,
 ): WidgetBundleSource {
     return {
-        repo: `${ref.owner}/${ref.repo}`,
+        // Keeps the server and branch: updates are looked up from this.
+        repo: formatRepoRef(ref),
         id: entry.id,
         version: entry.version,
         sha,
@@ -221,7 +235,7 @@ export async function installRepoWidget(
 /** How long a repo's branch-head index is reused by update checks. */
 const UPDATE_INDEX_TTL_MS = 10 * 60 * 1000;
 
-/** Branch-head index per repo ("owner/repo"), with the time it was requested. */
+/** Branch-head index per repo (formatRepoRef), with the time it was requested. */
 const updateIndexCache = new Map<
     string,
     { at: number; index: Promise<ParsedIndex> }
@@ -249,12 +263,15 @@ function branchHeadIndex(repo: string): Promise<ParsedIndex> {
 /**
  * The newer entry for an installed widget, or null when the widget is current
  * or the check fails for any reason (network, invalid index, unknown version).
- * Never throws.
+ * Never throws. Only GitHub repos are checked: the source is room state anyone
+ * who manages widgets can write, and the check runs without a click, so another
+ * server named there would learn the IP address of whoever opens the panel.
  */
 export async function findRepoWidgetUpdate(
     source: WidgetBundleSource,
 ): Promise<WidgetIndexEntry | null> {
     try {
+        if (normalizeRepoRef(source.repo).host) return null;
         const index = await branchHeadIndex(source.repo);
         const entry = findWidgetEntry(index.widgets, source.id);
         if (!entry) return null;

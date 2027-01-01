@@ -1,7 +1,10 @@
 <script lang="ts">
+    import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { untrack } from "svelte";
+    import { X } from "lucide-svelte";
     import {
         getAvailableRoomEmotePacks,
         addRoomEmote,
@@ -29,7 +32,8 @@
     } from "$lib/utils/imagePacks";
     import { normalizeImageShortcodeName } from "$lib/utils/packRename";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
-    import RenameInline from "$lib/components/ui/RenameInline.svelte";
+    import PackHeader from "$lib/components/ui/PackHeader.svelte";
+    import PackImageRow from "$lib/components/ui/PackImageRow.svelte";
     import PackUploadForm from "$lib/components/ui/PackUploadForm.svelte";
 
     interface Props {
@@ -467,14 +471,10 @@
         }
     }
 
+    let packToDelete = $state<CustomImagePack | null>(null);
+
     async function doDeletePack(pack: CustomImagePack) {
         if (!pack.roomId) return;
-        if (
-            !confirm(
-                t("imagePackEditor.confirmDeletePack", { name: pack.name }),
-            )
-        )
-            return;
         packBusy = packBusyKey(pack, "delete");
         emoteError = "";
         try {
@@ -497,9 +497,7 @@
 <div class="space-y-4">
     {#if canAdd}
         <div class="space-y-2">
-            <h3
-                class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <h3 class="section-heading block">
                 {t("imagePackEditor.addImage")}
             </h3>
             <PackUploadForm
@@ -514,10 +512,11 @@
             >
                 {#snippet leading()}
                     <div class="grid gap-2 min-w-0">
-                        <select
+                        <Select
+                            label={t("soundboard.pack")}
+                            class="w-full"
                             bind:value={selectedEmotePackKey}
                             disabled={!canAdd || emoteUploading}
-                            class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
                         >
                             {#each editableEmotePacks() as pack (pack.id)}
                                 <option value={packKey(pack)}
@@ -529,13 +528,14 @@
                                     >{t("imagePackEditor.newPack")}</option
                                 >
                             {/if}
-                        </select>
+                        </Select>
                         {#if selectedEmotePackKey === "__new"}
                             <input
+                                enterkeyhint="done"
                                 bind:value={newEmotePackName}
                                 disabled={!canAdd || emoteUploading}
                                 placeholder={t("imagePackEditor.packName")}
-                                class="w-full min-w-0 text-ellipsis bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
+                                class="field w-full min-w-0"
                             />
                         {/if}
                     </div>
@@ -577,32 +577,19 @@
         </p>{/if}
     {#if notice}<p class="text-sm text-zam-textMuted">{notice}</p>{/if}
 
-    <div class="space-y-3">
+    <div class="space-y-4">
         {#each emotePacks as pack (pack.id)}
-            <div class="rounded bg-zam-backgroundTertiary overflow-hidden">
-                <div
-                    class="flex items-center gap-2 px-3 py-2 border-b border-zam-divider"
+            <div>
+                <PackHeader
+                    name={pack.name}
+                    avatarUrl={pack.avatarUrl}
+                    subtitle={pack.inherited
+                        ? t("imagePackEditor.inheritedFrom", {
+                              sourceName: pack.sourceName,
+                          })
+                        : pack.sourceName}
                 >
-                    {#if pack.avatarUrl}
-                        <img
-                            src={pack.avatarUrl}
-                            alt=""
-                            class="w-5 h-5 rounded object-cover flex-shrink-0"
-                        />
-                    {/if}
-                    <div class="min-w-0 flex-1">
-                        <p
-                            class="text-sm font-semibold text-zam-textPrimary truncate"
-                        >
-                            {pack.name}
-                        </p>
-                        <p class="text-xs text-zam-textMuted truncate">
-                            {pack.inherited
-                                ? t("imagePackEditor.inheritedFrom", {
-                                      sourceName: pack.sourceName,
-                                  })
-                                : pack.sourceName}
-                        </p>
+                    {#snippet details()}
                         {#if pack.attribution}
                             <p
                                 class="text-xs text-zam-textMuted truncate"
@@ -613,12 +600,12 @@
                                 })}
                             </p>
                         {/if}
-                    </div>
+                    {/snippet}
                     <div class="flex items-center gap-1 flex-shrink-0">
                         <button
                             onclick={() => addToMine(pack)}
                             disabled={packBusy === packBusyKey(pack, "mine")}
-                            class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                            class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-hover disabled:opacity-50"
                             title={t("imagePackEditor.addAllToMyPack")}
                         >
                             {t("imagePackEditor.addToMine")}
@@ -629,24 +616,22 @@
                                     editingKey === pack.id
                                         ? (editingKey = null)
                                         : startEdit(pack)}
-                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover"
+                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-hover"
                             >
                                 {t("imagePackEditor.editDetails")}
                             </button>
                             <button
-                                onclick={() => doDeletePack(pack)}
+                                onclick={() => (packToDelete = pack)}
                                 disabled={packBusy ===
                                     packBusyKey(pack, "delete")}
-                                class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover disabled:opacity-50"
+                                class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-hover disabled:opacity-50"
                             >
                                 {t("imagePackEditor.deletePack")}
                             </button>
                         {/if}
                     </div>
-                </div>
-                <label
-                    class="flex items-center gap-2 px-3 py-2 border-b border-zam-divider text-xs text-zam-textPrimary"
-                >
+                </PackHeader>
+                <label class="setting-row gap-2 text-xs text-zam-textPrimary">
                     <input
                         type="checkbox"
                         checked={!!pack.global}
@@ -666,25 +651,23 @@
                     </span>
                 </label>
                 {#if editingKey === pack.id}
-                    <div
-                        class="grid gap-2 px-3 py-2 border-b border-zam-divider sm:grid-cols-2"
-                    >
+                    <div class="setting-row grid gap-2 py-2 sm:grid-cols-2">
                         <input
+                            enterkeyhint="next"
                             bind:value={editName}
                             placeholder={t("imagePackEditor.packName")}
-                            class="min-w-0 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                            class="field min-w-0"
                         />
                         <input
+                            enterkeyhint="done"
                             bind:value={editAttribution}
                             placeholder={t(
                                 "imagePackEditor.attributionPlaceholder",
                             )}
-                            class="min-w-0 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                            class="field min-w-0"
                         />
                         <div class="flex items-center gap-2 sm:col-span-2">
-                            <label
-                                class="cursor-pointer px-3 py-1.5 rounded bg-zam-backgroundSecondary hover:bg-zam-messageHover text-xs text-zam-textPrimary"
-                            >
+                            <label class="button button-small button-secondary">
                                 {t("imagePackEditor.uploadPackAvatar")}
                                 <input
                                     type="file"
@@ -711,150 +694,112 @@
                                 onclick={() => saveEdit(pack)}
                                 disabled={packBusy ===
                                     packBusyKey(pack, "edit")}
-                                class="px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-xs font-semibold disabled:opacity-50"
+                                class="button button-small button-primary"
                             >
                                 {t("common.save")}
                             </button>
                         </div>
                     </div>
                 {/if}
-                <div class="space-y-1 p-2">
-                    {#each pack.images as item (pack.id + ":" + item.shortcode)}
-                        <div
-                            class="flex items-center gap-3 p-2 rounded bg-zam-backgroundSecondary"
-                        >
-                            <div
-                                class="w-12 h-12 rounded bg-zam-backgroundTertiary flex-shrink-0 overflow-hidden flex items-center justify-center"
-                            >
-                                <img
-                                    src={item.url}
-                                    alt=""
-                                    class="max-w-full max-h-full object-contain"
-                                />
-                            </div>
-                            {#if canEditPack(pack) && renamingKey === renameKey(pack, item)}
-                                <RenameInline
-                                    value={item.shortcode}
-                                    label={t("common.rename")}
-                                    busy={emoteActionPending !== null}
-                                    onSave={(name) =>
-                                        saveRename(pack, item, name)}
-                                    onCancel={() => (renamingKey = null)}
-                                />
-                            {:else}
-                                <div class="flex-1 min-w-0">
-                                    <p
-                                        class="text-sm font-medium text-zam-textPrimary truncate"
-                                    >
-                                        :{item.shortcode}:
-                                    </p>
-                                    <p
-                                        class="text-xs text-zam-textMuted truncate"
-                                    >
-                                        {item.mxcUrl}
-                                    </p>
-                                </div>
-                            {/if}
-                            <div class="flex items-center gap-3">
-                                {#if canEditPack(pack)}
-                                    <label
-                                        class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={item.canEmoji}
-                                            onchange={(e) =>
-                                                setRoomEmoteFlag(
-                                                    pack,
-                                                    item,
-                                                    "emoticon",
-                                                    (
-                                                        e.target as HTMLInputElement
-                                                    ).checked,
-                                                )}
-                                            disabled={!canEditPack(pack) ||
-                                                emoteActionPending ===
-                                                    `${packKey(pack)}:${item.shortcode}:emoticon`}
-                                            class="accent-zam-accent"
-                                        />
-                                        {t("common.emoji")}
-                                    </label>
-                                {:else if item.canEmoji}
-                                    <span
-                                        class="px-1.5 py-0.5 rounded bg-zam-backgroundTertiary text-xs text-zam-textMuted"
-                                        >{t("common.emoji")}</span
-                                    >
-                                {/if}
-                                {#if canEditPack(pack)}
-                                    <label
-                                        class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={item.canSticker}
-                                            onchange={(e) =>
-                                                setRoomEmoteFlag(
-                                                    pack,
-                                                    item,
-                                                    "sticker",
-                                                    (
-                                                        e.target as HTMLInputElement
-                                                    ).checked,
-                                                )}
-                                            disabled={!canEditPack(pack) ||
-                                                emoteActionPending ===
-                                                    `${packKey(pack)}:${item.shortcode}:sticker`}
-                                            class="accent-zam-accent"
-                                        />
-                                        {t("imagePackEditor.sticker")}
-                                    </label>
-                                {:else if item.canSticker}
-                                    <span
-                                        class="px-1.5 py-0.5 rounded bg-zam-backgroundTertiary text-xs text-zam-textMuted"
-                                        >{t("imagePackEditor.sticker")}</span
-                                    >
-                                {/if}
-                            </div>
-                            <button
-                                onclick={() => addToMine(pack, item)}
-                                disabled={packBusy ===
-                                    packBusyKey(pack, `mine:${item.shortcode}`)}
-                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
-                                title={t("imagePackEditor.addImageToMyPack")}
-                            >
-                                {t("imagePackEditor.addToMine")}
-                            </button>
+                {#each pack.images as item (pack.id + ":" + item.shortcode)}
+                    <PackImageRow
+                        image={item}
+                        renaming={canEditPack(pack) &&
+                            renamingKey === renameKey(pack, item)}
+                        busy={emoteActionPending !== null}
+                        onRename={(name) => saveRename(pack, item, name)}
+                        onCancelRename={() => (renamingKey = null)}
+                    >
+                        <div class="flex items-center gap-3">
                             {#if canEditPack(pack)}
-                                <button
-                                    onclick={() => {
-                                        renamingKey = renameKey(pack, item);
-                                    }}
-                                    disabled={emoteActionPending !== null}
-                                    class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                                <label
+                                    class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
                                 >
-                                    {t("common.rename")}
-                                </button>
-                                <button
-                                    onclick={() =>
-                                        doRemoveEmote(pack, item.shortcode)}
-                                    disabled={emoteActionPending ===
-                                        `${packKey(pack)}:${item.shortcode}:remove`}
-                                    class="p-1 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                                    title={t("imagePackEditor.removeImage")}
+                                    <input
+                                        type="checkbox"
+                                        checked={item.canEmoji}
+                                        onchange={(e) =>
+                                            setRoomEmoteFlag(
+                                                pack,
+                                                item,
+                                                "emoticon",
+                                                (e.target as HTMLInputElement)
+                                                    .checked,
+                                            )}
+                                        disabled={!canEditPack(pack) ||
+                                            emoteActionPending ===
+                                                `${packKey(pack)}:${item.shortcode}:emoticon`}
+                                        class="accent-zam-accent"
+                                    />
+                                    {t("common.emoji")}
+                                </label>
+                            {:else if item.canEmoji}
+                                <span
+                                    class="px-1.5 py-0.5 rounded bg-zam-backgroundSecondary text-xs text-zam-textMuted"
+                                    >{t("common.emoji")}</span
                                 >
-                                    <svg
-                                        class="w-4 h-4"
-                                        fill="currentColor"
-                                        viewBox="0 0 24 24"
-                                        ><path
-                                            d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59z"
-                                        /></svg
-                                    >
-                                </button>
+                            {/if}
+                            {#if canEditPack(pack)}
+                                <label
+                                    class="flex items-center gap-1.5 text-xs text-zam-textPrimary"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={item.canSticker}
+                                        onchange={(e) =>
+                                            setRoomEmoteFlag(
+                                                pack,
+                                                item,
+                                                "sticker",
+                                                (e.target as HTMLInputElement)
+                                                    .checked,
+                                            )}
+                                        disabled={!canEditPack(pack) ||
+                                            emoteActionPending ===
+                                                `${packKey(pack)}:${item.shortcode}:sticker`}
+                                        class="accent-zam-accent"
+                                    />
+                                    {t("imagePackEditor.sticker")}
+                                </label>
+                            {:else if item.canSticker}
+                                <span
+                                    class="px-1.5 py-0.5 rounded bg-zam-backgroundSecondary text-xs text-zam-textMuted"
+                                    >{t("imagePackEditor.sticker")}</span
+                                >
                             {/if}
                         </div>
-                    {/each}
-                </div>
+                        <button
+                            onclick={() => addToMine(pack, item)}
+                            disabled={packBusy ===
+                                packBusyKey(pack, `mine:${item.shortcode}`)}
+                            class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover disabled:opacity-50"
+                            title={t("imagePackEditor.addImageToMyPack")}
+                        >
+                            {t("imagePackEditor.addToMine")}
+                        </button>
+                        {#if canEditPack(pack)}
+                            <button
+                                onclick={() => {
+                                    renamingKey = renameKey(pack, item);
+                                }}
+                                disabled={emoteActionPending !== null}
+                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover disabled:opacity-50"
+                            >
+                                {t("common.rename")}
+                            </button>
+                            <button
+                                onclick={() =>
+                                    doRemoveEmote(pack, item.shortcode)}
+                                disabled={emoteActionPending ===
+                                    `${packKey(pack)}:${item.shortcode}:remove`}
+                                class="icon-button p-1"
+                                title={t("imagePackEditor.removeImage")}
+                            >
+                                <X class="w-4 h-4" aria-hidden="true" />
+                            </button>
+                        {/if}
+                    </PackImageRow>
+                {/each}
             </div>
         {/each}
         {#if emotePacks.length === 0}<p
@@ -864,3 +809,15 @@
             </p>{/if}
     </div>
 </div>
+
+{#if packToDelete}
+    {@const pack = packToDelete}
+    <ConfirmDialog
+        danger
+        title={t("common.deleteNamed", { name: pack.name })}
+        message={t("imagePackEditor.deletePackDetail")}
+        confirmLabel={t("imagePackEditor.deletePack")}
+        onConfirm={() => void doDeletePack(pack)}
+        onClose={() => (packToDelete = null)}
+    />
+{/if}

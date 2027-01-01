@@ -7,6 +7,7 @@
 // (pushDecryptHeadless.ts), so it must not import any app store.
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { isMobileNative } from "./utils/mobileNative";
 
 /** One transport call: JSON args in, JSON result (or {"error"}) out. */
 export type VaultCall = (method: string, argsJson: string) => Promise<string>;
@@ -84,7 +85,7 @@ function resolveBackend(): VaultCall | null {
         return (method, argsJson) => vaultCall.call(desktop, method, argsJson);
     }
 
-    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+    if (Capacitor.isNativePlatform() && isMobileNative()) {
         if (!androidPlugin) {
             androidPlugin = registerPlugin<NativeVaultPlugin>("NativeVault");
         }

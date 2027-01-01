@@ -353,23 +353,9 @@
         void frameWrapEl?.requestFullscreen().catch(() => {});
     }
 
-    // In full screen an exit button floats over the widget, since the header
-    // is outside the full-screen element and mobile has no Escape key. It
-    // fades after a pause in pointer movement; touch keeps it visible (the
-    // `hover:none` class), so only the idle timer is needed here.
-    const EXIT_IDLE_MS = 2500;
-    let exitIdle = $state(false);
-    let exitIdleTimer: ReturnType<typeof setTimeout> | undefined;
-    function wakeExitButton() {
-        exitIdle = false;
-        clearTimeout(exitIdleTimer);
-        exitIdleTimer = setTimeout(() => (exitIdle = true), EXIT_IDLE_MS);
-    }
-    $effect(() => {
-        if (!fullscreenOn) return;
-        wakeExitButton();
-        return () => clearTimeout(exitIdleTimer);
-    });
+    // The header is outside the full-screen element, so the widget's frame
+    // shows its own way out (see WidgetFrame).
+    const exitFullscreen = $derived(fullscreenOn ? toggleFullscreen : null);
 
     async function removeWidget(w: RoomWidget) {
         if (removing) return;
@@ -442,13 +428,13 @@
         ></div>
     {/if}
     <div
-        class="h-12 flex items-center gap-2 px-4 py-3 border-b border-zam-divider flex-shrink-0"
+        class="h-12 flex items-center gap-1 px-4 py-3 border-b border-zam-divider flex-shrink-0"
     >
         {#if activeWidget}
             <button
                 type="button"
                 onclick={() => setActiveWidget(null, null)}
-                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                class="icon-button p-1"
                 title={t("widgets.back")}
                 aria-label={t("widgets.back")}
             >
@@ -459,36 +445,30 @@
                 name={activeWidget.name}
                 id={activeWidget.id}
                 size={20}
-                rounded="md"
+                rounded="sm"
                 person={false}
             />
-            <div class="flex items-baseline gap-1.5 flex-1 min-w-0">
+            <div
+                class="flex items-baseline gap-1.5 flex-1 min-w-0 overflow-hidden"
+            >
                 <h3
                     class="text-xs font-semibold text-zam-textPrimary truncate min-w-0"
                 >
                     {activeWidget.name}
                 </h3>
                 {#if activeWidget.bundle?.source?.version}
-                    <span class="shrink-0 text-xs text-zam-textMuted"
+                    <!-- Gives way before the name when space is short. -->
+                    <span
+                        class="shrink-[99] min-w-0 truncate text-xs text-zam-textMuted"
                         >v{activeWidget.bundle.source.version}</span
                     >
                 {/if}
             </div>
-            {#if activeWidget && offeredUpdate(activeWidget)}
-                <button
-                    type="button"
-                    disabled={updatingKey !== null}
-                    onclick={() => applyUpdate(activeWidget!)}
-                    class="rounded px-2 py-1 text-xs font-medium text-zam-accent hover:underline disabled:opacity-50 whitespace-nowrap"
-                >
-                    {updateLabel(activeWidget)}
-                </button>
-            {/if}
             {#if inThisRoomCall && !inCallHere && activeWidget}
                 <button
                     type="button"
                     onclick={() => openInCall(activeWidget!.id)}
-                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="icon-button p-1"
                     title={t("callView.openInCall")}
                     aria-label={t("callView.openInCall")}
                 >
@@ -500,7 +480,7 @@
                     href={openUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover"
                     title={t("widgets.openInBrowser")}
                     aria-label={t("widgets.openInBrowser")}
                 >
@@ -512,7 +492,7 @@
                     <button
                         type="button"
                         onclick={toggleFullscreen}
-                        class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                        class="icon-button p-1"
                         title={fullscreenOn
                             ? t("widgets.exitFullscreen")
                             : t("widgets.fullscreen")}
@@ -532,7 +512,7 @@
                         type="button"
                         onclick={() =>
                             openWidgetWindow(room, activeWidget!, "popout")}
-                        class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                        class="icon-button p-1"
                         title={t("widgets.popOut")}
                         aria-label={t("widgets.popOut")}
                     >
@@ -544,7 +524,7 @@
                         type="button"
                         onclick={() =>
                             openWidgetWindow(room, activeWidget!, "pip")}
-                        class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                        class="icon-button p-1"
                         title={t("widgets.pictureInPicture")}
                         aria-label={t("widgets.pictureInPicture")}
                     >
@@ -555,7 +535,7 @@
             <button
                 type="button"
                 onclick={() => openModal("widget-permissions", () => {})}
-                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                class="icon-button p-1"
                 title={t("widgets.permissions.button")}
                 aria-label={t("widgets.permissions.button")}
             >
@@ -565,7 +545,7 @@
                 <button
                     type="button"
                     onclick={openAddDialog}
-                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="icon-button p-1"
                     title={t("widgets.add")}
                     aria-label={t("widgets.add")}
                 >
@@ -591,7 +571,7 @@
                     <button
                         type="button"
                         onclick={() => (confirmingRemoveId = activeWidget!.id)}
-                        class="p-1 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover"
+                        class="icon-button p-1"
                         title={t("widgets.remove")}
                         aria-label={t("widgets.remove")}
                     >
@@ -609,7 +589,7 @@
                 <button
                     type="button"
                     onclick={openAddDialog}
-                    class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="icon-button p-1"
                     title={t("widgets.add")}
                     aria-label={t("widgets.add")}
                 >
@@ -624,13 +604,25 @@
         <button
             type="button"
             onclick={onClose}
-            class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover flex-shrink-0"
+            class="icon-button p-1 flex-shrink-0"
             title={t("widgets.close")}
             aria-label={t("widgets.close")}
         >
             <X size={20} />
         </button>
     </div>
+    {#if activeWidget && offeredUpdate(activeWidget)}
+        <!-- On its own row: the header's icons leave no room for it beside the
+             widget's name and version. -->
+        <button
+            type="button"
+            disabled={updatingKey !== null}
+            onclick={() => applyUpdate(activeWidget!)}
+            class="flex-shrink-0 w-full px-4 py-2 border-b border-zam-divider text-xs font-medium text-center text-zam-accent hover:bg-hover disabled:opacity-50 transition-colors"
+        >
+            {updateLabel(activeWidget)}
+        </button>
+    {/if}
 
     <div class="flex-1 min-h-0 flex flex-col overflow-y-auto">
         {#if activeWidget}
@@ -687,31 +679,20 @@
                 {:else}
                     <div
                         bind:this={frameWrapEl}
-                        role="presentation"
-                        onpointermove={wakeExitButton}
-                        onpointerdown={wakeExitButton}
                         class="relative flex-1 h-full w-full min-h-0 flex flex-col bg-zam-backgroundSecondary"
                     >
                         {#if surfaces}
-                            <WidgetSurfaceSlot {room} widget={activeWidget} />
+                            <WidgetSurfaceSlot
+                                {room}
+                                widget={activeWidget}
+                                {exitFullscreen}
+                            />
                         {:else}
-                            <WidgetFrame {room} widget={activeWidget} />
-                        {/if}
-                        {#if fullscreenOn}
-                            <!-- z-40 keeps it above the widget and below the
-                                 widget's dialogs (ModalDialog, z-50), which
-                                 portal into this same element. -->
-                            <button
-                                type="button"
-                                onclick={toggleFullscreen}
-                                title={t("widgets.exitFullscreen")}
-                                aria-label={t("widgets.exitFullscreen")}
-                                class="absolute z-40 top-[calc(env(safe-area-inset-top,0px)+0.5rem)] end-[calc(env(safe-area-inset-right,0px)+0.5rem)] p-2 rounded-full bg-black/70 text-white shadow-lg transition-opacity duration-300 hover:opacity-100 focus-visible:opacity-100 {exitIdle
-                                    ? 'opacity-0'
-                                    : 'opacity-60'} [@media(hover:none)]:opacity-100"
-                            >
-                                <Minimize size={18} />
-                            </button>
+                            <WidgetFrame
+                                {room}
+                                widget={activeWidget}
+                                {exitFullscreen}
+                            />
                         {/if}
                     </div>
                 {/if}
@@ -731,9 +712,7 @@
                     <ul class="space-y-1">
                         {#each liveGames as { game, widget } (game.gameId)}
                             {@const mine = isGamePlayer(game.players)}
-                            <li
-                                class="flex items-center gap-2.5 p-2 rounded-lg"
-                            >
+                            <li class="flex items-center gap-2.5 p-2 rounded">
                                 <Avatar
                                     src={mxcToHttp(widget.avatarUrl)}
                                     name={widget.name}
@@ -805,7 +784,7 @@
                         <button
                             type="button"
                             onclick={() => setActiveWidget(room.roomId, w.id)}
-                            class="flex-1 min-w-0 flex items-center gap-2.5 text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
+                            class="flex-1 min-w-0 flex items-center gap-2.5 text-start p-2 rounded hover:bg-hover transition-colors"
                         >
                             <Avatar
                                 src={mxcToHttp(w.avatarUrl)}
@@ -852,7 +831,7 @@
                             <button
                                 type="button"
                                 onclick={() => openInCall(w.id)}
-                                class="p-2 rounded-lg text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                                class="icon-button p-2"
                                 title={t("callView.openInCall")}
                                 aria-label={t("callView.openInCall")}
                             >
@@ -880,7 +859,7 @@
                                 <button
                                     type="button"
                                     onclick={() => (confirmingRemoveId = w.id)}
-                                    class="p-2 rounded-lg text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover"
+                                    class="icon-button p-2"
                                     title={t("widgets.remove")}
                                     aria-label={t("widgets.remove")}
                                 >

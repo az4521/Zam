@@ -25,7 +25,7 @@ describe("normalizeReactionShortcode", () => {
         expect(normalizeReactionShortcode("::")).toBeNull();
         expect(normalizeReactionShortcode("a b")).toBeNull();
         expect(normalizeReactionShortcode("<img>")).toBeNull();
-        expect(normalizeReactionShortcode("x".repeat(65))).toBeNull();
+        expect(normalizeReactionShortcode("x".repeat(101))).toBeNull();
     });
 });
 

@@ -66,7 +66,9 @@ export async function decryptForPush(
             ev.isDecryptionFailure() ||
             ev.getType() === "m.room.encrypted"
         ) {
-            ev = await fetchSingleEvent(roomId, eventId);
+            ev = await fetchSingleEvent(roomId, eventId, {
+                newestEdit: false,
+            });
             mark("fetched");
         }
         if (

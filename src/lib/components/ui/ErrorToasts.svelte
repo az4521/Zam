@@ -1,14 +1,26 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import { fly } from "svelte/transition";
     import { X } from "lucide-svelte";
     import { toastsState, dismissToast } from "$lib/stores/toasts.svelte";
     import { motionOK } from "$lib/utils/motionPreference";
+    import { watchDockedHeight } from "$lib/actions/toastDock.svelte";
+
+    const showing = $derived(toastsState.toasts.length > 0);
+    // Above the composer, so that a toast never covers what you type into.
+    let docked = $state(0);
+    $effect(() => {
+        if (showing) return watchDockedHeight((height) => (docked = height));
+    });
 </script>
 
-{#if toastsState.toasts.length}
+{#if showing}
     <div
-        class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"
+        style:bottom={docked
+            ? `calc(${docked}px + 0.25rem)`
+            : "calc(1.5rem + env(safe-area-inset-bottom, 0px))"}
+        class="fixed left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"
     >
         {#each toastsState.toasts as toast (toast.id)}
             <!-- Definite width on mobile (w-[90vw]) so the toast never shrink-
@@ -25,10 +37,10 @@
             >
                 <div class="flex items-start gap-3">
                     <span class="min-w-0 flex-1 break-words">
-                        {toast.message}
+                        {@html renderPlainTextWithTwemoji(toast.message)}
                     </span>
                     <button
-                        class="-me-1 shrink-0 text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+                        class="icon-button -me-1 shrink-0 p-1 -m-1"
                         onclick={() => dismissToast(toast.id)}
                         aria-label={t("errorToasts.dismiss")}
                     >
@@ -39,7 +51,7 @@
                     <div class="mt-2 flex justify-end">
                         <button
                             type="button"
-                            class="shrink-0 px-2 py-1 rounded bg-zam-messageHover text-zam-textPrimary text-xs hover:bg-zam-accent hover:text-white transition-colors"
+                            class="shrink-0 px-2 py-1 rounded bg-zam-messageHover text-zam-textPrimary text-xs hover:bg-hover transition-colors"
                             onclick={() => {
                                 const action = toast.action;
                                 dismissToast(toast.id);

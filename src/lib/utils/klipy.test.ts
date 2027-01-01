@@ -301,3 +301,81 @@ describe("normalizeGifTab", () => {
         expect(normalizeGifTab("garbage")).toBe("gifs");
     });
 });
+
+import { safeBlurPreviewUrl } from "./klipy";
+
+describe("safeBlurPreviewUrl", () => {
+    it("keeps a small inline jpeg, png or webp data URL", () => {
+        expect(safeBlurPreviewUrl("data:image/jpeg;base64,/9j/4AAQ==")).toBe(
+            "data:image/jpeg;base64,/9j/4AAQ==",
+        );
+        expect(safeBlurPreviewUrl("data:image/png;base64,iVBORw0K")).toBe(
+            "data:image/png;base64,iVBORw0K",
+        );
+        expect(safeBlurPreviewUrl("data:image/webp;base64,UklGRg==")).toBe(
+            "data:image/webp;base64,UklGRg==",
+        );
+    });
+
+    it("refuses anything that is not a strict base64 raster data URL", () => {
+        for (const bad of [
+            "https://static2.klipy.com/x.jpg",
+            "data:image/svg+xml;base64,PHN2Zz4=",
+            "data:text/html;base64,PGI+",
+            "data:image/jpeg;base64,AB CD",
+            'data:image/jpeg;base64,AB"onerror=x',
+            "data:image/jpeg;base64,AB(x)",
+            "",
+            undefined,
+            42,
+            null,
+        ]) {
+            expect(safeBlurPreviewUrl(bad)).toBeUndefined();
+        }
+    });
+
+    it("refuses an oversized preview", () => {
+        const big = "data:image/jpeg;base64," + "A".repeat(9000);
+        expect(safeBlurPreviewUrl(big)).toBeUndefined();
+    });
+
+    it("carries the preview onto a normalized result", () => {
+        const page = normalizeKlipyItems({
+            data: {
+                has_next: false,
+                data: [
+                    {
+                        id: 1,
+                        blur_preview: "data:image/jpeg;base64,/9j/4AAQ==",
+                        file: {
+                            md: {
+                                webp: {
+                                    url: "https://static2.klipy.com/a.webp",
+                                    width: 1,
+                                    height: 1,
+                                },
+                            },
+                        },
+                    },
+                    {
+                        id: 2,
+                        blur_preview: "javascript:alert(1)",
+                        file: {
+                            md: {
+                                webp: {
+                                    url: "https://static2.klipy.com/b.webp",
+                                    width: 1,
+                                    height: 1,
+                                },
+                            },
+                        },
+                    },
+                ],
+            },
+        });
+        expect(page.items[0].blurPreviewUrl).toBe(
+            "data:image/jpeg;base64,/9j/4AAQ==",
+        );
+        expect(page.items[1].blurPreviewUrl).toBeUndefined();
+    });
+});

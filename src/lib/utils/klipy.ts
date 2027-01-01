@@ -30,6 +30,9 @@ export interface GifResult {
     /** Still jpg of the grid tile: shown while its video has no decoder
      *  (scrolled away, waiting for a slot, or a Lightbox holds them). */
     previewPosterUrl?: string;
+    /** KLIPY's tiny blurred JPEG of the item (`blur_preview`, a data URL):
+     *  painted at once under the still while the real one loads. */
+    blurPreviewUrl?: string;
     width: number;
     height: number;
 }
@@ -71,6 +74,7 @@ interface KlipyItem {
     id?: string | number;
     slug?: string;
     file?: Record<string, Fmt | undefined>;
+    blur_preview?: unknown;
 }
 
 // Inserted URL: full-size, gif-first — broadest compatibility on the
@@ -91,6 +95,21 @@ const PREVIEW_POSTER_SIZES = ["sm", "md", "xs", "hd"];
 const PREVIEW_POSTER_FORMATS: (keyof Fmt)[] = ["jpg"];
 
 const SLUG_RE = /^[A-Za-z0-9_-]+$/;
+
+/** Longest blur preview kept. KLIPY's are under 1 KB; the cap bounds what a
+ *  third party can put into an <img src>. */
+const MAX_BLUR_PREVIEW_LENGTH = 8192;
+const BLUR_PREVIEW_RE =
+    /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** KLIPY's `blur_preview` if it is a small inline image, else undefined. The
+ *  value is remote content going into an image source, so only a data URL of
+ *  a raster image with strict base64 is let through. */
+export function safeBlurPreviewUrl(value: unknown): string | undefined {
+    if (typeof value !== "string") return undefined;
+    if (value.length > MAX_BLUR_PREVIEW_LENGTH) return undefined;
+    return BLUR_PREVIEW_RE.test(value) ? value : undefined;
+}
 
 /** The klipy.com page for an item, e.g. https://klipy.com/gifs/nukes-true. */
 export function klipyPageUrl(kind: GifKind, slug: string): string | undefined {
@@ -144,6 +163,7 @@ export function normalizeKlipyItems(
             PREVIEW_POSTER_SIZES,
             PREVIEW_POSTER_FORMATS,
         );
+        const blur = safeBlurPreviewUrl(it.blur_preview);
         const pageUrl =
             typeof it.slug === "string"
                 ? klipyPageUrl(kind, it.slug)
@@ -155,6 +175,7 @@ export function normalizeKlipyItems(
             previewUrl: small.url,
             ...(video?.url ? { previewVideoUrl: video.url } : {}),
             ...(poster?.url ? { previewPosterUrl: poster.url } : {}),
+            ...(blur ? { blurPreviewUrl: blur } : {}),
             width: full.width ?? 0,
             height: full.height ?? 0,
         });

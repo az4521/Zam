@@ -243,6 +243,15 @@ describe("sanitizeCustomization showNameColours", () => {
     });
 });
 
+describe("sanitizeCustomization highlightMentions", () => {
+    it("keeps a boolean and drops anything else", () => {
+        expect(sanitizeCustomization({ highlightMentions: false })).toEqual({
+            highlightMentions: false,
+        });
+        expect(sanitizeCustomization({ highlightMentions: "no" })).toEqual({});
+    });
+});
+
 describe("sanitizeCustomization rightAlignOwnBubbles", () => {
     it("keeps a boolean rightAlignOwnBubbles", () => {
         expect(sanitizeCustomization({ rightAlignOwnBubbles: true })).toEqual({

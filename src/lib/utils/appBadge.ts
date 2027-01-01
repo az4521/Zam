@@ -18,15 +18,18 @@ function normalise(count: number): number {
 
 /**
  * Mirror `count` onto the app icon badge. Positive counts set the badge,
- * zero clears it. Calls are skipped when the value matches the last one sent.
+ * zero clears it. Calls are skipped when the value matches the last one sent,
+ * unless `force` is set: the service worker sets the badge too, so the last
+ * value sent from here may not be the one on the icon.
  */
 export function syncAppBadge(
     count: number,
     nav: BadgeNavigatorLike = navigator,
+    force = false,
 ): void {
     try {
         const value = normalise(count);
-        if (lastSent.get(nav) === value) return;
+        if (!force && lastSent.get(nav) === value) return;
 
         if (value > 0) {
             if (typeof nav.setAppBadge !== "function") return;

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -7,10 +9,13 @@
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import RoomDirectory from "$lib/components/layout/RoomDirectory.svelte";
     import QuickActions from "$lib/components/layout/QuickActions.svelte";
+    import QuickActionRows from "$lib/components/layout/QuickActionRows.svelte";
+    import FormDialog from "$lib/components/ui/FormDialog.svelte";
     import SpaceHoverCard from "$lib/components/layout/SpaceHoverCard.svelte";
     import { Circle, Volume2 } from "lucide-svelte";
     import { untrack } from "svelte";
     import {
+        getMentionBadgeCounts,
         getRoomAvatar,
         getRoomDisplayName,
         getOwnDeviceId,
@@ -20,18 +25,18 @@
         getMemberAvatar,
         leaveRoom,
         setSpaceLayout,
-        getRoomUnreadInfo,
-        getRoomsInSpace,
+        getShownUnreadInfo,
+        getJoinedSubspaceIds,
+        getRoomsUnderSpace,
         getSpaceChildIds,
         getNestedSpaceIds,
         getRoom,
         addRoomToSpace,
         canAddRoomToSpace,
         canInviteToRoom,
+        isDirectInvite,
         getRoomShareLink,
         markSpaceAsRead,
-        createRoom as createRoomFn,
-        retryRoomFollowUp,
         getRoomNotificationSetting,
         setRoomNotificationSetting,
         isLastJoinedMember,
@@ -39,10 +44,11 @@
         type SpaceLayout,
     } from "$lib/matrix/client";
     import {
+        isHomeHidden,
         roomsState,
         setActiveSpace,
-        setActiveRoom,
         selectHome,
+        shownHomeSection,
         showSpaceHome,
         restoreLastRoom,
         openPinnedRoom,
@@ -54,10 +60,20 @@
         getLoudCount,
         hasLoudInRoom,
     } from "$lib/stores/notifications.svelte";
+    import { railUnreadDms } from "$lib/utils/dmAttention";
     import { mentionCount, sumMentionCounts } from "$lib/utils/mentionCounts";
-    import { formatMentionBadge } from "$lib/utils/mentionCounts";
-    import { openModal, closeModal } from "$lib/stores/interface.svelte";
-    import { showErrorToast } from "$lib/stores/toasts.svelte";
+    import {
+        badgePredicate,
+        shownBadges,
+        splitMentionCounts,
+        sumBadgeCounts,
+    } from "$lib/utils/mentionBadges";
+    import { mentionBadgeSpecs } from "$lib/stores/plugins.svelte";
+    import {
+        interfaceState,
+        openModal,
+        closeModal,
+    } from "$lib/stores/interface.svelte";
     import { voiceCallState } from "$lib/stores/voiceCall.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { auth } from "$lib/stores/auth.svelte";
@@ -67,7 +83,10 @@
     } from "$lib/stores/callDeviceLabels.svelte";
     import { devicesByUser } from "$lib/utils/callTileStatus";
     import { focusTrap, activeFocusTrap } from "$lib/actions/focusTrap";
+    import { placeMenu } from "$lib/actions/placeMenu";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import NotificationLevelTiles from "$lib/components/ui/NotificationLevelTiles.svelte";
+    import { NOTIFICATION_LEVELS } from "$lib/utils/notificationLevels";
     import { mapWithConcurrency } from "$lib/utils/async";
     import { collectSpaceAndDescendantRoomIds } from "$lib/utils/spaceNotifications";
     import { dedupeParticipants } from "$lib/utils/voiceCall";
@@ -77,14 +96,33 @@
         type SpaceVoiceSummary,
         type VoiceRoomInput,
     } from "$lib/utils/spaceVoice";
-    import type { RoomFollowUp } from "$lib/utils/roomCreationOutcome";
 
-    /** Per-room mention count: server highlights or local loud notifications. */
-    function roomMentions(r: Room): number {
-        return mentionCount(
-            getRoomUnreadInfo(r).highlight,
-            getLoudCount(r.roomId),
+    /** Per-room mention counts: server highlights or local loud notifications,
+     *  split into the red count and the plugin mention badges (mentionBadges.ts;
+     *  `pings` is aligned with mentionBadgeSpecs()). */
+    function roomMentions(r: Room): { red: number; pings: number[] } {
+        const specs = mentionBadgeSpecs();
+        const split = splitMentionCounts(
+            mentionCount(
+                getShownUnreadInfo(r).highlight,
+                getLoudCount(r.roomId),
+            ),
+            getMentionBadgeCounts(
+                r,
+                specs.map((s) => badgePredicate(s.match)),
+            ),
         );
+        return { red: split.red, pings: split.badges };
+    }
+
+    /** The shown badges (non-zero) for a per-badge count list. */
+    function badgesOf(counts: readonly number[]) {
+        return shownBadges(counts, mentionBadgeSpecs());
+    }
+
+    /** Badges sit at the same corner; each further one shifts along it. */
+    function badgeOffset(index: number): string {
+        return `inset-inline-start: ${-0.25 - index * 1.25}rem`;
     }
 
     /**
@@ -99,6 +137,7 @@
         highlight: boolean;
         loud: boolean;
         mentions: number;
+        pings: number[];
     } {
         void roomsState.unreadTick;
         if (visited.has(spaceId))
@@ -107,28 +146,31 @@
                 highlight: false,
                 loud: false,
                 mentions: 0,
+                pings: [],
             };
         visited.add(spaceId);
-        const rooms = getRoomsInSpace(spaceId);
+        const rooms = getRoomsUnderSpace(spaceId);
         let unread = false;
         let highlight = false;
         let loud = false;
-        const mentionCounts: number[] = [];
+        const redCounts: number[] = [];
+        const pingCounts: number[][] = [];
+        const width = mentionBadgeSpecs().length;
         for (const r of rooms) {
             if (hasLoudInRoom(r.roomId)) {
                 loud = true;
                 unread = true;
             }
-            const info = getRoomUnreadInfo(r);
+            const info = getShownUnreadInfo(r);
             if (info.highlight) {
                 highlight = true;
                 unread = true;
             } else if (info.unread) unread = true;
-            mentionCounts.push(roomMentions(r));
+            const m = roomMentions(r);
+            redCounts.push(m.red);
+            pingCounts.push(m.pings);
         }
-        for (const childId of getSpaceChildIds(spaceId)) {
-            const child = getRoom(childId);
-            if (!child?.isSpaceRoom()) continue;
+        for (const childId of getJoinedSubspaceIds(spaceId)) {
             const info = getSpaceNotifs(childId, visited);
             if (info.loud) {
                 loud = true;
@@ -136,13 +178,15 @@
             }
             if (info.highlight) highlight = true;
             if (info.unread) unread = true;
-            mentionCounts.push(info.mentions);
+            redCounts.push(info.mentions);
+            pingCounts.push(info.pings);
         }
         return {
             unread,
             highlight,
             loud,
-            mentions: sumMentionCounts(mentionCounts),
+            mentions: sumMentionCounts(redCounts),
+            pings: sumBadgeCounts(pingCounts, width),
         };
     }
 
@@ -151,49 +195,74 @@
         highlight: boolean;
         loud: boolean;
         mentions: number;
+        pings: number[];
     };
 
-    /** Unread and mention state across some of Home's rooms. */
-    function homeNotifsOf(lists: Room[][]): HomeNotifs {
+    /** Unread and mention state across some of Home's rooms. A room with its own
+     *  avatar on the rail shows its badge there, so it is not counted again.
+     *  Unanswered invites count too: they are easy to miss from a space. */
+    function homeNotifsOf(lists: Room[][], invites: number): HomeNotifs {
         void roomsState.unreadTick;
-        let unread = false;
-        let highlight = false;
+        let unread = invites > 0;
+        let highlight = invites > 0;
         let loud = false;
-        const mentionCounts: number[] = [];
+        const redCounts: number[] = [invites];
+        const pingCounts: number[][] = [];
         for (const list of lists) {
             for (const r of list) {
+                if (railRoomIds.has(r.roomId)) continue;
                 if (hasLoudInRoom(r.roomId)) {
                     loud = true;
                     unread = true;
                 }
-                const info = getRoomUnreadInfo(r);
+                const info = getShownUnreadInfo(r);
                 if (info.highlight) {
                     highlight = true;
                     unread = true;
                 } else if (info.unread) unread = true;
-                mentionCounts.push(roomMentions(r));
+                const m = roomMentions(r);
+                redCounts.push(m.red);
+                pingCounts.push(m.pings);
             }
         }
         return {
             unread,
             highlight,
             loud,
-            mentions: sumMentionCounts(mentionCounts),
+            mentions: sumMentionCounts(redCounts),
+            pings: sumBadgeCounts(pingCounts, mentionBadgeSpecs().length),
         };
     }
 
+    const dmInviteCount = $derived(
+        (void roomsState.roomsTick,
+        roomsState.invitedRooms.filter(isDirectInvite).length),
+    );
+
     // With Home split, its badge counts the rooms only; the DM button counts
-    // the DMs.
+    // the DMs. Invites are split the same way.
     function getHomeNotifs(): HomeNotifs {
-        return homeNotifsOf(
-            settingsState.splitHomeDms
-                ? [roomsState.orphanRooms]
-                : [roomsState.orphanRooms, roomsState.directRooms],
-        );
+        const invites = roomsState.invitedRooms.length;
+        if (settingsState.homeShowsAllRooms)
+            return homeNotifsOf(
+                [roomsState.groupRooms, roomsState.directRooms],
+                invites,
+            );
+        return settingsState.splitHomeDms
+            ? homeNotifsOf([roomsState.orphanRooms], invites - dmInviteCount)
+            : homeNotifsOf(
+                  [roomsState.orphanRooms, roomsState.directRooms],
+                  invites,
+              );
+    }
+
+    // The # button. Invites stay on Home.
+    function getOutsideNotifs(): HomeNotifs {
+        return homeNotifsOf([roomsState.orphanRooms], 0);
     }
 
     function getDmNotifs(): HomeNotifs {
-        return homeNotifsOf([roomsState.directRooms]);
+        return homeNotifsOf([roomsState.directRooms], dmInviteCount);
     }
 
     // ── Voice presence: who is in a call, and who we know is screen sharing ──
@@ -204,11 +273,9 @@
         const out: Room[] = [];
         for (const spaceId of spaceIds) {
             const ids = collectSpaceAndDescendantRoomIds(spaceId, {
-                roomsInSpace: (id) => getRoomsInSpace(id).map((r) => r.roomId),
-                childSpaceIds: (id) =>
-                    getSpaceChildIds(id).filter(
-                        (cid) => getRoom(cid)?.isSpaceRoom() ?? false,
-                    ),
+                roomsInSpace: (id) =>
+                    getRoomsUnderSpace(id).map((r) => r.roomId),
+                childSpaceIds: getJoinedSubspaceIds,
             });
             for (const id of ids) {
                 if (seen.has(id)) continue;
@@ -287,12 +354,17 @@
     }
 
     function getHomeVoice(): SpaceVoiceSummary {
+        const rooms = settingsState.homeShowsAllRooms
+            ? [...roomsState.groupRooms, ...roomsState.directRooms]
+            : settingsState.splitHomeDms
+              ? roomsState.orphanRooms
+              : [...roomsState.orphanRooms, ...roomsState.directRooms];
+        return summarizeVoice(voiceRoomsOf(rooms), currentLiveShare());
+    }
+
+    function getOutsideVoice(): SpaceVoiceSummary {
         return summarizeVoice(
-            voiceRoomsOf(
-                settingsState.splitHomeDms
-                    ? roomsState.orphanRooms
-                    : [...roomsState.orphanRooms, ...roomsState.directRooms],
-            ),
+            voiceRoomsOf(roomsState.orphanRooms),
             currentLiveShare(),
         );
     }
@@ -371,12 +443,17 @@
     // A filled speech bubble, for the DMs.
     const DM_ICON_PATH =
         "M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z";
+    // A "#", for the rooms that are in no space.
+    const OUTSIDE_ICON_PATH =
+        "M20 10V8h-4V4h-2v4h-4V4H8v4H4v2h4v4H4v2h4v4h2v-4h4v4h2v-4h4v-2h-4v-4h4zm-6 4h-4v-4h4v4z";
     const homeActive = $derived(
-        roomsState.activeSpaceId === null &&
-            (!settingsState.splitHomeDms || roomsState.homeSection === "rooms"),
+        roomsState.activeSpaceId === null && shownHomeSection() === "rooms",
     );
     const dmActive = $derived(
-        roomsState.activeSpaceId === null && roomsState.homeSection === "dms",
+        roomsState.activeSpaceId === null && shownHomeSection() === "dms",
+    );
+    const outsideActive = $derived(
+        roomsState.activeSpaceId === null && shownHomeSection() === "outside",
     );
 
     type ContextMenu =
@@ -801,17 +878,47 @@
             .filter((r): r is Room => r !== null);
     });
 
+    // Unread DMs get their avatar right under Home, so one is seen from any
+    // space. Opening it takes it off again.
+    const unreadRailDms = $derived.by((): Room[] => {
+        void roomsState.roomsTick;
+        void roomsState.unreadTick;
+        const skip = new Set(pinnedRailRooms.map((r) => r.roomId));
+        if (roomsState.activeRoomId && !roomsState.draftDm)
+            skip.add(roomsState.activeRoomId);
+        return railUnreadDms(
+            roomsState.directRooms.map((room) => ({
+                id: room.roomId,
+                room,
+                count: mentionCount(
+                    getShownUnreadInfo(room).highlight,
+                    getLoudCount(room.roomId),
+                ),
+                ts: room.getLastActiveTimestamp(),
+            })),
+            skip,
+        ).map((d) => d.room);
+    });
+
+    /** Rooms with their own avatar, and so their own badge, on the rail. */
+    const railRoomIds = $derived(
+        new Set([...pinnedRailRooms, ...unreadRailDms].map((r) => r.roomId)),
+    );
+
     function getRoomRailNotifs(room: Room): {
         unread: boolean;
         highlight: number;
+        pings: number[];
         loud: boolean;
     } {
         void roomsState.unreadTick;
-        const info = getRoomUnreadInfo(room);
+        const info = getShownUnreadInfo(room);
         const loud = hasLoudInRoom(room.roomId);
+        const split = roomMentions(room);
         return {
             unread: info.unread || loud,
-            highlight: mentionCount(info.highlight, getLoudCount(room.roomId)),
+            highlight: split.red,
+            pings: split.pings,
             loud,
         };
     }
@@ -927,11 +1034,8 @@
         closeModal();
         // Apply to the space room itself and all its rooms recursively.
         const allRoomIds = collectSpaceAndDescendantRoomIds(spaceId, {
-            roomsInSpace: (id) => getRoomsInSpace(id).map((r) => r.roomId),
-            childSpaceIds: (id) =>
-                getSpaceChildIds(id).filter(
-                    (cid) => getRoom(cid)?.isSpaceRoom() ?? false,
-                ),
+            roomsInSpace: (id) => getRoomsUnderSpace(id).map((r) => r.roomId),
+            childSpaceIds: getJoinedSubspaceIds,
         });
         await mapWithConcurrency(allRoomIds, 4, (id) =>
             setRoomNotificationSetting(id, setting),
@@ -955,25 +1059,9 @@
         }
     }
 
-    // ── Create room / Add room modals ─────────────────────────────────────────
+    // ── Add room modal ─────────────────────────────────────────
 
-    let createRoomModal = $state<{ spaceId: string } | null>(null);
     let addRoomModal = $state<{ spaceId: string } | null>(null);
-    let modalInput1 = $state("");
-    let modalInput2 = $state("");
-    let modalLoading = $state(false);
-    let modalError = $state("");
-    let modalVideoRoom = $state(false);
-
-    function openCreateRoom(spaceId: string) {
-        // Claim first — a same-id handover runs the outgoing close.
-        openModal("create-room", () => (createRoomModal = null));
-        modalInput1 = "";
-        modalInput2 = "";
-        modalError = "";
-        modalVideoRoom = false;
-        createRoomModal = { spaceId };
-    }
 
     function openAddRoom(spaceId: string) {
         // Claim first — a same-id handover runs the outgoing close.
@@ -1031,50 +1119,6 @@
         // Claim first — a same-id handover runs the outgoing close.
         openModal("space-add-menu", () => (addMenuOpen = false));
         addMenuOpen = true;
-    }
-
-    // A created room whose follow-up write failed (or timed out unconfirmed):
-    // the room is real, so we open it and offer a retry of ONLY the failed
-    // step. Reporting a failure here would send the user back to the form to
-    // create a duplicate (TX-01).
-    function surfaceFollowUp(followUp: RoomFollowUp) {
-        // Deliberately silent on success — this store is an ERROR surface (red,
-        // role="alert"), and a landed follow-up is already visible without it:
-        // the room appears in the space, the DM moves into the DM list.
-        if (followUp.status === "none" || followUp.status === "ok") return;
-        const task = followUp.task;
-        showErrorToast(followUp.message, {
-            label: t("common.retry"),
-            // retryRoomFollowUp is bounded, so a retry into a wedged sync comes
-            // back as its own "unconfirmed" toast instead of hanging forever
-            // with the affordance already expired.
-            run: () => void retryRoomFollowUp(task).then(surfaceFollowUp),
-        });
-    }
-
-    async function submitCreateRoom() {
-        if (!createRoomModal) return;
-        modalError = "";
-        modalLoading = true;
-        try {
-            const { roomId, followUp } = await createRoomFn(
-                modalInput1.trim(),
-                modalInput2.trim(),
-                createRoomModal.spaceId,
-                false,
-                modalVideoRoom,
-            );
-            surfaceFollowUp(followUp);
-            setActiveRoom(roomId);
-            closeModal();
-        } catch (e: any) {
-            modalError =
-                e?.data?.error ??
-                e?.message ??
-                t("spaceSidebar.somethingWentWrong");
-        } finally {
-            modalLoading = false;
-        }
     }
 
     async function submitAddRoom(roomId: string) {
@@ -1149,46 +1193,6 @@
         layout.order.splice(folderIndex, 0, ...spaceIds);
         delete layout.folders[folderId];
         saveLayout(layout);
-    }
-
-    function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
-        let raf = 0;
-        // Re-run on `update` too: a context menu reopened on a NEW target while
-        // one is already open can reuse this same node (Svelte keeps the block),
-        // so mount-only positioning would strand the menu at the old target's
-        // coordinates. Reset maxHeight each time so a prior clamp doesn't leak.
-        function place(p: { x: number; y: number }) {
-            node.style.visibility = "hidden";
-            node.style.left = "0px";
-            node.style.top = "0px";
-            node.style.maxHeight = "";
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() => {
-                const vw = window.innerWidth;
-                const vh = window.innerHeight;
-                const w = node.offsetWidth;
-                const h = node.offsetHeight;
-                let left = Math.min(p.x, vw - w - 4);
-                if (left < 4) left = 4;
-                let top = p.y;
-                if (top + h > vh - 4) top = p.y - h;
-                if (top < 4) top = 4;
-                const maxH = vh - top - 4;
-                if (h > maxH) node.style.maxHeight = maxH + "px";
-                node.style.left = left + "px";
-                node.style.top = top + "px";
-                node.style.visibility = "";
-            });
-        }
-        place(pos);
-        return {
-            update(next: { x: number; y: number }) {
-                place(next);
-            },
-            destroy() {
-                cancelAnimationFrame(raf);
-            },
-        };
     }
 
     function toggleFolder(folderId: string) {
@@ -1322,18 +1326,22 @@
      on the left edge, so the two never overlap). A live screen share swaps the
      speaker glyph for a red LIVE pill. `ring` matches the rail background so
      the badge reads as a cut-out. -->
+<!-- Kept above the button's bottom edge: one hanging below it is covered by
+     the mention badge of the next button. -->
 {#snippet voiceBadge(v: SpaceVoiceSummary, small: boolean)}
     {#if v.active}
         {#if v.live}
             <span
-                class="absolute -end-1.5 -bottom-1.5 h-4 px-1 rounded bg-zam-danger text-white text-[9px] font-bold leading-4 tracking-wide ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                class="absolute -end-1.5 h-4 px-1 rounded bg-zam-danger text-white text-[9px] font-bold leading-4 tracking-wide ring-[3px] ring-zam-backgroundTertiary pointer-events-none {small
+                    ? 'bottom-[3px]'
+                    : 'bottom-0'}"
                 aria-hidden="true">{t("spaceSidebar.liveBadge")}</span
             >
         {:else}
             <span
-                class="absolute -end-1.5 -bottom-1.5 rounded-full bg-zam-textPositive text-white flex items-center justify-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none {small
-                    ? 'w-4 h-4'
-                    : 'w-[18px] h-[18px]'}"
+                class="absolute -end-1.5 rounded-full bg-zam-textPositive text-white flex items-center justify-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none {small
+                    ? 'bottom-[3px] w-4 h-4'
+                    : 'bottom-0 w-[18px] h-[18px]'}"
                 aria-hidden="true"
             >
                 <Volume2 size={small ? 10 : 11} />
@@ -1344,7 +1352,7 @@
 
 <nav
     data-zam-region="space-sidebar"
-    class="space-rail w-[4.5rem] bg-zam-backgroundTertiary flex flex-col items-center py-3 gap-2 overflow-y-auto scrollbar-hide flex-shrink-0"
+    class="space-rail w-[4.5rem] bg-zam-backgroundTertiary flex flex-col items-center pt-[calc(0.75rem_+_env(safe-area-inset-top,0px))] pb-3 gap-2 overflow-y-auto scrollbar-hide flex-shrink-0"
     bind:this={navEl}
     ondragover={onNavDragOver}
     ondrop={onDrop}
@@ -1402,12 +1410,24 @@
             {/each}
             {#each [getNotifs()] as hn}
                 {#if hn.mentions > 0}
-                    <span
-                        class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    <PingBadge
+                        count={hn.mentions}
+                        size="rail"
+                        class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                         aria-hidden="true"
-                        >{formatMentionBadge(hn.mentions)}</span
-                    >
+                    />
                 {/if}
+                {#each badgesOf(hn.pings) as p (p.index)}
+                    <PingBadge
+                        count={p.count}
+                        size="rail"
+                        color={p.color}
+                        class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                        style={badgeOffset(p.index)}
+                        title={p.label}
+                        aria-hidden="true"
+                    />
+                {/each}
             {/each}
             {#each [getVoice()] as hv}
                 {@render voiceBadge(hv, false)}
@@ -1415,14 +1435,16 @@
         </button>
     {/snippet}
 
-    {@render homeRailButton(
-        t("spaceSidebar.home"),
-        homeActive,
-        () => selectHome("rooms"),
-        getHomeNotifs,
-        getHomeVoice,
-        HOME_ICON_PATH,
-    )}
+    {#if homeActive || !isHomeHidden()}
+        {@render homeRailButton(
+            t("spaceSidebar.home"),
+            homeActive,
+            () => selectHome("rooms"),
+            getHomeNotifs,
+            getHomeVoice,
+            HOME_ICON_PATH,
+        )}
+    {/if}
     {#if settingsState.splitHomeDms}
         {@render homeRailButton(
             t("spaceSidebar.directMessages"),
@@ -1433,13 +1455,19 @@
             DM_ICON_PATH,
         )}
     {/if}
+    {#if settingsState.homeShowsAllRooms}
+        {@render homeRailButton(
+            t("spaceSidebar.outsideSpaces"),
+            outsideActive,
+            () => selectHome("outside"),
+            getOutsideNotifs,
+            getOutsideVoice,
+            OUTSIDE_ICON_PATH,
+        )}
+    {/if}
 
-    <!-- Separator -->
-    <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
-
-    <!-- Pinned rooms: round avatars straight into a room, in the Home context.
-         Not draggable: their order is the order they were pinned in. -->
-    {#each pinnedRailRooms as room (room.roomId)}
+    <!-- A room as a round avatar on the rail, opened in the Home context. -->
+    {#snippet railRoomButton(room: Room)}
         {@const roomName = getRoomDisplayName(room)}
         {@const isActive = roomsState.activeRoomId === room.roomId}
         {@const notifs = getRoomRailNotifs(room)}
@@ -1483,13 +1511,38 @@
                 ></div>
             {/if}
             {#if notifs.highlight > 0}
-                <span
-                    class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zam-danger text-white text-[10px] font-bold leading-[18px] text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                <PingBadge
+                    count={notifs.highlight}
+                    size="rail"
+                    class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                     aria-hidden="true"
-                    >{notifs.highlight > 99 ? "99+" : notifs.highlight}</span
-                >
+                />
             {/if}
+            {#each badgesOf(notifs.pings) as p (p.index)}
+                <PingBadge
+                    count={p.count}
+                    size="rail"
+                    color={p.color}
+                    class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    style={badgeOffset(p.index)}
+                    title={p.label}
+                    aria-hidden="true"
+                />
+            {/each}
         </button>
+    {/snippet}
+
+    {#each unreadRailDms as room (room.roomId)}
+        {@render railRoomButton(room)}
+    {/each}
+
+    <!-- Separator -->
+    <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
+
+    <!-- Pinned rooms: round avatars straight into a room, in the Home context.
+         Not draggable: their order is the order they were pinned in. -->
+    {#each pinnedRailRooms as room (room.roomId)}
+        {@render railRoomButton(room)}
     {/each}
     {#if pinnedRailRooms.length > 0}
         <div class="w-8 h-px bg-zam-divider my-1 flex-shrink-0"></div>
@@ -1514,7 +1567,9 @@
                         ? roomsState.showSpaceHome
                             ? restoreLastRoom()
                             : showSpaceHome()
-                        : setActiveSpace(item.space.roomId)}
+                        : setActiveSpace(item.space.roomId, undefined, {
+                              overview: settingsState.spaceClickOverview,
+                          })}
                 data-nav-space={item.space.roomId}
                 oncontextmenu={(e) =>
                     openSpaceContextMenu(e, item.space.roomId)}
@@ -1564,12 +1619,24 @@
                 />
                 {@render voiceBadge(spaceVoice, false)}
                 {#if spaceNotifs.mentions > 0}
-                    <span
-                        class="absolute -end-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px] leading-[18px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                    <PingBadge
+                        count={spaceNotifs.mentions}
+                        size="rail"
+                        class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                         aria-hidden="true"
-                        >{formatMentionBadge(spaceNotifs.mentions)}</span
-                    >
+                    />
                 {/if}
+                {#each badgesOf(spaceNotifs.pings) as p (p.index)}
+                    <PingBadge
+                        count={p.count}
+                        size="rail"
+                        color={p.color}
+                        class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                        style={badgeOffset(p.index)}
+                        title={p.label}
+                        aria-hidden="true"
+                    />
+                {/each}
                 {#if isActive}
                     <div
                         class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-8 bg-zam-textPrimary rounded-e-full"
@@ -1612,9 +1679,19 @@
                         highlight: acc.highlight || n.highlight,
                         loud: acc.loud || n.loud,
                         mentions: acc.mentions + n.mentions,
+                        pings: sumBadgeCounts(
+                            [acc.pings, n.pings],
+                            mentionBadgeSpecs().length,
+                        ),
                     };
                 },
-                { unread: false, highlight: false, loud: false, mentions: 0 },
+                {
+                    unread: false,
+                    highlight: false,
+                    loud: false,
+                    mentions: 0,
+                    pings: [] as number[],
+                },
             )}
             {@const folderSpaceIds = item.spaces.map((s) => s.roomId)}
             {@const folderVoice = getSpaceVoice(folderSpaceIds)}
@@ -1746,7 +1823,11 @@
                             {@const childVoice = getSpaceVoice([space.roomId])}
                             {@const childName = space.name || space.roomId}
                             <button
-                                onclick={() => setActiveSpace(space.roomId)}
+                                onclick={() =>
+                                    setActiveSpace(space.roomId, undefined, {
+                                        overview:
+                                            settingsState.spaceClickOverview,
+                                    })}
                                 data-nav-space={space.roomId}
                                 oncontextmenu={(e) =>
                                     openSpaceContextMenu(
@@ -1802,14 +1883,24 @@
                                 />
                                 {@render voiceBadge(childVoice, true)}
                                 {#if isn.mentions > 0}
-                                    <span
-                                        class="absolute -end-1 -top-1 min-w-[16px] h-[16px] px-0.5 text-[9px] leading-[16px] rounded-full bg-zam-danger text-white font-bold text-center ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                                    <PingBadge
+                                        count={isn.mentions}
+                                        size="small"
+                                        class="absolute -end-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
                                         aria-hidden="true"
-                                        >{formatMentionBadge(
-                                            isn.mentions,
-                                        )}</span
-                                    >
+                                    />
                                 {/if}
+                                {#each badgesOf(isn.pings) as p (p.index)}
+                                    <PingBadge
+                                        count={p.count}
+                                        size="small"
+                                        color={p.color}
+                                        class="absolute -start-1 -top-1 ring-[3px] ring-zam-backgroundTertiary pointer-events-none"
+                                        style={badgeOffset(p.index)}
+                                        title={p.label}
+                                        aria-hidden="true"
+                                    />
+                                {/each}
                                 {#if isActive}
                                     <div
                                         class="absolute start-0 top-1/2 -translate-y-1/2 -translate-x-3 mirror:translate-x-3 w-1 h-6 bg-zam-textPrimary rounded-e-full"
@@ -1931,7 +2022,14 @@
          MOUNTED (class-toggled, not `{#if}`) so QuickActions' own Portaled form
          modal survives this flyout closing when picking an action supersedes
          the "space-add-menu" slot. Positioned `fixed` from the button's rect. -->
-    {#if addMenuOpen}
+    {#if addMenuOpen && interfaceState.isMobile}
+        <BottomSheet title={t("spaceSidebar.addASpace")} onClose={closeModal}>
+            <QuickActionRows
+                compact
+                onpick={(mode) => railQuickActions?.openMode(mode)}
+            />
+        </BottomSheet>
+    {:else if addMenuOpen}
         <button
             type="button"
             aria-label={t("common.closeMenu")}
@@ -1942,8 +2040,12 @@
     <div
         role="menu"
         aria-label={t("spaceSidebar.addASpace")}
-        use:activeFocusTrap={{ active: addMenuOpen, onEscape: closeModal }}
-        class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-52 {addMenuOpen
+        use:activeFocusTrap={{
+            active: addMenuOpen && !interfaceState.isMobile,
+            onEscape: closeModal,
+        }}
+        class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-52 {addMenuOpen &&
+        !interfaceState.isMobile
             ? ''
             : 'hidden'}"
         style="left: {addMenuX}px; top: {addMenuY}px;"
@@ -1967,7 +2069,7 @@
         <ModalDialog
             onClose={closeModal}
             label={t("spaceSidebar.folderColor")}
-            panelClass="relative w-[240px] bg-zam-backgroundSecondary rounded-xl shadow-2xl p-4 flex flex-col gap-3"
+            panelClass="relative w-[240px] bg-zam-backgroundSecondary rounded-lg shadow-2xl p-4 flex flex-col gap-3"
             backdropClass="bg-black/50"
         >
             <p class="text-sm font-semibold text-zam-textPrimary">
@@ -2043,8 +2145,9 @@
                      inline `outline: none` would leave a keyboard user with no
                      visible focus at all. -->
                 <input
+                    enterkeyhint="done"
                     data-autofocus
-                    class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary text-sm font-mono px-2 py-1.5 rounded outline-none border border-zam-divider focus:border-zam-accent uppercase tracking-wider"
+                    class="field flex-1 font-mono uppercase"
                     value={cpHex}
                     maxlength={7}
                     oninput={(e) =>
@@ -2061,96 +2164,9 @@
                 >
                 <button
                     onclick={closeModal}
-                    class="flex-1 py-1.5 rounded text-sm font-semibold bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
+                    class="flex-1 py-1.5 rounded text-sm font-semibold bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary transition-colors"
                     >{t("common.cancel")}</button
                 >
-            </div>
-        </ModalDialog>
-    {/if}
-
-    <!-- Create room in space modal -->
-    {#if createRoomModal}
-        <ModalDialog
-            onClose={closeModal}
-            labelledBy="space-create-room-title"
-            panelClass="relative bg-zam-background rounded-lg shadow-xl w-full max-w-md mx-4 p-6 flex flex-col gap-4"
-            onKeydown={(e) => {
-                if (e.key === "Enter") submitCreateRoom();
-            }}
-        >
-            <h2
-                id="space-create-room-title"
-                class="text-lg font-bold text-zam-textPrimary"
-            >
-                {t("spaceSidebar.createRoomInSpace")}
-            </h2>
-            <div class="flex flex-col gap-3">
-                <div>
-                    <label
-                        for="create-room-name"
-                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                        >{t("spaceSidebar.roomName")}</label
-                    >
-                    <input
-                        id="create-room-name"
-                        data-autofocus
-                        bind:value={modalInput1}
-                        placeholder={t("spaceSidebar.myRoom")}
-                        class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
-                    />
-                </div>
-                <div>
-                    <label
-                        for="create-room-topic"
-                        class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1.5"
-                        >{t("common.topic")}
-                        <span class="normal-case font-normal"
-                            >{t("spaceSidebar.optional")}</span
-                        ></label
-                    >
-                    <input
-                        id="create-room-topic"
-                        bind:value={modalInput2}
-                        placeholder={t("spaceSidebar.whatSThisRoomAbout")}
-                        class="w-full px-3 py-2 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm"
-                    />
-                </div>
-                <label class="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                        type="checkbox"
-                        bind:checked={modalVideoRoom}
-                        class="mt-0.5 accent-zam-accent"
-                    />
-                    <span class="text-sm text-zam-textPrimary"
-                        >{t("common.videoRoom")}
-                        <span class="block text-xs text-zam-textMuted"
-                            >{t(
-                                "spaceSidebar.opensStraightIntoACallMessages",
-                            )}</span
-                        ></span
-                    >
-                </label>
-            </div>
-            {#if modalError}<p class="text-sm text-zam-danger">
-                    {modalError}
-                </p>{/if}
-            <div class="flex justify-end gap-2 mt-1">
-                <button
-                    onclick={closeModal}
-                    disabled={modalLoading}
-                    class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
-                    >{t("common.cancel")}</button
-                >
-                <button
-                    onclick={submitCreateRoom}
-                    disabled={modalLoading || !modalInput1.trim()}
-                    class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                    {#if modalLoading}<div
-                            class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"
-                        ></div>{/if}
-                    {t("spaceSidebar.create")}
-                </button>
             </div>
         </ModalDialog>
     {/if}
@@ -2158,17 +2174,10 @@
     <!-- Add existing room to space modal -->
     {#if addRoomModal}
         {@const candidates = getRoomsNotInSpace(addRoomModal.spaceId)}
-        <ModalDialog
+        <FormDialog
+            title={t("spaceSidebar.addExistingRoomToSpace")}
             onClose={closeModal}
-            labelledBy="space-add-room-title"
-            panelClass="relative bg-zam-background rounded-lg shadow-xl w-full max-w-md mx-4 p-6 flex flex-col gap-4"
         >
-            <h2
-                id="space-add-room-title"
-                class="text-lg font-bold text-zam-textPrimary"
-            >
-                {t("spaceSidebar.addExistingRoomToSpace")}
-            </h2>
             {#if candidates.length === 0}
                 <p class="text-sm text-zam-textMuted">
                     {t("spaceSidebar.noRoomsAvailableToAdd")}
@@ -2178,7 +2187,7 @@
                     {#each candidates as room}
                         <button
                             onclick={() => submitAddRoom(room.roomId)}
-                            class="w-full text-start px-3 py-2 rounded text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
+                            class="w-full text-start px-3 py-2 rounded text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
                         >
                             <Avatar
                                 src={getRoomAvatar(room)}
@@ -2188,20 +2197,20 @@
                                 class="rounded flex-shrink-0"
                             />
                             <span class="truncate"
-                                >{getRoomDisplayName(room)}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    getRoomDisplayName(room),
+                                )}</span
                             >
                         </button>
                     {/each}
                 </div>
             {/if}
-            <div class="flex justify-end">
-                <button
-                    onclick={closeModal}
-                    class="px-4 py-2 rounded text-sm font-medium text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            {#snippet footer()}
+                <button onclick={closeModal} class="button button-secondary"
                     >{t("common.cancel")}</button
                 >
-            </div>
-        </ModalDialog>
+            {/snippet}
+        </FormDialog>
     {/if}
 
     <!-- Explore rooms modal -->
@@ -2213,60 +2222,73 @@
         {@const cm = contextMenu}
         {#snippet menuContent()}
             {#if cm.kind === "space"}
+                {@const currentNotif = getRoomNotificationSetting(cm.spaceId)}
+                {#if cm.touch}
+                    <NotificationLevelTiles
+                        value={currentNotif}
+                        onChange={(level) =>
+                            handleSetSpaceNotification(cm.spaceId, level)}
+                    />
+                {/if}
                 <button
                     onclick={() => handleOpenSpaceSettings(cm.spaceId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                     >{t("spaceSidebar.spaceSettings")}</button
                 >
                 {#if (void roomsState.roomsTick, canInviteToRoom(cm.spaceId))}
                     <button
                         onclick={() => handleInviteToSpace(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                         >{t("common.invitePeople")}</button
                     >
                 {/if}
                 <button
                     onclick={() => handleCopySpaceLink(cm.spaceId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                     >{t("spaceSidebar.copySpaceLink")}</button
                 >
                 <button
                     onclick={() => handleMarkSpaceRead(cm.spaceId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                     >{t("spaceSidebar.markAsRead")}</button
                 >
-                <div class="w-full h-px bg-zam-divider my-1"></div>
-                {@const currentNotif = getRoomNotificationSetting(cm.spaceId)}
-                <!-- px-3 matches this menu's buttons; twin of RoomList's context menu. -->
-                <p
-                    class="px-3 py-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                >
-                    {t("common.notifications")}
-                </p>
-                {#each [["default", "Default"], ["all", "All Messages"], ["mentions", "Mentions Only"], ["mute", "Mute"]] as const as [val, label]}
-                    <button
-                        onclick={() =>
-                            handleSetSpaceNotification(
-                                cm.spaceId,
-                                val as RoomNotificationSetting,
-                            )}
-                        aria-pressed={currentNotif === val}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                {#if !cm.touch}
+                    <div class="w-full h-px bg-zam-divider my-1"></div>
+                    <!-- px-3 matches this menu's buttons; twin of RoomList's context menu. -->
+                    <p
+                        class="menu-heading text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
                     >
-                        <span class="w-3 flex items-center justify-center">
-                            {#if currentNotif === val}<Circle
-                                    size={8}
-                                    fill="currentColor"
-                                />{/if}
-                        </span>
-                        {label}
-                    </button>
-                {/each}
+                        {t("common.notifications")}
+                    </p>
+                    {#each NOTIFICATION_LEVELS as level (level.value)}
+                        <button
+                            onclick={() =>
+                                handleSetSpaceNotification(
+                                    cm.spaceId,
+                                    level.value,
+                                )}
+                            aria-pressed={currentNotif === level.value}
+                            class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
+                        >
+                            <span class="w-3 flex items-center justify-center">
+                                {#if currentNotif === level.value}<Circle
+                                        size={8}
+                                        fill="currentColor"
+                                    />{/if}
+                            </span>
+                            {level.label}
+                        </button>
+                    {/each}
+                {/if}
                 {#if canAddRoomToSpace(cm.spaceId)}
                     <div class="w-full h-px bg-zam-divider my-1"></div>
                     <button
-                        onclick={() => openCreateRoom(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        onclick={() =>
+                            railQuickActions?.openMode(
+                                "create-room",
+                                cm.spaceId,
+                            )}
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                         >{t("spaceSidebar.createRoom")}</button
                     >
                     <button
@@ -2275,12 +2297,12 @@
                                 "create-space",
                                 cm.spaceId,
                             )}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                         >{t("spaceSidebar.createSubspace")}</button
                     >
                     <button
                         onclick={() => openAddRoom(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                         >{t("spaceSidebar.addExistingRoom")}</button
                     >
                 {/if}
@@ -2289,14 +2311,14 @@
                     <button
                         onclick={() =>
                             handleRemoveFromFolder(cm.spaceId, cm.folderId!)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                         >{t("spaceSidebar.removeFromFolder")}</button
                     >
                     <div class="w-full h-px bg-zam-divider my-1"></div>
                 {:else}
                     <button
                         onclick={() => handleNewFolder(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                         >{t("spaceSidebar.newFolder")}</button
                     >
                     <div class="w-full h-px bg-zam-divider my-1"></div>
@@ -2304,7 +2326,7 @@
                 {#if leaveConfirmId === cm.spaceId}
                     <button
                         onclick={() => handleLeaveSpace(cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm bg-zam-danger text-white font-medium text-start"
+                        class="menu-row w-full flex items-center gap-2 bg-zam-danger text-white font-medium text-start"
                         >{isLastJoinedMember(cm.spaceId)
                             ? t("spaceSidebar.clickAgainToLeaveLastMember")
                             : t("spaceSidebar.clickAgainToLeave")}</button
@@ -2312,26 +2334,28 @@
                 {:else}
                     <button
                         onclick={() => (leaveConfirmId = cm.spaceId)}
-                        class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white text-start"
+                        class="menu-row w-full flex items-center gap-2 text-zam-danger hover:bg-hover text-start"
                         >{t("spaceSidebar.leaveSpace")}</button
                     >
                 {/if}
             {:else if cm.kind === "pinned"}
                 <button
                     onclick={() => handleUnpinRoom(cm.roomId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
-                    >{t("pinnedRooms.unpinFromSidebar")}</button
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
+                    >{roomsState.pinnedRooms.includes(cm.roomId)
+                        ? t("pinnedRooms.unpinFromSidebar")
+                        : t("pinnedRooms.pinToSidebar")}</button
                 >
             {:else if cm.kind === "folder"}
                 <button
                     onclick={() => openColorPicker(cm.folderId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-zam-accent hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-textPrimary hover:bg-hover text-start"
                     >{t("spaceSidebar.setColor")}</button
                 >
                 <div class="w-full h-px bg-zam-divider my-1"></div>
                 <button
                     onclick={() => handleDissolveFolder(cm.folderId)}
-                    class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white text-start"
+                    class="menu-row w-full flex items-center gap-2 text-zam-danger hover:bg-hover text-start"
                     >{t("spaceSidebar.dissolveFolder")}</button
                 >
             {/if}
@@ -2342,7 +2366,7 @@
             </BottomSheet>
         {:else}
             <div
-                use:positionMenu={{ x: cm.x, y: cm.y }}
+                use:placeMenu={{ x: cm.x, y: cm.y }}
                 use:focusTrap={{ onEscape: closeModal }}
                 use:dismissOnOutsidePointer={{ onDismiss: closeModal }}
                 class="fixed z-50 bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 min-w-40 overflow-y-auto"

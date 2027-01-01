@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import {
         gameInviteDialogState,
@@ -73,15 +74,16 @@
                     {t("gameInvite.game")}
                 </label>
                 {#if games.length > 1}
-                    <select
+                    <Select
+                        label={t("gameInvite.game")}
+                        class="w-full"
                         id="game-invite-game"
                         bind:value={pickedKey}
-                        class="w-full rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
                     >
                         {#each games as g (g.key)}
                             <option value={g.key}>{g.name}</option>
                         {/each}
-                    </select>
+                    </Select>
                 {:else if selected}
                     <p class="text-sm text-zam-textPrimary">
                         {selected.name}
@@ -103,7 +105,7 @@
                 rows="2"
                 maxlength={GAME_INVITE_LIMITS.note}
                 placeholder={t("gameInvite.notePlaceholder")}
-                class="w-full resize-none rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                class="field w-full resize-none h-auto py-2"
             ></textarea>
         </div>
 
@@ -119,7 +121,7 @@
                 type="button"
                 onclick={send}
                 disabled={!selected || sending}
-                class="px-4 py-2 rounded bg-zam-accent hover:bg-zam-accentHover disabled:opacity-50 text-white text-sm font-semibold transition-colors"
+                class="button button-primary"
             >
                 {sending ? t("common.saving") : t("gameInvite.send")}
             </button>

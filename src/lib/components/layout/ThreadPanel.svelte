@@ -1,4 +1,11 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { floatOverChat } from "$lib/actions/floatOverChat";
+    import { settingsState } from "$lib/stores/settings.svelte";
+    import { toastDock } from "$lib/actions/toastDock.svelte";
+    import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
+    import { hiddenSender } from "$lib/stores/softIgnore.svelte";
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
     import type { Room, MatrixEvent } from "matrix-js-sdk";
@@ -16,7 +23,10 @@
         getThreadName,
         canNameThread,
         setThreadName,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
+    import { Pencil } from "lucide-svelte";
+    import PageHeader from "$lib/components/ui/PageHeader.svelte";
     import RenameThreadDialog from "$lib/components/layout/RenameThreadDialog.svelte";
     import {
         interfaceState,
@@ -28,7 +38,7 @@
     import { composerThreadKey } from "$lib/utils/threadContent";
     import { canSendReceipt } from "$lib/utils/receiptGate";
     import { getLastInputTs, onReturnFromIdle } from "$lib/utils/userActivity";
-    import { timelineKey } from "$lib/utils/timelineDisplay";
+    import { hiddenRuns, timelineKey } from "$lib/utils/timelineDisplay";
 
     interface Props {
         room: Room;
@@ -54,6 +64,9 @@
         jumpToEventId = null,
         onJumped,
     }: Props = $props();
+
+    // Messages of blocked and ignored users the user chose to show, by id.
+    let revealedHiddenIds = $state<Record<string, boolean>>({});
 
     let scrollEl: HTMLDivElement | undefined = $state(undefined);
     let threadTick = $state(0);
@@ -121,6 +134,22 @@
         threadTick;
         return findEventById(room, rootEventId);
     });
+
+    // Blocks of messages from blocked and ignored people, by row.
+    const hiddenBlocks = $derived(
+        hiddenRuns(
+            messages,
+            (e) => hiddenSender(e.getSender()),
+            (id) => !!revealedHiddenIds[id],
+        ),
+    );
+    const rootHidden = $derived(
+        rootEvent ? hiddenSender(rootEvent.getSender()) : null,
+    );
+    const rootShown = $derived(!rootHidden || !!revealedHiddenIds[rootEventId]);
+    function setHiddenShown(ids: string[], shown: boolean) {
+        for (const id of ids) revealedHiddenIds[id] = shown;
+    }
     // Thread name (AppShell bumps roomsTick when one changes).
     const threadName = $derived.by(() => {
         void roomsState.roomsTick;
@@ -230,7 +259,7 @@
 
     function jumpToReply(eventId: string) {
         const el = scrollEl?.querySelector<HTMLElement>(
-            `[data-event-id="${CSS.escape(eventId)}"]`,
+            `[data-event-id="${CSS.escape(eventId)}"], [data-collapsed-event-id="${CSS.escape(eventId)}"]`,
         );
         if (!el) return;
         el.scrollIntoView({ block: "center" });
@@ -256,7 +285,7 @@
                 await tick();
                 if (jumpToEventId !== target) return;
                 const found = scrollEl?.querySelector(
-                    `[data-event-id="${CSS.escape(target)}"]`,
+                    `[data-event-id="${CSS.escape(target)}"], [data-collapsed-event-id="${CSS.escape(target)}"]`,
                 );
                 if (found) {
                     // After the bottom scroll queued by the effect above.
@@ -284,34 +313,103 @@
         if (prev.getSender() !== curr.getSender()) return true;
         return curr.getTs() - prev.getTs() > 5 * 60 * 1000;
     }
+
+    const threadTitle = $derived(threadName ?? t("threadPanel.thread"));
+    const renameLabel = $derived(
+        threadName
+            ? t("renameThreadDialog.renameThread")
+            : t("renameThreadDialog.nameThread"),
+    );
 </script>
 
 <div
     data-thread-panel
     class="{fullscreen
         ? 'w-full'
-        : 'w-80 border-l'} h-full flex-shrink-0 flex flex-col border-zam-divider bg-zam-background overflow-hidden"
+        : 'w-80 border-l'} h-full flex-shrink-0 relative flex flex-col border-zam-divider bg-zam-background overflow-hidden"
 >
-    <!-- Header -->
-    <div
-        class="h-12 px-4 flex items-center justify-between border-b border-zam-divider flex-shrink-0"
-    >
-        <span
-            class="font-semibold text-zam-textPrimary text-sm truncate min-w-0"
-            title={threadName ?? undefined}
-            >{threadName ?? t("threadPanel.thread")}</span
-        >
-        <div class="flex items-center gap-1 flex-shrink-0">
+    {#if interfaceState.isMobile}
+        {#snippet renameButton()}
             {#if mayName}
                 <button
+                    type="button"
                     onclick={openRename}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={threadName
-                        ? t("renameThreadDialog.renameThread")
-                        : t("renameThreadDialog.nameThread")}
-                    aria-label={threadName
-                        ? t("renameThreadDialog.renameThread")
-                        : t("renameThreadDialog.nameThread")}
+                    aria-label={renameLabel}
+                    class="icon-button w-11 h-11 flex-shrink-0 grid place-items-center"
+                >
+                    <Pencil size={18} />
+                </button>
+            {/if}
+        {/snippet}
+        <PageHeader
+            title={threadTitle}
+            onBack={onClose}
+            actions={renameButton}
+        />
+    {:else}
+        <!-- Header -->
+        <div
+            class="h-12 px-4 flex items-center justify-between border-b border-zam-divider flex-shrink-0"
+        >
+            <span
+                class="font-semibold text-zam-textPrimary text-sm truncate min-w-0"
+                title={threadName ?? undefined}
+                >{@html renderPlainTextWithTwemoji(threadTitle)}</span
+            >
+            <div class="flex items-center gap-1 flex-shrink-0">
+                {#if mayName}
+                    <button
+                        onclick={openRename}
+                        class="icon-button p-1.5"
+                        title={renameLabel}
+                        aria-label={renameLabel}
+                    >
+                        <svg
+                            class="w-4 h-4"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                            />
+                        </svg>
+                    </button>
+                {/if}
+                {#if onToggleFullscreen}
+                    <button
+                        onclick={onToggleFullscreen}
+                        class="icon-button p-1.5"
+                        title={fullscreen
+                            ? t("threadPanel.collapseThread")
+                            : t("threadPanel.expandThread")}
+                    >
+                        {#if fullscreen}
+                            <svg
+                                class="w-4 h-4"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M22 3.41 16.71 8.7 20 12h-8V4l3.29 3.29L20.59 2 22 3.41zM3.41 22l5.29-5.29L12 20v-8H4l3.29 3.29L2 20.59 3.41 22z"
+                                />
+                            </svg>
+                        {:else}
+                            <svg
+                                class="w-4 h-4"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10L21 11z"
+                                />
+                            </svg>
+                        {/if}
+                    </button>
+                {/if}
+                <button
+                    onclick={onClose}
+                    class="icon-button p-1.5"
+                    title={t("threadPanel.closeThread")}
                 >
                     <svg
                         class="w-4 h-4"
@@ -319,55 +417,13 @@
                         viewBox="0 0 24 24"
                     >
                         <path
-                            d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                            d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
                         />
                     </svg>
                 </button>
-            {/if}
-            {#if onToggleFullscreen}
-                <button
-                    onclick={onToggleFullscreen}
-                    class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                    title={fullscreen
-                        ? t("threadPanel.collapseThread")
-                        : t("threadPanel.expandThread")}
-                >
-                    {#if fullscreen}
-                        <svg
-                            class="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M22 3.41 16.71 8.7 20 12h-8V4l3.29 3.29L20.59 2 22 3.41zM3.41 22l5.29-5.29L12 20v-8H4l3.29 3.29L2 20.59 3.41 22z"
-                            />
-                        </svg>
-                    {:else}
-                        <svg
-                            class="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10L21 11z"
-                            />
-                        </svg>
-                    {/if}
-                </button>
-            {/if}
-            <button
-                onclick={onClose}
-                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
-                title={t("threadPanel.closeThread")}
-            >
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path
-                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                    />
-                </svg>
-            </button>
+            </div>
         </div>
-    </div>
+    {/if}
 
     <!-- Thread root message, rendered like any other message (media,
          formatting, reactions) but capped so a long root can't push the
@@ -376,19 +432,29 @@
         <div
             class="py-1 border-b border-zam-divider flex-shrink-0 bg-zam-backgroundSecondary max-h-60 overflow-y-auto"
         >
-            <MessageItem
-                event={rootEvent}
-                {room}
-                showHeader={true}
-                onStartEdit={(ev) => (editEvent = ev)}
-                isBeingEdited={!!editEvent &&
-                    editEvent.getId() === rootEvent.getId()}
-                onReply={(e) => {
-                    replyToEvent = e;
-                    messageInputEl?.focus();
-                }}
-                {jumpToReply}
-            />
+            {#if rootHidden}
+                <HiddenMessagesHeader
+                    reason={rootHidden}
+                    count={1}
+                    open={rootShown}
+                    onToggle={() => setHiddenShown([rootEventId], !rootShown)}
+                />
+            {/if}
+            {#if rootShown}
+                <MessageItem
+                    event={rootEvent}
+                    {room}
+                    showHeader={true}
+                    onStartEdit={(ev) => (editEvent = ev)}
+                    isBeingEdited={!!editEvent &&
+                        editEvent.getId() === rootEvent.getId()}
+                    onReply={(e) => {
+                        replyToEvent = e;
+                        messageInputEl?.focus();
+                    }}
+                    {jumpToReply}
+                />
+            {/if}
         </div>
     {/if}
 
@@ -397,7 +463,7 @@
         bind:this={scrollEl}
         data-thread-scroll="true"
         onscroll={onScroll}
-        class="flex-1 overflow-y-auto py-2"
+        class="chat-behind-box flex-1 overflow-y-auto py-2 floating:pb-0"
     >
         {#if messages.length === 0}
             <p class="text-xs text-zam-textMuted text-center mt-4 px-4">
@@ -418,30 +484,56 @@
             </div>
         {/if}
         {#each messages as event, i (timelineKey(event))}
-            <MessageItem
-                {event}
-                {room}
-                showHeader={shouldShowHeader(messages, i)}
-                timelineEvents={messages}
-                timelineIndex={i}
-                onStartEdit={(ev) => (editEvent = ev)}
-                isBeingEdited={!!editEvent &&
-                    editEvent.getId() === event.getId()}
-                onReply={(e) => {
-                    replyToEvent = e;
-                    messageInputEl?.focus();
-                }}
-                {jumpToReply}
-            />
+            {@const hidden = hiddenBlocks[i]}
+            {#if hidden?.start === i}
+                <HiddenMessagesHeader
+                    reason={hidden.reason}
+                    count={hidden.ids.length}
+                    open={hidden.open}
+                    onToggle={() => setHiddenShown(hidden.ids, !hidden.open)}
+                />
+            {/if}
+            {#if hidden && !hidden.open}
+                <!-- Lets a jump find a collapsed message. -->
+                <div data-collapsed-event-id={event.getId()}></div>
+            {:else}
+                <MessageItem
+                    {event}
+                    {room}
+                    showHeader={shouldShowHeader(messages, i) ||
+                        hidden?.start === i}
+                    timelineEvents={messages}
+                    timelineIndex={i}
+                    onStartEdit={(ev) => (editEvent = ev)}
+                    isBeingEdited={!!editEvent &&
+                        editEvent.getId() === event.getId()}
+                    onReply={(e) => {
+                        replyToEvent = e;
+                        messageInputEl?.focus();
+                    }}
+                    {jumpToReply}
+                />
+            {/if}
         {/each}
     </div>
 
-    <!-- Reply input -->
-    <div class="flex-shrink-0">
+    <!-- Reply input; the "Floating message box" setting puts it over the
+         end of the replies -->
+    <div
+        use:toastDock
+        use:floatOverChat={{
+            chat: () => scrollEl,
+            floats: () => settingsState.floatingComposer,
+        }}
+        class="flex-shrink-0 floating:absolute floating:bottom-0 floating:start-0 floating:end-0 floating:z-20 floating:pointer-events-none"
+    >
         <MessageInput
             bind:this={messageInputEl}
             roomId={room.roomId}
-            roomName={room.name ?? ""}
+            roomName={roomLabel(
+                room.name ?? "",
+                getDirectRoomIds().has(room.roomId),
+            )}
             {room}
             threadRootId={rootEventId}
             {replyToEvent}

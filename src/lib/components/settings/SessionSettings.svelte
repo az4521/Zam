@@ -1,4 +1,23 @@
+<script lang="ts" module>
+    import type { DeviceInfo } from "$lib/utils/deviceSessions";
+
+    type DeviceTrust = Record<
+        string,
+        { isVerified: boolean; signedByOwner?: boolean } | null
+    >;
+
+    // The sessions as last loaded, shown while the page loads them again.
+    let lastLoaded: {
+        userId: string | null;
+        devices: DeviceInfo[];
+        trust: DeviceTrust;
+        fetchedAt: number;
+    } | null = null;
+</script>
+
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import {
         deleteOwnDevice,
@@ -13,7 +32,6 @@
         describeUserAgent,
         formatLastSeen,
         sortDevices,
-        type DeviceInfo,
     } from "$lib/utils/deviceSessions";
     import {
         isCryptoAvailable,
@@ -42,13 +60,16 @@
         setExcludeInsecureDevices,
     } from "$lib/stores/settings.svelte";
 
-    let devices = $state<DeviceInfo[]>([]);
-    let loaded = $state(false);
+    const remembered =
+        lastLoaded?.userId === getOwnUserId() ? lastLoaded : null;
+
+    let devices = $state<DeviceInfo[]>(remembered?.devices ?? []);
+    let loaded = $state(remembered !== null);
     let attemptedInitialLoad = false;
     let loading = $state(false);
     let error = $state("");
-    let fetchedAt = $state(0);
-    let currentId = $state<string | null>(null);
+    let fetchedAt = $state(remembered?.fetchedAt ?? 0);
+    let currentId = $state<string | null>(getOwnDeviceId());
     let renamingId = $state<string | null>(null);
     let renameValue = $state("");
     let renameSaving = $state(false);
@@ -67,14 +88,12 @@
 
     // Read-only E2EE status for this device (Layer 0). Useful for live
     // cross-client verification; carries no actions yet.
-    let cryptoActive = $state(false);
+    let cryptoActive = $state(isCryptoAvailable());
     let deviceEd25519 = $state<string | null>(null);
 
     // Per-device trust (Layer 1): deviceId → reduced verification status, for
     // the badge + Verify button. Reloaded when a verification completes.
-    let trust = $state<
-        Record<string, { isVerified: boolean; signedByOwner?: boolean } | null>
-    >({});
+    let trust = $state<DeviceTrust>(remembered?.trust ?? {});
     let verifyError = $state("");
 
     const current = $derived(
@@ -193,6 +212,14 @@
             ),
         );
         trust = Object.fromEntries(entries);
+        if (loaded) {
+            lastLoaded = {
+                userId,
+                devices: $state.snapshot(devices),
+                trust: $state.snapshot(trust),
+                fetchedAt,
+            };
+        }
     }
 
     async function startVerify(deviceId: string) {
@@ -248,7 +275,9 @@
 {#snippet deviceRow(device: DeviceInfo, isCurrent: boolean)}
     {@const details = [
         describeUserAgent(device.lastSeenUserAgent),
-        `Last seen ${formatLastSeen(device.lastSeenTs, fetchedAt)}`,
+        t("sessionSettings.lastSeen", {
+            time: formatLastSeen(device.lastSeenTs, fetchedAt),
+        }),
         device.lastSeenIp,
     ]
         .filter(Boolean)
@@ -260,30 +289,31 @@
                   ownDevice: true,
               })
         : null}
-    <div class="rounded bg-zam-backgroundTertiary px-4 py-3 space-y-3">
+    <div class="setting-row setting-row-tall space-y-3">
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
                 {#if renamingId === device.deviceId}
                     <div class="flex gap-2">
                         <input
+                            enterkeyhint="done"
                             bind:value={renameValue}
                             maxlength="100"
                             placeholder={t("sessionSettings.sessionName")}
                             onkeydown={(event) =>
                                 event.key === "Enter" && saveRename()}
-                            class="flex-1 bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-2 py-1 outline-none"
+                            class="field flex-1"
                         />
                         <button
                             onclick={saveRename}
                             disabled={renameSaving}
-                            class="px-2.5 py-1 bg-zam-accent text-white rounded text-xs"
+                            class="button button-small button-primary"
                             >{renameSaving
                                 ? t("common.saving")
                                 : t("common.save")}</button
                         >
                         <button
                             onclick={() => (renamingId = null)}
-                            class="px-2.5 py-1 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                            class="button button-small button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>
@@ -292,28 +322,25 @@
                         class="text-sm font-medium text-zam-textPrimary truncate"
                     >
                         {device.displayName || device.deviceId}
-                        {#if isCurrent}<span
-                                class="ms-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-zam-accent/20 text-zam-accent"
+                        {#if isCurrent}<span class="ms-1.5 chip text-zam-accent"
                                 >{t("sessionSettings.current")}</span
                             >{/if}
                         {#if isCurrent && cryptoActive}
                             <span
-                                class="ms-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {badge?.tone ===
-                                'verified'
-                                    ? 'bg-zam-online/20 text-zam-online'
+                                class="ms-1.5 chip {badge?.tone === 'verified'
+                                    ? 'text-zam-online'
                                     : badge?.tone === 'warning'
-                                      ? 'bg-zam-warning/20 text-zam-warning'
-                                      : 'bg-zam-messageHover text-zam-textMuted'}"
+                                      ? 'text-zam-warning'
+                                      : 'text-zam-textMuted'}"
                                 >{badge?.label ?? t("common.checking")}</span
                             >
                         {:else if !isCurrent && badge}
                             <span
-                                class="ms-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {badge.tone ===
-                                'verified'
-                                    ? 'bg-zam-online/20 text-zam-online'
+                                class="ms-1.5 chip {badge.tone === 'verified'
+                                    ? 'text-zam-online'
                                     : badge.tone === 'warning'
-                                      ? 'bg-zam-warning/20 text-zam-warning'
-                                      : 'bg-zam-messageHover text-zam-textMuted'}"
+                                      ? 'text-zam-warning'
+                                      : 'text-zam-textMuted'}"
                                 >{badge.label}</span
                             >
                         {/if}
@@ -345,7 +372,7 @@
                 {#if renamingId !== device.deviceId}
                     <button
                         onclick={() => startRename(device)}
-                        class="px-2.5 py-1 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                        class="button button-small button-secondary"
                         >{t("sessionSettings.rename")}</button
                     >
                 {/if}
@@ -355,7 +382,7 @@
                             href={sessionsUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="px-2.5 py-1 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                            class="button button-small button-secondary"
                             >{t("sessionSettings.manageAtProvider")}</a
                         >
                     {/if}
@@ -381,6 +408,7 @@
                 </p>
                 <div class="flex gap-2">
                     <input
+                        enterkeyhint="done"
                         type="password"
                         bind:value={password}
                         placeholder={t("sessionSettings.accountPassword")}
@@ -388,20 +416,20 @@
                             event.key === "Enter" &&
                             password &&
                             performSignOut(device.deviceId, password)}
-                        class="flex-1 bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none"
+                        class="field flex-1"
                     />
                     <button
                         onclick={() =>
                             performSignOut(device.deviceId, password)}
                         disabled={signOutBusy || !password}
-                        class="px-3 py-1.5 bg-zam-danger text-white rounded text-xs disabled:opacity-50"
+                        class="button button-small button-danger"
                         >{signOutBusy
                             ? t("sessionSettings.signingOut")
                             : t("sessionSettings.signOut2")}</button
                     >
                     <button
                         onclick={cancelSignOut}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
+                        class="button button-small button-secondary"
                         >{t("common.cancel")}</button
                     >
                 </div>
@@ -411,132 +439,123 @@
 {/snippet}
 
 <div class="space-y-6">
-    <section class="rounded bg-zam-backgroundTertiary px-4 py-3 space-y-1.5">
+    <section class="space-y-1.5">
         <div class="flex items-center gap-2">
-            <span
-                class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
+            <span class="section-heading"
                 >{t("sessionSettings.encryption")}</span
             >
             <span
-                class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {cryptoActive
-                    ? 'bg-zam-accent/20 text-zam-accent'
-                    : 'bg-zam-messageHover text-zam-textMuted'}"
+                class="chip {cryptoActive
+                    ? 'text-zam-online'
+                    : 'text-zam-textMuted'}"
                 >{cryptoActive
                     ? t("sessionSettings.active")
                     : t("sessionSettings.unavailable")}</span
             >
         </div>
-        {#if deviceEd25519}
-            <p class="text-xs text-zam-textMuted">
-                {t("sessionSettings.thisDeviceSKey")}
-                <span
-                    class="font-mono text-zam-textPrimary break-all select-all"
-                    >{deviceEd25519}</span
-                >
-            </p>
-        {:else if cryptoActive}
-            <p class="text-xs text-zam-textMuted">
-                {t("sessionSettings.loadingDeviceKey")}
-            </p>
-        {:else}
-            <p class="text-xs text-zam-textMuted">
-                {t("sessionSettings.endToEndEncryptionCouldNot")}
-            </p>
-        {/if}
+        <div class="px-3 md:px-3.5">
+            {#if deviceEd25519}
+                <p class="text-xs text-zam-textMuted">
+                    {t("sessionSettings.thisDeviceSKey")}
+                    <span
+                        class="font-mono text-zam-textPrimary break-all select-all"
+                        >{deviceEd25519}</span
+                    >
+                </p>
+            {:else if cryptoActive}
+                <!-- An Ed25519 key is always this long, so the text takes the same
+                 number of lines once the key is there. -->
+                <p class="text-xs text-zam-textMuted">
+                    {t("sessionSettings.thisDeviceSKey")}
+                    <span
+                        class="font-mono break-all opacity-20"
+                        aria-label={t("sessionSettings.loadingDeviceKey")}
+                        >{"0".repeat(43)}</span
+                    >
+                </p>
+            {:else}
+                <p class="text-xs text-zam-textMuted">
+                    {t("sessionSettings.endToEndEncryptionCouldNot")}
+                </p>
+            {/if}
+        </div>
+    </section>
+    <div>
         {#if cryptoActive}
-            <div
-                class="flex items-center gap-3 pt-2 mt-1 border-t border-zam-divider"
+            <SettingRow
+                title={t("sessionSettings.encryptNewDirectMessages")}
+                hint={t("sessionSettings.newDmsYouStartAreEncrypted")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("sessionSettings.encryptNewDirectMessages")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("sessionSettings.newDmsYouStartAreEncrypted")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.encryptNewDms}
                     onChange={setEncryptNewDms}
                     label={t("sessionSettings.encryptNewDirectMessages")}
                 />
-            </div>
-            <div
-                class="flex items-center gap-3 pt-2 mt-1 border-t border-zam-divider"
+            </SettingRow>
+            <SettingRow
+                title={t("sessionSettings.excludeInsecureDevices")}
+                hint={t("sessionSettings.excludeInsecureDevicesHelp")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("sessionSettings.excludeInsecureDevices")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("sessionSettings.excludeInsecureDevicesHelp")}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.excludeInsecureDevices}
                     onChange={toggleExcludeInsecure}
                     label={t("sessionSettings.excludeInsecureDevices")}
                 />
-            </div>
-            <div
-                class="flex items-center gap-3 pt-2 mt-1 border-t border-zam-divider"
+            </SettingRow>
+            <SettingRow
+                title={t("sessionSettings.onlySendToVerifiedDevices")}
+                hint={t("sessionSettings.refuseToEncryptMessagesForSessions")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("sessionSettings.onlySendToVerifiedDevices")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t(
-                            "sessionSettings.refuseToEncryptMessagesForSessions",
-                        )}
-                    </p>
-                </div>
                 <ToggleSwitch
                     checked={settingsState.sendToVerifiedOnly}
                     onChange={toggleVerifiedOnly}
                     label={t("sessionSettings.onlySendToVerifiedDevices")}
                 />
-            </div>
+            </SettingRow>
         {/if}
-    </section>
-    <div class="flex items-center justify-between gap-3">
+    </div>
+    <div
+        class="flex items-center justify-between gap-3 px-3 md:px-3.5"
+        data-setting-anchor="security-sessions"
+    >
         <p class="text-xs text-zam-textMuted">
             {t("sessionSettings.devicesCurrentlySignedInToThis")}
         </p>
         <button
             onclick={load}
             disabled={loading}
-            class="px-3 py-1.5 rounded text-xs bg-zam-backgroundTertiary text-zam-textPrimary disabled:opacity-50"
+            class="button button-small button-secondary"
             >{loading
                 ? t("sessionSettings.refreshing")
                 : t("sessionSettings.refresh")}</button
         >
     </div>
-    {#if error}<p class="text-sm text-zam-danger">{error}</p>{/if}
-    {#if verifyError}<p class="text-sm text-zam-danger">
+    {#if error}<p class="px-3 md:px-3.5 text-sm text-zam-danger">
+            {error}
+        </p>{/if}
+    {#if verifyError}<p class="px-3 md:px-3.5 text-sm text-zam-danger">
             {verifyError}
         </p>{/if}
     {#if current}
         {@render deviceRow(current, true)}
     {:else if loading}
-        <p class="text-sm text-zam-textMuted">
-            {t("sessionSettings.loadingSessions")}
-        </p>
+        <!-- As tall as the row of a session that replaces it. -->
+        <div class="setting-row min-h-[84px]">
+            <LoadingMessage message={t("sessionSettings.loadingSessions")} />
+        </div>
     {/if}
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-3"
-        >
+        <p class="section-heading mb-3">
             {t("sessionSettings.otherSessions", {
                 value: loaded ? `(${others.length})` : "",
             })}
         </p>
         {#if loaded && others.length === 0}
-            <p class="text-sm text-zam-textMuted">
+            <p class="px-3 md:px-3.5 text-sm text-zam-textMuted">
                 {t("sessionSettings.noOtherSessionsYouReOnly")}
             </p>
         {:else}
-            <div class="space-y-2">
+            <div>
                 {#each others as device (device.deviceId)}
                     {@render deviceRow(device, false)}
                 {/each}

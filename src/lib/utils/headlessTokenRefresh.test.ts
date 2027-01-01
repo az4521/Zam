@@ -175,7 +175,11 @@ describe("refreshStoredAccount", () => {
 
     it("reports a refused refresh without a registry", async () => {
         const out = await run(provider(json({ error: "invalid_grant" }, 400)));
-        expect(out).toEqual({ ok: false, reason: "token HTTP 400" });
+        expect(out).toEqual({
+            ok: false,
+            reason: "token HTTP 400",
+            refused: true,
+        });
     });
 
     it("reports an unreachable provider", async () => {

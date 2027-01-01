@@ -874,6 +874,7 @@ describe("the Android background download feeds the crawler", () => {
                 accountKey: ownDbName(),
                 baseUrl: "https://hs.test",
                 accessToken: "ACCESS",
+                userId: USER,
                 filter: JSON.stringify(mediaFilterDefinition(true, 100)),
                 pageSize: 100,
                 rooms: [{ roomId: ENC_ROOM, from: "tokE" }],

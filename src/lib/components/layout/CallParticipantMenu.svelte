@@ -1,4 +1,9 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import {
+        isUserIgnored,
+        setUserIgnored,
+    } from "$lib/stores/softIgnore.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -60,6 +65,7 @@
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { focusTrap } from "$lib/actions/focusTrap";
+    import { placeMenu } from "$lib/actions/placeMenu";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
     import { Circle, ChevronRight } from "lucide-svelte";
     import { listMediaDevices } from "$lib/audio/devices";
@@ -115,6 +121,7 @@
     // matters while they are sharing sound.
     const sharesAudio = $derived(participantHasShareAudio(userId));
     const blocked = $derived(isUserBlocked(userId));
+    const ignored = $derived(isUserIgnored(userId));
 
     // Device enumeration for self audio device switching.
     let mics = $state<{ id: string; label: string }[]>([]);
@@ -205,54 +212,14 @@
         }
     }
 
-    // Same viewport-clamping action the room/space context menus use.
-    function positionMenu(node: HTMLElement, pos: { x: number; y: number }) {
-        let raf = 0;
-        // Re-run on `update` too: a context menu reopened on a NEW target while
-        // one is already open can reuse this same node (Svelte keeps the block),
-        // so mount-only positioning would strand the menu at the old target's
-        // coordinates. Reset maxHeight each time so a prior clamp doesn't leak.
-        function place(p: { x: number; y: number }) {
-            node.style.visibility = "hidden";
-            node.style.left = "0px";
-            node.style.top = "0px";
-            node.style.maxHeight = "";
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() => {
-                const vw = window.innerWidth;
-                const vh = window.innerHeight;
-                const w = node.offsetWidth;
-                const h = node.offsetHeight;
-                let left = Math.min(p.x, vw - w - 4);
-                if (left < 4) left = 4;
-                let top = p.y;
-                if (top + h > vh - 4) top = p.y - h;
-                if (top < 4) top = 4;
-                const maxH = vh - top - 4;
-                if (h > maxH) node.style.maxHeight = maxH + "px";
-                node.style.left = left + "px";
-                node.style.top = top + "px";
-                node.style.visibility = "";
-            });
-        }
-        place(pos);
-        return {
-            update(next: { x: number; y: number }) {
-                place(next);
-            },
-            destroy() {
-                cancelAnimationFrame(raf);
-            },
-        };
-    }
-
     // Which act() is in flight, so the menu can disable itself and say so —
     // same idiom as UserProfileCard's `pending`. The menu only closes once the
     // action settles, and creating a DM now waits for the new room to reach the
     // SDK store (up to 15s), so an unguarded second click would run the action
     // twice: two concurrent createDirectMessage calls can both miss the
     // existing-DM check and leave the user with two DM rooms for one contact.
-    type MenuAction = "message" | "block" | "kick" | "ban" | "disconnect";
+    type MenuAction =
+        "message" | "ignore" | "block" | "kick" | "ban" | "disconnect";
     let pending = $state<MenuAction | null>(null);
     // Which moderation action is armed for confirmation — mirrors
     // UserProfileCard's `confirming` flow (UX-07).
@@ -351,6 +318,11 @@
         },
         t("callParticipantMenu.couldNotOpenADirectMessage"),
     );
+    const onToggleIgnore = act(
+        "ignore",
+        async () => setUserIgnored(userId, !ignored),
+        t("ignoredUsers.failed"),
+    );
     const onToggleBlock = act(
         "block",
         async () => (blocked ? unblockUser(userId) : blockUser(userId)),
@@ -408,7 +380,7 @@
 {#snippet menuItems()}
     <button
         onclick={onProfile}
-        class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+        class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors"
         >{t("callParticipantMenu.profile")}</button
     >
     {#if isSelf}
@@ -421,7 +393,7 @@
             onkeydown={(e) => handleParentKeydown(e, "input")}
             aria-expanded={openSection === "input"}
             data-submenu-parent="input"
-            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
         >
             <ChevronRight
                 size={14}
@@ -441,7 +413,7 @@
                 onkeydown={(e) => handleDeviceKeydown(e, "input")}
                 aria-pressed={!settingsState.audioInputDeviceId}
                 data-submenu-device="input"
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
+                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
             >
                 <span class="w-3 flex items-center justify-center">
                     {#if !settingsState.audioInputDeviceId}<Circle
@@ -457,7 +429,7 @@
                     onkeydown={(e) => handleDeviceKeydown(e, "input")}
                     aria-pressed={settingsState.audioInputDeviceId === m.id}
                     data-submenu-device="input"
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
+                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
                 >
                     <span class="w-3 flex items-center justify-center">
                         {#if settingsState.audioInputDeviceId === m.id}<Circle
@@ -479,7 +451,7 @@
             onkeydown={(e) => handleParentKeydown(e, "output")}
             aria-expanded={openSection === "output"}
             data-submenu-parent="output"
-            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
         >
             <ChevronRight
                 size={14}
@@ -499,7 +471,7 @@
                 onkeydown={(e) => handleDeviceKeydown(e, "output")}
                 aria-pressed={!settingsState.audioOutputDeviceId}
                 data-submenu-device="output"
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
+                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
             >
                 <span class="w-3 flex items-center justify-center">
                     {#if !settingsState.audioOutputDeviceId}<Circle
@@ -515,7 +487,7 @@
                     onkeydown={(e) => handleDeviceKeydown(e, "output")}
                     aria-pressed={settingsState.audioOutputDeviceId === s.id}
                     data-submenu-device="output"
-                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
+                    class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2 ps-6"
                 >
                     <span class="w-3 flex items-center justify-center">
                         {#if settingsState.audioOutputDeviceId === s.id}<Circle
@@ -532,14 +504,14 @@
         <button
             onclick={onMessage}
             disabled={pending !== null}
-            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors disabled:opacity-50"
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors disabled:opacity-50"
             >{pending === "message"
                 ? t("callParticipantMenu.opening")
                 : t("callParticipantMenu.message")}</button
         >
         <button
             onclick={onMention}
-            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors"
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors"
             >{t("callParticipantMenu.mention")}</button
         >
 
@@ -640,7 +612,7 @@
         <button
             onclick={() => setUserLocalMute(userId, !audio.muted)}
             aria-pressed={audio.muted}
-            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
         >
             <span class="w-3 flex items-center justify-center">
                 {#if audio.muted}<Circle size={8} fill="currentColor" />{/if}
@@ -651,7 +623,7 @@
             <button
                 onclick={() => setUserShareMute(userId, !audio.shareMuted)}
                 aria-pressed={audio.shareMuted}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
+                class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
             >
                 <span class="w-3 flex items-center justify-center">
                     {#if audio.shareMuted}<Circle
@@ -665,7 +637,7 @@
         <button
             onclick={() => setUserVideoHidden(userId, !audio.videoHidden)}
             aria-pressed={audio.videoHidden}
-            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-zam-messageHover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-textSecondary hover:bg-hover hover:text-zam-textPrimary transition-colors flex items-center gap-2"
         >
             <span class="w-3 flex items-center justify-center">
                 {#if audio.videoHidden}<Circle
@@ -679,9 +651,21 @@
         <div class="w-full h-px bg-zam-divider my-1"></div>
 
         <button
-            onclick={onToggleBlock}
+            onclick={onToggleIgnore}
             disabled={pending !== null}
-            class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white transition-colors disabled:opacity-50"
+            title={t("ignoredUsers.ignoreHint")}
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-textPrimary hover:bg-hover transition-colors disabled:opacity-50"
+            >{pending === "ignore"
+                ? t("common.saving")
+                : ignored
+                  ? t("common.stopIgnoring")
+                  : t("common.ignore")}</button
+        >
+        <button
+            onclick={onToggleBlock}
+            title={t("ignoredUsers.blockHint")}
+            disabled={pending !== null}
+            class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-hover transition-colors disabled:opacity-50"
             >{pending === "block"
                 ? t("common.saving")
                 : blocked
@@ -696,36 +680,42 @@
             <button
                 onclick={onDisconnect}
                 disabled={pending !== null}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white transition-colors truncate disabled:opacity-50"
-                >{pending === "disconnect"
-                    ? t("callParticipantMenu.disconnecting")
-                    : confirming === "disconnect"
-                      ? t("callParticipantMenu.confirmDisconnect", { name })
-                      : t("callParticipantMenu.disconnectFromVoice")}</button
+                class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-hover transition-colors truncate disabled:opacity-50"
+                >{@html renderPlainTextWithTwemoji(
+                    pending === "disconnect"
+                        ? t("callParticipantMenu.disconnecting")
+                        : confirming === "disconnect"
+                          ? t("callParticipantMenu.confirmDisconnect", { name })
+                          : t("callParticipantMenu.disconnectFromVoice"),
+                )}</button
             >
         {/if}
         {#if gates.canKick}
             <button
                 onclick={onKick}
                 disabled={pending !== null}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white transition-colors truncate disabled:opacity-50"
-                >{pending === "kick"
-                    ? t("callParticipantMenu.kicking")
-                    : confirming === "kick"
-                      ? t("callParticipantMenu.confirmKick", { name })
-                      : t("callParticipantMenu.kickFromRoom", { name })}</button
+                class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-hover transition-colors truncate disabled:opacity-50"
+                >{@html renderPlainTextWithTwemoji(
+                    pending === "kick"
+                        ? t("callParticipantMenu.kicking")
+                        : confirming === "kick"
+                          ? t("callParticipantMenu.confirmKick", { name })
+                          : t("callParticipantMenu.kickFromRoom", { name }),
+                )}</button
             >
         {/if}
         {#if gates.canBan}
             <button
                 onclick={onBan}
                 disabled={pending !== null}
-                class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-zam-danger hover:text-white transition-colors truncate disabled:opacity-50"
-                >{pending === "ban"
-                    ? t("callParticipantMenu.banning")
-                    : confirming === "ban"
-                      ? t("callParticipantMenu.confirmBan", { name })
-                      : t("callParticipantMenu.ban", { name })}</button
+                class="w-full text-start px-3 py-1.5 text-sm text-zam-danger hover:bg-hover transition-colors truncate disabled:opacity-50"
+                >{@html renderPlainTextWithTwemoji(
+                    pending === "ban"
+                        ? t("callParticipantMenu.banning")
+                        : confirming === "ban"
+                          ? t("callParticipantMenu.confirmBan", { name })
+                          : t("callParticipantMenu.ban", { name }),
+                )}</button
             >
         {/if}
     {/if}
@@ -738,7 +728,7 @@
         </BottomSheet>
     {:else}
         <div
-            use:positionMenu={{ x, y }}
+            use:placeMenu={{ x, y }}
             use:focusTrap={{ onEscape: onClose }}
             use:dismissOnOutsidePointer={{ onDismiss: onClose }}
             data-call-menu-root

@@ -2,6 +2,7 @@
 // notification tapped for an account that isn't the active one.
 
 import { leaveVoiceCall } from "$lib/matrix/client";
+import { settleTokenRefreshes } from "$lib/inactiveAccountTokens";
 import { switchActive } from "$lib/stores/accounts.svelte";
 import { clearAllNotificationSurfaces } from "$lib/utils/notificationSurfaces";
 
@@ -31,7 +32,7 @@ export async function switchToAccount(userId: string): Promise<void> {
     // A hard reload would strand our MatrixRTC membership as a ghost
     // participant (up to 4h — no MSC4140 on continuwuity). Leave first,
     // bounded so a hung leave can't block the switch.
-    await Promise.race([
+    const left = Promise.race([
         // Swallowed deliberately: leaveVoiceCall fans out to component
         // subscriber callbacks and can re-throw a previous leave's
         // rejection. A rejection here would skip the reload, stranding the
@@ -40,6 +41,11 @@ export async function switchToAccount(userId: string): Promise<void> {
         // leave is worth a ghost participant.
         leaveVoiceCall().catch(() => {}),
         new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
+    // A token refresh cut off by the reload could sign that account out.
+    await Promise.all([
+        left,
+        settleTokenRefreshes({ maxMs: 5000, leave: true }),
     ]);
     if (switchTarget !== userId) return;
     // Full reload: the session-restore path boots the account with

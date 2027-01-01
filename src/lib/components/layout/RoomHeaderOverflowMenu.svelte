@@ -1,5 +1,6 @@
 <script lang="ts">
     import { t, type MessageKey } from "$lib/i18n";
+    import { placeBelow } from "$lib/actions/placeBelow";
     import Portal from "$lib/components/ui/Portal.svelte";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
@@ -17,6 +18,7 @@
         Users,
         AppWindow,
         LayoutGrid,
+        Settings,
     } from "lucide-svelte";
 
     interface Props {
@@ -32,6 +34,8 @@
         pluginRows?: PluginHeaderMenuRow[];
         onChoose: (key: RoomHeaderMenuKey) => void;
         onChoosePlugin?: (key: string) => void;
+        /** Adds a "Room settings" row below the panels. */
+        onOpenSettings?: () => void;
         onClose: () => void;
         /**
          * Desktop: the "⋯" button. The menu drops down from it instead of
@@ -51,6 +55,7 @@
         pluginRows = [],
         onChoose,
         onChoosePlugin,
+        onOpenSettings,
         onClose,
         anchor = null,
         keys,
@@ -69,25 +74,6 @@
     const plugins = $derived(
         pluginRows.filter((r) => !keys || keys.has(r.key)),
     );
-
-    // Below the anchor, its end edge lined up with the anchor's, clamped into
-    // the viewport.
-    function placeBelow(node: HTMLElement, el: HTMLElement) {
-        const place = () => {
-            const r = el.getBoundingClientRect();
-            const vw = window.innerWidth;
-            const rtl = getComputedStyle(el).direction === "rtl";
-            let left = rtl ? r.left : r.right - node.offsetWidth;
-            left = Math.max(4, Math.min(left, vw - node.offsetWidth - 4));
-            const top = r.bottom + 4;
-            node.style.left = left + "px";
-            node.style.top = top + "px";
-            node.style.maxHeight = window.innerHeight - top - 4 + "px";
-        };
-        place();
-        window.addEventListener("resize", place);
-        return { destroy: () => window.removeEventListener("resize", place) };
-    }
 
     // The same lucide outline icons the desktop header buttons use, so the two
     // layouts read as the same controls.
@@ -147,11 +133,10 @@
     };
 
     function choose(key: RoomHeaderMenuKey) {
-        // Close this sheet FIRST, mirroring ComposerActionsMenu. Today every
-        // key opens a *sidebar*, which `closeModal` never touches, so the
-        // order is not load-bearing — it is kept as a defensive invariant for
-        // any future row that opens something in the single modal slot, which
-        // closing afterwards would immediately tear back down.
+        // Close this sheet FIRST, mirroring ComposerActionsMenu. These keys
+        // open a *sidebar*, which `closeModal` never touches, but openSettings
+        // below claims the single modal slot, which closing afterwards would
+        // immediately tear back down.
         onClose();
         onChoose(key);
     }
@@ -159,6 +144,11 @@
     function choosePlugin(key: string) {
         onClose();
         onChoosePlugin?.(key);
+    }
+
+    function openSettings() {
+        onClose();
+        onOpenSettings?.();
     }
 </script>
 
@@ -181,7 +171,7 @@
                 onclick={() => choose(row.key)}
                 class="w-full flex items-center gap-3 px-4 {anchor
                     ? 'py-2'
-                    : 'py-3'} text-start text-sm transition-colors hover:bg-zam-messageHover {row.active
+                    : 'py-3'} text-start text-sm transition-colors hover:bg-hover {row.active
                     ? 'text-zam-accent'
                     : 'text-zam-textPrimary'}"
             >
@@ -228,7 +218,7 @@
                 onclick={() => choosePlugin(row.key)}
                 class="w-full flex items-center gap-3 px-4 {anchor
                     ? 'py-2'
-                    : 'py-3'} text-start text-sm transition-colors hover:bg-zam-messageHover {row.active
+                    : 'py-3'} text-start text-sm transition-colors hover:bg-hover {row.active
                     ? 'text-zam-accent'
                     : 'text-zam-textPrimary'}"
             >
@@ -241,6 +231,22 @@
                 <span class="flex-1 truncate">{row.label}</span>
             </button>
         {/each}
+        {#if onOpenSettings}
+            <!-- Opens a dialog instead of toggling a panel, so it is a plain
+                 menuitem, set apart from the rows above. -->
+            <div role="separator" class="my-1 h-px bg-zam-divider"></div>
+            <button
+                role="menuitem"
+                onclick={openSettings}
+                class="w-full flex items-center gap-3 px-4 {anchor
+                    ? 'py-2'
+                    : 'py-3'} text-start text-sm text-zam-textPrimary transition-colors hover:bg-hover"
+            >
+                <Settings size={20} class="flex-shrink-0 text-zam-textMuted" />
+                <span class="flex-1 truncate">{t("roomList.roomSettings")}</span
+                >
+            </button>
+        {/if}
     </div>
 {/snippet}
 

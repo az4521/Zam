@@ -5,6 +5,27 @@ import {
     type ImageCancelState,
 } from "$lib/utils/offscreenImage";
 
+/**
+ * `observeShared` with the element that scrolls `node` as its root. Finding that
+ * element reads computed styles. While rows are being added, each such read
+ * makes the browser compute them again, so it waits for the next frame, when
+ * all rows are in place.
+ */
+function observeInScroller(
+    node: Element,
+    rootMargin: string,
+    listener: (entry: IntersectionObserverEntry) => void,
+): () => void {
+    let stop: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => {
+        stop = observeShared(node, scrollParent(node), rootMargin, listener);
+    });
+    return () => {
+        cancelAnimationFrame(frame);
+        stop?.();
+    };
+}
+
 /** A full scroller-height on each side: a row that is about to scroll in keeps
  *  its image in flight, one that has gone well past stops fetching it. */
 export const CANCEL_MARGIN = "100% 0px";
@@ -16,8 +37,8 @@ export const CANCEL_MARGIN = "100% 0px";
  * fast scroll for seconds; cancelling the rows that left is what lets the
  * rows in view load.
  *
- * Cancelling removes the `src` attribute, which aborts the request. Layout is
- * left alone: width, height and aspect-ratio are never touched. Removing the
+ * Cancelling removes the `src` attribute, which aborts the request. An image
+ * with width and height attributes keeps its box (holdShape). Removing the
  * attribute does not fire `error` (only an empty `src` does), so the
  * createMediaRetry / media healer error paths do not run. Blob and data URLs
  * are never cancelled.
@@ -39,6 +60,8 @@ export function cancelOffscreenImage(
     let near = true;
     let mutations: MutationObserver | null = null;
     const broken = brokenImageFlag(node);
+    // It may not have a src yet, either.
+    holdShape(node);
 
     // Without IntersectionObserver nothing is ever cancelled, and the element
     // behaves as it did before the action existed.
@@ -52,8 +75,6 @@ export function cancelOffscreenImage(
             },
         };
     }
-
-    const root = scrollParent(node);
 
     /** While cancelled, watch the `src` attribute: if the owner writes one
      *  (its update may land after ours), cancel it again at once. */
@@ -90,13 +111,13 @@ export function cancelOffscreenImage(
         watch(state.cancelled);
     }
 
-    const stopNear = observeShared(node, root, CANCEL_MARGIN, (entry) => {
+    const stopNear = observeInScroller(node, CANCEL_MARGIN, (entry) => {
         // A fullscreen element is drawn outside its scroller, so it reads as
         // gone; it is never cancelled.
         near = entry.isIntersecting || inFullscreen(node);
         apply();
     });
-    const stopView = observeShared(node, root, "0px", (entry) => {
+    const stopView = observeInScroller(node, "0px", (entry) => {
         // "auto" in view, not "high": an image must never tie with sync.
         node.fetchPriority = entry.isIntersecting ? "auto" : "low";
     });
@@ -115,6 +136,30 @@ export function cancelOffscreenImage(
             broken.destroy();
         },
     };
+}
+
+/**
+ * Keep the box the `width` and `height` attributes reserve. Browsers take the
+ * ratio from them only while the image has something to load: without a `src`
+ * WebKit draws one line of alt text instead, so every image above the view
+ * shrank to that and grew again on the way back in, moving the timeline.
+ * An inline style is always honoured. It also beats the picture's own ratio, so
+ * it comes off once the image loads (releaseShape).
+ */
+function holdShape(node: HTMLImageElement) {
+    const width = Number(node.getAttribute("width"));
+    const height = Number(node.getAttribute("height"));
+    if (width > 0 && height > 0)
+        node.style.aspectRatio = `${width} / ${height}`;
+}
+
+/**
+ * Let a loaded image take its own ratio. The attributes come from the sender
+ * and can be wrong (a photo sent with its unrotated size), which left it small
+ * between empty bars.
+ */
+function releaseShape(node: HTMLImageElement) {
+    node.style.removeProperty("aspect-ratio");
 }
 
 /** Set on a timeline `<img>` that has nothing good to paint; see app.css. */
@@ -137,16 +182,23 @@ export const BROKEN_IMAGE_ATTR = "data-img-broken";
  * anyway, and a progressive one should show as it arrives).
  */
 function brokenImageFlag(node: HTMLImageElement) {
-    const set = () => node.setAttribute(BROKEN_IMAGE_ATTR, "");
+    const set = () => {
+        holdShape(node);
+        node.setAttribute(BROKEN_IMAGE_ATTR, "");
+    };
     const clear = () => node.removeAttribute(BROKEN_IMAGE_ATTR);
+    const loaded = () => {
+        releaseShape(node);
+        clear();
+    };
     node.addEventListener("error", set);
-    node.addEventListener("load", clear);
+    node.addEventListener("load", loaded);
     return {
         set,
         clear,
         destroy() {
             node.removeEventListener("error", set);
-            node.removeEventListener("load", clear);
+            node.removeEventListener("load", loaded);
         },
     };
 }
@@ -165,17 +217,12 @@ export function onceNear(node: Element, onNear: () => void): () => void {
     let done = false;
     let release: (() => void) | undefined;
     // An observer may report synchronously, before `release` exists.
-    release = observeShared(
-        node,
-        scrollParent(node),
-        CANCEL_MARGIN,
-        (entry) => {
-            if (done || !entry.isIntersecting) return;
-            done = true;
-            release?.();
-            onNear();
-        },
-    );
+    release = observeInScroller(node, CANCEL_MARGIN, (entry) => {
+        if (done || !entry.isIntersecting) return;
+        done = true;
+        release?.();
+        onNear();
+    });
     if (done) release();
     return () => {
         done = true;

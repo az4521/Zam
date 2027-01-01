@@ -111,6 +111,18 @@ function createVault(filePath) {
         }
     }
 
+    // SQLite leaves deleted rows readable in the file until something reuses
+    // their pages. A signed-out account's keys must be gone, so the file is
+    // rewritten without them and the write-ahead log emptied. Best-effort: the
+    // rows themselves are deleted either way.
+    function eraseDeleted() {
+        try {
+            db.exec("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);");
+        } catch {
+            // Another reader or a full disk; the next drop tries again.
+        }
+    }
+
     // One mirror op against database db_. The db name comes from the call,
     // never from the op, so a batch cannot touch another database's records.
     function applyOp(db_, op) {
@@ -210,10 +222,12 @@ function createVault(filePath) {
         },
         mirrorDrop(a) {
             const db_ = str(a.db, "db");
-            inTransaction(() => {
-                stmts.recordsDeleteDb.run(db_);
-                stmts.dbsDelete.run(db_);
-            });
+            const deleted = inTransaction(
+                () =>
+                    stmts.recordsDeleteDb.run(db_).changes +
+                    stmts.dbsDelete.run(db_).changes,
+            );
+            if (deleted > 0) eraseDeleted();
             return {};
         },
         mirrorList() {

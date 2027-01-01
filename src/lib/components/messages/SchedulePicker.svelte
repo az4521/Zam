@@ -47,7 +47,7 @@
         <button
             type="button"
             onclick={() => onPick(preset.at)}
-            class="w-full flex items-center justify-between gap-3 px-3 py-2 text-start text-sm text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            class="w-full flex items-center justify-between gap-3 px-3 py-2 text-start text-sm text-zam-textPrimary hover:bg-hover transition-colors"
         >
             <span>{t(`schedulePicker.${preset.key}`)}</span>
             <span class="text-xs text-zam-textMuted flex-shrink-0"
@@ -64,14 +64,14 @@
                 type="datetime-local"
                 min={minValue}
                 bind:value
-                class="bg-zam-background border border-zam-divider rounded px-2 py-1 text-sm text-zam-textPrimary"
+                class="field"
             />
         </label>
         <button
             type="button"
             onclick={pickCustom}
             disabled={!customValid}
-            class="self-end px-3 py-1 rounded text-sm font-semibold text-zam-accent hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            class="self-end px-3 py-1 rounded text-sm font-semibold text-zam-accent hover:bg-hover transition-colors disabled:opacity-40"
         >
             {t("schedulePicker.setTime")}
         </button>

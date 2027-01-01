@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    PENDING_CALL_TTL_MS,
     PENDING_ROUTE_KEY,
     PENDING_ROUTE_TTL_MS,
     peekPendingRoute,
@@ -32,6 +33,17 @@ describe("pending notification route", () => {
         savePendingRoute(s, route, 1000);
         expect(takePendingRoute(s, "@a:hs", 2000)).toBeNull();
         expect(s.has(PENDING_ROUTE_KEY)).toBe(false);
+    });
+
+    it("keeps a call join only while the switch is quick", () => {
+        const s = memoryStorage();
+        const call = { userId: "@b:hs", roomId: "!room:hs", joinCall: true };
+        savePendingRoute(s, call, 1000);
+        expect(takePendingRoute(s, "@b:hs", 2000)).toEqual(call);
+        savePendingRoute(s, call, 1000);
+        expect(
+            takePendingRoute(s, "@b:hs", 1000 + PENDING_CALL_TTL_MS + 1),
+        ).toEqual({ userId: "@b:hs", roomId: "!room:hs" });
     });
 
     it("drops a stale route", () => {

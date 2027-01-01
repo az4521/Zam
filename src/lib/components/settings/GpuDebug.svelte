@@ -1,5 +1,9 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { onMount } from "svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
@@ -8,6 +12,8 @@
         type MemorySample,
     } from "$lib/utils/memorySeries";
     import { downloadObjectUrl } from "$lib/utils/saveFile";
+    import { settingsState } from "$lib/stores/settings.svelte";
+    import { richPresenceState } from "$lib/stores/richPresence.svelte";
 
     // Which video codecs decode and encode on the GPU, probed in the page so
     // the web and Android builds show them too. On desktop (window.desktop.gpu
@@ -265,6 +271,15 @@
         }
     }
 
+    // Whether anything tells the desktop side which games run.
+    const seesGames = $derived(
+        settingsState.richPresenceEnabled &&
+            (settingsState.richPresenceArrpc ||
+                settingsState.richPresenceSteam ||
+                (settingsState.richPresenceScan &&
+                    !richPresenceState.status?.scan.needsPermission)),
+    );
+
     async function setGameAuto(enabled: boolean) {
         const ga = report?.gameAuto;
         if (!ga) return;
@@ -515,73 +530,65 @@
 
 <section>
     <div class="mb-2 flex items-center gap-2">
-        <p
-            class="flex-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+        <p class="section-heading flex-1">
             {t("gpuDebug.title")}
         </p>
         <button
             onclick={load}
             disabled={loading}
-            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
             >{t("debugSettings.refresh")}</button
         >
         <button
             onclick={copy}
             disabled={!reportJson}
-            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+            class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
             >{copied ? t("debugSettings.copied") : t("common.copy")}</button
         >
     </div>
 
     {#if desktop}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("gpuDebug.hardwareAcceleration")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("gpuDebug.hardwareAccelerationHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("gpuDebug.hardwareAcceleration")}
+            hint={t("gpuDebug.hardwareAccelerationHint")}
+        >
             <ToggleSwitch
                 checked={report?.hardwareAcceleration ?? true}
                 onChange={setHardwareAcceleration}
                 label={t("gpuDebug.hardwareAcceleration")}
             />
-        </div>
+        </SettingRow>
     {/if}
     {#if report?.gameAuto}
         {@const ga = report.gameAuto}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("gpuDebug.gameAuto")}
-                </p>
+        <SettingRow title={t("gpuDebug.gameAuto")}>
+            {#snippet details()}
                 <p class="text-xs text-zam-textMuted">
                     {t("gpuDebug.gameAutoHint")}
                     {#if ga.pausedAtLaunch}{t("gpuDebug.gameAutoActive")}{/if}
                 </p>
-            </div>
+                {#if ga.enabled && !seesGames}
+                    <p class="text-xs text-zam-warning">
+                        {t("gpuDebug.gameAutoBlind")}
+                    </p>
+                {/if}
+            {/snippet}
             <ToggleSwitch
                 checked={ga.enabled}
                 onChange={setGameAuto}
                 label={t("gpuDebug.gameAuto")}
             />
-        </div>
+        </SettingRow>
     {/if}
     {#if report?.skiaGraphite}
         {@const sg = report.skiaGraphite}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("gpuDebug.skiaGraphite")}
-                </p>
+        <SettingRow
+            title={t("gpuDebug.skiaGraphite")}
+            hint={t("gpuDebug.skiaGraphiteHint")}
+        >
+            {#snippet details()}
                 <p class="text-xs text-zam-textMuted">
-                    {t("gpuDebug.skiaGraphiteHint")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {report.featureStatus?.skia_graphite?.startsWith("enabled")
+                    {report?.featureStatus?.skia_graphite?.startsWith("enabled")
                         ? t("gpuDebug.nvidiaVideoActive")
                         : t("gpuDebug.nvidiaVideoInactive")}
                 </p>
@@ -590,24 +597,21 @@
                         {t("gpuDebug.skiaGraphiteFailed")}
                     </p>
                 {/if}
-            </div>
+            {/snippet}
             <ToggleSwitch
                 checked={sg.enabled}
                 onChange={setSkiaGraphite}
                 label={t("gpuDebug.skiaGraphite")}
             />
-        </div>
+        </SettingRow>
     {/if}
     {#if report?.videoEncode}
         {@const ve = report.videoEncode}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("gpuDebug.videoEncode")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("gpuDebug.videoEncodeHint")}
-                </p>
+        <SettingRow
+            title={t("gpuDebug.videoEncode")}
+            hint={t("gpuDebug.videoEncodeHint")}
+        >
+            {#snippet details()}
                 <p class="text-xs text-zam-textMuted">
                     {ve.activeAtLaunch
                         ? t("gpuDebug.nvidiaVideoActive")
@@ -618,24 +622,21 @@
                         {t("gpuDebug.videoEncodeCrashed")}
                     </p>
                 {/if}
-            </div>
+            {/snippet}
             <ToggleSwitch
                 checked={ve.enabled}
                 onChange={setVideoEncode}
                 label={t("gpuDebug.videoEncode")}
             />
-        </div>
+        </SettingRow>
     {/if}
     {#if report?.nvidiaVideo}
         {@const nv = report.nvidiaVideo}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("gpuDebug.nvidiaVideo")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("gpuDebug.nvidiaVideoHint")}
-                </p>
+        <SettingRow
+            title={t("gpuDebug.nvidiaVideo")}
+            hint={t("gpuDebug.nvidiaVideoHint")}
+        >
+            {#snippet details()}
                 <p class="text-xs text-zam-textMuted">
                     {nv.activeAtLaunch
                         ? t("gpuDebug.nvidiaVideoActive")
@@ -646,77 +647,68 @@
                         {t("gpuDebug.nvidiaVideoFailed")}
                     </p>
                 {/if}
-            </div>
-            <select
-                class="bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-2 py-1.5 border border-zam-divider focus:outline-none focus:ring-2 focus:ring-zam-accent sm:max-w-[16rem]"
+            {/snippet}
+            <Select
+                label={t("gpuDebug.nvidiaVideo")}
+                variant="row"
                 value={nv.mode}
                 onchange={(e) =>
                     setNvidiaVideo(e.currentTarget.value as NvidiaMode)}
-                aria-label={t("gpuDebug.nvidiaVideo")}
             >
                 <option value="auto">{t("gpuDebug.nvidiaVideoAuto")}</option>
                 <option value="vulkan">{t("gpuDebug.nvidiaVideoVulkan")}</option
                 >
                 <option value="off">{t("gpuDebug.nvidiaVideoOff")}</option>
-            </select>
-        </div>
+            </Select>
+        </SettingRow>
     {/if}
     {#if report?.nvidiaEncode}
         {@const ne = report.nvidiaEncode}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("gpuDebug.nvidiaEncode")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("gpuDebug.nvidiaEncodeHint")}
-                </p>
+        <SettingRow
+            title={t("gpuDebug.nvidiaEncode")}
+            hint={t("gpuDebug.nvidiaEncodeHint")}
+        >
+            {#snippet details()}
                 <p class="text-xs text-zam-textMuted">
                     {ne.activeAtLaunch
                         ? t("gpuDebug.nvidiaVideoActive")
                         : t("gpuDebug.nvidiaVideoInactive")}
                 </p>
-            </div>
+            {/snippet}
             <ToggleSwitch
                 checked={ne.enabled}
                 onChange={setNvidiaEncode}
                 label={t("gpuDebug.nvidiaEncode")}
             />
-        </div>
+        </SettingRow>
     {/if}
     {#if report && (nvidiaChanged || report.hardwareAcceleration !== report.hardwareAccelerationAtLaunch || encodeChanged || graphiteChanged || nvidiaEncodeChanged)}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+        <div class="setting-row">
             <p class="flex-1 text-xs text-zam-warning">
                 {t("gpuDebug.restartToApply")}
             </p>
             <button
                 onclick={() => window.desktop?.gpu?.relaunch()}
-                class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white"
-                >{t("gpuDebug.restart")}</button
+                class="button button-primary">{t("gpuDebug.restart")}</button
             >
         </div>
     {/if}
 
     {#if window.desktop?.gpu?.repaint}
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("gpuDebug.repaint")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("gpuDebug.repaintHint")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("gpuDebug.repaint")}
+            hint={t("gpuDebug.repaintHint")}
+        >
             <button
                 onclick={() => void window.desktop?.gpu?.repaint?.()}
-                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                 >{t("gpuDebug.repaint")}</button
             >
-        </div>
+        </SettingRow>
     {/if}
 
     {#if canMeasureMemory}
-        <div class="py-2 border-b border-zam-divider">
+        <div class="setting-row setting-row-tall">
             <div class="flex items-center gap-3">
                 <div class="flex-1 min-w-0">
                     <p class="text-sm text-zam-textPrimary">
@@ -729,7 +721,7 @@
                 {#if memoryText}
                     <button
                         onclick={copyMemory}
-                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                         >{memoryCopied
                             ? t("debugSettings.copied")
                             : t("common.copy")}</button
@@ -738,7 +730,7 @@
                 <button
                     onclick={measureMemory}
                     disabled={measuringMemory}
-                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+                    class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
                     >{measuringMemory
                         ? t("gpuDebug.memoryMeasuring")
                         : t("gpuDebug.memoryMeasure")}</button
@@ -750,23 +742,18 @@
                 </p>
             {:else if memoryText}
                 <pre
-                    class="mt-2 max-h-80 overflow-auto whitespace-pre rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{memoryText}</pre>
+                    class="mt-2 max-h-80 overflow-auto whitespace-pre text-xs font-mono text-zam-textPrimary select-text">{memoryText}</pre>
             {/if}
             {#if memoryRecord}
-                <div class="mt-3 flex items-center gap-3">
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-zam-textPrimary">
-                            {t("gpuDebug.memoryRecord")}
-                        </p>
-                        <p class="text-xs text-zam-textMuted">
-                            {t("gpuDebug.memoryRecordHint")}
-                        </p>
-                    </div>
-                    <select
+                <SettingRow
+                    title={t("gpuDebug.memoryRecord")}
+                    hint={t("gpuDebug.memoryRecordHint")}
+                >
+                    <Select
+                        variant="row"
+                        label={t("gpuDebug.memoryRecordInterval")}
                         bind:value={recordInterval}
                         disabled={recording}
-                        aria-label={t("gpuDebug.memoryRecordInterval")}
-                        class="rounded bg-zam-backgroundSecondary px-1.5 py-1 text-xs text-zam-textPrimary disabled:opacity-50"
                     >
                         {#each [5, 10, 30, 60] as s}
                             <option value={s * 1000}
@@ -775,17 +762,17 @@
                                 })}</option
                             >
                         {/each}
-                    </select>
+                    </Select>
                     <button
                         onclick={toggleRecording}
                         class="px-2.5 py-1 rounded text-xs font-semibold {recording
                             ? 'bg-zam-danger text-white'
-                            : 'bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary'}"
+                            : 'bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary'}"
                         >{recording
                             ? t("gpuDebug.memoryRecordStop")
                             : t("gpuDebug.memoryRecordStart")}</button
                     >
-                </div>
+                </SettingRow>
                 {#if samples.length || recording}
                     <div class="mt-2 flex items-center gap-2">
                         <span class="flex-1 text-xs text-zam-textMuted"
@@ -802,21 +789,21 @@
                         {#if seriesText}
                             <button
                                 onclick={copySeries}
-                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                                 >{seriesCopied
                                     ? t("debugSettings.copied")
                                     : t("common.copy")}</button
                             >
                             <button
                                 onclick={saveSeriesCsv}
-                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary"
+                                class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary"
                                 >{t("gpuDebug.memoryRecordCsv")}</button
                             >
                         {/if}
                     </div>
                     {#if seriesText}
                         <pre
-                            class="mt-2 max-h-80 overflow-auto whitespace-pre rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{seriesText}</pre>
+                            class="mt-2 max-h-80 overflow-auto whitespace-pre text-xs font-mono text-zam-textPrimary select-text">{seriesText}</pre>
                     {/if}
                 {/if}
             {/if}
@@ -826,13 +813,9 @@
     {#if error}
         <p class="mt-2 text-xs text-zam-danger break-all">{error}</p>
     {:else if desktop ? !report : loading && !decode.length}
-        <p class="mt-2 text-xs text-zam-textMuted">
-            {t("common.loading")}
-        </p>
+        <LoadingMessage size="xs" class="mt-2" />
     {:else}
-        <p
-            class="mt-3 mb-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-        >
+        <p class="section-heading mt-3 mb-1">
             {t("gpuDebug.videoDecoding")}
         </p>
         {#each decode as [name, d]}
@@ -852,9 +835,7 @@
         {/each}
 
         {#if encode.length}
-            <p
-                class="mt-3 mb-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <p class="section-heading mt-3 mb-1">
                 {t("gpuDebug.videoEncoding")}
             </p>
             {#each encode as [name, d]}
@@ -881,7 +862,7 @@
                     <button
                         onclick={runEncodeTest}
                         disabled={encodeTesting}
-                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary disabled:opacity-50"
+                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary disabled:opacity-50"
                         >{t("gpuDebug.encodeTest")}</button
                     >
                     <span class="text-xs text-zam-textMuted"
@@ -905,9 +886,7 @@
         {/if}
 
         {#if report}
-            <p
-                class="mt-3 mb-1 text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <p class="section-heading mt-3 mb-1">
                 {t("gpuDebug.featureStatus")}
             </p>
             {#each Object.entries(report.featureStatus) as [feature, status]}
@@ -926,12 +905,11 @@
             {/each}
 
             <details class="mt-3">
-                <summary
-                    class="cursor-pointer text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                    >{t("gpuDebug.details")}</summary
+                <summary class="section-heading"
+                    ><DisclosureArrow />{t("gpuDebug.details")}</summary
                 >
                 <pre
-                    class="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{reportJson}</pre>
+                    class="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs font-mono text-zam-textPrimary select-text">{reportJson}</pre>
             </details>
         {/if}
     {/if}

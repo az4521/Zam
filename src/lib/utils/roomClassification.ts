@@ -23,7 +23,8 @@ export interface ClassificationInput<T> {
     /** Room ids named by `m.direct` account data. */
     directIds: ReadonlySet<string>;
     /**
-     * JOINED spaces only, space id → ordered child room ids. This feeds the
+     * JOINED spaces only, space id → ordered child room ids, including those
+     * of sub-spaces we have not joined (client.ts getSpaceRoomIds). Feeds the
      * orphan test ONLY: master's `getOrphanRooms` derives its child set from
      * `getSpaces()`, which is join-filtered, so the children of a space we are
      * leaving (or were removed from) really are orphans.
@@ -41,6 +42,8 @@ export interface ClassificationInput<T> {
 export interface RoomClassification<T> {
     spaces: T[];
     orphanRooms: T[];
+    /** Every joined room that is neither a space nor a DM. */
+    groupRooms: T[];
     directRooms: T[];
     invitedRooms: T[];
     knockedRooms: T[];
@@ -59,6 +62,7 @@ export function classifyRooms<T>(
 
     const spaces: T[] = [];
     const orphanRooms: T[] = [];
+    const groupRooms: T[] = [];
     const directRooms: T[] = [];
     const invitedRooms: T[] = [];
     const knockedRooms: T[] = [];
@@ -77,6 +81,7 @@ export function classifyRooms<T>(
             directRooms.push(d.room);
             continue;
         }
+        groupRooms.push(d.room);
         if (!childOfSomeSpace.has(d.roomId)) orphanRooms.push(d.room);
     }
 
@@ -92,6 +97,7 @@ export function classifyRooms<T>(
     return {
         spaces,
         orphanRooms,
+        groupRooms,
         directRooms,
         invitedRooms,
         knockedRooms,

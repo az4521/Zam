@@ -148,6 +148,21 @@ writeFileSync(
     let result = null;
     try {
         const params = JSON.parse(PushDecryptHost.params());
+        // The homeserver requests go through Java, over the account's own Tor
+        // circuits when the proxy setting keeps accounts apart.
+        const answers = new Map();
+        window.zamHostAnswer = (id, answer) => {
+            answers.get(id)?.(answer);
+            answers.delete(id);
+        };
+        if (typeof PushDecryptHost.request === "function")
+            params.fetchFn = pushDecryptHeadless.createHostFetch({
+                request: (request) => new Promise((resolve) => {
+                    answers.set(request.id, resolve);
+                    PushDecryptHost.request(JSON.stringify(request));
+                }),
+                cancel: (id) => PushDecryptHost.cancel(id),
+            }, params.userId);
         if (params.mode === "refresh") {
             // An expired OAuth access token (HeadlessDecryptor.refreshToken).
             result = await pushDecryptHeadless.refreshHeadless(params);

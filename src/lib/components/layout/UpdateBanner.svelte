@@ -56,7 +56,7 @@
             <button
                 onclick={dismissUpdateBanner}
                 aria-label={t("updateBanner.dismissUpdateNotification")}
-                class="-me-1 flex-shrink-0 text-zam-textMuted hover:text-zam-textPrimary"
+                class="icon-button -me-1 flex-shrink-0 p-1 -m-1"
             >
                 <svg
                     class="h-4 w-4"
@@ -79,7 +79,7 @@
                 <button
                     onclick={onAction}
                     disabled={acting || view.busy}
-                    class="rounded bg-zam-accent px-3 py-1 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+                    class="button button-primary"
                 >
                     {view.actionLabel}
                 </button>

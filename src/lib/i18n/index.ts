@@ -61,8 +61,9 @@ export function normalizeLocale(v: string | null | undefined): Locale | null {
     return null;
 }
 
-/** The stored choice, else the first supported browser language. */
-export function detectLocale(): Locale {
+/** The stored choice, else the deployment's default (config.json), else the
+ *  first supported browser language. */
+export function detectLocale(deploymentDefault?: string): Locale {
     try {
         const stored = normalizeLocale(
             globalThis.localStorage?.getItem(LOCALE_STORAGE_KEY),
@@ -71,6 +72,8 @@ export function detectLocale(): Locale {
     } catch {
         /* storage blocked */
     }
+    const preset = normalizeLocale(deploymentDefault);
+    if (preset) return preset;
     try {
         for (const lang of globalThis.navigator?.languages ?? []) {
             const hit = normalizeLocale(lang);

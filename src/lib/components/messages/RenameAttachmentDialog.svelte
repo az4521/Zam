@@ -5,6 +5,7 @@
     import { focusTrap } from "$lib/actions/focusTrap";
     import { releaseDecoder } from "$lib/actions/releaseDecoder";
     import { onMount, untrack } from "svelte";
+    import { ChevronRight, Crop } from "lucide-svelte";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import {
         isSpoilerFilename,
@@ -23,6 +24,9 @@
         onDirectChange?: (direct: boolean) => void;
         /** Omitted where the GIF flag can't apply, hiding its toggle. */
         onGifChange?: (gif: boolean) => void;
+        /** Shown for a photo: the caller opens the crop and rotate editor. The
+         *  pending name and options are saved first, then this is called. */
+        onEditImage?: () => void;
         onClose: () => void;
     }
 
@@ -35,6 +39,7 @@
         onSave,
         onDirectChange,
         onGifChange,
+        onEditImage,
         onClose,
     }: Props = $props();
 
@@ -60,12 +65,22 @@
         inputEl.setSelectionRange(0, dot > 0 ? dot : name.length);
     });
 
-    function save() {
-        if (!cleaned) return;
+    /** Apply the pending name and options. False when the name is empty. */
+    function applyChanges(): boolean {
+        if (!cleaned) return false;
         if (cleaned !== name) onSave(cleaned);
         if (sendDirectly !== direct) onDirectChange?.(sendDirectly);
         if (gifToggle && gifOn !== gif) onGifChange?.(gifOn);
+        return true;
+    }
+
+    function save() {
+        if (!applyChanges()) return;
         onClose();
+    }
+
+    function editImage() {
+        if (applyChanges()) onEditImage?.();
     }
 </script>
 
@@ -98,13 +113,13 @@
                     controls
                     playsinline
                     preload="metadata"
-                    class="max-h-[50vh] w-full rounded bg-black"
+                    class="max-h-[50vh] w-full rounded-lg bg-black"
                 ></video>
             {:else if previewUrl}
                 <img
                     src={previewUrl}
                     alt=""
-                    class="max-h-[50vh] w-full object-contain rounded bg-zam-backgroundTertiary"
+                    class="max-h-[50vh] w-full object-contain rounded-lg bg-zam-backgroundTertiary"
                 />
             {/if}
             <h2
@@ -118,14 +133,29 @@
                     >{t("renameAttachmentDialog.filename")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:this={inputEl}
                     bind:value
                     type="text"
                     spellcheck="false"
                     autocomplete="off"
-                    class="rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none focus:ring-2 focus:ring-zam-accent"
+                    class="field"
                 />
             </label>
+            {#if onEditImage}
+                <button
+                    type="button"
+                    onclick={editImage}
+                    class="-mx-2 -my-1 flex items-center gap-3 rounded-md px-2 py-2 text-start text-sm text-zam-textPrimary transition-colors hover:bg-hover"
+                >
+                    <Crop size={18} class="flex-shrink-0 text-zam-textMuted" />
+                    <span class="min-w-0 flex-1">{t("imageEditor.edit")}</span>
+                    <ChevronRight
+                        size={18}
+                        class="flex-shrink-0 text-zam-textMuted mirror:-scale-x-100"
+                    />
+                </button>
+            {/if}
             {#if canSpoiler}
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex-1 min-w-0">
@@ -189,7 +219,7 @@
                 <button
                     type="submit"
                     disabled={!cleaned}
-                    class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover disabled:opacity-50"
+                    class="button button-primary"
                 >
                     {t("common.save")}
                 </button>

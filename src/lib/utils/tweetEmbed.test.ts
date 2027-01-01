@@ -4,6 +4,7 @@ import {
     fxStatusApiUrl,
     isQuoteTombstone,
     MAX_TWEET_MEDIA,
+    normalizeTweetHost,
     parseFxStatusResponse,
     tweetPhotoThumb,
     tweetSegments,
@@ -49,6 +50,28 @@ describe("fxStatusApiUrl", () => {
                 "https://api.fxtwitter.com/2/status/123",
             );
         }
+    });
+
+    it("maps links on hosts a plugin added", () => {
+        const url = "https://www.mirror.example/someone/status/123#m";
+        expect(fxStatusApiUrl(url)).toBeNull();
+        expect(fxStatusApiUrl(url, ["mirror.example"])).toBe(
+            "https://api.fxtwitter.com/2/status/123",
+        );
+        expect(
+            fxStatusApiUrl("https://mirror.example/about", ["mirror.example"]),
+        ).toBeNull();
+    });
+
+    it("normalizes a host or a pasted URL", () => {
+        expect(normalizeTweetHost(" WWW.Mirror.Example ")).toBe(
+            "mirror.example",
+        );
+        expect(normalizeTweetHost("https://mirror.example/a/status/1")).toBe(
+            "mirror.example",
+        );
+        for (const bad of ["", "not a host", null, 3])
+            expect(normalizeTweetHost(bad)).toBeNull();
     });
 
     it("asks for a translation when the link ends in a language", () => {
@@ -255,6 +278,70 @@ describe("parseFxStatusResponse", () => {
             kind: "link",
             text: "https://example.com",
             href: "https://example.com",
+        });
+    });
+
+    describe("hidden reply mentions", () => {
+        const text = "@parent pay to play\ngo to @OpenRouter";
+        const reply = (extra: Record<string, unknown> = {}) =>
+            status({
+                text,
+                raw_text: { text, display_text_range: [8, 38], facets: [] },
+                replying_to: { screen_name: "parent" },
+                ...extra,
+            });
+
+        it("drops them from a reply, quoted or not", () => {
+            const shown = "pay to play\ngo to @OpenRouter";
+            const t = parseFxStatusResponse({
+                status: reply({ quote: reply() }),
+            })!;
+            expect(t.text).toBe(shown);
+            expect(t.segments[0]).toEqual({
+                kind: "text",
+                text: "pay to play\ngo to ",
+            });
+            if (!t.quote || isQuoteTombstone(t.quote)) throw new Error("quote");
+            expect(t.quote.text).toBe(shown);
+        });
+
+        it("drops them from the translation", () => {
+            const t = parseFxStatusResponse({
+                status: reply({
+                    translation: {
+                        text: "@parent hola",
+                        source_lang: "en",
+                        target_lang: "es",
+                    },
+                }),
+            })!;
+            expect(t.translation?.text).toBe("hola");
+        });
+
+        it("leaves nothing when the reply is only media", () => {
+            const t = parseFxStatusResponse({
+                status: reply({
+                    text: "@parent",
+                    raw_text: {
+                        text: "@parent https://t.co/abc",
+                        display_text_range: [8, 8],
+                    },
+                }),
+            })!;
+            expect(t.text).toBe("");
+            expect(t.segments).toEqual([]);
+        });
+
+        it("keeps a mention the author typed", () => {
+            const typed = reply({
+                raw_text: { text, display_text_range: [0, 38] },
+            });
+            expect(parseFxStatusResponse({ status: typed })!.text).toBe(text);
+        });
+
+        it("keeps them when the card has no reply line", () => {
+            const orphan = reply({ replying_to: null });
+            expect(parseFxStatusResponse({ status: orphan })!.text).toBe(text);
         });
     });
 

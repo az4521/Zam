@@ -58,9 +58,10 @@ async function fromPcmPort(port: MessagePort): Promise<ShareAudioTrack> {
 }
 
 async function fromDevice(label: string): Promise<ShareAudioTrack | null> {
-    // The virtual microphone appears a moment after venmic creates it.
+    // The virtual microphone appears a moment after venmic creates it; venmic
+    // itself allows up to 5 seconds for each of its two halves.
     let deviceId: string | undefined;
-    for (let attempt = 0; attempt < 10 && !deviceId; attempt++) {
+    for (let attempt = 0; attempt < 50 && !deviceId; attempt++) {
         if (attempt) await new Promise((r) => setTimeout(r, 200));
         const devices = await navigator.mediaDevices.enumerateDevices();
         deviceId = devices.find(

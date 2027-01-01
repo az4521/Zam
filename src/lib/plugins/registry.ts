@@ -22,6 +22,7 @@ import type {
     PanelRegistration,
     OutgoingTextTransform,
     OutgoingContentTransform,
+    OutgoingFileTransform,
     PreviewUrlTransform,
     DoubleTapHandler,
     SwipeHandler,
@@ -35,6 +36,7 @@ import type {
     UserActionItem,
     ProfileSectionRegistration,
     RoomActionItem,
+    MentionBadgeSpec,
     OverlayOptions,
     CallControl,
     CallPanelRegistration,
@@ -62,9 +64,15 @@ export interface PluginRegistryData {
     panels: RegistryEntry<PanelRegistration>[];
     outgoingTextTransforms: RegistryEntry<OutgoingTextTransform>[];
     outgoingContentTransforms: RegistryEntry<OutgoingContentTransform>[];
+    outgoingFileTransforms: RegistryEntry<OutgoingFileTransform>[];
     previewUrlTransforms: RegistryEntry<PreviewUrlTransform>[];
+    /** Normalized hosts whose status links get a tweet card. */
+    tweetHosts: RegistryEntry<string[]>[];
     doubleTapHandlers: RegistryEntry<DoubleTapHandler>[];
     swipeHandlers: RegistryEntry<SwipeHandler>[];
+    /** Per-plugin edit-distance providers (percent of screen width) paired with
+     *  onSwipe handlers; core reads the first at each gesture start. */
+    swipeEditDistances: RegistryEntry<() => number>[];
     eventSubs: RegistryEntry<EventSubscription>[];
     micFilters: RegistryEntry<MicFilter>[];
     messageRenderers: RegistryEntry<MessageRenderer>[];
@@ -75,6 +83,7 @@ export interface PluginRegistryData {
     userActions: RegistryEntry<UserActionItem>[];
     profileSections: RegistryEntry<ProfileSectionRegistration>[];
     roomActions: RegistryEntry<RoomActionItem>[];
+    mentionBadges: RegistryEntry<MentionBadgeSpec>[];
     overlays: RegistryEntry<OverlayOptions>[];
     callControls: RegistryEntry<CallControl>[];
     callPanels: RegistryEntry<CallPanelRegistration>[];
@@ -103,9 +112,12 @@ export const EXTENSION_KINDS: ExtensionKind[] = [
     "panels",
     "outgoingTextTransforms",
     "outgoingContentTransforms",
+    "outgoingFileTransforms",
     "previewUrlTransforms",
+    "tweetHosts",
     "doubleTapHandlers",
     "swipeHandlers",
+    "swipeEditDistances",
     "eventSubs",
     "micFilters",
     "messageRenderers",
@@ -116,6 +128,7 @@ export const EXTENSION_KINDS: ExtensionKind[] = [
     "userActions",
     "profileSections",
     "roomActions",
+    "mentionBadges",
     "overlays",
     "callControls",
     "callPanels",
@@ -138,9 +151,12 @@ export function createRegistryData(): PluginRegistryData {
         panels: [],
         outgoingTextTransforms: [],
         outgoingContentTransforms: [],
+        outgoingFileTransforms: [],
         previewUrlTransforms: [],
+        tweetHosts: [],
         doubleTapHandlers: [],
         swipeHandlers: [],
+        swipeEditDistances: [],
         eventSubs: [],
         micFilters: [],
         messageRenderers: [],
@@ -151,6 +167,7 @@ export function createRegistryData(): PluginRegistryData {
         userActions: [],
         profileSections: [],
         roomActions: [],
+        mentionBadges: [],
         overlays: [],
         callControls: [],
         callPanels: [],

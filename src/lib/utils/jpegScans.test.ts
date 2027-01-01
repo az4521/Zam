@@ -68,6 +68,27 @@ describe("choosePrefix", () => {
         });
     }
 
+    it("takes the smallest usable cut above maxBytes, up to the limit", () => {
+        const out = jpegToProgressive(bytesOf(FIXTURES.ycc420))!;
+        const ends = progressiveScanEnds(out)!;
+        expect(choosePrefix(out, 1, out.length)!.length).toBe(ends[1]);
+        expect(choosePrefix(out, 1, ends[1] - 1)).toBeNull();
+    });
+
+    it("accepts the DC scan alone on a phone-sized photo", () => {
+        const out = jpegToProgressive(bytesOf(FIXTURES.ycc420))!;
+        const ends = progressiveScanEnds(out)!;
+        // Only the header's width matters to the choice: claim 4032 px.
+        let p = 2;
+        while (out[p + 1] !== 0xc2) p += 2 + ((out[p + 2] << 8) | out[p + 3]);
+        out[p + 7] = 4032 >> 8;
+        out[p + 8] = 4032 & 0xff;
+        expect(choosePrefix(out, ends[0])).toEqual({
+            length: ends[0],
+            scanIndex: 0,
+        });
+    });
+
     it("returns null for non-progressive input", () => {
         expect(choosePrefix(bytesOf(FIXTURES.ycc420), 1e9)).toBeNull();
     });

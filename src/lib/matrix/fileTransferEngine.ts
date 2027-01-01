@@ -54,8 +54,11 @@ export const DEFAULT_TIMING: TransferTiming = {
 
 const INITIAL_WINDOW = 4;
 const MIN_WINDOW = 2;
-/** Sealed blocks held in memory, and queued at the SFU, at most. */
-const MAX_WINDOW = 32;
+/** Sealed blocks held in memory, and queued at the SFU, at most. LiveKit 1.14
+ *  and later closes the receiver's connection once 16 MiB waits for it, and by
+ *  default gives no sign before that (no loss, no blocking), so the window
+ *  itself has to stay below it, with room left for a few resent blocks. */
+const MAX_WINDOW = 12;
 const WINDOW_CUT_GAP_MS = 1_000;
 /** Blocks the receiver assembles at once: what an honest sender can have out. */
 const MAX_PARTIAL_BLOCKS = MAX_ACK_BLOCKS;

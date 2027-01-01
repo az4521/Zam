@@ -55,7 +55,9 @@ let addAccountExpanded = false;
 let registerPushInFlight = false;
 let activeSasController: SasVerificationController | null = null;
 let usePassphraseMode = false;
-let lastHandledHandoffKey: string | null = null;
+// handoff.js may already have handed this page's tap off before app.js ran.
+let lastHandledHandoffKey: string | null =
+    (window as unknown as { __zamHandoffKey?: string }).__zamHandoffKey ?? null;
 const refreshInFlight = new Map<string, Promise<PwaAccountRecord | null>>();
 
 function openDb(): Promise<IDBDatabase> {
@@ -1914,6 +1916,20 @@ async function checkPendingHandoff(): Promise<void> {
     }
 }
 
+// Re-registers existing pushers on open (silently) when push is already enabled,
+// so installs made before a pusher-body change pick up the new flags.
+async function resumePushIfEnabled(): Promise<void> {
+    if (detectPlatform().notificationPermission !== "granted") return;
+    try {
+        const reg =
+            await navigator.serviceWorker.getRegistration(SW_SCRIPT_URL);
+        const sub = await reg?.pushManager.getSubscription();
+        if (sub) await registerPush({ silent: true });
+    } catch {
+        // best effort
+    }
+}
+
 async function ensureExistingAccountsCrypto(): Promise<void> {
     const accounts = await dbGetAll<PwaAccountRecord>("auth");
     let changed = false;
@@ -2177,4 +2193,5 @@ window.addEventListener("DOMContentLoaded", async () => {
     await refreshUI();
     await checkPendingHandoff();
     void ensureExistingAccountsCrypto();
+    void resumePushIfEnabled();
 });

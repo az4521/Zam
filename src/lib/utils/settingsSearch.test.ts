@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+    pluginSearchEntries,
     searchSettings,
     settingsSearchKeyAction,
     SETTINGS_SEARCH_INDEX,
@@ -13,6 +14,54 @@ const FIXTURE: readonly SettingsSearchEntry[] = [
     { tab: "appearance", label: "Reduce motion", keywords: ["animations"] },
     { tab: "appearance", label: "Text size", keywords: ["font size"] },
 ];
+
+describe("pluginSearchEntries", () => {
+    const entries = pluginSearchEntries([
+        { id: "no.settings", name: "Plain" },
+        {
+            id: "com.example.tts",
+            name: "Read aloud",
+            settings: [
+                {
+                    key: "voice",
+                    type: "select",
+                    label: "Speaker",
+                    options: [{ value: "a", label: "Alto" }],
+                },
+                {
+                    key: "words",
+                    type: "list",
+                    label: "Replacements",
+                    fields: [{ key: "w", type: "text", label: "Pronounce as" }],
+                },
+            ],
+        },
+    ]);
+
+    it("lists a plugin with settings, then each setting", () => {
+        expect(entries.map((e) => e.label)).toEqual([
+            "Read aloud",
+            "Speaker",
+            "Replacements",
+        ]);
+        expect(entries.every((e) => e.pluginId === "com.example.tts")).toBe(
+            true,
+        );
+        expect(entries[1].place).toBe("Read aloud");
+    });
+
+    it("finds a setting by its plugin, options and list columns", () => {
+        const labels = (q: string) =>
+            searchSettings(q, entries).map((e) => e.label);
+        expect(labels("alto")).toEqual(["Speaker"]);
+        expect(labels("pronounce")).toEqual(["Replacements"]);
+        expect(labels("read aloud")).toEqual([
+            "Read aloud",
+            "Speaker",
+            "Replacements",
+        ]);
+    });
+});
 
 describe("searchSettings", () => {
     it("returns [] for an empty query", () => {
@@ -104,6 +153,14 @@ describe("searchSettings", () => {
         expect(entry?.anchor).toBe("appearance-keepsidebar");
     });
 
+    it("routes 'Highlight mentions' to the Appearance tab with its anchor", () => {
+        const entry = SETTINGS_SEARCH_INDEX.find(
+            (e) => e.label === "Highlight mentions",
+        );
+        expect(entry?.tab).toBe("appearance");
+        expect(entry?.anchor).toBe("appearance-mentionhighlights");
+    });
+
     it("routes 'Hold to open message menu' to the Messages & Media tab", () => {
         const entry = SETTINGS_SEARCH_INDEX.find(
             (e) => e.label === "Hold to open message menu",
@@ -117,7 +174,7 @@ describe("searchSettings", () => {
             (e) => e.label === "Check spelling",
         );
         expect(entry?.tab).toBe("messages-media");
-        expect(entry?.anchor).toBe("cust-messages");
+        expect(entry?.anchor).toBe("cust-writing");
     });
 
     it("keeps 'Minimise to tray on close' in the General tab", () => {

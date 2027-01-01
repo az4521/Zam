@@ -205,7 +205,7 @@
             case "m.link":
                 return "px-2 text-zam-accent hover:underline";
             default:
-                return "bg-zam-backgroundTertiary text-zam-textPrimary hover:opacity-90";
+                return "bg-zam-backgroundTertiary text-zam-textPrimary hover:bg-hover";
         }
     }
 

@@ -30,7 +30,7 @@ export async function sendQueuedFiles<T>(
         index: number,
         /** Resolves once every earlier item has settled. Never rejects. */
         ready: () => Promise<void>,
-    ) => Promise<void>,
+    ) => Promise<unknown>,
     onSent: (item: T, index: number) => void,
     concurrency = 3,
     signal?: AbortSignal,

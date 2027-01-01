@@ -16,13 +16,13 @@
     <div class="flex flex-wrap items-center justify-center gap-2">
         <button
             onclick={closeCallPopout}
-            class="px-4 py-2 rounded bg-zam-accent text-white hover:opacity-90 transition-opacity"
+            class="px-4 py-2 rounded bg-zam-accent text-white hover:bg-zam-accentHover"
         >
             {t("callPopout.bringBack")}
         </button>
         <button
             onclick={focusCallPopout}
-            class="px-4 py-2 rounded bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+            class="px-4 py-2 rounded bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-hover transition-colors"
         >
             {t("callPopout.focusWindow")}
         </button>

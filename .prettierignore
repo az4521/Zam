@@ -2,7 +2,8 @@ build/
 apns-pwa/dist/
 static/
 .superpowers/
-docs/
+docs/*
+!docs/architecture/
 unsubmitted-mscs/
 overnight/
 handoffs/

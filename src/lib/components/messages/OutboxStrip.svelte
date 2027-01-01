@@ -50,14 +50,14 @@
                     <button
                         type="button"
                         onclick={() => retryOutboxItem(roomId, item.id)}
-                        class="px-2 py-0.5 rounded bg-zam-backgroundTertiary hover:bg-zam-backgroundModifierHover text-zam-text text-xs font-medium transition-colors flex-shrink-0"
+                        class="px-2 py-0.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-text text-xs font-medium transition-colors flex-shrink-0"
                     >
                         {t("common.retry")}
                     </button>
                     <button
                         type="button"
                         onclick={() => removeOutboxItem(roomId, item.id)}
-                        class="px-2 py-0.5 rounded bg-zam-backgroundTertiary hover:bg-zam-backgroundModifierHover text-zam-textMuted text-xs font-medium transition-colors flex-shrink-0"
+                        class="px-2 py-0.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textMuted text-xs font-medium transition-colors flex-shrink-0"
                     >
                         {t("common.cancel")}
                     </button>

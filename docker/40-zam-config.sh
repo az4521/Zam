@@ -40,6 +40,8 @@ add() {
 
 [ -n "${ZAM_DEFAULT_HOMESERVER:-}" ] && add default_homeserver "$(json_string "$ZAM_DEFAULT_HOMESERVER")"
 [ -n "${ZAM_DISABLE_CUSTOM_HOMESERVER:-}" ] && add disable_custom_homeserver "$(json_bool "$ZAM_DISABLE_CUSTOM_HOMESERVER")"
+[ -n "${ZAM_DISABLE_REGISTRATION:-}" ] && add disable_registration "$(json_bool "$ZAM_DISABLE_REGISTRATION")"
+[ -n "${ZAM_DISABLE_FEDERATION:-}" ] && add disable_federation "$(json_bool "$ZAM_DISABLE_FEDERATION")"
 [ -n "${ZAM_PUSH_GATEWAY_URL:-}" ] && add push_gateway_url "$(json_string "$ZAM_PUSH_GATEWAY_URL")"
 # Set but empty turns web push off.
 [ -n "${ZAM_WEBPUSH_VAPID_PUBLIC_KEY+x}" ] && add webpush_vapid_public_key "$(json_string "$ZAM_WEBPUSH_VAPID_PUBLIC_KEY")"
@@ -49,6 +51,12 @@ add() {
 [ -n "${ZAM_TELEGRAM_PROXY_URL:-}" ] && add telegram_proxy_url "$(json_string "$ZAM_TELEGRAM_PROXY_URL")"
 [ -n "${ZAM_DISCORD_REFRESH_URL:-}" ] && add discord_refresh_url "$(json_string "$ZAM_DISCORD_REFRESH_URL")"
 [ -n "${ZAM_SERVICE_KEY:-}" ] && add service_key "$(json_string "$ZAM_SERVICE_KEY")"
+# Already JSON: an object of appearance defaults.
+[ -n "${ZAM_APPEARANCE:-}" ] && add appearance "$ZAM_APPEARANCE"
+# Already JSON: an object of other default settings.
+[ -n "${ZAM_DEFAULT_SETTINGS:-}" ] && add default_settings "$ZAM_DEFAULT_SETTINGS"
+# Already JSON: an array of links.
+[ -n "${ZAM_HOME_LINKS:-}" ] && add home_links "$ZAM_HOME_LINKS"
 
 if [ -n "$entries" ]; then
     printf '{\n%s\n}\n' "$entries" > "$target"

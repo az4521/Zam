@@ -2,6 +2,7 @@
 // demand so it stays out of the startup chunk. Callers await loadEmojiData()
 // once, then read the result; loadedEmojiData() is the synchronous view after
 // that. The send path does not use this module (see emojiSequence.ts).
+import { lazyOnce } from "$lib/utils/lazyOnce";
 
 export interface EmojiEntry {
     emoji: string;
@@ -53,7 +54,6 @@ function buildEmojiData(groups: RawGroup[]): EmojiData {
 }
 
 let loaded: EmojiData | null = null;
-let loading: Promise<EmojiData> | null = null;
 
 /** The dataset once `loadEmojiData()` has resolved, otherwise null. */
 export function loadedEmojiData(): EmojiData | null {
@@ -61,10 +61,8 @@ export function loadedEmojiData(): EmojiData | null {
 }
 
 /** Loads the dataset on first call; later calls share the same promise. */
-export function loadEmojiData(): Promise<EmojiData> {
-    loading ??= import("unicode-emoji-json/data-by-group.json").then((m) => {
-        loaded = buildEmojiData(m.default as RawGroup[]);
-        return loaded;
-    });
-    return loading;
-}
+export const loadEmojiData = lazyOnce(async (): Promise<EmojiData> => {
+    const groups = await import("unicode-emoji-json/data-by-group.json");
+    loaded = buildEmojiData(groups.default as RawGroup[]);
+    return loaded;
+});

@@ -1,10 +1,12 @@
 import { describe, expect, it, afterEach } from "vitest";
+import { SystemBarsStyle } from "@capacitor/core";
 import {
     applyTheme,
     normalizeTheme,
     applyThemeColors,
     applyPreset,
     themeColorsToCssText,
+    systemBarsStyle,
 } from "./theme";
 
 describe("theme", () => {
@@ -46,7 +48,7 @@ describe("theme", () => {
         expect(
             document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
                 ?.content,
-        ).toBe("#313338");
+        ).toBe("#36393f");
     });
 });
 
@@ -78,6 +80,17 @@ describe("applyThemeColors", () => {
     });
 });
 
+describe("systemBarsStyle", () => {
+    it.each([
+        ["#36393f", SystemBarsStyle.Dark],
+        ["#000000", SystemBarsStyle.Dark],
+        ["#f2f3f5", SystemBarsStyle.Light],
+        ["#ffcc00", SystemBarsStyle.Light],
+    ])("picks readable icons on %s", (background, style) => {
+        expect(systemBarsStyle(background)).toBe(style);
+    });
+});
+
 describe("applyPreset", () => {
     it("applies base theme and color overrides", () => {
         document.head.innerHTML = '<meta name="theme-color" content="#fff">';
@@ -92,6 +105,15 @@ describe("applyPreset", () => {
                 .getPropertyValue("--zam-accent")
                 .trim(),
         ).toBe("#123456");
+    });
+
+    it("colours the browser's bars like a custom background", () => {
+        document.head.innerHTML = '<meta name="theme-color" content="#fff">';
+        applyPreset("dark", { background: "#ffeedd" });
+        expect(
+            document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+                ?.content,
+        ).toBe("#ffeedd");
     });
 
     it("applies base theme and clears overrides when colors is null", () => {

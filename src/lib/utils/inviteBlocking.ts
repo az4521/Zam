@@ -1,4 +1,4 @@
-// Invite blocking (MSC4380): the pure pieces. Which account-data type to use,
+// Invite blocking (spec v1.18, MSC4380): the pure pieces. Which account-data type to use,
 // how a type's content reads, and whether a send error is the "invite
 // blocked" rejection. No SDK imports, so it is testable on its own; client.ts
 // does the reads and writes, and the store in stores/inviteBlocking.svelte.ts
@@ -8,11 +8,15 @@
 // read (invitesBlockedFor) for the push path, since it cannot import
 // TypeScript. Keep the two in step.
 
+import { specAtLeast } from "$lib/utils/serverCapabilities";
+
 export const STABLE_INVITE_PERMISSION_TYPE = "m.invite_permission_config";
 export const UNSTABLE_INVITE_PERMISSION_TYPE =
     "org.matrix.msc4380.invite_permission_config";
 
-/** `/versions` unstable_features: the stable flag wins over the unstable one. */
+/** `/versions` unstable_features: the stable flag wins over the unstable one.
+ *  A server on SPEC_VERSION or newer needs neither. */
+const SPEC_VERSION = "v1.18";
 const STABLE_FEATURE = "org.matrix.msc4380.stable";
 const UNSTABLE_FEATURE = "org.matrix.msc4380";
 
@@ -25,7 +29,9 @@ export type InviteBlockingSupport = "stable" | "unstable" | "none";
 
 export function inviteBlockingSupport(
     unstableFeatures: Record<string, boolean> | null | undefined,
+    versions: string[] = [],
 ): InviteBlockingSupport {
+    if (specAtLeast(versions, SPEC_VERSION)) return "stable";
     if (unstableFeatures?.[STABLE_FEATURE] === true) return "stable";
     if (unstableFeatures?.[UNSTABLE_FEATURE] === true) return "unstable";
     return "none";

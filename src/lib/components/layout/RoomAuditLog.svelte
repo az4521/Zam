@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t, getLocale, type MessageKey } from "$lib/i18n";
     import { untrack } from "svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -174,7 +176,7 @@
                 type="button"
                 aria-pressed={filter === f}
                 onclick={() => (filter = f)}
-                class="px-3 py-1 rounded-full text-xs border border-zam-border transition-colors"
+                class="px-3 py-1 rounded-full text-xs border border-zam-divider transition-colors"
                 class:bg-zam-messageHover={filter === f}
                 class:text-zam-textPrimary={filter === f}
                 class:text-zam-textMuted={filter !== f}
@@ -184,7 +186,7 @@
     </div>
 
     {#if status === "loading"}
-        <p class="text-sm text-zam-textMuted">{t("auditLog.loading")}</p>
+        <LoadingMessage message={t("auditLog.loading")} />
     {:else if status === "error"}
         <div class="space-y-2">
             <p class="text-sm text-zam-textPrimary" role="alert">
@@ -193,13 +195,12 @@
             <button
                 type="button"
                 onclick={reset}
-                class="px-3 py-1 rounded text-sm bg-zam-messageHover text-zam-textPrimary"
-                >{t("auditLog.retry")}</button
+                class="button button-secondary">{t("auditLog.retry")}</button
             >
         </div>
     {:else}
         {#if visible.length > 0}
-            <ul class="divide-y divide-zam-border">
+            <ul class="divide-y divide-zam-divider">
                 {#each visible as e (`${e.id}|${e.key}|${e.targetId ?? ""}`)}
                     <li class="flex items-start gap-3 py-3">
                         <Avatar
@@ -215,7 +216,7 @@
                         />
                         <div class="min-w-0 flex-1 space-y-0.5">
                             <p class="text-sm text-zam-textPrimary break-words">
-                                {sentence(e)}
+                                {@html renderPlainTextWithTwemoji(sentence(e))}
                             </p>
                             {#if e.reason}
                                 <p
@@ -241,7 +242,7 @@
                 type="button"
                 onclick={loadMore}
                 disabled={loadingMore}
-                class="px-3 py-1.5 rounded text-sm bg-zam-messageHover text-zam-textPrimary disabled:opacity-60"
+                class="button button-secondary"
                 >{loadingMore
                     ? t("auditLog.loadingMore")
                     : t("auditLog.loadMore")}</button

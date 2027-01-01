@@ -17,6 +17,8 @@
         gainToPercent,
         percentToGain,
     } from "$lib/utils/soundVolume";
+    import { previewBlobOf } from "$lib/utils/attachmentMime";
+    import { packImageFile } from "$lib/utils/videoImage";
     import {
         nameFromFileName,
         packNameProblem,
@@ -211,7 +213,15 @@
         decoded = null;
         loudness = null;
         volumePercent = VOLUME_DEFAULT_PERCENT;
-        const problem = (await checkFile?.(picked)) ?? null;
+        // Packs hold images only (spec): a short video becomes an animated one.
+        const usable = kind === "image" ? await packImageFile(picked) : picked;
+        if (token !== pickToken) return;
+        if (!usable) {
+            fileError = t("packUpload.notAnImage");
+            return;
+        }
+        const problem = (await checkFile?.(usable)) ?? null;
+        const preview = await previewBlobOf(usable);
         if (token !== pickToken) return;
         if (problem) {
             fileError = problem;
@@ -220,8 +230,8 @@
         const suggested = nameFromFileName(kind, picked.name);
         if (shouldAutofill(name, autoName)) name = suggested;
         autoName = suggested;
-        file = picked;
-        previewUrl = URL.createObjectURL(picked);
+        file = usable;
+        previewUrl = URL.createObjectURL(preview);
         if (kind === "sound") void measurePick(picked, token);
     }
 
@@ -312,14 +322,16 @@
             type="button"
             onclick={() => fileInput?.click()}
             disabled={disabled || uploading}
-            class="shrink-0 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-sm font-semibold text-zam-textPrimary disabled:opacity-50"
+            class="button button-secondary shrink-0"
         >
             {chooseLabel}
         </button>
         <input
             bind:this={fileInput}
             type="file"
-            accept={kind === "image" ? "image/*" : "audio/*"}
+            accept={kind === "image"
+                ? "image/*,video/mp4,video/webm"
+                : "audio/*"}
             class="hidden"
             onchange={onPick}
             disabled={disabled || uploading}
@@ -330,6 +342,10 @@
             </span>
         {/if}
     </div>
+
+    {#if kind === "image"}
+        <p class="text-xs text-zam-textMuted">{t("packUpload.imageHint")}</p>
+    {/if}
 
     {#if file && previewUrl}
         {#if kind === "image"}
@@ -349,7 +365,7 @@
                 aria-label={playing
                     ? t("packUpload.stop")
                     : t("soundboard.preview")}
-                class="p-2 rounded-full text-zam-textPrimary bg-zam-backgroundSecondary hover:bg-zam-messageHover"
+                class="p-2 rounded-full text-zam-textPrimary bg-zam-backgroundSecondary hover:bg-hover"
             >
                 {#if playing}
                     <Square size={14} aria-hidden="true" />
@@ -375,7 +391,7 @@
                     type="button"
                     onclick={normalizeVolume}
                     disabled={disabled || uploading || !loudness}
-                    class="ms-auto px-2 py-1 rounded text-xs text-zam-textPrimary bg-zam-backgroundSecondary hover:bg-zam-messageHover disabled:opacity-50"
+                    class="button button-small button-secondary ms-auto"
                 >
                     {t("packUpload.normalize")}
                 </button>
@@ -405,10 +421,11 @@
             {nameLabel}
         </span>
         <input
+            enterkeyhint="done"
             bind:value={name}
             disabled={disabled || uploading}
             placeholder={namePlaceholder}
-            class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50 disabled:opacity-50"
+            class="field min-w-0"
         />
     </label>
 
@@ -421,7 +438,7 @@
             type="button"
             onclick={add}
             disabled={!canAdd}
-            class="px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold disabled:opacity-50"
+            class="button button-primary"
         >
             {uploading ? t("common.uploading") : t("common.add")}
         </button>

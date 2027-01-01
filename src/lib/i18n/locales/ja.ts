@@ -41,6 +41,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このファイルを再生できなかったため、共有されませんでした。",
     "common.joining": "参加中…",
     "common.join": "参加",
+    "common.back": "戻る",
+    "common.deleteNamed": "「{name}」を削除しますか？",
     "common.closeDialog": "ダイアログを閉じる",
     "common.settings": "設定",
     "common.searchResults": "検索結果",
@@ -49,6 +51,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.saving": "保存中…",
     "common.unblock": "ブロック解除",
     "common.block": "ブロック",
+    "common.ignore": "無視",
+    "common.stopIgnoring": "無視を解除",
     "common.closeMenu": "メニューを閉じる",
     "common.openRoomList": "ルーム一覧を開く",
     "common.uploading": "アップロード中…",
@@ -87,9 +91,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "common.memberCount": "{count, plural, other {#人のメンバー}}",
     "common.replyCount": "{count, plural, other {#件の返信}}",
     "aboutSettings.automaticUpdates": "自動更新",
+    "aboutSettings.updateOnMetered": "従量制接続でも更新",
+    "aboutSettings.updateOnMeteredHint":
+        "モバイルデータ通信でも自動でダウンロード",
     "aboutSettings.version": "バージョン",
     "aboutSettings.currentVersionV": "現在のバージョン v{APP_VERSION}",
     "aboutSettings.checkForUpdates": "アップデートを確認",
+    "aboutSettings.autoUpdateHint":
+        "アップデートを自動でダウンロードしてインストールします。",
+    "aboutSettings.autoUpdateOneTapHint":
+        "アップデートを自動でダウンロードします。インストールにはタップが1回必要です。",
     "aboutSettings.updateAvailable": "アップデートがあります",
     "aboutSettings.reloading": "再読み込み中…",
     "aboutSettings.update": "アップデート",
@@ -102,15 +113,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.creditsSoundFontGaps":
         "MT-32 にない音色: {microgmAuthor} 作の {microgm}（WTFPL）と、{generalUserAuthor} 作の {generalUser}。",
     "aboutSettings.installApp": "アプリをインストール",
-    "aboutSettings.installAppDesc":
-        "Zam をホーム画面または Dock に追加すると、全画面のアプリとして使えます。",
+    "aboutSettings.installAppDesc": "Zam をホーム画面や Dock に追加",
     "aboutSettings.installIosHint":
         "共有をタップし、「ホーム画面に追加」を選択してください。",
     "aboutSettings.install": "インストール",
     "aboutSettings.troubleshooting": "トラブルシューティング",
     "aboutSettings.clearCacheAndResync": "キャッシュを消去して再同期",
     "aboutSettings.reDownloadsYourRoomsFromThe":
-        "サーバーからルームを再ダウンロードします。欠落しているルームや停止したルームを修復します。サインイン状態は維持されます。",
+        "見つからない、または固まったルームを修復します。サインインしたままです。",
     "aboutSettings.resyncing": "再同期中…",
     "aboutSettings.clearCache": "キャッシュを消去",
     "aboutSettings.updateCheckFailed": "アップデートの確認に失敗しました",
@@ -119,6 +129,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "aboutSettings.failedToCheckForUpdates":
         "アップデートの確認に失敗しました。",
     "aboutSettings.sourceCodeOnGitHub": "GitHub のソースコード",
+    "aboutSettings.pushGatewaySource":
+        "プッシュゲートウェイのソースコード (Zygnal)",
     "links.website": "ウェブサイト",
     "links.github": "GitHub",
     "links.downloadApps": "アプリをダウンロード",
@@ -153,6 +165,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "accountSettings.phone": "電話番号",
     "accountSettings.thisServerDoesNotAllowManaging":
         "このサーバーでは、このアプリから管理できません。",
+    "accountSettings.threePidsManagedByProvider":
+        "これらはサインインプロバイダのアカウントページで管理されています。",
     "accountSettings.logOut": "ログアウト",
     "accountSettings.lastDeviceTitle": "これは唯一のサインイン済みデバイスです",
     "accountSettings.lastDeviceBackedUp":
@@ -160,6 +174,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "accountSettings.lastDeviceNoBackup":
         "ログアウトすると、このデバイスに保存されている暗号化キーが完全に失われます。キーのバックアップや他の確認済みデバイスがない場合、暗号化されたメッセージ履歴は復元できません。",
     "accountSettings.logOutAnyway": "それでもログアウト",
+    "homeLanding.title": "ホーム",
+    "homeLanding.swipeHint":
+        "右にスワイプするか、メニューをタップしてルームを表示します。",
+    "homeLanding.links": "リンク",
+    "homeLanding.homeserver.heading": "あなたのホームサーバー",
+    "homeLanding.homeserver.url": "アドレス",
+    "homeLanding.homeserver.software": "サーバーソフトウェア",
+    "homeLanding.homeserver.liveKitCalling": "LiveKit通話",
+    "homeLanding.homeserver.delayedEvents": "確実な通話退出（遅延イベント）",
+    "homeLanding.homeserver.slidingSync": "スライディング同期",
+    "homeLanding.homeserver.authenticatedMedia": "認証付きメディア",
+    "homeLanding.homeserver.signIn": "サインイン",
+    "homeLanding.homeserver.signInOAuth": "OAuth（次世代認証）",
+    "homeLanding.homeserver.signInPassword": "パスワード",
+    "homeLanding.homeserver.moreDetails": "詳細",
+    "spaceLandingPanel.subspaces": "サブスペース",
     "spaceLandingPanel.yourRooms": "参加中のルーム",
     "accountSettings.dangerZone": "危険な操作",
     "accountSettings.deactivateAccount": "アカウントを無効化…",
@@ -196,26 +226,46 @@ const messages: Partial<Record<MessageKey, string>> = {
     "activeCallBanner.leave": "退出",
     "appearanceSettings.rightAlignMyMessagesBubbleLayout":
         "自分のメッセージを右寄せ（吹き出し表示）",
-    "appearanceSettings.displayYourOwnMessagesOnThe":
-        "自分のメッセージを色付きの吹き出しで右側に表示します",
     "appearanceSettings.bubbleAllMessages":
         "すべてのメッセージを吹き出しで表示",
     "appearanceSettings.bubbleAllMessagesDesc":
-        "自分だけでなく全員のメッセージを吹き出しで表示します",
+        "自分だけでなく全員のメッセージ",
+    "appearanceSettings.floatingComposer": "入力欄を浮かせて表示",
+    "appearanceSettings.floatingComposerDesc":
+        "メッセージが入力欄の後ろや周りにも表示されます",
+    "appearanceSettings.highlightMentions": "メンションをハイライト",
+    "appearanceSettings.highlightMentionsDesc":
+        "メンション、返信、ハイライトルールを黄色で表示",
     "appearanceSettings.showNameColours": "名前の色を表示",
-    "appearanceSettings.drawPeopleSNamesInThe":
-        "プロフィールで設定した色で名前を表示します。オフにすると全員が通常の文字色になります。",
+    "appearanceSettings.drawPeopleSNamesInThe": "各自が選んだ色で名前を表示",
+    "appearanceSettings.spaceClickOverview": "スペースの概要を表示",
+    "appearanceSettings.spaceClickOverviewDesc":
+        "最後のルームを開く代わりに表示",
+    "appearanceSettings.hideMutedUnread":
+        "ミュートしたルームの未読マークを隠す",
+    "appearanceSettings.hideMutedUnreadDesc":
+        "メンションと未読にしたルームは表示されます",
     "appearanceSettings.splitHomeDms": "ホームからダイレクトメッセージを分ける",
-    "appearanceSettings.splitHomeDmsDesc":
-        "ダイレクトメッセージはスペースバーの専用ボタンに表示し、ホームにはルームだけを表示します。",
+    "appearanceSettings.splitHomeDmsDesc": "スペースバーに専用ボタンを表示",
+    "appearanceSettings.hideEmptyHome": "空のときはホームを隠す",
+    "appearanceSettings.hideEmptyHomeDesc":
+        "すべてのルームがスペースに入っている間",
+    "appearanceSettings.homeAllRooms": "ホームにすべてのチャットを表示",
+    "appearanceSettings.homeAllRoomsDesc":
+        "スペースに属さないルーム用の # ボタンを追加します",
     "appearanceSettings.keepRoomListOpen": "ルーム一覧を開いたままにする",
     "appearanceSettings.roomListStyle": "ルーム一覧のスタイル",
     "appearanceSettings.roomListStyleHint":
-        "チャンネルはスペースの順にルームを表示します。クラシックはすべてを最新のアクティビティ順の1つの一覧にまとめ、画像と最新メッセージを表示し、ホームではDMも含めます。",
+        "アイコンまたはルームの画像で表示します。並び順はルーム一覧のメニューで設定します。",
     "appearanceSettings.roomListChannels": "チャンネル",
     "appearanceSettings.roomListClassic": "クラシック",
+    "appearanceSettings.roomListClassicNames": "クラシック（メッセージなし）",
+    "appearanceSettings.roomPictureSize": "画像のサイズ",
+    "appearanceSettings.roomPictureLarge": "大",
+    "appearanceSettings.roomPictureMedium": "中",
+    "appearanceSettings.roomPictureSmall": "小",
     "appearanceSettings.donTAutoCloseTheRoom":
-        "スペースやホームを切り替えてもルーム一覧を自動で閉じません。ルームやダイレクトメッセージを開くと常に閉じます。",
+        "スペースの切り替え時。ルームを開くと閉じます。",
     "appearanceSettings.timestamps": "タイムスタンプ",
     "appearanceSettings.timeFormat": "時刻の形式",
     "appearanceSettings.dateFormat": "日付の形式",
@@ -228,10 +278,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "形式が正しくありません。yyyy-MM-dd のような小文字の date-fns トークンを使ってください。",
     "appearanceSettings.alwaysShowAbsoluteDates": "常に絶対日付を表示",
     "appearanceSettings.replaceTodayAndYesterdayWithThe":
-        "「今日」「昨日」をすべて完全な日付に置き換えます。",
+        "「今日」「昨日」の代わりに表示",
     "appearanceSettings.reduceMotion": "モーションを減らす",
     "appearanceSettings.minimizeAnimationsAndTransitionsYourDevice":
-        "アニメーションとトランジションを最小限にします。デバイスのシステム設定「モーションを減らす」も常に尊重されます。",
+        "端末側の設定も常に適用されます",
     "appearanceSettings.custom": "カスタム",
     "appearanceSettings.12Hour": "12時間制",
     "appearanceSettings.24Hour": "24時間制",
@@ -239,11 +289,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appearanceSettings.layout": "レイアウト",
     "appearanceSettings.displayLanguage": "表示言語",
     "appearanceSettings.displayLanguageHint":
-        "Zam のメニューとボタンの表示言語です。変更するとアプリが再読み込みされます。",
+        "変更するとアプリが再読み込みされます。",
     "appPage.redirecting": "リダイレクト中…",
-    "appSettings.backToSettings": "設定に戻る",
     "appSettings.closeSettings": "設定を閉じる",
     "appSettings.searchSettings": "設定を検索…",
+    "appSettings.clearSearch": "検索をクリア",
     "appSettings.searchSettings2": "設定を検索",
     "appSettings.noSettingsMatch": "一致する設定がありません",
     "appSettings.noSettingsMatch2":
@@ -276,10 +326,38 @@ const messages: Partial<Record<MessageKey, string>> = {
     "appShell.yourNotificationReplyWasSavedAs":
         "通知からの返信を下書きとして保存しました",
     "blockedUsersSettings.messagesFromBlockedUsersAreHidden":
-        "ブロックしたユーザーのメッセージは、すべてのルームで非表示になります。リストはアカウントに保存され、すべてのセッションに適用されます。",
+        "ブロックしたユーザーのメッセージはホームサーバーから送信されなくなるため、新しいメッセージは表示できません。非表示にしつつ後から読めるようにするには、代わりに無視してください。リストはアカウントに保存され、すべてのセッションに適用されます。",
     "blockedUsersSettings.youHavenTBlockedAnyone":
         "ブロックしているユーザーはいません。",
     "blockedUsersSettings.failed": "失敗しました",
+
+    // src/lib/components/settings/IgnoredUsersSettings.svelte and other places
+    "ignoredUsers.title": "無視したユーザー",
+    "ignoredUsers.description":
+        "無視したユーザーのメッセージは折りたたまれ、個別に表示できます。通知は届かず、ダイレクトメッセージと招待も非表示になります。リストはすべてのセッションに適用されますが、他のアプリでは非表示にならない場合があります。",
+    "ignoredUsers.enabled": "無視したユーザーを非表示にする",
+    "ignoredUsers.none": "誰も無視していません。",
+    "ignoredUsers.failed":
+        "無視リストを変更できませんでした。もう一度お試しください。",
+    "ignoredUsers.ignoreFor": "無視する期間",
+    "ignoredUsers.oneDay": "1日",
+    "ignoredUsers.oneWeek": "1週間",
+    "ignoredUsers.untilTurnedOff": "オフにするまで",
+    "ignoredUsers.until": "{time} まで無視",
+    "ignoredUsers.messageFrom": "無視したユーザーからのメッセージ",
+    "ignoredUsers.ignoredCount":
+        "{count, plural, other {無視したメッセージ #件}}",
+    "ignoredUsers.blockedCount":
+        "{count, plural, other {ブロックしたメッセージ #件}}",
+    "ignoredUsers.show": "表示",
+    "ignoredUsers.hide": "非表示",
+    "ignoredUsers.invitesHidden":
+        "無視したユーザーからの招待: {count} 件を非表示にしました。",
+    "ignoredUsers.invitesShown": "無視したユーザーからの招待を表示しています。",
+    "ignoredUsers.ignoreHint":
+        "メッセージを折りたたみます。後から表示できます。",
+    "ignoredUsers.blockHint":
+        "ホームサーバーがこのユーザーのメッセージを送信しなくなります。",
     "hiddenStickerSendersSettings.stickersAreHiddenOnThisDevice":
         "これらのユーザーのスタンプはこの端末で非表示になります。メッセージは引き続き表示されます。",
     "hiddenStickerSendersSettings.noneHidden":
@@ -331,7 +409,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callPopout.returnToMain": "メインウィンドウに戻す",
     "callPopout.windowTitle": "{room}（通話）",
     "callView.ringing": "呼び出し中…",
-    "callView.showChat": "チャットを表示",
+    "callView.openChat": "チャットを開く",
     "callView.noOneIsInThisCall": "この通話には誰もいません",
     "callView.backToGrid": "グリッドに戻る",
     "callView.widgets": "ウィジェット",
@@ -369,15 +447,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callView.exitSpotlightFor": "{label} のスポットライトを解除",
     "callView.spotlight": "{label} をスポットライト",
     "createPollDialog.createPoll": "投票を作成",
+    "createPollDialog.create": "作成",
+    "createPollDialog.hideResultsUntilClosed": "投票が終了するまで結果を隠す",
     "createPollDialog.question": "質問",
     "createPollDialog.askSomething": "質問を入力…",
     "createPollDialog.options": "選択肢",
     "createPollDialog.option": "選択肢 {value}",
     "createPollDialog.removeOption": "選択肢を削除",
     "createPollDialog.addOption": "+ 選択肢を追加",
-    "createPollDialog.results": "結果",
-    "createPollDialog.showAsPeopleVote": "投票に合わせて表示",
-    "createPollDialog.hideUntilClosed": "終了まで非表示",
     "createPollDialog.allowSelectingMultipleOptions": "複数選択を許可",
     "createPollDialog.creating": "作成中…",
     "createPollDialog.failedToCreatePoll": "投票の作成に失敗しました",
@@ -392,6 +469,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "先に空き容量を確保してください",
     "cryptoUnavailableBanner.syncPaused":
         "暗号化を開始できなかったため、他のユーザーから届く暗号化キーを保持する目的で、このセッションの同期を停止しました。再読み込みして再試行してください。",
+    "cryptoUnavailableBanner.syncPaused.app":
+        "暗号化を開始できなかったため、他のユーザーから届く暗号化キーを保持する目的で、このセッションの同期を停止しました。Zamを再起動して再試行してください。",
     "cryptoUnavailableBanner.dismissEncryptionWarning": "暗号化の警告を閉じる",
     "soundboard.title": "サウンドボード",
     "soundboard.yourVolume": "自分のサウンドの音量",
@@ -418,8 +497,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "soundboard.notFound": "このサウンドはパックにもうありません。",
     "soundboard.noSounds": "このパックにサウンドはありません",
     "soundboard.deletePack": "パックを削除",
-    "soundboard.confirmDeletePack":
-        "パック「{name}」とそのすべてのサウンドを削除しますか？",
+    "soundboard.deletePackDetail": "パックとそのサウンドがすべて削除されます。",
+    "soundboard.normalizeTitle": "「{name}」の音量を揃えますか？",
+    "soundboard.normalizeDetail":
+        "目標の音量から1 dB以上離れたサウンドを再エンコードします。音質がわずかに下がることがあります。",
     "soundboard.inheritedFrom": "{sourceName} から",
     "soundboard.addToMine": "自分のパックに追加",
     "soundboard.useEverywhere": "すべての通話で使う",
@@ -446,14 +527,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "packUpload.chooseImage": "画像を選択",
     "packUpload.chooseSound": "サウンドを選択",
     "packUpload.stop": "停止",
+    "packUpload.notAnImage":
+        "このファイルは画像ではありません。画像か、20秒・8 MB以内の動画を使用してください。",
+    "packUpload.imageHint":
+        "きれいに表示するには、絵文字は128×128ピクセル以上、ステッカーは512×512ピクセル以上の画像を使用してください。絵文字とステッカーは暗号化されたルームでも暗号化されないため、ホームサーバーから見えます。",
     "packUpload.failed": "ファイルを追加できませんでした。",
     "packUpload.volume": "音量",
     "packUpload.normalize": "正規化",
     "packUpload.clipping":
         "この音量では音が割れます。歪みを避けるには下げてください。",
     "soundboard.normalize": "音量を揃える",
-    "soundboard.confirmNormalize":
-        "「{name}」の音量を揃えますか？ 目標の音量から1 dB以上ずれているサウンドは再エンコードされ、音質がわずかに下がることがあります。",
     "soundboard.normalizeProgress": "{done} / {total} 件を処理中",
     "soundboard.normalizeStop": "停止",
     "soundboard.normalizeDone":
@@ -518,14 +601,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.title": "GPU",
     "gpuDebug.hardwareAcceleration": "ハードウェアアクセラレーション",
     "gpuDebug.hardwareAccelerationHint":
-        "動画が黒く表示されたり、ウィンドウの描画が崩れたりする場合はオフにしてください。再起動後に適用されます。",
-    "gpuDebug.gameAuto": "ゲーム中はGPUを一時停止",
+        "動画が黒くなる場合はオフに。再起動が必要です。",
+    "gpuDebug.gameAuto": "ゲームで GPU がクラッシュしたら GPU なしで再起動",
     "gpuDebug.gameAutoHint":
-        "ゲームの実行中にGPUがクラッシュし続ける場合（ゲームがGPUメモリを占有）、Zamはハードウェアアクセラレーションなしで再起動し、ゲーム終了後に再び有効にして再起動します。設定 > 一般のゲーム検出が必要です。通話の終了を待ちます。",
+        "ゲームがGPUメモリを占有してZamの描画が繰り返しクラッシュすると、ゲームが終了するまでハードウェアアクセラレーションなしで再起動します。次回からは、そのゲームが始まるとすぐに再起動します。設定 > 一般のゲーム検出が必要です。通話中は終了まで待ちます。",
+    "gpuDebug.gameAutoBlind":
+        "Zamがゲームを検出できません。設定 > 一般でゲーム検出をオンにし、求められたアクセスを許可してください。",
     "gpuDebug.gameAutoActive": "ゲームが終了するまでGPUなしで動作中です。",
     "gpuDebug.nvidiaVideo": "NVIDIA ビデオデコード",
-    "gpuDebug.nvidiaVideoHint":
-        "Chromium の Vulkan レンダラー経由で NVIDIA GPU 上の動画をデコードします。「自動」は NVIDIA GPU が画面を駆動している場合に有効になります。Wayland では Vulkan が使われないため「自動」ではオフのままです。そこで Vulkan を選ぶと、代わりに OpenGL 経由でハードウェアデコードを試みます（実験的）。",
+    "gpuDebug.nvidiaVideoHint": "自動では Vulkan を使用 (Wayland ではオフ)",
     "gpuDebug.nvidiaVideoActive": "現在使用中です。",
     "gpuDebug.nvidiaVideoInactive": "現在は使用していません。",
     "gpuDebug.nvidiaVideoFailed":
@@ -542,7 +626,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.decodeUnsupported": "非対応",
     "gpuDebug.videoEncode": "ハードウェアビデオエンコード",
     "gpuDebug.videoEncodeHint":
-        "ドライバが対応するコーデックについて、カメラと画面共有を GPUでエンコードします。他の人に自分の映像が黒い、止まる、乱れて見える場合はオフにしてください。再起動後に適用されます。",
+        "相手の映像が乱れる場合はオフに。再起動が必要です。",
     "gpuDebug.videoEncodeCrashed":
         "エンコード中にグラフィックドライバがクラッシュしたため、自動的にオフになりました。ドライバを更新すると元に戻ります。再度試すにはオンにしてください。",
     "gpuDebug.videoEncoding": "ビデオエンコード",
@@ -555,15 +639,56 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gpuDebug.encodeTestResult": "{chunks}チャンク、1フレームあたり{ms}ms",
     "gpuDebug.skiaGraphite": "Skia Graphite レンダラー（実験的）",
     "gpuDebug.skiaGraphiteHint":
-        "Ganesh の代わりに Chromium の新しい Graphite レンダラーでインターフェースを描画します。描画を試すにはオンに、ウィンドウがちらつく、崩れる場合はオフにしてください。ハードウェアアクセラレーションが必要です。再起動後に適用されます。",
+        "ウィンドウがちらつく場合はオフに。再起動が必要です。",
     "gpuDebug.skiaGraphiteFailed":
         "起動に失敗したか GPU プロセスがクラッシュしたため、自動的にオフになりました。再試行するにはもう一度オンにしてください。",
     "gpuDebug.nvidiaEncode": "NVIDIA ビデオエンコード（実験的）",
     "gpuDebug.nvidiaEncodeHint":
-        "H.264 の通話と画面共有を、Zam 独自の VA-API ドライバ経由で NVENC によりエンコードします。ビデオデコードは上記の設定のままです。再起動後に適用されます。",
+        "H.264 の通話と画面共有に NVENC を使用。再起動が必要です。",
     "gpuDebug.featureStatus": "機能の状態",
     "gpuDebug.details": "詳細",
+    "gpuExperiments.title": "GPU の実験",
+    "gpuExperiments.intro":
+        "動画の問題を調べるための設定です。変更は再起動後に反映されます。Zam が 15 秒間開いたままにならなかった場合、次回の起動では無視されます。",
+    "gpuExperiments.paused":
+        "前回、これらの設定での起動に失敗したため、無効になっています。どれかを変更すると再試行します。",
+    "gpuExperiments.driver": "動画ドライバーと Vulkan レイヤー",
+    "gpuExperiments.chromium": "Chromium",
+    "gpuExperiments.logs": "ログ",
+    "gpuExperiments.on": "オン",
+    "gpuExperiments.test": "動画再生をテスト",
+    "gpuExperiments.testHint":
+        "短い動画を 5 本再生して映像を確認します。どれも赤、緑、青の帯が表示されるはずです。",
+    "gpuExperiments.run": "実行",
+    "gpuExperiments.testing": "テスト中…",
+    "gpuExperiments.report": "レポート",
+    "gpuExperiments.reportHint":
+        "テスト結果、GPU の詳細、設定、ログを 1 つのテキストにまとめます。サーバー名が含まれることがあります。",
+    "gpuExperiments.tenBitHint":
+        "nv12: 8 ビットのフレーム (NVIDIA の既定)。p010: 完全な 10 ビット。relabel: 8 ビットのフレームを 10 ビットとして渡す。off: GPU で 10 ビット動画を再生しない。",
+    "gpuExperiments.sandboxHint":
+        "安全性が下がります。短時間のテスト専用です。",
+    "gpuExperiments.keepAfterCrash": "クラッシュ後も Vulkan を使う",
+    "gpuExperiments.keepAfterCrashHint":
+        "オフの場合、動画の再生中に GPU が 2 回クラッシュすると GL に戻ります。",
+    "gpuExperiments.log": "出力をログに保存",
+    "gpuExperiments.logHint": "下のログと一緒にオンにしてください。",
+    "gpuExperiments.allLogs": "すべてのログをオンにする",
+    "gpuExperiments.showLog": "ログを表示",
+    "gpuExperiments.clearLog": "ログを消去",
+    "gpuExperiments.logEmpty": "ログは空です。",
+    "gpuExperiments.extraEnv": "追加の環境変数",
+    "gpuExperiments.extraEnvHint":
+        "NAME=値 をスペースで区切って入力します。NVD_、ZAM_VK_、__GL_ など一部のみ使えます。",
+    "gpuExperiments.extraFeatures": "追加の Chromium 機能",
+    "gpuExperiments.extraDisabledFeatures": "無効にする Chromium 機能",
+    "gpuExperiments.extraSwitches": "追加の Chromium スイッチ",
+    "gpuExperiments.extraSwitchesHint":
+        "スペースで区切って入力します。グラフィックと動画のスイッチのみ使えます。",
+    "gpuExperiments.reset": "すべてリセット",
     "settingsNav.keybinds": "キー割り当て",
+    "settingsSearch.spaceClickOverview":
+        "ルームを開く代わりにスペースの概要を表示",
     "settingsSearch.keyboardShortcuts": "キーボードショートカット",
     "keybinds.intro":
         "ショートカットをクリックしてから新しいキーを押すと変更できます。ショートカットは Zam がアクティブなときだけ動作します。プッシュトゥトークとプッシュトゥミュートには、マウスのサイドボタンや単独の修飾キーも使えます。",
@@ -585,7 +710,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.navigateForwardHint": "マウスの進むボタンでも操作できます。",
     "keybinds.globalVoice": "Zam がアクティブでなくても有効",
     "keybinds.globalVoiceHint":
-        "プッシュトゥトーク、プッシュトゥミュート、ミュート切り替え、スピーカーミュート切り替え、配信者モードの切り替えは、他のアプリを使用中でも動作します。Zam はこれらに割り当てたキーだけを監視し、他のアプリがそのキーを受け取れなくなることはありません。",
+        "音声と配信者モードのキーは他のアプリでも使えます",
     "keybinds.globalWayland":
         "ここでは利用できません。この Wayland デスクトップはアプリにグローバルショートカット（GlobalShortcuts ポータル）を提供していないため、音声ショートカットは Zam がアクティブなときだけ動作します。",
     "keybinds.globalPermission":
@@ -594,7 +719,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "keybinds.globalError":
         "他のアプリ使用中のキー監視を開始できませんでした（{error}）。音声ショートカットは Zam がアクティブなときだけ動作します。",
     "keybinds.globalPortalHint":
-        "プッシュトゥトーク、プッシュトゥミュート、ミュート切り替え、スピーカーミュート切り替え、配信者モードの切り替えは、他のアプリを使用中でも動作します。Wayland ではデスクトップがこれらのショートカットを Zam のために実行します。確認を求められたり、別のキーを選ぶよう求められたりすることがあり、他のアプリはそのキーを受け取れなくなります。",
+        "他のアプリでも動作します。デスクトップ側で確認を求められることがあります。",
     "keybinds.globalPortalAssigned": "デスクトップが割り当てたキー:",
     "keybinds.globalPortalMouse":
         "マウスボタンはデスクトップのショートカットにできません。デスクトップの設定でキーを割り当ててください。",
@@ -671,20 +796,23 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.showAllEvents": "すべてのイベントを表示",
     "debugSettings.orderHints": "メッセージ順序のヒント",
     "debugSettings.orderHintsHint":
-        "送信するメッセージに、チャットログの一番下に何があったかを示すヒントを付けます。また、他の Zam ユーザーのメッセージは、ヒントが示すメッセージの下に表示します。オフにすると、Element と同じようにサーバーの順序で表示します。",
+        "サーバー順ではなく、送信者が最後に見た内容で並べ替え",
     "debugSettings.disableGallerySend": "ギャラリーを送信しない",
     "debugSettings.disableGallerySendHint":
-        "一緒に選んだ添付ファイルは通常、キャプション1つのギャラリーメッセージ1件として送信されます（MSC4274、dm.filament.gallery として送信）。オンにすると、それぞれ別のメッセージとして送信します。他の人のギャラリーは引き続き表示されます。",
+        "ギャラリー (MSC4274) ではなくファイルごとに送信",
     "debugSettings.preUploadAttachments": "送信前に添付ファイルをアップロード",
     "debugSettings.preUploadAttachmentsHint":
-        "ファイルを追加した時点でアップロードを開始するため、送信が速くなります。送信前に削除したファイルも、サーバーのアップロード上限にはカウントされます。データを節約するにはオフにしてください。",
+        "送信が速くなります。削除したファイルも容量に数えられます。",
+    "debugSettings.lowMemoryDecoding": "省メモリで写真をデコード",
+    "debugSettings.lowMemoryDecodingHint":
+        "暗号化された写真を 1 枚ずつデコードします。メモリは減りますが遅くなります。",
     "debugSettings.matrixUriRoomLinks": "ルームリンクを matrix: URI にする",
     "debugSettings.matrixUriRoomLinksHint":
-        "# で選んだルームを matrix.to リンクではなく matrix: リンクで送信します。他のクライアントによっては matrix: リンクを開けません。",
+        "matrix.to の代わりに使用。開けないクライアントもあります。",
     "debugSettings.nativeMessageMenuOnDesktop":
         "デスクトップでシステムのメッセージメニューを使う",
     "debugSettings.nativeMessageMenuOnDesktopHint":
-        "メッセージを右クリックすると Zam のメニューではなくシステムのメニューが開きます。オフの場合は、Zam のメニューが開いている間にもう一度右クリックするとシステムのメニューが出ます。",
+        "右クリックで Zam ではなくシステムのメニューを開く",
     "debugSettings.imageMaxMegabytes": "画像の最大サイズ（MB）",
     "debugSettings.imageMaxMegabytesHint":
         "これより大きい画像は読み込まず、ダウンロードカードを表示します。0 = 制限なし。",
@@ -695,7 +823,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "お使いのホームサーバーはスティッキーイベントに対応していません。",
     "debugSettings.stickyCallMembership": "スティッキー通話メンバーシップ",
     "debugSettings.stickyCallMembershipHint":
-        "通話に m.call.member ステートイベントの代わりに、スティッキーな m.rtc.member イベント (MSC4354) で参加します。ステートイベントしか読まないクライアント (1.51 より前の Zam を含む) には、通話中のあなたが見えません。次の通話から適用されます。",
+        "MSC4354。ルーム状態だけを読むクライアントには表示されません。",
     "debugSettings.indexSync": "メッセージインデックスの同期",
     "debugSettings.indexSyncHint":
         "検索インデックスのエントリを、確認済みの他のセッションと交換します。両方のセッションがこのバージョンである必要があります。セッション：対象 / 確認済み / すべて。チャンク：送信 / 受信。",
@@ -755,20 +883,20 @@ const messages: Partial<Record<MessageKey, string>> = {
         "チャットログにすべての Matrix タイムラインイベントを表示します。",
     "debugSettings.ignoreCodecSupport": "報告されたコーデック対応を無視",
     "debugSettings.ignoreCodecSupportHint":
-        "他のユーザーがデコードできないと言っていても、選択したコーデックを送信します。また、このデバイスが列挙するすべてのコーデック（壊れているとしてブロックされたものを含む）を受け入れます。テスト用（例: Linux での HEVC）です。",
+        "他の人が再生できなくても選んだコーデックで送信",
     "debugSettings.h264ProfileFix": "GPU H.264 プロファイル修正",
     "debugSettings.h264ProfileFixHint":
-        "サーバーが Constrained Baseline（Chromium ではソフトウェアでエンコードされる）を返しても、通話は GPU の H.264 エンコーダを使います。オフにすると、この修正なしで通話が使うエンコーダを確認できます。Windows デスクトップでは再起動後に Chromium フラグが変わります。",
+        "サーバーが Constrained Baseline を求めても GPU の H.264 を維持",
     "debugSettings.voiceProcessing": "音声処理",
     "debugSettings.pauseGate": "ポーズゲート",
     "debugSettings.pauseGateHint":
-        "ノイズ除去後に無音部分をさらに 20 dB 下げます。既定はオフです。小さい語頭が切れることがあります。",
+        "無音部分を 20 dB 下げます。静かな語頭が切れることがあります。",
     "debugSettings.noiseAttenuationLimit": "ノイズ除去の上限: {value} dB",
     "debugSettings.noiseAttenuationLimitHint":
-        "ノイズフィルタ（DeepFilterNet3 または DPDFNet）が信号の各部分から取り除ける最大量です（既定 {value}）。100 は無制限です。",
+        "DeepFilterNet3 と DPDFNet 用。100 は無制限 (既定 {value})。",
     "debugSettings.soundboardInterval": "サウンドボードの間隔: {value} ms",
     "debugSettings.soundboardIntervalHint":
-        "同じ人のサウンドボード音の最短間隔。これより速く届いた音は無視されます（既定 250）。",
+        "同じ人の速すぎるサウンドは無視されます (既定 250)",
     "debugSettings.syncStatus": "同期状態",
     "debugSettings.clientLogs": "クライアントログ",
     "debugSettings.clientLogsHint":
@@ -779,7 +907,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.clientLogsSaveFailed": "ログを保存できませんでした",
     "debugSettings.webViewDebugging": "WebView デバッグ",
     "debugSettings.webViewDebuggingHint":
-        "USB で接続したコンピュータから chrome://inspect でアプリを検査できるようにします。オフにするまで再起動しても有効なままです。",
+        "USB 経由で chrome://inspect から検査。再起動後も有効です。",
     "debugSettings.syncLog": "同期ログ",
     "debugSettings.syncLogEmpty":
         "まだ記録はありません。再起動、失敗したリクエスト、タイムラインのリセットがここに表示されます。",
@@ -794,7 +922,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.copyTiming": "時間をコピー",
     "debugSettings.useSlidingSync": "スライディング同期を使用",
     "debugSettings.experimentalLoadsRoomsInAGrowing":
-        "実験的。ルームを拡大していくウィンドウで読み込みます。適用するにはアプリを再読み込みします。",
+        "試験的な機能。変更するとアプリが再読み込みされます。",
     "debugSettings.pushStatus": "プッシュ状態",
     "debugSettings.lastError": "最後のエラー: {lastError}",
     "debugSettings.runDiagnostics": "診断を実行",
@@ -838,13 +966,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "debugSettings.roomListWindow": "ルーム一覧のウィンドウ",
     "debugSettings.of": "全{total}件中{requested}件",
     "debugSettings.platform": "プラットフォーム",
+    "debugSettings.webOrDesktop": "Web/デスクトップ",
     "debugSettings.nativeCapacitor": "ネイティブ（Capacitor）",
     "debugSettings.pushEnabledInBuild": "ビルドでプッシュ有効",
     "debugSettings.yes": "はい",
     "debugSettings.no": "いいえ",
     "debugSettings.hideUpdatePrompts": "アップデートの案内を隠す",
     "debugSettings.hideUpdatePromptsHint":
-        "アップデートのバナーとトーストを停止します。アップデートの確認は継続され、自動更新がオンの場合は自動的にインストールされます。",
+        "バナーと通知を非表示。自動更新は続きます。",
     "debugSettings.gatewayUrl": "ゲートウェイ URL",
     "debugSettings.appId2": "アプリ ID",
     "debugSettings.notificationPermission": "通知の権限",
@@ -889,12 +1018,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "flashEmbed.resizeHint":
         "ドラッグするか矢印キーでサイズを変更。ダブルクリックでリセット",
     "forwardMessageDialog.forwardMessage": "メッセージを転送",
+    "forwardMessageDialog.directMessage": "ダイレクトメッセージ",
     "forwardMessageDialog.searchRooms": "ルームを検索",
     "forwardMessageDialog.noJoinedRoomsFound": "参加中のルームが見つかりません",
     "forwardMessageDialog.forwarding": "転送中…",
     "forwardMessageDialog.forward": "転送",
     "forwardMessageDialog.failedToForwardMessage":
         "メッセージの転送に失敗しました",
+    "forwardMessageDialog.all": "すべて",
+    "forwardMessageDialog.forwardedTo": "{name}に転送しました",
+    "forwardMessageDialog.forwardedToChats":
+        "{count, plural, other {#件のチャットに転送しました}}",
     "generalSettings.desktop": "デスクトップ",
     "proxySettings.network": "ネットワーク",
     "proxySettings.proxy": "プロキシ",
@@ -906,6 +1040,13 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.server": "プロキシサーバー",
     "proxySettings.serverHint":
         "socks5://、socks4://、http:// または https:// にホストとポートを続けて指定します。Tor は通常 socks5://127.0.0.1:9050 です。",
+    "proxySettings.username": "ユーザー名（任意）",
+    "proxySettings.password": "パスワード（任意）",
+    "proxySettings.isolate": "アカウントごとに Tor 回線を分ける",
+    "proxySettings.isolateHint":
+        "アカウントとサーバーごとにランダムな認証情報で SOCKS5 プロキシに接続し、Tor がそれぞれ別の回線を使うようにします。ユーザー名とパスワードの代わりに使われます。",
+    "proxySettings.isolateUpdate":
+        "完全に分けるにはアプリを更新してください。それまでは、同じホームサーバーにある他のアカウントのバックグラウンド通信が回線を共有することがあります。",
     "proxySettings.bypass": "プロキシを使用しない対象",
     "proxySettings.pacUrl": "PAC ファイルの URL",
     "proxySettings.calls": "通話",
@@ -932,11 +1073,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "proxySettings.applyFailed": "適用できませんでした: {error}",
     "generalSettings.minimiseToTrayOnClose": "閉じるときにトレイへ最小化",
     "generalSettings.keepZamRunningInTheSystem":
-        "ウィンドウを閉じても終了せず、システムトレイで Zam を実行し続けます。トレイアイコンから再度開くか、終了できます。",
+        "終了せずにシステムトレイに残す",
     "generalSettings.runAtStartup": "起動時に実行",
     "generalSettings.startZamWhenYouLogIn":
         "コンピューターにログインしたときに Zam を起動します。",
     "generalSettings.runAtStartupFailed": "システムで許可されませんでした。",
+    "generalSettings.startMinimized": "トレイに最小化して起動",
+    "generalSettings.startMinimizedDesc":
+        "ログイン時の起動ではシステムトレイに表示します。",
     "generalSettings.noGeneralSettingsAreAvailableOn":
         "このプラットフォームで利用できる一般設定はありません。",
     "favourites.locked":
@@ -956,8 +1100,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "お気に入りGIFは暗号化されています。このデバイスで読むには、別のデバイスからキーを受け取るか、リカバリーキーを入力してください。",
     "settingsSearch.encryptFavouriteGifs": "お気に入りGIFを暗号化",
     "privateData.toggleLabel": "お気に入りGIFを暗号化",
-    "privateData.toggleHelp":
-        "お気に入りのGIFをホームサーバーから見えないようにします。ほかの端末で読むにはリカバリーキーか検証済みのセッションが必要で、古いZamでは表示されません。",
+    "privateData.toggleHelp": "他の端末で読むには復元キーが必要です",
     "privateData.offWarning":
         "オフにすると、お気に入りのGIFはホームサーバーから再び読めるようになります。",
     "privateData.turnOff": "暗号化をオフにする",
@@ -1009,8 +1152,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "すでにパックにあります。",
     "imagePackEditor.editDetails": "詳細を編集",
     "imagePackEditor.deletePack": "パックを削除",
-    "imagePackEditor.confirmDeletePack":
-        "パック「{name}」とそのすべての画像を削除しますか？",
+    "imagePackEditor.deletePackDetail":
+        "パックとその画像がすべて削除されます。",
     "imagePackEditor.useInAllRooms": "すべてのルームで使用",
     "imagePackEditor.useInAllRoomsHint":
         "絵文字とステッカーが、チャットするすべての場所に表示されます。",
@@ -1023,7 +1166,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sharedPackSettings.yourPackDetails": "パックの詳細",
     "sharedPackSettings.enabledEverywhere": "すべてのルームで有効なパック",
     "sharedPackSettings.enabledEverywhereHint":
-        "参加中のルームのパックを、そのパックを所有するルームだけでなく、すべてのルームで使用できます。",
+        "参加中のルームのパックを、そのパックを所有するルームだけでなく、すべてのルームで使用できます。絵文字の :名前: を入力して送信すると、そのパックが有効になります。",
+    "sharedPackSettings.autoEnabled":
+        "すべてのルームで有効にしたパック: {name}",
+    "sharedPackSettings.undo": "元に戻す",
     "sharedPackSettings.availableInYourRooms": "ルーム内のパック",
     "sharedPackSettings.searchPacks": "パックを検索",
     "sharedPackSettings.noPacksFound": "パックが見つかりません",
@@ -1043,6 +1189,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ルームへの招待がここに表示されます。",
     "inboxPanel.pendingInvites": "保留中の招待: {length}",
     "inboxPanel.invitedBy": "{sender} からの招待",
+    "inboxPanel.invitedYou": "{sender}さんからの招待",
     "inboxPanel.ignore": "無視",
     "inboxPanel.accept": "承認",
     "inboxPanel.pendingJoinRequests": "保留中の参加リクエスト: {length}",
@@ -1071,6 +1218,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "invitePanel.couldNotSendTheEmailInvite":
         "メール招待を送信できませんでした",
     "invitePanel.couldNotSendTheInvite": "招待を送信できませんでした",
+    "invitePanel.sharesHistory":
+        "招待した人は、暗号化されたものを含む以前のメッセージを読める場合があります。",
     "invitePanel.thisRoom": "このルーム",
     "invitePanel.thisSpace": "このスペース",
     "joinConsentDialog.joinThisRoom": "このルームに参加しますか？",
@@ -1102,7 +1251,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "lightbox.actualSize": "実際のサイズ",
     "messagesMediaSettings.fitImagesToScreen": "画像を画面に合わせる",
     "messagesMediaSettings.fitImagesToScreenDescription":
-        "画像ビューアで、画面より小さい画像を画面いっぱいに拡大します。ビューアの「画面に合わせる」ボタンで、表示中の画像だけ切り替えられます。",
+        "画像ビューアで小さい画像を拡大",
     "linkPreview.youtubeVideo": "YouTube 動画",
     "linkPreview.xTwitter": "X / Twitter",
     "linkPreview.loadingItContactsTheSiteHosting":
@@ -1158,6 +1307,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.homeserver": "ホームサーバー",
     "loginView.username": "ユーザー名",
     "loginView.password": "パスワード",
+    "loginView.showPassword": "パスワードを表示",
     "loginView.registrationToken": "登録トークン",
     "loginView.ifRequired": "（必要な場合）",
     "loginView.leaveBlankIfNotRequired": "不要な場合は空欄のままにしてください",
@@ -1205,8 +1355,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "loginView.oauthRegistrationNetworkError":
         "サインインのための登録でサーバーに接続できませんでした。接続を確認してもう一度お試しください。",
     "loginView.checkingServer": "サーバーを確認しています…",
-    "loginView.homeserverHint":
-        "アカウントのあるサーバーです。@you:server のコロンより後ろの部分です。",
+    "loginView.homeserverHint": "@you:server のコロンより後ろの部分です。",
     "loginView.homeserverHintRegister":
         "アカウントはこのサーバー上に作られます。迷ったら matrix.org が無料で誰でも使えます。",
     "loginView.oauthLoginExplainer":
@@ -1371,7 +1520,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageArea.unreadMany": "新着メッセージ{count}件以上",
     "messageArea.messageFromABlockedUser":
         "ブロックしたユーザーからのメッセージ",
-    "messageArea.showBlockedMessage": "ブロックしたメッセージを表示",
     "messageArea.thisRoomHasBeenUpgraded":
         "このルームはアップグレードされました",
     "messageArea.goToNewRoom": "新しいルームへ移動",
@@ -1386,6 +1534,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.showJoinEvents": "参加イベントを表示",
     "messagesMediaSettings.showJoinEventsDesc":
         "誰かがルームに参加したとき、タイムラインに1行表示します。",
+    "messagesMediaSettings.hideReadOnlyJoins":
+        "メッセージを送信できない人の参加を隠す",
+    "messagesMediaSettings.hideReadOnlyJoinsDesc":
+        "一部の人だけが投稿できるルームでは、その人たちの参加だけを表示します。",
     "messagesMediaSettings.showLeaveEvents": "退出イベントを表示",
     "messagesMediaSettings.showLeaveEventsDesc":
         "誰かが退出、キック、またはBANされたとき1行表示します。",
@@ -1396,7 +1548,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "membershipLine.reason": "理由: {reason}",
     "messagesMediaSettings.pingOnReply": "返信時に通知",
     "messagesMediaSettings.pingOnReplyDescription":
-        "新しい返信は、返信先のメッセージの投稿者に@メンションのように通知されます。返信バーから返信ごとにオフにできます。",
+        "返信で相手に通知します。返信ごとに変更できます。",
     "messageInput.pingOn": "@ オン",
     "messageInput.pingOff": "@ オフ",
     "messageInput.pingOnTitle": "投稿者に通知する",
@@ -1424,7 +1576,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.selectARoomToStartChatting": "ルームを選んでチャットを開始",
     "messageInput.replyInThread": "スレッドで返信...",
     "messageInput.replyTo": "{replyTargetName}に返信...",
-    "messageInput.message": "メッセージ #{roomName}",
+    "messageInput.message": "メッセージ {roomName}",
     "messageInput.isNotAValidUser": "「{token}」は有効なユーザーではありません",
     "messageInput.noRoomSelected": "ルームが選択されていません",
     "messageInput.isNotInThisRoom": "{userId}はこのルームにいません",
@@ -1569,12 +1721,17 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageSearchPanel.searchMessages": "メッセージを検索",
     "messageSearchPanel.thisRoom": "このルーム",
     "messageSearchPanel.allRooms": "すべてのルーム",
+    "messageSearchPanel.searchSpace": "{name} を検索",
     "messageSearchPanel.searchTryFromOrHasImage":
         "検索 (from:, has:, before:, after:, in:)",
     "messageSearchPanel.searchForMessagesInThisRoom":
         "このルームのメッセージを検索します。",
     "messageSearchPanel.searchForMessagesAllRooms":
         "すべてのルームからメッセージを検索します。",
+    "messageSearchPanel.thisSpace": "このスペース",
+    "messageSearchPanel.thisSpaceTitle": "スペース：{name}",
+    "messageSearchPanel.searchForMessagesInSpace":
+        "{name} のすべてのルームでメッセージを検索します。",
     "messageSearchPanel.dateToday": "今日",
     "messageSearchPanel.dateYesterday": "昨日",
     "messageSearchPanel.dateWeekAgo": "7日前",
@@ -1589,67 +1746,75 @@ const messages: Partial<Record<MessageKey, string>> = {
         "サーバーでそのメッセージを見つけられませんでした。",
     "messageSearchPanel.resultCount": "{count, plural, other {#件の結果}}",
     "messagesMediaSettings.messages": "メッセージ",
+    "messagesMediaSettings.writing": "入力",
+    "messagesMediaSettings.previews": "プレビュー",
+    "messagesMediaSettings.viewingMedia": "メディアの表示",
+    "messagesMediaSettings.sendingMedia": "メディアの送信",
+    "messagesMediaSettings.emojiReactions": "絵文字とリアクション",
     "messagesMediaSettings.showMatrixIds": "Matrix IDを表示",
     "messagesMediaSettings.showFullMatrixIdsLikeUser":
-        "アプリ全体で、表示名の代わりに @user:server のような完全なMatrix IDを表示します。",
+        "表示名の代わりに @user:server",
     "messagesMediaSettings.readReceiptAvatars": "既読のアバター",
     "messagesMediaSettings.showWhoHasReadEachMessage":
-        "各メッセージを読んだ人を、その下に小さなアバターで表示します。これはこの端末での表示だけを変えます。他の人に既読位置を見せたくない場合は、プライバシーと安全の「非公開の既読」を使ってください。",
+        "既読した人を表示。あなたの既読は相手に見えます。",
     "messagesMediaSettings.holdToOpenMessageMenu":
         "長押しでメッセージメニューを開く",
     "messagesMediaSettings.onTouchDevicesOpenAMessage":
-        "タッチ端末では、タップの代わりに長押しでメッセージの操作を開きます。オフにするとタップでメニューが開きます。",
+        "タッチ画面用。オフの場合はタップで開きます。",
     "messagesMediaSettings.checkSpelling": "スペルチェック",
     "messagesMediaSettings.underlineMisspelledWordsAnd":
-        "入力中にスペルミスに下線を引き、修正候補を表示します。オフにすると、このデバイスのメッセージ入力欄でスペルチェックとキーボードの自動修正が無効になります。",
+        "この端末の自動修正も切り替えます",
     "messagesMediaSettings.linkPreviews": "リンクプレビュー",
     "messagesMediaSettings.whenOffNoLinkPreviewIs":
-        "オフのときはリンクプレビューを読み込まず、ホームサーバーが代わりにリンク先を取得することもありません。プレビューのメディアをどこから読み込むかはプライバシーと安全で設定できます。",
+        "オフの場合、ホームサーバーはリンク先を取得しません",
     "messagesMediaSettings.sendLinkPreviews":
         "送信するメッセージにリンクプレビューを添付",
     "messagesMediaSettings.sendLinkPreviewsDescription":
-        "各リンクのプレビューを作成してメッセージと一緒に送信するため、他のクライアントはページを取得せずに表示できます。デスクトップとAndroidでは、このデバイスからページを取得するため、リンク先のサイトにあなたのIPアドレスが知られます。Webでは、ホームサーバーがページを取得します。",
+        "デスクトップと Android のアプリでは、リンク先に IP が伝わります",
     "messagesMediaSettings.autoplayGifVideos": "GIF動画を自動再生",
     "messagesMediaSettings.autoplayGifVideosDescription":
-        "GIFとして送信された動画は自動で再生されます。オフの場合は、クリックして再生します。",
+        "オフの場合はタップで再生",
     "messagesMediaSettings.pauseVideosOffScreen": "画面外の動画を一時停止",
     "messagesMediaSettings.pauseAPlayingVideoWhenIt":
-        "再生中の動画が画面外にスクロールしたら一時停止してバッテリーを節約します。戻ったときにご自身で再開してください。",
+        "バッテリーを節約。再開は手動です。",
     "messagesMediaSettings.sendVideosThatStreamFaster":
         "より速くストリーミングできる動画を送信",
     "messagesMediaSettings.rearrangeMp4VideosYouSend":
-        "送信するMP4動画を並べ替えて、ダウンロード中に再生を始められるようにします。再エンコードは行わず、画質も変わりません。オフにするとファイルはそのまま送信されます。",
+        "MP4 をダウンロード中に再生可能に。画質は同じです。",
     "messagesMediaSettings.sendPhotosThatAppearSooner":
         "より早く表示される写真を送信",
     "messagesMediaSettings.rewriteJpegPhotosYouSend":
-        "送信するJPEG写真を書き換えて、全体がすぐ表示され、ダウンロードに伴って精細になるようにします。再エンコードは行わず、画質も変わりません。オフにするとファイルはそのまま送信されます。",
+        "JPEG が読み込みながら鮮明に。画質は同じです。",
     "messagesMediaSettings.removeLocationAndMetadata":
         "アップロードから位置情報などのメタデータを削除",
     "messagesMediaSettings.stripMetadataDescription":
-        "送信する写真や動画からEXIF、GPS位置情報、カメラ情報などの隠れたメタデータを取り除きます。画質は変わらず、向きの情報は残るので写真は正しい向きで表示されます。",
+        "GPS の位置情報、カメラ情報などの隠れたデータ",
     "messagesMediaSettings.stripMetadataWarning":
         "警告: これをオフにすると、送信するファイルから撮影場所などの個人情報が漏れる可能性があります。",
+    "messagesMediaSettings.hideEmojiCodes": "絵文字のコードを隠す",
+    "messagesMediaSettings.hideEmojiCodesDesc":
+        "入力欄でカスタム絵文字の画像だけを表示し、:コード: は表示しません",
     "messagesMediaSettings.hideRecentEmoji":
         "最近使った絵文字のセクションを非表示",
     "messagesMediaSettings.hideRecentEmojiDescription":
-        "絵文字ピッカーの上部に、最近使った絵文字を表示しません。",
+        "絵文字ピッカーの一番上",
     "messagesMediaSettings.recentEmojiCount": "表示する最近使った絵文字の数",
     "messagesMediaSettings.recentEmojiCountDescription":
-        "絵文字ピッカーの先頭に表示する、最近使った絵文字の数です。",
+        "絵文字ピッカーの一番上",
     "messagesMediaSettings.quickReactions": "クイックリアクション",
     "messagesMediaSettings.quickReactionsDescription":
-        "最近使った絵文字を、メッセージにカーソルを合わせたときのバーにワンクリックのリアクションとして表示します (デスクトップ)。右クリックメニューにも表示されます。",
+        "最近使った絵文字をメッセージメニューに表示",
     "messagesMediaSettings.quickReactionsOff": "オフ",
     "messagesMediaSettings.randomizeFileNames": "ファイル名をランダム化",
     "messagesMediaSettings.randomizeFileNamesDescription":
-        "実際の名前ではなく、英数字のランダムな名前でアップロードします。拡張子は .tar.gz のようなものも含めて保持されます。",
+        "ランダムな英数字にします。拡張子は残ります。",
     "messagesMediaSettings.sendGifsAsGifv": "GIFをGIF動画として送信",
     "messagesMediaSettings.sendGifsAsGifvDescription":
-        "アニメーションGIFは、送信前にループ再生される無音のWebM動画に変換されます。サイズがはるかに小さく、透明度も保たれます。他のアプリでは通常の動画として表示される場合があります。",
+        "大幅に小さくなります。通常の動画として表示するアプリもあります。",
     "messagesMediaSettings.discordImportTitle":
         "Discordからお気に入りをインポート",
     "messagesMediaSettings.discordImportDescription":
-        "このコンピュータのDiscordデスクトップアプリでお気に入りに登録したGIFをコピーします。DiscordにアップロードされたGIFは、下で更新サービスを設定した場合のみコピーされます。",
+        "Discord アプリから。アップロードされた GIF には更新サービスが必要です。",
     "messagesMediaSettings.discordImportButton": "インポート",
     "messagesMediaSettings.discordImportBusy": "リンクを確認しています...",
     "messagesMediaSettings.discordImportChecking":
@@ -1715,6 +1880,71 @@ const messages: Partial<Record<MessageKey, string>> = {
     "midiSoundBank.couldNotSave":
         "サウンドバンクをこの端末に保存できませんでした（ストレージが満杯かもしれません）。",
     "modalDialog.fixture.fixtureDialog": "フィクスチャダイアログ",
+    "pushRoute.title": "プッシュの経路",
+    "pushRoute.intro":
+        "プッシュにメッセージの本文は含まれません。含まれるのは、ルームとメッセージの ID、未読数、アカウントを示すランダムなタグです。本文はその後 Zam がホームサーバーから取得します。経路によって、これらを読める相手が変わります。",
+    "pushRoute.auto": "自動",
+    "pushRoute.autoHint":
+        "ホームサーバーが対応していて正常に動作すれば直接送信します。それ以外は、プッシュサーバー自身の Matrix ゲートウェイがあればそれを、なければ中継を使います。",
+    "pushRoute.autoHintBrowser":
+        "ホームサーバーが対応していて正常に動作すれば直接送信します。それ以外は中継を使います。",
+    "pushRoute.direct": "直接（暗号化）",
+    "pushRoute.directHint":
+        "ホームサーバー → プッシュサーバー → この端末。途中では誰も読めません。プッシュサーバーにわかるのは、送信時刻とサイズだけです。",
+    "pushRoute.directUnsupported":
+        "ホームサーバーが対応していません（MSC4174）。",
+    "pushRoute.directMixed":
+        "ここでは使えません。アカウントが別々のホームサーバーにあり、ブラウザーは 1 つの送信元からしかプッシュを受け取れません。",
+    "pushRoute.relay": "中継（暗号化）",
+    "pushRoute.relayHint":
+        "ホームサーバー → 中継 → プッシュサーバー → この端末。中継（{host}）は読むことができます。プッシュサーバーにわかるのは、送信時刻とサイズだけです。",
+    "pushRoute.gateway": "Matrix ゲートウェイ（暗号化なし）",
+    "pushRoute.gatewayHint":
+        "ホームサーバー → ゲートウェイ → プッシュサーバー → この端末。ゲートウェイとプッシュサーバーの両方が読めます。自身がゲートウェイを兼ねるプッシュサーバーもあり、それ以外は公開の {host} を使います。",
+    "pushRoute.inUse": "使用中の経路",
+    "pushRoute.encryptedFull":
+        "暗号化されています。途中のサーバーはプッシュを読めません。",
+    "pushRoute.encryptedPartial":
+        "暗号化されていますが、中継はプッシュを読めます。",
+    "pushRoute.encryptedNone":
+        "暗号化されていません。途中のすべてのサーバーがプッシュを読めます。",
+    "pushRoute.hopEncrypted": "プッシュを読めません",
+    "pushRoute.hopNotEncrypted": "プッシュを読めます",
+    "pushRoute.hopServer": "ホームサーバー",
+    "pushRoute.hopRelay": "中継",
+    "pushRoute.hopGateway": "Matrix ゲートウェイ",
+    "pushRoute.hopPush": "プッシュサーバー",
+    "pushRoute.hopDevice": "この端末",
+    "pushRoute.seesServer": "プッシュの送信元で、内容を知っています",
+    "pushRoute.seesDevice": "プッシュを開きます",
+    "pushRoute.seesIds": "ID、未読数、タグがわかります",
+    "pushRoute.seesSealed": "送信時刻とサイズだけがわかります",
+    "pushRoute.confirming":
+        "ホームサーバーからのテストプッシュを待っています。最大 1 分かかります。",
+    "pushRoute.unconfirmed":
+        "ホームサーバーのテストプッシュが届きませんでした。この経路では通知が届かない可能性があります。別の経路を選んでください。",
+    "pushRoute.unconfirmedAuto":
+        "ホームサーバーは直接送信に対応していますが、テストプッシュが届きませんでした。別の経路を使い、1 日後に再試行します。",
+    "pushRoute.unsupported":
+        "この端末にはプッシュが届きません。この経路では送信できないため、別の経路を選んでください。",
+    "pushRoute.shell":
+        "この端末にはプッシュが届きません。インストール済みのアプリが古く、復号できません。更新するか、別の経路を選んでください。",
+    "pushRoute.autoHintFcm":
+        "ホームサーバーが対応していて正常に動作すれば直接送信します。それ以外は中継を使います。暗号化されたプッシュがこの端末に遅れずに届かない場合は、Google の通常のプッシュを使います。",
+    "pushRoute.fcm": "Google（Firebase、暗号化なし）",
+    "pushRoute.fcmHint":
+        "ホームサーバー → 中継 → Google → この端末。中継（{host}）と Google の両方が読めます。",
+    "pushRoute.slow":
+        "中継は暗号化されたプッシュを緊急として送信しないため、端末のスリープ中は遅れて届くことがあります。その場合は別の経路を選んでください。",
+    "pushRoute.slowDirect":
+        "ホームサーバーが直接プッシュを緊急として送信しないため、この端末のスリープ中は届くのが遅れることがあります。「自動」では代わりに中継を使います。",
+    "pushRoute.lost":
+        "中継からの暗号化されたテストプッシュが届きませんでした。この経路では通知が届かない可能性があります。別の経路を選んでください。",
+    "pushRoute.noAddress":
+        "Google から暗号化プッシュ用のアドレスを取得できなかったため、この経路ではプッシュが届きません。別の経路を選んでください。",
+    "pushRoute.plain":
+        "暗号化されたプッシュがこの端末に遅れずに届かないため、暗号化されない Google の通常のプッシュを使います。後で再試行します。",
+    "pushRoute.switchFailed": "プッシュの経路を変更できませんでした",
     "notificationSettings.thisDevice": "この端末",
     "notificationSettings.systemPermission": "システムの権限",
     "notificationSettings.pushNotifications": "プッシュ通知",
@@ -1729,9 +1959,35 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.unavailable": "利用不可",
     "notificationSettings.enable": "有効化",
     "notificationSettings.pushService": "プッシュサービス",
+    "notificationSettings.test": "テスト通知",
+    "notificationSettings.testHint":
+        "今すぐ通知を 1 件表示し、システムが Zam の通知を許可しているか確認します。",
+    "notificationSettings.testPopUpsOff":
+        "ポップアップ通知が「なし」に設定されているため、メッセージの通知は表示されません。",
+    "notificationSettings.testSend": "送信",
+    "notificationSettings.testBody": "Zam の通知は正常に動作しています。",
+    "notificationSettings.testFailed":
+        "システムが通知を表示しませんでした ({reason})。",
+    "notificationSettings.desktopPush": "Zam を閉じているときも通知する",
+    "notificationSettings.desktopPushHint":
+        "プッシュが届くと Zam がバックグラウンドで起動して通知を表示し、その後終了します。メッセージは UnifiedPush サービスを経由します。",
+    "notificationSettings.desktopPushNoDistributor":
+        "UnifiedPush サービスが見つかりません。KDE では KUnifiedPush をインストールし、システム設定でプッシュサーバーを選んでください。",
+    "notificationSettings.desktopPushActionRequired":
+        "UnifiedPush サービスにプッシュサーバーが設定されていません。KDE ではシステム設定で選んでから、もう一度オンにしてください。",
+    "notificationSettings.desktopPushFailed":
+        "UnifiedPush サービスに登録を拒否されました。オフにしてからオンにすると再試行します。",
+    "notificationSettings.desktopPushWaiting":
+        "UnifiedPush サービスを待っています…",
+    "notificationSettings.desktopPushHintWindows":
+        "プッシュが届くと Zam がバックグラウンドで起動して通知を表示し、その後終了します。プッシュは Microsoft を経由しますが、メッセージの本文は含まれません。",
+    "notificationSettings.desktopPushActiveWindows":
+        "オンです。メッセージが届くと Windows が Zam を起動します。",
+    "notificationSettings.desktopPushFailedWindows":
+        "Windows に登録できませんでした。接続を確認し、オフにしてからオンにすると再試行します。",
     "notificationSettings.pushServiceLabel": "配信経路",
     "notificationSettings.pushServiceDescription":
-        "アプリを閉じている間、通知がこの端末に届く方法です。UnifiedPushはGoogleのサービスを使わず、ntfyなどの配信アプリ経由で動作します。",
+        "アプリを閉じているときに使用。UnifiedPush は Google 不要です。",
     "notificationSettings.pushServiceAutomatic": "自動",
     "notificationSettings.pushServiceFcm": "Google（Firebase）",
     "notificationSettings.pushServiceFcmUnavailable":
@@ -1752,18 +2008,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.playASoundForLoudNotifications":
         "大きな通知で音を鳴らす",
     "notificationSettings.desktopAlerts": "デスクトップのアラート",
-    "notificationSettings.popUpAndTaskbarFlash":
-        "ポップアップとタスクバーの点滅",
-    "notificationSettings.whichNotificationsShowASystemPop":
-        "ウィンドウが背面にあるとき、どの通知でシステムのポップアップを出しタスクバーのアイコンを点滅させるか。",
+    "notificationSettings.taskbarFlash": "タスクバーの点滅",
     "notificationSettings.popUps": "ポップアップ",
     "notificationSettings.popUpNotifications": "ポップアップ通知",
     "notificationSettings.whichNotificationsShowASystemPopUp":
-        "アプリが背面にあるとき、どの通知でシステムのポップアップを出すか。",
+        "Zam がバックグラウンドのとき",
     "notificationSettings.multipleDevices": "複数のデバイス",
     "notificationSettings.quietOnMyOtherDevices": "他のデバイスでは静かに",
     "notificationSettings.whileYouReActivelyUsingOne":
-        "ある端末を操作している間、他の端末はこの時間が経過するまで通知音とポップアップを控えます。アカウント内のすべての端末に適用されます。通知は受信箱に表示され、未読数も変わりません。",
+        "使用中の端末がこの時間操作されなくなるまで",
     "notificationSettings.custom": "カスタム…",
     "notificationSettings.customQuietDurationInMinutes":
         "カスタムの静穏時間（分）",
@@ -1773,10 +2026,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.retrySavingTheOtherDeviceQuiet":
         "他端末の静穏設定の保存を再試行",
     "notificationSettings.retrying": "再試行しています…",
-    "notificationSettings.rules": "ルール",
     "notificationSettings.notificationRules": "通知ルール",
     "notificationSettings.loudNotifyWithSoundSilentNotify":
         "大 = 音ありで通知 · 静か = 音なしで通知 · オフ = 通知しない",
+    "notificationSettings.ruleLevelLoud": "大",
+    "notificationSettings.ruleLevelSilent": "静か",
+    "notificationSettings.ruleLevelOff": "オフ",
     "notificationSettings.keywordHighlights": "キーワードのハイライト",
     "notificationSettings.getNotifiedWhenAMessageContains":
         "メッセージに特定の単語やフレーズが含まれるときに通知します。照合は大文字小文字を区別しません。",
@@ -1812,13 +2067,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.accountNotificationsOff":
         "このアカウントの通知はオフです",
     "notificationSettings.accountNotificationsOffDetail":
-        "このアカウントの通知はサーバー側ですべてオフになっています（おそらく別のアプリから）。そのため下の設定に関わらず、どの端末でも通知されません。",
+        "サーバー側でオフのため、どの端末にも通知されません",
     "notificationSettings.accountNotifications": "このアカウントの通知",
-    "notificationSettings.accountNotificationsDetail":
-        "このアカウントの通知をすべてのデバイスでオン／オフします。",
+    "notificationSettings.accountNotificationsDetail": "すべての端末が対象",
     "notificationSettings.thisDeviceNotifications": "このデバイスの通知",
     "notificationSettings.thisDeviceNotificationsDetail":
-        "このデバイスのポップアップ、音、プッシュだけをオフにします。他のデバイスは通知を続けます。",
+        "ポップアップ、音、プッシュ。他の端末は通知し続けます。",
     "notificationSettings.couldNotUpdateNotifications":
         "通知設定を更新できませんでした",
     "notificationSettings.turnOn": "オンにする",
@@ -1857,7 +2111,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "notificationSettings.iosPushSendUnencryptedLabel":
         "暗号化されていないメッセージの詳細をプッシュ中継経由で送信",
     "notificationSettings.iosPushSendUnencryptedDescription":
-        "一般的なアラートの代わりに、送信者名、ルーム名、暗号化されていないメッセージのテキストをBark/ntfyバナーに含めます。",
+        "名前と暗号化されていない本文がゲートウェイを通ります",
     "notificationSettings.iosPushSendUnencryptedWarning":
         "プライバシーに関する警告: これを有効にすると、暗号化されていないルームの送信者名、ルーム名、メッセージテキストがSygnalプッシュゲートウェイ、Bark/ntfy、Apple APNsを経由して送信されます。暗号化されたルームは引き続き送信者とルームのメタデータのみを公開し、「暗号化されたメッセージ」と表示します。プッシュをイベントIDのみに保つには、これをオフのままにしてください。",
     "notificationSettings.iosPushPwaDescription":
@@ -1878,8 +2132,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "サーバーの通知を更新できませんでした。タップで再試行。",
     "notificationsPanel.noNotifications": "通知はありません。",
     "notificationsPanel.jumpToMessage": "メッセージへ移動:",
-    "notificationsPanel.in": "#{roomName}にて",
     "notificationsPanel.message": "（メッセージ）",
+    "notificationsPanel.invitedYouTo": "{roomName}に招待しました",
+    "notificationsPanel.unread": "未読",
     "outboxStrip.queued": "送信待ち",
     "outboxStrip.sending": "送信中…",
     "outboxStrip.failed": "失敗",
@@ -1933,19 +2188,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.enable2": "{name}を有効化",
     "pluginsSettings.working": "処理しています...",
     "pluginsSettings.autoUpdateThisPlugin": "このプラグインを自動更新",
-    "pluginsSettings.autoDefault": "自動: 既定",
-    "pluginsSettings.autoOn": "自動: オン",
-    "pluginsSettings.autoOff": "自動: オフ",
+    "pluginsSettings.autoDefault": "既定 ({value})",
+    "pluginsSettings.autoOn": "オン",
+    "pluginsSettings.autoOff": "オフ",
     "pluginsSettings.confirmRemove": "{name}の削除を確認",
     "pluginsSettings.removePlugin": "プラグインを削除",
     "pluginsSettings.remove": "{name}を削除",
     "pluginsSettings.browse": "参照",
-    "pluginsSettings.loading": "読み込んでいます...",
     "pluginsSettings.noPluginsInThisRepoYet":
         "このリポジトリにはまだプラグインがありません。",
     "pluginsSettings.install": "インストール",
     "pluginsSettings.repos": "リポジトリ",
     "pluginsSettings.official": "公式",
+    "pluginsSettings.fromServer": "このサーバーがインストール",
     "pluginsSettings.localFolder": "ローカルフォルダー",
     "pluginsSettings.loadFromFolder": "フォルダーからプラグインを読み込む",
     "pluginsSettings.loadFromFolderHint":
@@ -1959,6 +2214,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.thirdPartyReposRunFullTrust":
         "第三者のリポジトリは、アカウントとメッセージへの完全なアクセス権を持つ全信頼のコードを実行します。信頼できるリポジトリだけを追加してください。",
     "pluginsSettings.ownerRepoOrGithubUrl": "owner/repo または GitHub URL",
+    "pluginsSettings.repoHost": "リポジトリのホスト",
+    "pluginsSettings.repoHostGithub": "GitHub",
+    "pluginsSettings.repoHostCustom": "カスタム",
+    "pluginsSettings.customRepoUrl": "https://git.example.com/owner/repo",
+    "pluginsSettings.customRepoHint":
+        "Forgejo または Gitea サーバー上のリポジトリ。サーバーがクロスオリジンリクエスト(CORS)を許可している必要があります。",
+    "pluginsSettings.customRepoUnreachable":
+        "{host} に接続できませんでした。オンラインで、クロスオリジンリクエスト(CORS)を許可しているか確認してください。",
     "pluginsSettings.addRepo": "リポジトリを追加",
     "pluginsSettings.syncPlugins": "プラグインを同期",
     "pluginsSettings.disableAllPlugins": "すべてのプラグインを無効化",
@@ -1980,15 +2243,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.noIndexJson": "index.json がありません（{status}）",
     "pluginsSettings.installFailed": "インストールに失敗しました。",
     "pollBody.finalResults": "最終結果",
-    "pollBody.livePoll": "実施中の投票",
     "pollBody.resultsAreRevealedWhenThePoll":
         "結果は投票の終了時に公開されます",
     "pollBody.chooseUpTo": "· 最大{maxSelections}件まで選択",
     "pollBody.selected": "選択済み",
     "pollBody.submitting": "送信しています…",
     "pollBody.submitVote": "投票を送信",
-    "pollBody.votesAreHidden": "投票は非公開です",
-    "pollBody.savingVote": "· 投票を保存しています…",
     "pollBody.closeThisPoll": "この投票を締め切りますか？",
     "pollBody.closing": "締め切っています…",
     "pollBody.closePoll": "投票を締め切る",
@@ -2016,28 +2276,28 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.indexEncryptedRooms":
         "この端末で暗号化ルームをインデックス化",
     "privacySafetySettings.indexEncryptedRoomsHint":
-        "暗号化ルームのメッセージの圧縮コピーをこの端末に保持し、それらのルームで検索とメディア一覧を使えるようにします。履歴はバックグラウンドでゆっくり取得されます。オフにするとコピーは削除されます。",
+        "検索できるようにします。オフにするとコピーは削除されます。",
     "privacySafetySettings.pauseIndexOnMetered":
         "従量制接続ではバックグラウンドのインデックス作成を一時停止",
     "privacySafetySettings.pauseIndexOnMeteredHint":
-        "モバイルデータやデータセーバー使用中は、履歴の取得や他の端末とのインデックス同期を Wi-Fi に接続するまで待ちます。オフにするとどの接続でも続行します。",
+        "モバイルデータやデータセーバー使用時は Wi-Fi を待ちます",
     "privacySafetySettings.letOthersInARoomSee":
-        "ルームの他の人に、入力中であることを表示します。オフにすると誰にも知られずに入力できます。",
+        "ルームの他の人に入力中であることが見えます",
     "privacySafetySettings.hideYourReadReceiptsFromOther":
-        "他のユーザーに既読を表示しません。未読数は引き続き機能し、他の人にはどこまで読んだかが見えなくなります。",
+        "どこまで読んだかを隠します。ルームごとに変更できます。",
     "privacySafetySettings.streamerMode": "配信者モード",
     "privacySafetySettings.streamerModeHint":
-        "アカウントID、メールアドレス、リカバリーキー、他のユーザーのプロフィール画像、DMの名前、メンバーリストの名前にぼかしをかけ、通知のメッセージ本文を非表示にして、配信に個人情報が映らないようにします。このデバイスにのみ適用されます。",
+        "この端末で名前、画像、アカウント情報をぼかします",
     "privacySafetySettings.hideFromCapture": "画面キャプチャからZamを隠す",
     "privacySafetySettings.hideFromCaptureHint":
-        "スクリーンショット、画面録画、画面共有にはZamの代わりにZamのウィンドウの背後にあるものが映ります。自分の画面では通常どおり表示されます。自分でZamをキャプチャすることもできなくなります。macOSでは、一部の新しいキャプチャアプリには映る場合があります。このデバイスにのみ適用されます。",
+        "自分のものを含むスクリーンショットと画面共有から隠します。macOS の一部アプリは対象外です。",
     "privacySafetySettings.hideMessageTextInNotifications":
         "通知でメッセージ本文を隠す",
     "privacySafetySettings.notificationsOnThisDeviceSayWho":
-        "この端末の通知では、誰から来たかは表示しますが、本文は表示しません。送信者名とルーム名は引き続き表示されます。この端末のみに適用されます。",
+        "この端末では送信者とルームだけを表示",
     "privacySafetySettings.gifPickerMedia": "GIFピッカーのメディア",
     "privacySafetySettings.gifPickerMediaHint":
-        "Tenor、GIPHY、KLIPYのリンクからお気に入りに登録したGIF。「直接」はそれらのサイトから直接読み込むため、ホームサーバーのメディアが遅い・停止しているときも表示されますが、ピッカーを開くとそれらのサイトにIPアドレスが伝わります。「ホームサーバー」はお気に入り登録時に保存されたコピーのみを読み込みます。KLIPYの検索結果は常にKLIPYから読み込まれます。",
+        "「直接」では GIF サイトから読み込み、IP が伝わります",
     "privacySafetySettings.gifPickerDirect": "直接",
     "privacySafetySettings.gifPickerDirectTitle":
         "お気に入りのGIFをTenor、GIPHY、KLIPYから直接読み込む",
@@ -2046,7 +2306,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "各お気に入りに保存されたコピーのみを読み込む",
     "privacySafetySettings.linkPreviewMedia": "リンクプレビューのメディア",
     "privacySafetySettings.previewImagesAndVideosUsuallyCome":
-        "通常のリンクプレビューの画像や動画はホームサーバーを経由します。「すべて」ではYouTubeプレーヤー、X/Twitterカード、Tenor・GIPHY・KLIPYのGIFもそれらのサイトから直接読み込むため、そのサイトにあなたのIPアドレスとメッセージを読んだ時刻が伝わります。「ホームサーバーのみ」ではそれらを読み込まず、「オフ」ではサーバーが配信するものも読み込みません。いずれの場合も、影響を受ける各プレビューにはメディアを読み込むボタンが残ります。リンクプレビューのオン/オフはメッセージとメディアにあります。",
+        "「すべて」では他サイトからも読み込み、IP が伝わります",
     "privacySafetySettings.blockedUsers": "ブロックしたユーザー",
     "privacySafetySettings.hiddenStickerSenders":
         "スタンプを非表示にしたユーザー",
@@ -2066,7 +2326,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "profileFieldsEditor.changeBanner": "バナーを変更",
     "profileFieldsEditor.showWhenIAmInA": "通話中に表示",
     "profileFieldsEditor.addsInACallToYour":
-        "音声通話に接続している間、プロフィールに「通話中」を追加し、退出すると削除します。",
+        "通話中、プロフィールに「通話中」と表示",
     "profileFieldsEditor.pronouns": "代名詞",
     "profileFieldsEditor.pronounsPlaceholder": "he/him, she/her, they/them",
     "profileFieldsEditor.separateWithCommasMostPreferredFirst":
@@ -2228,6 +2488,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomDirectory.searchRooms": "ルームを検索…",
     "roomDirectory.serverOptional": "サーバー（任意）",
     "roomDirectory.search": "検索",
+    "roomDirectory.changeServer": "サーバーを変更",
+    "roomDirectory.joined": "参加済み",
     "roomDirectory.noRoomsFound": "ルームが見つかりません。",
     "roomDirectory.space": "スペース",
     "roomDirectory.open": "開く",
@@ -2255,6 +2517,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.dmSortOnline": "オンラインを先に",
     "roomList.dmSortName": "名前順（A–Z）",
     "roomList.sortRoomsBy": "ルームの並び順",
+    "roomList.sortRooms": "ルームの並べ替え",
+    "roomList.sortDms": "ダイレクトメッセージの並べ替え",
     "roomList.roomSortManual": "標準の順序",
     "roomList.roomSortRecent": "最新のメッセージ順",
     "roomList.roomSortUnread": "未読を先に",
@@ -2262,7 +2526,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomList.roomSortName": "名前順（A–Z）",
     "roomList.roomSortCreatedOldest": "作成日順（古い順）",
     "roomList.roomSortCreatedNewest": "作成日順（新しい順）",
+    "roomList.searchMessages": "メッセージを検索",
     "roomList.pendingInvites": "保留中の招待",
+    "roomList.wantsToMessageYou": "あなたにメッセージを送ろうとしています",
+    "roomList.showAllInvites": "招待をすべて表示（{count}件）",
     "roomList.inVoice": "{name} - 通話中",
     "roomList.orderValue": "並び順の値",
     "roomList.roomSettings": "ルーム設定",
@@ -2332,7 +2599,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomMediaPanel.failedToDownloadAttachment":
         "添付ファイルのダウンロードに失敗しました",
     "roomSettings.closeSettings": "設定を閉じる",
-    "roomSettings.backToSettings": "設定に戻る",
     "roomSettings.settings": "{name} - 設定",
     "roomSettings.roomAvatar": "ルームのアバター",
     "roomSettings.roomName": "ルーム名",
@@ -2356,7 +2622,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "スペースメンバー - {parentSpaceNames} のメンバーなら誰でも参加できます",
     "roomSettings.spaceMembersAnyoneInTheParent":
         "スペースメンバー - 親スペースのメンバーなら誰でも参加できます",
+    "roomSettings.joinRuleInvite":
+        "招待のみ - メンバーは招待される必要があります",
+    "roomSettings.joinRuleKnock":
+        "参加リクエスト - ユーザーは参加をリクエストできます",
+    "roomSettings.joinRulePublic": "公開 - 誰でも参加できます",
     "roomSettings.messageHistory": "メッセージ履歴",
+    "roomSettings.historyWorldReadable": "誰でも（ゲストを含む）",
+    "roomSettings.historyShared": "参加すれば誰でも",
+    "roomSettings.historyInvited": "メンバー（招待された時点から）",
+    "roomSettings.historyJoined": "メンバー（参加した時点から）",
     "roomSettings.guestAccess": "ゲストアクセス",
     "roomSettings.allowGuestsToJoinWithoutAn":
         "アカウントなしでゲストの参加を許可する",
@@ -2369,6 +2644,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.main": "メイン",
     "roomSettings.remove": "{alias} を削除",
     "roomSettings.mainAddress": "メインアドレス",
+    "roomSettings.joinPublic": "公開",
+    "roomSettings.joinInvite": "招待のみ",
+    "roomSettings.joinKnock": "参加リクエスト",
+    "roomSettings.joinSpace": "スペースのメンバー",
     "roomSettings.noMainAddress": "メインアドレスなし",
     "roomSettings.set": "設定",
     "roomSettings.myRoom": "my-room",
@@ -2460,6 +2739,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "上で個別のレベルがない、すべての状態イベントタイプ。",
     "roomSettings.perm.inherited": "デフォルト",
     "roomSettings.perm.mixed": "混在",
+    "roomSettings.perm.mixedValue": "混在",
+    "roomSettings.perm.customLevel": "カスタムレベル",
     "roomSettings.perm.mixedHint":
         "これらのイベントタイプはそれぞれ異なるレベルです。ここで変更すると、すべてに設定されます。",
     "roomSettings.perm.useDefault": "デフォルトを使用",
@@ -2534,6 +2815,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.noChildRooms": "子ルームはありません",
     "roomSettings.useYourGlobalNotificationSettings":
         "グローバルの通知設定を使用します。",
+    "notificationLevel.all": "すべて",
+    "notificationLevel.mentions": "メンション",
+    "notificationLevel.mute": "ミュート",
     "roomSettings.allMessages": "すべてのメッセージ",
     "roomSettings.notifyForEveryMessage": "すべてのメッセージで通知します。",
     "roomSettings.mentionsOnly": "メンションのみ",
@@ -2625,7 +2909,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "screenShareQualityChips.mbps": "{n} Mbps",
     "screenShareQualityChips.nativeCapture": "Windows キャプチャヘルパー",
     "screenShareQualityChips.nativeCaptureHint":
-        "ブラウザの外で共有をキャプチャしてエンコードするため、負荷の高いゲーム中も映像がかくつきません。次の共有から適用されます。",
+        "画面共有を別プロセスでキャプチャしてエンコードするため、負荷の高いゲームでもカクつきません。次回の共有から適用されます。",
     "screenShareQualityChips.obsCapture": "OBS ゲームキャプチャ",
     "screenShareQualityChips.obsCaptureBusy":
         "OBS ゲームキャプチャのファイルをダウンロード中...",
@@ -2652,9 +2936,25 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.setUpRecoverySoYourCross":
         "リカバリーを設定すると、クロス署名のIDと暗号化されたメッセージ履歴が、すべてのデバイスでサインアウトしても保持されます。",
     "securitySettings.verification": "検証",
-    "securitySettings.loadingEncryptionStatus": "暗号化の状態を読み込み中…",
     "securitySettings.encryptionStatusUnknownOnThisSession":
         "このセッションの暗号化状態は不明です。",
+    "securitySettings.endToEndEncryption": "エンドツーエンド暗号化",
+    "securitySettings.crossSigning": "クロス署名",
+    "securitySettings.recoverySecureBackup": "リカバリー（安全なバックアップ）",
+    "securitySettings.keysInSecretStorage": "安全なストレージ内のキー",
+    "securitySettings.passphraseUnlock": "パスフレーズでロック解除",
+    "securitySettings.thisSession": "このセッション",
+    "securitySettings.backupKeyOnThisSession":
+        "このセッションのバックアップキー",
+    "securitySettings.statusUnknown": "不明",
+    "securitySettings.statusReady": "準備完了",
+    "securitySettings.statusSetUp": "設定済み",
+    "securitySettings.statusStored": "保存済み",
+    "securitySettings.statusNotStored": "未保存",
+    "securitySettings.statusAvailable": "利用可能",
+    "securitySettings.statusKeyOnly": "キーのみ",
+    "securitySettings.statusMatches": "一致",
+    "securitySettings.statusNotLoaded": "未読み込み",
     "securitySettings.recoveryKeyId": "リカバリーキーID:",
     "securitySettings.setUpRecovery": "リカバリーを設定",
     "securitySettings.approveOnAccountPageHint":
@@ -2704,8 +3004,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "securitySettings.recoveryIsNotSetUp": "リカバリーは設定されていません",
     "securitySettings.thisAccountHasNoRecoveryKey":
         "このアカウントにはリカバリーキーもキーバックアップもありません。以下の手順を完了してください。",
-    "securitySettings.lostYourRecoveryKeyResetRecovery":
-        "リカバリーキーを紛失した場合はリカバリーをリセット",
+    "securitySettings.turnOn": "オンにする",
+    "securitySettings.resetRecovery": "リカバリーをリセット",
+    "securitySettings.lostYourRecoveryKey": "リカバリーキーを紛失しましたか？",
     "securitySettings.resettingCreatesA": "リセットすると",
     "securitySettings.new": "新しい",
     "securitySettings.recoveryKeyAndReplacesYourCurrent":
@@ -2787,6 +3088,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.accountPassword": "アカウントのパスワード",
     "sessionSettings.signingOut": "サインアウト中…",
     "sessionSettings.encryption": "暗号化",
+    "sessionSettings.lastSeen": "最終アクセス: {time}",
     "sessionSettings.active": "有効",
     "sessionSettings.unavailable": "利用不可",
     "sessionSettings.thisDeviceSKey": "このデバイスのキー",
@@ -2796,7 +3098,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.encryptNewDirectMessages":
         "新しいダイレクトメッセージを暗号化",
     "sessionSettings.newDmsYouStartAreEncrypted":
-        "新しく開始するDMは既定で暗号化されます。既存のDMは変更されません。暗号化に対応していないクライアントを使う相手とやり取りする場合はオフにしてください。",
+        "相手のアプリが復号できない場合はオフに",
     "identityChange.own":
         "クロス署名キーが変更されました。暗号化されたメッセージを信頼する前に、このセッションを再検証するか、リセットして各デバイスに再署名してください。",
     "identityChange.other":
@@ -2807,10 +3109,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "sessionSettings.excludeInsecureDevices":
         "クロス署名されていないデバイスを除外",
     "sessionSettings.excludeInsecureDevicesHelp":
-        "メッセージキーを共有する相手と、表示するメッセージを、所有者がクロス署名したデバイスに限定します (MSC4153)。クロス署名されていないデバイスからのメッセージは復号できないものとして表示されます。",
+        "互いのメッセージを読めなくなります",
     "sessionSettings.onlySendToVerifiedDevices": "検証済みのデバイスにのみ送信",
     "sessionSettings.refuseToEncryptMessagesForSessions":
-        "検証していないセッション向けのメッセージは暗号化しない。そうしたセッションにはメッセージが一切届きません - 自分の未検証セッションも含みます。既定ではオフです。",
+        "未認証の端末 (自分の端末も含む) には届きません",
     "sessionSettings.devicesCurrentlySignedInToThis":
         "このアカウントに現在サインインしているデバイス。",
     "sessionSettings.refreshing": "更新中…",
@@ -2852,10 +3154,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceLandingPanel.browseRooms": "ルームを探す",
     "spaceLandingPanel.youHavenTJoinedARoom":
         "{spaceName} のルームにまだ参加していません。1つ選んで始めてください。",
-    "spaceLandingPanel.nothingJoinedHereYet":
-        "ここにはまだ参加しているものがありません",
-    "spaceLandingPanel.onlyOtherSpacesLiveInsideOpen":
-        "{spaceName} には他のスペースしかないため、ルーム一覧から開いてルームを探してください。",
     "spaceLandingPanel.thereAreNoRoomsInYet":
         "{spaceName} にはまだルームがありません。",
     "spaceLandingPanel.thisSpace": "このスペース",
@@ -2863,18 +3161,11 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{value} に参加できませんでした。ルーム一覧の「ルームを探す」から試してください。",
     "spaceLandingPanel.thatRoom": "そのルーム",
     "spaceSidebar.directMessages": "ダイレクトメッセージ",
+    "spaceSidebar.outsideSpaces": "スペース外のルーム",
     "spaceSidebar.home": "ホーム",
     "spaceSidebar.addASpace": "スペースを追加",
     "spaceSidebar.exploreRooms": "ルームを探す",
     "spaceSidebar.folderColor": "フォルダの色",
-    "spaceSidebar.createRoomInSpace": "スペースにルームを作成",
-    "spaceSidebar.roomName": "ルーム名",
-    "spaceSidebar.myRoom": "my-room",
-    "spaceSidebar.optional": "（任意）",
-    "spaceSidebar.whatSThisRoomAbout": "このルームは何のためのものですか？",
-    "spaceSidebar.opensStraightIntoACallMessages":
-        "開くとすぐに通話に入ります。メッセージも利用できます。",
-    "spaceSidebar.create": "作成",
     "spaceSidebar.addExistingRoomToSpace": "既存のルームをスペースに追加",
     "spaceSidebar.noRoomsAvailableToAdd": "追加できるルームがありません。",
     "spaceSidebar.spaceSettings": "スペース設定",
@@ -2888,7 +3179,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "spaceSidebar.leaveSpace": "スペースを退出",
     "spaceSidebar.setColor": "色を設定",
     "spaceSidebar.dissolveFolder": "フォルダを解散",
-    "spaceSidebar.somethingWentWrong": "問題が発生しました",
     "spaceSidebar.folder": "フォルダー",
     "pinnedRooms.pinToSidebar": "サイドバーにピン留め",
     "pinnedRooms.unpinFromSidebar": "サイドバーからピン留めを解除",
@@ -2946,8 +3236,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.confirmDelete": "{name} の削除を確認",
     "themeColorEditor.rename": "名前を変更",
     "themeColorEditor.delete2": "{name} を削除",
-    "themeColorEditor.builtInPresetsAreReadOnly":
-        "組み込みプリセットは読み取り専用です。カスタマイズするには複製してください:",
+    "themeColorEditor.readOnlyPreset": "読み取り専用プリセット",
     "themeColorEditor.duplicateToCustomize": "複製してカスタマイズ",
     "themeColorEditor.colors": "色",
     "themeColorEditor.backgrounds": "背景",
@@ -2971,6 +3260,22 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.replaceCustomFont": "カスタムフォントを差し替え…",
     "themeColorEditor.uploadCustomFont": "カスタムフォントをアップロード…",
     "themeColorEditor.themeFont": "テーマのフォント",
+    "themeColorEditor.themeCss": "テーマの CSS",
+    "themeColorEditor.themeCssHint":
+        "共有するテーマのリンクや同期されたテーマに含まれます。リンク、インポート、外部のフォントや画像は削除されます。",
+    "themeColorEditor.themeCssRemoved":
+        "一部のルールは破棄されます。外部リソースを読み込むか、CSS が不完全です。",
+    "themeCss.migrated":
+        "カスタム CSS をテーマ「{name}」に移動しました（設定 > 外観 > テーマエディター）。",
+    "themeCss.migratedPartly":
+        "カスタム CSS をテーマ「{name}」に移動しました（設定 > 外観 > テーマエディター）。外部リソースを読み込むルールは削除されました。",
+    "themeCss.migrateDropped":
+        "以前のカスタム CSS は、外部リソースだけを読み込むか読み取れないため、テーマに移せませんでした。このデバイスには残っています。",
+    "themeCss.migrateTooLarge":
+        "以前のカスタム CSS はテーマに移すには大きすぎるため、このデバイスに残しました。",
+    "themeCss.migratedName": "マイテーマ",
+    "themeColorEditor.themeCssRecovery":
+        "ルールのせいで Zam が使えなくなったら、アドレスに ?nocustomcss を付けて開くと、テーマの CSS がオフになって元に戻せます。",
     "themeColorEditor.themeFontHint":
         "テーマコードに含まれます。テーマを保存すると、ご自身のサーバーに保存されます。",
     "themeColorEditor.chooseFont": "フォントを選択",
@@ -2985,6 +3290,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "この端末ではこのフォントを読み込めませんでした: {reason}",
     "themeColorEditor.fontLoadTimedOut":
         "ブラウザーがこのフォントの読み込みを完了しませんでした。iPhone と iPad のロックダウンモードはカスタムフォントをブロックします。",
+    "themeColorEditor.fontLoadTimedOut.app":
+        "このフォントの読み込みが完了しませんでした。iPhoneとiPadのロックダウンモードはカスタムフォントをブロックします。",
     "themeColorEditor.fontNotAFont":
         "このファイルは使用できるフォントではありません。",
     "themeColorEditor.fontUnsupportedType":
@@ -2998,9 +3305,20 @@ const messages: Partial<Record<MessageKey, string>> = {
     "themeColorEditor.cannotSavePreset": "プリセットを保存できません",
     "themeColorEditor.notAValidThemeCode": "有効なテーマコードではありません",
     "themeColorEditor.imported": "インポートしました",
+    "themeColorEditor.fromRepo": "{repo} から (v{version})",
     "themeCode.applyTheme": "テーマを適用",
     "themeCode.applied": "テーマ「{name}」を適用しました",
     "themeCode.undo": "元に戻す",
+    "themeCode.placeholder": "[Zamのテーマ: {name}]",
+    "themeCode.placeholderUnnamed": "[Zamのテーマ]",
+    "themeRepo.apply": "適用",
+    "themeRepo.fetchFailed":
+        "テーマをダウンロードできませんでした (HTTP {status})。",
+    "themeRepo.invalidTheme": "このテーマファイルは無効です。",
+    "themeRepo.notInstalled": "このテーマはもうインストールされていません。",
+    "themeRepo.updateHint":
+        "このテーマをリポジトリの v{version} で置き換えます。ローカルの変更は失われます。",
+    "themeRepo.updated": "{name} を v{version} に更新しました。",
     "themeColorEditor.cannotImportPreset": "プリセットをインポートできません",
     "themeColorEditor.copy": "{activePresetName} (コピー)",
     "threadPanel.thread": "スレッド",
@@ -3175,6 +3493,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.watchingCount": "{count}人が視聴中",
     "videoTile.watchers": "視聴中",
     "videoTile.noWatchers": "視聴者はいません",
+    "videoTile.maybeWatching": "{name}(視聴中の可能性あり)",
     "videoTile.muteShareAudio": "画面共有の音声をミュート",
     "videoTile.unmuteShareAudio": "画面共有の音声のミュートを解除",
     "videoTile.shareVocalCut": "共有音声の上でも声を聞き取りやすくする",
@@ -3182,6 +3501,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "videoTile.exitFullscreen": "全画面を終了",
     "videoTile.pictureInPicture": "ピクチャーインピクチャー",
     "videoTile.exitPictureInPicture": "ピクチャーインピクチャーを終了",
+    "voiceAudioSettings.device": "デバイス",
     "voiceAudioSettings.inputDevice": "入力デバイス",
     "videoTile.stopWatching": "視聴をやめる",
     "videoTile.watchStream": "配信を見る",
@@ -3203,70 +3523,70 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.noiseSuppression": "ノイズ抑制",
     "voiceAudioSettings.nsFastEnhancer": "FastEnhancer",
     "voiceAudioSettings.nsFastEnhancerHint":
-        "デバイス上で動作しアプリに同梱されているため、ダウンロードは不要です。軽量で安定しており、声の大きさを一定に保ちます。既定の設定です。",
+        "既定。声の大きさを一定に保ちます。",
     "voiceAudioSettings.nsFastEnhancerUnsupported":
-        "このブラウザではFastEnhancerを実行できないため、代わりにRNNoiseを使用します。",
+        "ここでは FastEnhancer が動作しません。RNNoise を使用します。",
     "voiceAudioSettings.nsFastEnhancerTiny": "FastEnhancer Tiny",
     "voiceAudioSettings.nsFastEnhancerTinyHint":
-        "CPU使用量が約3分の1の小型版FastEnhancerです。除去性能はやや劣りますが、RNNoiseより安定しています。",
+        "CPU 使用は約 3 分の 1、効果はやや控えめ",
     "voiceAudioSettings.noiseSuppressionGpu": "GPUアクセラレーション",
     "voiceAudioSettings.noiseSuppressionGpuHint":
-        "ノイズ抑制をグラフィックカードで実行し、CPUの負荷を減らします。遅延が約11ミリ秒増えます。GPUの処理が追いつかない場合はCPUに戻ります。",
+        "CPU の負荷を下げ、約 11 ms 遅延が増えます",
+    "voiceAudioSettings.noiseSuppressionNpu": "NPUアクセラレーション（試験的）",
+    "voiceAudioSettings.noiseSuppressionNpuHint":
+        "パソコンの AI チップを使い、CPU と GPU の負荷を下げます",
+    "voiceAudioSettings.noiseSuppressionNpuNone":
+        "対応する NPU が見つかりません。AI チップと、Windows 11 24H2 以降または macOS 14.4 以降が必要です。",
     "voiceAudioSettings.nsRnnoise": "RNNoise",
-    "voiceAudioSettings.nsRnnoiseHint":
-        "デバイス上で動作しアプリに同梱されているため、ダウンロードは不要です。軽量で安定しており、声の大きさを一定に保ちます。",
+    "voiceAudioSettings.nsRnnoiseHint": "軽量で安定。端末上で動作します",
     "voiceAudioSettings.nsRnnoiseUnsupported":
-        "このブラウザではRNNoiseを実行できないため、代わりにブラウザ内蔵のノイズ抑制を使用します。",
+        "ここでは RNNoise が動作しません。基本の抑制を使用します。",
     "voiceAudioSettings.nsDeepFilter": "DeepFilterNet3",
-    "voiceAudioSettings.nsPluginHint":
-        "プラグインによるノイズ除去で、デバイス上で動作します。実行できない場合はFastEnhancerが使われます。",
+    "voiceAudioSettings.nsPluginHint": "プラグイン提供。端末上で動作します",
     "voiceAudioSettings.nsPluginUnavailable":
-        "このノイズフィルターのプラグインが有効になっていないため、代わりにFastEnhancerを使用します。",
+        "プラグインがオフです。FastEnhancer を使用します。",
     "voiceAudioSettings.nsPluginCantRun":
-        "このノイズフィルターはこのデバイスで実行できないため、代わりにFastEnhancerを使用します。",
+        "この端末では動作しません。FastEnhancer を使用します。",
     "voiceAudioSettings.nsPluginUnsupported":
-        "このブラウザではノイズフィルタープラグインを実行できないため、代わりにブラウザ内蔵のノイズ抑制を使用します。",
+        "ここではプラグインを使えません。基本の抑制を使用します。",
     "voiceAudioSettings.nsPluginMissing": "プラグインフィルター（無効）",
     "voiceAudioSettings.nsBrowser": "ブラウザ",
+    "voiceAudioSettings.nsBrowser.app": "標準",
     "voiceAudioSettings.nsOff": "オフ",
     "voiceAudioSettings.nsDeepFilterHint":
-        "デバイス上で動作するAIノイズ除去です。初回使用時に約11 MBをダウンロードします。",
+        "端末上の AI。初回に 11 MB をダウンロードします。",
     "voiceAudioSettings.nsDeepFilterUnsupported":
-        "このブラウザではDeepFilterNet3を実行できないため、代わりにブラウザ内蔵のノイズ抑制を使用します。",
-    "voiceAudioSettings.nsBrowserHint":
-        "ブラウザ内蔵のノイズ抑制です。一定の背景ノイズしか除去できません。",
+        "ここでは DeepFilterNet3 が動作しません。基本の抑制を使用します。",
+    "voiceAudioSettings.nsBrowserHint": "一定の背景音だけを取り除きます",
     "voiceAudioSettings.nsOffHint":
         "マイクの音はノイズ除去なしで送信されます。",
     "voiceAudioSettings.echoCancellation": "エコーキャンセル",
     "voiceAudioSettings.autoGainControl": "自動ゲイン制御",
     "voiceAudioSettings.agcNormalize": "ノーマライズ",
-    "voiceAudioSettings.agcNormalizeHint":
-        "着信音声に適用されるのと同じ音量の均一化を、ノイズ除去後のマイクに適用します。システムのマイク音量には影響しません。",
+    "voiceAudioSettings.agcNormalizeHint": "ノイズ除去後に音量を均一化",
     "voiceAudioSettings.agcZam": "AGC2",
     "voiceAudioSettings.agcBrowser": "ブラウザ",
+    "voiceAudioSettings.agcBrowser.app": "標準",
     "voiceAudioSettings.agcOff": "オフ",
-    "voiceAudioSettings.agcZamHint":
-        "WebRTCのAGC2をノイズ除去後に適用します。システムのマイク音量に触れずに声の大きさを均一にします。",
+    "voiceAudioSettings.agcZamHint": "WebRTC の AGC2 (ノイズ除去後)",
     "voiceAudioSettings.agcBrowserHint":
-        "ブラウザ内蔵のAGCです。システムのマイク音量が変更される場合があります。",
-    "voiceAudioSettings.agcOffHint":
-        "マイクの音はシステムが設定したレベルのまま送信されます。",
+        "システムのマイク音量が変わることがあります",
+    "voiceAudioSettings.agcOffHint": "システムの音量のまま送信",
     "voiceAudioSettings.normalizeVoices": "声の音量を均一にする",
     "voiceAudioSettings.normalizeVoicesHint":
-        "声の小さい人を自動で大きく、大きい人を小さくするので、全員の音量を手動で調整する必要がありません。",
+        "小さい声を上げ、大きい声を下げます",
     "voiceAudioSettings.normalizeSoundboard": "サウンドボードの音量を均一化",
     "voiceAudioSettings.normalizeSoundboardHint":
-        "通話中のサウンドボードの音を同じくらいの音量で再生します。小さい音は聞こえるように、大きい音はうるさくならないようにします。",
+        "すべてのサウンドを同じくらいの音量で再生",
     "voiceAudioSettings.shareVocalCut":
         "共有音声の上でも声を聞き取りやすくする",
     "voiceAudioSettings.shareVocalCutHint":
-        "店内BGMのように、画面共有の音とサウンドボードの音から声の周波数帯を下げて、話している人の声を聞き取りやすくします。",
+        "共有音声とサウンドボードの声の帯域を下げます",
     "voiceAudioSettings.shareVocalCutOnlyTalking": "誰かが話している間だけ",
     "voiceAudioSettings.shareVocalCutOnlyTalkingHint":
         "誰も話していないときは共有音声をそのまま再生します。",
     "voiceAudioSettings.pushToTalk": "押して話す",
-    "voiceAudioSettings.pushToTalkHint":
-        "通話中、押して話すキーを押している間だけマイクが送信します。",
+    "voiceAudioSettings.pushToTalkHint": "キーを押している間だけマイクが有効",
     "voiceAudioSettings.pushToTalkNoKey":
         "押して話すにはキーの設定が必要です。",
     "voiceAudioSettings.pushToTalkSetKey": "押して話すキーを設定",
@@ -3274,28 +3594,27 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.cameraDisabled": "無効",
     "voiceAudioSettings.mirrorMyCamera": "カメラをミラー表示",
     "voiceAudioSettings.flipYourOwnPreviewOthersAlways":
-        "自分のプレビューだけを反転します。他の人には反転せずに表示されます。",
+        "自分のプレビューのみ。相手には通常どおり見えます。",
     "voiceAudioSettings.cannotWatch": "再生できないビデオ",
     "voiceAudioSettings.cannotWatchHint":
         "このデバイスで何も表示されない（または真っ黒になる）コーデックを選んでください。通話の他の人はあなたにH.264を送るようになります。Zamはストリームが届いてもデコードできない場合にもこれを自動設定します。",
     "voiceAudioSettings.videoCodec": "ビデオコーデック",
     "voiceAudioSettings.videoCodecHint":
-        "カメラと画面共有をどの形式で送信するかです。自動では、GPUがエンコードでき、通話の全員が再生できる最適なコーデックを選びます。再生できない人にはH.264のコピーが送られ、通話中にも切り替えられます。次にオンにしたときから適用されます。",
+        "自動では全員が再生できる最適なものを選びます",
     "voiceAudioSettings.videoCodecAuto": "自動",
     "voiceAudioSettings.adaptiveStream": "適応型ビデオ画質",
     "voiceAudioSettings.adaptiveStreamHint":
-        "各ビデオを表示されているサイズで受信し、画面外のビデオや Zam を最小化している間のビデオを一時停止します。帯域幅とデコード負荷を節約します。次に通話に参加したときから適用されます。",
+        "データ量を節約。次の通話から適用されます。",
     "voiceAudioSettings.shareSmoothing": "受信する画面共有をなめらかにする",
     "voiceAudioSettings.shareSmoothingHint":
-        "画面共有を少し遅らせて、不安定な接続によるカクつきやゴムのような動きを抑えます。その分だけ遅延が増えます。",
+        "カクつきを減らしますが、その分映像が遅れます",
     "voiceAudioSettings.shareSmoothingOff": "オフ",
     "voiceAudioSettings.stopPreview": "プレビューを停止",
     "voiceAudioSettings.preview": "プレビュー",
     "voiceAudioSettings.callSounds": "通話サウンド",
     "voiceAudioSettings.playCallSounds": "通話サウンドを再生",
     "voiceAudioSettings.customJoinSounds": "他の人の参加サウンドを再生",
-    "voiceAudioSettings.customJoinSoundsHint":
-        "誰かが参加したとき、既定の音の代わりにその人が選んだサウンドを再生します。",
+    "voiceAudioSettings.customJoinSoundsHint": "参加時に各自が選んだ音を再生",
     "voiceAudioSettings.yourJoinSound": "自分の参加サウンド",
     "voiceAudioSettings.yourJoinSoundHint":
         "あなたが通話に参加したときに他の人が聞く音です。",
@@ -3305,7 +3624,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.ringing": "着信音",
     "voiceAudioSettings.ringForIncomingDmCalls": "着信DM通話で鳴らす",
     "voiceAudioSettings.directMessagesRingRoomsNeverDo":
-        "ダイレクトメッセージは鳴ります。ルームは鳴りません - ルームはルーム自体から参加します。",
+        "ルームの通話では鳴りません",
     "voiceAudioSettings.ringtoneVolume": "着信音の音量",
     "voiceAudioSettings.ringtone": "着信音",
     "voiceAudioSettings.ringtoneDefault": "デフォルト",
@@ -3314,12 +3633,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "プラグインの着信音（プラグインが読み込まれていません）",
     "voiceAudioSettings.fullScreenCalls": "ロック画面に通話を表示",
     "voiceAudioSettings.fullScreenCallsHint":
-        "着信DM通話で画面を点灯し、電話のように全画面で鳴らせるようにします。Androidでは別途許可が必要です。",
+        "画面を点灯します。Android で別途許可が必要です。",
     "voiceAudioSettings.fullScreenCallsAllow": "許可",
     "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions":
         "マイクを利用できません - ブラウザの権限を確認してください",
+    "voiceAudioSettings.microphoneUnavailableCheckBrowserPermissions.app":
+        "Zamはマイクを使用できません。",
     "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions":
         "カメラを利用できません - ブラウザの権限を確認してください",
+    "voiceAudioSettings.cameraUnavailableCheckBrowserPermissions.app":
+        "Zamはカメラを使用できません。",
     "voiceCallPanel.enableAudio": "音声を有効にする",
     "voiceCallPanel.openCallView": "通話ビューを開く",
     "voiceCallPanel.connectionStats": "接続統計",
@@ -3453,6 +3776,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceCallPanel.disconnect": "切断",
     "voiceCallPanel.moreControls": "その他の通話操作",
     "voiceMessagePlayer.seek": "シーク",
+    "voiceMessagePlayer.speed": "再生速度",
     "voiceMessagePlayer.voiceMessage": "ボイスメッセージ",
     "midiPlayer.play": "再生",
     "midiPlayer.pause": "一時停止",
@@ -3589,12 +3913,10 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ルームやダイレクトメッセージで開始または終了した投票",
     "client.thisRoom": "このルーム",
     "client.keywordCannotStartWith": "キーワードは「.」で始められません",
-    "client.emotes": "{value} 絵文字",
     "client.room": "ルーム",
-    "client.emojis": "絵文字",
     "client.enterAShortcode": "ショートコードを入力してください。",
     "client.useOnlyLettersNumbersDotsUnderscores":
-        "使用できるのは英数字、ドット、アンダースコア、プラス、ハイフンのみです。",
+        "使用できるのは英数字、アンダースコア、ハイフンのみで、100文字までです。",
     "client.chooseAtLeastOneUsage": "用途を1つ以上選択してください。",
     "client.imageNotFound": "画像が見つかりません。",
     "client.noPermissionToEditPack": "このパックを編集する権限がありません。",
@@ -3626,6 +3948,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{server} に接続できませんでした。この通話の一部の音声が聞こえない可能性があります。",
     "client.yourMicrophoneAppearsSilentCheckYour":
         "マイクが無音のようです - 入力デバイスを確認してください",
+    "client.micLostAfterBackground":
+        "マイクが別のアプリに使われています。ミュートを2回タップして取り戻してください。",
     "client.audioDeviceError": "音声デバイスのエラー: {message}",
     "client.couldnTSwitchToThatKept":
         "{what} に切り替えられませんでした - 以前のものを維持します",
@@ -3635,6 +3959,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "{what} に切り替えられませんでした - 別のデバイスを選択してください",
     "client.encryptedCallsUnsupported":
         "この通話はエンドツーエンド暗号化されていますが、このブラウザは通話メディアを暗号化できません。最新のChrome、Firefox、Safari、またはデスクトップアプリをお試しください。",
+    "client.encryptedCallsUnsupported.app":
+        "この通話はエンドツーエンド暗号化されていますが、このデバイスではZamが通話メディアを暗号化できません。Zamとシステムを更新するか、別のデバイスから参加してください。",
     "client.codecCouldNotBeDecoded":
         "このデバイスは {codec} 映像をデコードできません。代わりにH.264を要求します。",
     "client.couldNotSwitchVideoCodec":
@@ -3668,8 +3994,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "次にここへ送るメッセージは新しいルームキーを使い、再びルーム内のすべてのセッションと共有されます。",
     "crypto.encryptionKeysUnchecked":
         "このセッションの暗号鍵をサーバーと照合できませんでした。接続を確認して再読み込みしてください。",
+    "crypto.encryptionKeysUnchecked.app":
+        "このセッションの暗号化キーをサーバーで確認できませんでした。接続を確認してZamを再起動してください。",
     "crypto.encryptionDataLost":
         "このセッションの暗号化データが失われた(ブラウザデータの消去または再インストール)ため、もう持っていない鍵への暗号化を防ぐためにサインアウトしました。もう一度サインインしてください。",
+    "crypto.encryptionDataLost.app":
+        "このセッションの暗号化データが失われた(アプリデータの消去または再インストール)ため、もう持っていない鍵への暗号化を防ぐためにサインアウトしました。もう一度サインインしてください。",
     "crypto.restoredFromVault":
         "暗号化データがストレージから失われたため、この端末のバックアップから復元されました。",
     "crypto.accountApprovalCancelled":
@@ -3723,6 +4053,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "doubleTapReply.swipeToReplyEdit": "スワイプで返信/編集",
     "doubleTapReply.swipeAMessageLeftToReply":
         "メッセージを左にスワイプして返信、自分のメッセージはさらにスワイプして編集します。",
+    "doubleTapReply.swipeDistanceToEdit": "編集するスワイプ距離",
+    "doubleTapReply.swipeEditDistanceDesc":
+        "自分のメッセージを左にスワイプして編集するまでの距離（画面幅に対する割合）。短いスワイプは返信になります。",
     "doubleTapReply.failedToReact": "リアクションできませんでした",
     "slashFun.sendAnActionMessage": "アクションメッセージを送信",
     "slashFun.appendToYourMessage": "メッセージに ¯\\_(ツ)_/¯ を追加",
@@ -3786,12 +4119,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repo.repoCannotBeEmpty": "リポジトリは空にできません",
     "repo.invalidRepoMustMatchAZa":
         "無効なリポジトリ: [A-Za-z0-9][A-Za-z0-9._-]* に一致する必要があります",
+    "repo.customRepoNeedsHttps":
+        "GitHub 以外のリポジトリは https:// を使う必要があります",
+    "repo.invalidRepoHost": "サーバーのアドレスが無効です",
     "repoList.enterARepoOwnerRepoOr":
         "リポジトリを入力してください(owner/repo または GitHub URL)。",
     "repoList.thatIsTheOfficialRepoAlready":
         "それは公式リポジトリです(すでに含まれています)。",
     "repoList.thatRepoIsAlreadyAdded":
         "そのリポジトリはすでに追加されています。",
+    "repoList.enterACustomRepoUrl":
+        "リポジトリのアドレスを入力してください(例: https://git.example.com/owner/repo)。",
+    "repoList.notAGithubRepo":
+        "GitHub のリポジトリではありません。ほかのサーバーは「カスタム」を選んでください。",
     "gifSearch.couldNotLoadGifsTryAgain":
         "GIFを読み込めませんでした。もう一度お試しください。",
     "gifSearch.couldnTReachKlipyTryAgain":
@@ -3824,6 +4164,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "組み込み名ではプリセットを保存できません: {name}",
     "shareInbox.youReOfflineTheShareWas":
         "オフラインです: 共有内容を入力欄に追加しました",
+    "shareInbox.sendingTheShare": "共有を送信中…",
     "shareInbox.couldnTSendTheShare": "共有を送信できませんでした",
     "verification.finishingAnotherVerificationFirstTryAgain":
         "別の検証を完了しています。もう一度お試しください。",
@@ -3854,6 +4195,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このリクエストを承認できませんでした。もう一度お試しください。",
     "voiceCall.couldnTLoadTheCallComponent":
         "通話コンポーネントを読み込めませんでした。接続を確認してから、ページを再読み込みしてお試しください。",
+    "voiceCall.couldnTLoadTheCallComponent.app":
+        "通話コンポーネントを読み込めませんでした。接続を確認し、Zamを再起動して再試行してください。",
     "voiceCall.rejoin": "再参加",
     "voiceCall.rejoinVoicePrompt":
         "{room} の音声通話に参加していました。再参加しますか？",
@@ -3966,6 +4309,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "この暗号化メッセージの真正性はこのデバイスでは保証できません。",
     "eventShield.theSenderWasPreviouslyVerifiedBut":
         "送信者は以前に検証されましたが、識別情報が変更されました。",
+    "eventShield.keySharedBy":
+        "このメッセージの鍵は{user}から共有されたため、送信者を確認できません。",
     "eventShield.theSenderDoesnTMatchThe":
         "送信者が、このメッセージを送ったデバイスのオーナーと一致しません。",
     "extendedProfile.aStatusNeedsBothAnEmoji":
@@ -3989,6 +4334,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "geoErrors.couldnTGetYourLocation": "現在地を取得できませんでした。",
     "geoErrors.locationIsnTAvailableInThis":
         "このブラウザでは位置情報を利用できません。",
+    "geoErrors.locationIsnTAvailableInThis.app":
+        "このデバイスでは位置情報を利用できません。",
     "joinRules.onlyAvailableForRoomsInsideA":
         "スペース内のルームでのみ利用できます",
     "joinRules.thisRoomSVersionDoesnT":
@@ -4068,6 +4415,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "liveShareStop.retryStop": "停止を再試行",
     "location.location": "位置情報",
     "mediaGallery.of": "{value} / {length}{value2}",
+    "messageActionsMenu.selectMessages": "メッセージを選択",
     "messageActionsMenu.edit": "編集",
     "messageActionsMenu.unpin": "ピン留めを解除",
     "messageActionsMenu.pin": "ピン留め",
@@ -4083,9 +4431,28 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageActionsMenu.markUnread": "未読にする",
     "messageActionsMenu.couldNotMarkUnread": "未読にできませんでした",
     "messageActionsMenu.report": "通報",
+    "messageSelection.count": "{count}件選択中",
+    "messageSelection.exit": "選択をキャンセル",
+    "messageSelection.toolbar": "メッセージの選択",
+    "messageSelection.copied":
+        "{count, plural, other {#件のメッセージをコピーしました}}",
+    "messageSelection.copyFailed": "選択したメッセージをコピーできませんでした",
+    "messageSelection.confirmDelete":
+        "{count, plural, other {#件のメッセージを削除しますか？この操作は取り消せません。}}",
+    "messageSelection.confirmSkipped":
+        "{count, plural, other {そのうち#件は削除できないため、スキップされます。}}",
+    "messageSelection.deleted":
+        "{count, plural, other {#件のメッセージを削除しました}}",
+    "messageSelection.deleteFailed":
+        "{count, plural, other {#件のメッセージを削除できませんでした}}",
+    "messageSelection.skipped":
+        "{count, plural, other {削除できない#件のメッセージをスキップしました}}",
     "messageDisplay.systemDefault": "システム設定に従う",
     "micErrorMessage.microphoneAccessIsBlockedAllowIt":
         "マイクへのアクセスがブロックされています - 話すにはブラウザーまたはシステムの設定で許可してください",
+    "micErrorMessage.microphoneAccessIsBlockedAllowIt.app":
+        "Zamはマイクを使用できません。",
+    "micErrorMessage.allowInSettings": "設定で許可する",
     "micErrorMessage.noMicrophoneFoundConnectOneOr":
         "マイクが見つかりません - 通話に参加するにはマイクを接続するか、別の入力デバイスを選択してください",
     "micErrorMessage.couldNotOpenYourMicrophoneAnother":
@@ -4105,6 +4472,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "通知がブロックされているため、このウインドウが非表示のとき着信通話を通知できません。システム設定で通知を許可してください。",
     "notifyPermission.thisBrowserCanTShowCall":
         "このブラウザはウインドウが非表示のときに通話の通知を表示できません。",
+    "notifyPermission.thisBrowserCanTShowCall.app":
+        "このデバイスでは、Zamが非表示のときに着信通知を表示できません。",
     "pollContent.addAQuestion": "質問を追加してください。",
     "pollContent.addAtLeastTwoOptions": "選択肢を2つ以上追加してください。",
     "pollContent.atMostOptions": "選択肢は最大 {MAX_ANSWERS} 件です。",
@@ -4239,6 +4608,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "このアカウントの暗号化状態を読み取れませんでした。読み込まれるまでここに表示される内容は信頼できません - リカバリーの設定やリセットはまだ行わないでください。",
     "securityStatusView.encryptionIsnTReadyOnThis":
         "このセッションではまだ暗号化の準備ができていません。続く場合は再読み込みしてください。",
+    "securityStatusView.encryptionIsnTReadyOnThis.app":
+        "このセッションではまだ暗号化の準備ができていません。続く場合はZamを再起動してください。",
     "serverAcl.allowListIsEmptyWhichDenies":
         "許可リストが空のため、すべてのサーバーのフェデレーションが拒否されます。",
     "serverAcl.denyListContainsWhichBansAll":
@@ -4286,6 +4657,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.rightAlignMyMessages": "自分のメッセージを右寄せ",
     "settingsSearch.showWhenIAmInA": "通話中であることを表示",
     "settingsSearch.showNameColours": "名前の色を表示",
+    "settingsSearch.floatingComposer": "入力欄を浮かせて表示",
+    "settingsSearch.highlightMentions": "メンションをハイライト",
     "settingsSearch.textSize": "文字サイズ",
     "settingsSearch.font": "フォント",
     "settingsSearch.themePresets": "テーマのプリセット",
@@ -4294,6 +4667,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.dateFormat": "日付の形式",
     "settingsSearch.showMatrixIds": "Matrix IDを表示",
     "settingsSearch.showJoinEvents": "参加イベントを表示",
+    "settingsSearch.hideReadOnlyJoins":
+        "メッセージを送信できない人の参加を隠す",
     "settingsSearch.showLeaveEvents": "退出イベントを表示",
     "settingsSearch.readReceiptAvatars": "既読のアバター",
     "settingsSearch.linkPreviews": "リンクプレビュー",
@@ -4316,16 +4691,18 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.gifDefaultTab": "GIFの既定タブ",
     "settingsSearch.minimiseToTrayOnClose": "閉じるときにトレイへ最小化",
     "settingsSearch.runAtStartup": "起動時に実行",
+    "settingsSearch.startMinimized": "トレイに最小化して起動",
     "settingsSearch.proxy": "プロキシ",
     "settingsSearch.reduceMotion": "モーションを減らす",
+    "settingsSearch.hideMutedUnread": "ミュートしたルームの未読マークを隠す",
     "settingsSearch.splitHomeDms": "ホームからダイレクトメッセージを分ける",
+    "settingsSearch.homeAllRooms": "ホームにすべてのチャットを表示",
     "settingsSearch.keepRoomListOpen": "ルームリストを開いたままにする",
     "settingsSearch.roomListStyle": "ルーム一覧のスタイル",
     "settingsSearch.customEmotes": "カスタム絵文字",
     "settingsSearch.pushNotificationsPermission": "プッシュ通知の権限",
     "settingsSearch.notificationSound": "通知音",
-    "settingsSearch.desktopAlertsPopUpAndTaskbar":
-        "デスクトップ通知(ポップアップとタスクバーの点滅)",
+    "settingsSearch.taskbarFlash": "タスクバーの点滅",
     "settingsSearch.popUpNotifications": "ポップアップ通知",
     "settingsSearch.quietOnMyOtherDevices": "他のデバイスでは静かに",
     "settingsSearch.privateReadReceipts": "プライベート既読通知",
@@ -4363,8 +4740,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "settingsSearch.orderHints": "メッセージ順序のヒント",
     "settingsSearch.disableGallerySend": "ギャラリーを送信しない",
     "settingsSearch.preUploadAttachments": "送信前に添付ファイルをアップロード",
+    "settingsSearch.lowMemoryDecoding": "省メモリで写真をデコード",
     "settingsSearch.stickyCallMembership": "スティッキー通話メンバーシップ",
     "settingsSearch.pushDiagnostics": "プッシュの診断",
+    "settingsSearch.desktopPush": "Zam を閉じているときの通知",
+    "settingsSearch.pushRoute": "プッシュの経路（誰が見られるか）",
     "settingsSearch.pushService": "プッシュサービス(UnifiedPush / Firebase)",
     "settingsSearch.language": "言語",
     "slashCommands.createAPoll": "投票を作成",
@@ -4486,6 +4866,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "verificationStatus.thisSessionIsVerifiedAndEncryption":
         "このセッションは検証済みで、暗号化も完全に設定されています。",
     "verificationStatus.notSetUp": "未設定",
+    "verificationStatus.recoveryNotSetUp": "復元が未設定です",
     "verificationStatus.setUpEncryptionToSecureYour":
         "デバイス間でメッセージを保護するには暗号化を設定してください。",
     "verificationStatus.setUp": "設定",
@@ -4502,8 +4883,12 @@ const messages: Partial<Record<MessageKey, string>> = {
         "再接続に失敗しました。もう一度ログインしてください。",
     "rootPage.storageWipedSessionRecovered":
         "ディスクがいっぱいになったため、ブラウザーが Zam のストレージをリセットした可能性があります。サインインは復元されましたが、一部の設定が既定値に戻っている場合があります。",
+    "rootPage.storageWipedSessionRecovered.app":
+        "Zamのストレージがリセットされました。ディスクの空き容量不足が原因と思われます。サインインは復元されましたが、一部の設定が既定値に戻っている可能性があります。",
     "rootPage.sessionOpenInAnotherTab":
         "このセッションは別のタブで開かれています。そのタブを閉じると、このタブで続行します。",
+    "rootPage.sessionOpenInAnotherTab.app":
+        "このセッションは別のZamウィンドウで開かれています。そちらを閉じると、ここで続行します。",
     "rootPage.signedInButSyncingCouldNot":
         "サインインしましたが、同期を開始できませんでした。もう一度お試しください。",
     "rootPage.yourSessionHasExpiredPleaseSign":
@@ -4579,6 +4964,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "完了するには、もう一方のデバイスでサインインを承認してください。",
     "qrLogin.approvalCode":
         "もう一方のデバイスでコードを求められたら、これを入力してください:",
+    "qrLogin.waitingSecrets":
+        "承認されました。暗号鍵を共有できるよう、もう一方のデバイスに戻ってください。",
     "qrLogin.notVerified":
         "サインインしましたが、このセッションは暗号鍵を受け取れませんでした。過去の暗号化メッセージを読むには、設定から検証してください。",
     "qrLogin.linkConnecting": "新しいデバイスに接続中…",
@@ -4685,16 +5072,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.viaWidget": "Matrixウィジェット",
     "richPresence.widgetsTitle": "Matrixウィジェット",
     "richPresence.widgetsToggle": "開いているウィジェットを共有",
-    "richPresence.widgetsHint":
-        "ゲームやホワイトボードなど、開いているルームウィジェットの名前を表示します。ルームは共有されません。",
+    "richPresence.widgetsHint": "ウィジェット名を表示。ルームは表示しません",
     "richPresence.widget.details": "ウィジェットを使用中",
     "richPresence.media": "メディア再生を共有",
     "richPresence.mediaHint":
-        "このコンピューターのメディアプレーヤーで再生中の曲や動画を、システムの再生情報から表示します。オンにすると各プレーヤーは既定で許可されます。不要なものは下でオフにできます。",
+        "曲と動画。プレーヤーは下で個別にオフにできます。",
     "richPresence.mediaFailed": "メディア再生を読み取れませんでした: {error}",
     "richPresence.fake": "Discord が起動しているように見せる",
-    "richPresence.fakeHint":
-        "Discord という名前のプロセスが動いていないと Rich Presence を送らないアプリがあります。これは何もしないプロセスを起動します。Discord 本体が起動していないときだけ動きます。",
+    "richPresence.fakeHint": "Discord の起動中だけ共有するアプリに対応",
     "richPresence.fakeFailed": "起動できませんでした: {error}",
     "richPresence.discordFirst":
         "Discord が Zam より先に起動したため、アプリは Discord に報告し、Zam には届きません。",
@@ -4706,24 +5091,17 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Discord を再起動できませんでした: {error}",
     "richPresence.autoRestart": "Discord を自動で再起動",
     "richPresence.autoRestartHint":
-        "Zam の起動時に Discord がすでに先に起動している場合、Discord を閉じて開き直し、アプリが Zam に報告するようにします。通話や配信中の場合は終了します。Zam の起動ごとに 1 回だけ行います。",
-    "appearanceSettings.customCss": "カスタム CSS",
-    "appearanceSettings.customCssEnable": "カスタム CSS を使う",
-    "appearanceSettings.customCssHint":
-        "テーマの上にリアルタイムで適用される独自のスタイルです。テーマの色はページに設定された変数なので、!important で上書きしてください。",
-    "appearanceSettings.customCssRecovery":
-        "ルールのせいで Zam が使えなくなったら、アドレスに ?nocustomcss を付けて開く (またはスイッチをオフにする) と元に戻せます。",
+        "Zam の起動ごとに 1 回。Discord の通話や配信は終了します。",
     "gpuDebug.memoryReport": "メモリレポート",
     "gpuDebug.memoryReportHint":
         "Zam のプロセスが使っているメモリ (GPU プロセスのビデオメモリを含む) を、何が保持しているかごとに内訳表示します。問題が表示されている状態で測定し、レポートをバグ報告にコピーしてください。",
     "gpuDebug.repaint": "再描画",
     "gpuDebug.repaintHint":
-        "GPU プロセスを再起動して、ウィンドウを最初から描き直します。ウィンドウの一部が黒や白の四角になったり、ずれた位置に表示されたりするときに使ってください。ビデオメモリが不足した後に起こることがあります。通話は続きます。トレイメニューにもあります。",
+        "表示が崩れたときにウィンドウを再描画。通話は続きます。",
     "gpuDebug.memoryMeasure": "測定",
     "gpuDebug.memoryMeasuring": "測定中…",
     "gpuDebug.memoryRecord": "メモリを継続的に記録",
-    "gpuDebug.memoryRecordHint":
-        "一定間隔でメモリレポートを取り、設定を閉じても記録を続けるので、Zam を普段どおり使ってから戻ってこられます。各項目の最初・最小・最大・最新のサイズを表示し、すべてのサンプルをグラフ用の CSV に保存します。",
+    "gpuDebug.memoryRecordHint": "設定を閉じても記録を続け、CSV で保存します。",
     "gpuDebug.memoryRecordInterval": "間隔",
     "gpuDebug.memoryRecordEvery": "{seconds} 秒ごと",
     "gpuDebug.memoryRecordStart": "記録",
@@ -4733,13 +5111,11 @@ const messages: Partial<Record<MessageKey, string>> = {
     "richPresence.heading": "リッチプレゼンス",
     "richPresence.share": "今していることを共有",
     "richPresence.shareHint":
-        "このコンピューターのアプリが、プレイ中や再生中のものをプロフィールに表示できるようにします。すべてのアプリが既定で許可されます。不要なものは下でオフにしてください。",
+        "このコンピューターのアプリから。下で個別にオフにできます。",
     "richPresence.arrpc": "Discord リッチプレゼンスを使うアプリ",
-    "richPresence.arrpcHint":
-        "Discord に報告するアプリも受け付けます。Discord が起動していると、アプリは通常まず Discord に報告するため、Discord を閉じているときに最もよく動作します。",
+    "richPresence.arrpcHint": "Discord を閉じているときに最適です",
     "richPresence.scan": "ゲームを検出",
-    "richPresence.scanHint":
-        "このコンピューターで実行中のゲームを探し、何も報告しないゲームも表示されるようにします。数秒ごとに実行中のプログラムの一覧を読み取ります。",
+    "richPresence.scanHint": "数秒ごとに実行中のプログラムを確認",
     "richPresence.scanNeedsPermission":
         "Flatpak のサンドボックスからは他のプログラムが見えません。Zam がゲームを探せるようにするには、次のコマンドを実行してから Zam を再起動してください:",
     "richPresence.scanGrantCommand":
@@ -4803,14 +5179,25 @@ const messages: Partial<Record<MessageKey, string>> = {
         "メンバーはあなただけなので、退出するとこのスペースには誰も参加できなくなります。もう一度クリックすると退出します",
     "userProfileCard.editProfile": "プロフィールを編集",
     "composerActionsMenu.camera": "カメラ",
+    "composerActionsMenu.recordVideo": "動画を撮影",
     "composerActionsMenu.photosAndVideos": "写真と動画",
     "composerActionsMenu.files": "ファイル",
+    "composerActionsMenu.more": "その他の操作",
+    "gallery.allowTitle": "ここに写真を表示",
+    "gallery.allowBody":
+        "写真と動画へのアクセスを許可すると、チャットを離れずに添付できます。",
+    "gallery.allow": "アクセスを許可",
+    "gallery.openSettings": "設定を開く",
+    "gallery.limited": "選択した写真のみ表示しています。",
+    "gallery.change": "変更",
+    "gallery.empty": "写真や動画はありません",
+    "gallery.loadFailed": "写真を読み込めませんでした",
+    "gallery.readFailed": "{name} を添付できませんでした",
     "settingsSearch.richPresence": "リッチプレゼンス",
     "messageActionsMenu.copyText": "メッセージのテキストをコピー",
     "messageActionsMenu.textCopied": "メッセージのテキストをコピーしました",
     "messageActionsMenu.couldnTCopyText":
         "メッセージのテキストをコピーできませんでした",
-    "messageActionsMenu.selectHint": "テキストを長押しして一部を選択",
     "roomSettings.readReceipts": "既読情報",
     "roomSettings.readReceiptsRoomHelp":
         "このルームで既読にしたメッセージを他のメンバーが見られるかどうかを選択します。",
@@ -4826,8 +5213,6 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.readReceiptsHide": "自分の既読情報を非表示にする",
     "roomSettings.readReceiptsHideDesc":
         "未読の状態は引き続き同期されますが、他の人があなたの既読状況を見ることはできません。",
-    "privacySafetySettings.receiptsOverrideHint":
-        "ルームやスペースは通知設定でこの設定を上書きできます。",
     "richPresence.steam": "Steam リッチプレゼンス",
     "richPresence.steamHint":
         "プレイ中の Steam ゲームを、マップやモードなどのリッチプレゼンス状態とともに表示します。これにより Steam のローカルデバッグポートが有効になり、このコンピューターからのみ接続を受け付けます。反映させるには Steam を一度再起動する必要があります。",
@@ -4893,7 +5278,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "voiceAudioSettings.meshRelayOnly":
         "ピアツーピア通話に中継サーバーを必須にする",
     "voiceAudioSettings.meshRelayOnlyHint":
-        "ピアツーピア通話とファイル転送は、ホームサーバーに中継（TURN）サーバーがあればそれを経由するため、誰にもIPアドレスは見えません。ない場合や、中継で相手に届かない場合は直接接続し、アドレスが見えてしまいます。この設定をオンにすると、直接接続は一切行わず、中継が使えなければ接続しません。",
+        "相手に IP を見せません。リレーがないと接続できません。",
     "voiceCall.meshPeerUnreachable":
         "この通話には直接しか接続できない人がいますが、中継サーバーが必須で、ホームサーバーに中継（TURN）サーバーがないため、その人の声は聞こえません。",
     "meshConsent.usePublicStun": "公開STUNサーバーを使用する。",
@@ -4901,7 +5286,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ホームサーバーには家庭用ルーターを越えて接続するのを助けるサーバーがないため、それがないと直接接続のほとんどは失敗します。CloudflareのSTUNサーバーはあなたのIPアドレスを知ることになりますが、通話の内容は知りません。",
     "voiceAudioSettings.meshPublicStun": "公開STUNサーバーを使用する",
     "voiceAudioSettings.meshPublicStunHint":
-        "ホームサーバーに中継サーバーもSTUNサーバーもない場合にのみ使われます。ピアツーピア通話は、多くの家庭用ルーターが必要とする公開アドレスをCloudflareのSTUNサーバーに問い合わせます。サーバーが知るのはIPアドレスだけで、通話の内容は知りません。",
+        "Cloudflare に IP は伝わりますが通話は伝わりません。サーバーにない場合のみ使用。",
     "settingsSearch.meshPublicStun": "公開STUNサーバーを使用する",
     "voiceCall.meshFailed":
         "{name}への直接接続に失敗しました。相手のネットワークが接続をブロックしているか、相手のホームサーバーに家庭用ルーターを越える方法がない可能性があります。",
@@ -5004,10 +5389,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "auditLog.settings.spaceParentRemoved":
         "{actor} がこのスペースを {target} から削除しました",
     "inviteBlocking.blockAllInvites": "すべての招待をブロック",
-    "inviteBlocking.blockAllInvitesHintServer":
-        "ホームサーバーで強制されています。誰からの招待も拒否されます。",
+    "inviteBlocking.blockAllInvitesHintServer": "ホームサーバーが拒否します",
     "inviteBlocking.blockAllInvitesHintClient":
-        "ホームサーバーでは強制されていないため、このアプリは保留中の招待を非表示にし、その通知をスキップします。招待はサーバーに届きます。",
+        "このアプリで非表示にします。サーバーには届きます。",
     "inviteBlocking.hiddenNote":
         "招待はブロックされています。{count} 件を非表示にしました。",
     "inviteBlocking.showingAnyway":
@@ -5106,6 +5490,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgets.origin.from": "このウィジェットの読み込み元:",
     "widgets.origin.warning":
         "読み込むと、ブラウザが{host}へ直接接続します。そのサイトはあなたのIPアドレスとブラウザを確認でき、任意の内容を表示することもできます。Zamは内容を検証しません。",
+    "widgets.origin.warning.app":
+        "読み込むと、デバイスが{host}へ直接接続します。そのサイトはあなたのIPアドレスとデバイスの種類を確認でき、任意の内容を表示することもできます。Zamは内容を検証しません。",
     "widgets.origin.sendsUserId":
         "このアドレスにはあなたのMatrix IDも含まれており、{host}に送信されます。",
     "widgets.origin.load": "ウィジェットを読み込む",
@@ -5258,9 +5644,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "widgetRepo.fetchFailed":
         "ウィジェットをダウンロードできませんでした (HTTP {status})。",
     "widgetRepo.sizeMismatch":
-        "ウィジェットのファイルがリポジトリのインデックスと一致しません。",
+        "ダウンロードしたファイルがリポジトリのインデックスと一致しません。",
     "widgetRepo.checksumMismatch":
-        "ウィジェットのファイルが公開されたチェックサムと一致しません。",
+        "ダウンロードしたファイルが公開されたチェックサムと一致しません。",
     "widgetLaunch.open": "ウィジェットを開く",
     "widgetLaunch.notInRoom":
         "このルームには、このメッセージが開くウィジェットがありません。",
@@ -5313,7 +5699,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.backgroundHistoryPrefetch":
         "バックグラウンドでルーム履歴をダウンロード",
     "privacySafetySettings.backgroundHistoryPrefetchHint":
-        "検索が早く完了するように、アプリを閉じている間に過去の暗号化メッセージを先読みします（Androidでは充電中のみ）。オフにするとアプリを開いている間だけインデックスを作成します。",
+        "検索が早く終わります。Android では充電中のみ。",
     "messageSearchPanel.searchingOtherDevice": "他のデバイスを検索中...",
     "messageSearchPanel.searchedOtherDevice": "他のデバイスで検索しました",
     "messageSearchPanel.includesOtherDevice": "他のデバイスの結果を含みます",
@@ -5328,6 +5714,47 @@ const messages: Partial<Record<MessageKey, string>> = {
     "quickActions.mySubspace": "マイサブスペース",
     "spaceSidebar.createSubspace": "サブスペースを作成",
     "roomList.createRoomInSubspace": "サブスペース内に部屋を作成",
+    "notificationSettings.iosPushCustomHostWarning":
+        "デフォルトの Zam リレーは bark.crafty.moe、api.day.app、ntfy.sh にのみ転送します。カスタムホストには allow_arbitrary_hosts を有効にしたセルフホストリレーが必要で、そうでない場合は通知がサイレントに失敗します。",
+    "notificationSettings.iosPushPwaRefresh": "状態を更新",
+    "notificationSettings.iosPushPwaChecking": "確認中...",
+    "notificationSettings.iosPushPwaStep1":
+        "Safari でセットアップリンクを開き、共有をタップして「ホーム画面に追加」を選択します。",
+    "notificationSettings.iosPushPwaStep2Connected":
+        "Zam Push が接続されました ({deviceId})。",
+    "notificationSettings.iosPushPwaStep2Waiting":
+        "ホーム画面の Zam Push にサインインするのを待っています。",
+    "notificationSettings.iosPushPwaStep3Pending":
+        "サインイン後、メッセージプレビューを復号できるよう Zam Push を検証してください。",
+    "notificationSettings.iosPushPwaStep3Verified":
+        "暗号化メッセージ用に Zam Push デバイスが検証されました。",
+    "notificationSettings.iosPushPwaStep3Unverified":
+        "メッセージプレビューを復号するには、この Zam Push デバイスを検証してください。",
+    "notificationSettings.iosPushPwaVerifyButton": "デバイスを検証",
+    // Image editor and pack image creator
+    "imageEditor.title": "写真を編集",
+    "imageEditor.cropArea": "切り抜き範囲",
+    "imageEditor.rotateLeft": "左に回転",
+    "imageEditor.rotateRight": "右に回転",
+    "imageEditor.flip": "反転",
+    "imageEditor.free": "自由",
+    "imageEditor.original": "原寸",
+    "imageEditor.square": "正方形",
+    "imageEditor.reset": "リセット",
+    "imageEditor.openFailed": "この画像を開けませんでした。",
+    "imageEditor.saveFailed": "編集した画像を保存できませんでした。",
+    "imageEditor.edit": "切り抜いて回転",
+    "packImageCreator.createEmoji": "絵文字を作成",
+    "packImageCreator.createSticker": "スタンプを作成",
+    "packImageCreator.changeImage": "画像を変更",
+    "packImageCreator.addTo": "追加先",
+    "packImageCreator.myEmojis": "マイ絵文字",
+    "packImageCreator.myStickers": "マイスタンプ",
+    "packImageCreator.name": "名前",
+    "packImageCreator.animatedHint":
+        "アニメーション画像は切り抜かず、そのまま追加されます。",
+    "packImageCreator.created": ":{name}: を追加しました。",
+    "packImageCreator.create": "作成",
 };
 
 const catalogue: LocaleCatalogue = { messages, dateLocale: ja };

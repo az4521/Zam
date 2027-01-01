@@ -205,3 +205,39 @@ export function roomsWithItems(state: OutboxState): string[] {
     }
     return Array.from(roomIds);
 }
+
+/** What is saved of an item. `error` marks one that was given up on. */
+export type SavedOutboxItem = Pick<
+    OutboxItem,
+    "id" | "roomId" | "content" | "error"
+>;
+
+export function serializeOutbox(items: readonly SavedOutboxItem[]): string {
+    return JSON.stringify(
+        items.map(({ id, roomId, content, error }) => ({
+            id,
+            roomId,
+            content,
+            error,
+        })),
+    );
+}
+
+/** Saved items in order, without any that are malformed. */
+export function parseOutbox(raw: string | null): SavedOutboxItem[] {
+    let saved: unknown;
+    try {
+        saved = JSON.parse(raw ?? "[]");
+    } catch {
+        return [];
+    }
+    if (!Array.isArray(saved)) return [];
+    return saved.filter(
+        (item) =>
+            typeof item?.id === "string" &&
+            typeof item.roomId === "string" &&
+            typeof item.content === "object" &&
+            item.content !== null &&
+            (item.error === undefined || typeof item.error === "string"),
+    );
+}

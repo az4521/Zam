@@ -4,6 +4,7 @@
     // needs: create recovery on a new account, or confirm this session on an
     // existing one (another device, or the recovery key). Security settings
     // keeps the full toolbox; this is the short path for everyone else.
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import KeyRestoreProgress from "$lib/components/settings/KeyRestoreProgress.svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
@@ -394,7 +395,7 @@
         type="button"
         {onclick}
         {disabled}
-        class="w-full py-2.5 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+        class="w-full py-2.5 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm disabled:opacity-60"
         >{label}</button
     >
 {/snippet}
@@ -404,14 +405,14 @@
         type="button"
         {onclick}
         {disabled}
-        class="w-full py-2.5 bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary font-semibold rounded border border-zam-divider text-sm disabled:opacity-60"
+        class="w-full py-2.5 bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary font-semibold rounded border border-zam-divider text-sm disabled:opacity-60"
         >{label}</button
     >
 {/snippet}
 
 {#snippet approvalPrompt()}
     {#if approval}
-        <div class="space-y-2 rounded border border-zam-divider p-3">
+        <div class="space-y-2 rounded-lg border border-zam-divider p-3">
             <p class="text-sm font-medium text-zam-textPrimary">
                 {t("securitySettings.approveOnAccountPage")}
             </p>
@@ -429,20 +430,19 @@
                     href={approval.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm"
+                    class="button button-primary"
                     >{t("securitySettings.openAccountPage")}</a
                 >
                 <button
                     type="button"
                     onclick={() => answerApproval(true)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                    class="button button-secondary"
                     >{t("securitySettings.iVeApprovedIt")}</button
                 >
                 <button
                     type="button"
                     onclick={() => answerApproval(false)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
-                    >{t("common.cancel")}</button
+                    class="button button-secondary">{t("common.cancel")}</button
                 >
             </div>
         </div>
@@ -503,7 +503,7 @@
                 <button
                     type="button"
                     onclick={copyKey}
-                    class="flex-1 py-2 bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary rounded border border-zam-divider text-sm"
+                    class="flex-1 py-2 bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary rounded border border-zam-divider text-sm"
                     >{#if copied}<Check
                             size={14}
                             class="inline-block align-[-2px]"
@@ -515,12 +515,12 @@
                 <button
                     type="button"
                     onclick={downloadKey}
-                    class="flex-1 py-2 bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary rounded border border-zam-divider text-sm"
+                    class="flex-1 py-2 bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary rounded border border-zam-divider text-sm"
                     >{t("encryptionSetup.downloadKey")}</button
                 >
             </div>
             <label
-                class="flex items-start gap-2 text-sm text-zam-textSecondary cursor-pointer"
+                class="flex items-start gap-2 text-sm text-zam-textSecondary"
             >
                 <input
                     type="checkbox"
@@ -583,6 +583,7 @@
             </p>
             {#if effectiveMode === "key"}
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={unlockKey}
                     placeholder="EsTx xxxx xxxx …"
@@ -592,10 +593,11 @@
                     disabled={flow === "unlock-working"}
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary font-mono placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                    class="field w-full font-mono"
                 />
             {:else}
                 <input
+                    enterkeyhint="done"
                     type="password"
                     bind:value={unlockPassphrase}
                     placeholder={t("securitySettings.recoveryPassphrase")}
@@ -603,7 +605,7 @@
                     disabled={flow === "unlock-working"}
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                    class="field w-full"
                 />
             {/if}
             {#if flow === "unlock-working"}
@@ -650,16 +652,7 @@
                 )}
             {/if}
         {:else if plan.kind === "checking" || cryptoStarting}
-            <p
-                class="text-sm text-zam-textMuted flex items-center gap-2"
-                role="status"
-            >
-                <span
-                    aria-hidden="true"
-                    class="w-4 h-4 border-2 border-zam-accent border-t-transparent rounded-full animate-spin"
-                ></span>
-                {t("encryptionSetup.checking")}
-            </p>
+            <LoadingMessage message={t("encryptionSetup.checking")} />
         {:else if plan.kind === "unavailable" || plan.kind === "error"}
             <p class="text-sm text-zam-textSecondary">
                 {plan.kind === "unavailable"
@@ -736,6 +729,7 @@
                         {t("encryptionSetup.passwordBody")}
                     </p>
                     <input
+                        enterkeyhint="done"
                         id="setup-password"
                         type="password"
                         bind:value={password}
@@ -743,7 +737,7 @@
                         disabled={flow === "setup-working"}
                         onkeydown={(e) =>
                             e.key === "Enter" && password && runSetup(password)}
-                        class="w-full px-3 py-2.5 bg-zam-backgroundSecondary text-zam-textPrimary placeholder-zam-textMuted rounded border border-zam-divider focus:border-zam-accent focus:outline-none text-sm disabled:opacity-60"
+                        class="field w-full"
                     />
                 </div>
             {/if}

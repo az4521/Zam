@@ -175,4 +175,24 @@ describe("androidWebViewCanShare and androidRoomCanShare", () => {
         expect(androidRoomCanShare(bare, true)).toBe(false);
         expect(androidRoomCanShare(bare, false)).toBe(false);
     });
+
+    it("supports Safari/WKWebView canvas captureStream + RTCRtpScriptTransform", () => {
+        const iosEnv: AndroidShareEnv = {
+            Worker: () => {},
+            RTCRtpScriptTransform: () => {},
+            canvasCaptureStream: true,
+        };
+        expect(androidWebViewCanShare(iosEnv)).toBe(true);
+        expect(androidRoomCanShare(iosEnv, true)).toBe(true);
+        expect(androidRoomCanShare(iosEnv, false)).toBe(true);
+        expect(
+            androidWebViewCanShare({
+                ...iosEnv,
+                RTCRtpScriptTransform: undefined,
+            }),
+        ).toBe(false);
+        expect(
+            androidWebViewCanShare({ ...iosEnv, canvasCaptureStream: false }),
+        ).toBe(false);
+    });
 });

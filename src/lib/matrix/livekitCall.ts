@@ -8,15 +8,19 @@
  * in which call, call summaries) and re-exports this module's API. Reads the
  * client through the runtime slot, like `media.ts`.
  */
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import {
+    ClientEvent,
     ClientPrefix,
     EventType,
     Method,
     type MatrixClient,
     type MatrixEvent,
+    type ReceivedToDeviceMessage,
     type Room,
 } from "matrix-js-sdk";
+import { waitForRoomArrival } from "$lib/utils/roomArrival";
 import type * as LivekitClient from "livekit-client";
 import {
     createShareCropProcessor,
@@ -61,6 +65,11 @@ import {
     nativeSenderBitrate,
 } from "$lib/utils/nativeShareBitrate";
 import { shareEncoderSteps } from "$lib/utils/shareCrop";
+import {
+    livekitRoomKey,
+    memberIdentity,
+    rememberRtcMembers,
+} from "$lib/utils/rtcIdentity";
 import { matrixClient } from "./runtime";
 import {
     getDirectRoomIds,
@@ -115,6 +124,10 @@ import {
     isWsSfuUrl,
     getTokenUnsupported,
     screenShareCaptureResolution,
+    homeserverFoci,
+    urlOnlySfu,
+    sameSfuUrl,
+    ownLivekitMembership,
 } from "$lib/utils/voiceCall";
 import {
     screenShareEncodingFor,
@@ -228,11 +241,22 @@ import {
     type VideoCodec,
 } from "$lib/utils/videoCodecs";
 import {
+    SilentDevices,
     WATCHING_ATTRIBUTE,
     buildWatchingMap,
     encodeWatchingAttribute,
     type WatchingMap,
 } from "$lib/utils/shareWatchers";
+import {
+    LATTICE_WATCHING_TYPE,
+    LatticeAnnouncer,
+    LatticeWatchers,
+    decodeLatticeWatching,
+    deviceIdentity,
+    encodeLatticeWatching,
+    shareNumberOfTrack,
+    type CallDevice,
+} from "$lib/utils/latticeWatching";
 import {
     PEER_ATTRIBUTES_TOPIC,
     PeerAttributeBook,
@@ -268,6 +292,8 @@ import { showErrorToast } from "$lib/stores/toasts.svelte";
 import { deepFilterSupported } from "$lib/audio/deepFilter";
 import { contextNeedsResume } from "$lib/audio/keepContextRunning";
 import { prepareDenoiser } from "$lib/audio/prepareDenoiser";
+import { webnnActive } from "$lib/audio/webnnAccess";
+import { gameRunning, onGameRunningChange } from "$lib/stores/runningGames";
 import { acquireVoiceFilters } from "$lib/audio/voiceFilterLifetime";
 import type { MicGainMode } from "$lib/utils/micGainMode";
 import {
@@ -280,6 +306,10 @@ import {
     type MicTuning,
 } from "$lib/utils/micProcessing";
 import { matrixErrorMessage } from "$lib/utils/knock";
+import {
+    micNeedsRecovery,
+    MIC_RECOVERY_DELAYS_MS,
+} from "$lib/utils/micRecovery";
 import { shouldRingPeers } from "$lib/utils/callNotify";
 import {
     configureNativeShare,
@@ -289,6 +319,7 @@ import {
     nativeStartsBeforeGrant,
     relaunchNativeShare,
     pickerOffersShareAudio,
+    isMacDesktop,
     takeShareAudio,
     cancelShareAudioWait,
     releaseShareAudio,
@@ -439,16 +470,25 @@ interface ActiveVoiceCall {
     memberStateAtJoin: Set<string>;
     /** Remote SFUs that removed us (PARTICIPANT_REMOVED): not retried. */
     remotesRemoved: Set<string>;
+    /** Remote SFUs that turned out to be a LiveKit room we are already in
+     *  (one server reached by its lk-jwt-service and by its own URL), with
+     *  the connection that covers them. */
+    remotesCovered: Map<string, LivekitRoom>;
     /** What this device can send and decode (localVideoCodecs). */
     codecs: LocalVideoCodecs;
     /** End-to-end encryption, when the room is encrypted (setupCallE2EE). */
     e2ee: CallE2EE | null;
     /** identity -> media from them that failed to decrypt (debug panel). */
     decryptErrors: Map<string, number>;
+    /** Undo for what the call attached outside its own objects (page
+     *  listeners for mic recovery); run when the call leaves. */
+    cleanups: Array<() => void>;
 }
 
 /** The SFU URL each connection was opened to (debug panel). */
 const sfuUrlOf = new WeakMap<LivekitRoom, string>();
+/** Which LiveKit room each connection is in (livekitRoomKey). */
+const roomKeyOf = new WeakMap<LivekitRoom, string | null>();
 
 let activeVoice: ActiveVoiceCall | null = null;
 
@@ -473,9 +513,84 @@ function callTransports(call: ActiveVoiceCall): CallTransport[] {
     return out;
 }
 
-/** Everyone we receive, over any transport. */
+/** Our own device, "@user:server:DEVICE". */
+function ownDeviceIdentity(): string {
+    const me = matrixClient?.getUserId();
+    const device = matrixClient?.getDeviceId();
+    return me && device ? `${me}:${device}` : "";
+}
+
+/** Everyone we receive, over any transport. Never ourselves: a second
+ *  connection to the room we publish in shows us our own device. */
 function callParticipants(call: ActiveVoiceCall): RemoteParticipantView[] {
-    return callTransports(call).flatMap((t) => t.participants());
+    const own = ownDeviceIdentity();
+    return callTransports(call)
+        .flatMap((t) => t.participants())
+        .filter((p) => p.identity !== own);
+}
+
+/** The participants of `room` that are this device ("@user:server:DEVICE"):
+ *  two when it also listens there under its other kind of identity. */
+function remotesNamed(room: LivekitRoom, identity: string) {
+    return [...room.remoteParticipants.values()].filter(
+        (p) => memberIdentity(p.identity) === identity,
+    );
+}
+
+/** Learn who the call's members are on LiveKit (utils/rtcIdentity). What was
+ *  filed under a hash before its membership arrived moves to its device. */
+function rememberCallMembers(call: ActiveVoiceCall): void {
+    const slot = callSlot(call);
+    const learned = rememberRtcMembers([
+        {
+            userId: matrixClient?.getUserId() ?? "",
+            deviceId: matrixClient?.getDeviceId() ?? "",
+            memberId: slot.memberId,
+        },
+        ...call.session.memberships.map((m) => ({
+            userId: m.userId,
+            deviceId: m.deviceId,
+            memberId: m.memberId,
+        })),
+    ]);
+    if (!learned) return;
+    const own = ownDeviceIdentity();
+    for (const [raw, els] of [...call.elsByIdentity]) {
+        const identity = memberIdentity(raw);
+        if (identity === raw) continue;
+        call.elsByIdentity.delete(raw);
+        if (identity === own) {
+            for (const [track, el] of [...call.elByTrack])
+                if (els.has(el)) detachRemoteAudio(call, track);
+            continue;
+        }
+        const known = call.elsByIdentity.get(identity) ?? new Set();
+        call.elsByIdentity.set(identity, known);
+        for (const el of els) {
+            known.add(el);
+            applyElementVolume(el, identity);
+        }
+    }
+    for (const [userId, audio] of participantAudio)
+        if (audio.videoHidden) applyVideoHiddenForUser(userId, true);
+    if (activeVoice !== call) return;
+    for (const room of callLkRooms(call))
+        for (const p of room.remoteParticipants.values()) {
+            const identity = memberIdentity(p.identity);
+            if (identity !== p.identity) notifyPeerConnected(identity);
+        }
+}
+
+function notifyPeerConnected(identity: string): void {
+    if (identity === ownDeviceIdentity()) return;
+    const userId = userIdFromIdentity(identity);
+    for (const cb of peerConnectedSubscribers) {
+        try {
+            cb(userId);
+        } catch (err) {
+            console.warn("[voice] peer connected listener failed", err);
+        }
+    }
 }
 // Monotonic token for joinVoiceCall: a newer join bumps it, and any older
 // in-flight invocation bails out at its next staleness check instead of
@@ -566,8 +681,133 @@ function enforceMicGate(call: ActiveVoiceCall): void {
                 void restoreProcessedUpstream(track);
             }, UPSTREAM_RESTORE_DELAY_MS);
         });
+        watchMicRecovery(call, track as LivekitClient.LocalAudioTrack);
     }
     if (!micGateOpen) syncMicSending(track, false);
+}
+
+/** Get the call's mic back when the OS took it. iOS hands the mic to another
+ *  app or to dictation while the PWA is backgrounded: the track ends, or
+ *  LiveKit mutes it after its own restart fails. LiveKit only retries on
+ *  foreground when the track is not muted, so the mic stays muted for good.
+ *  Zam's own mute intent (desiredMicMuted) decides what the user wants.
+ *  The page listeners are undone when the call leaves (call.cleanups). */
+function watchMicRecovery(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): void {
+    let running = false;
+    const scheduleRecovery = () => {
+        if (running) return;
+        running = true;
+        void runMicRecovery(call, track).finally(() => {
+            running = false;
+        });
+    };
+    track.on(call.lk.TrackEvent.Ended, scheduleRecovery);
+    // A mute the user asked for is not a loss. Zam sets desiredMicMuted
+    // before it mutes the track (setMicMuted), so the event from its own mute
+    // is skipped here. The check in runMicRecovery covers the rest.
+    track.on(call.lk.TrackEvent.Muted, () => {
+        if (!desiredMicMuted) scheduleRecovery();
+    });
+    const onResume = () => {
+        if (document.visibilityState === "visible") scheduleRecovery();
+    };
+    if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", onResume);
+        call.cleanups.push(() =>
+            document.removeEventListener("visibilitychange", onResume),
+        );
+    }
+    if (typeof window !== "undefined") {
+        window.addEventListener("pageshow", onResume);
+        window.addEventListener("focus", onResume);
+        call.cleanups.push(() => {
+            window.removeEventListener("pageshow", onResume);
+            window.removeEventListener("focus", onResume);
+        });
+    }
+}
+
+/** Walk MIC_RECOVERY_DELAYS_MS, recovering the mic while it is still needed.
+ *  Stops as soon as the call ends, the track is replaced, or nothing is
+ *  needed any more. The first delay lets LiveKit's own foreground restart
+ *  run first. */
+async function runMicRecovery(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): Promise<void> {
+    const source = call.lk.Track.Source.Microphone;
+    const stillOurs = () =>
+        activeVoice === call && call.local.getTrack(source) === track;
+    const needed = () =>
+        micNeedsRecovery({
+            wantSending: !desiredMicMuted,
+            lkMuted: track.isMuted,
+            readyState: track.mediaStreamTrack.readyState,
+            trackMuted: track.mediaStreamTrack.muted,
+            visible: document.visibilityState === "visible",
+        });
+    for (const delay of MIC_RECOVERY_DELAYS_MS) {
+        await new Promise((r) => setTimeout(r, delay));
+        if (!stillOurs() || !needed()) return;
+        try {
+            await recoverMicTrack(call, track);
+        } catch (err) {
+            console.warn("Mic recovery attempt failed:", err);
+        }
+    }
+    if (stillOurs() && needed()) {
+        console.warn("Mic recovery gave up; the microphone is still muted.");
+        notifyVoiceNotice(t("client.micLostAfterBackground"));
+    }
+}
+
+/** One recovery attempt: re-open the raw mic if the OS ended or holds it,
+ *  then unmute LiveKit's mute unless the user wants it muted. */
+async function recoverMicTrack(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): Promise<void> {
+    const raw = track.mediaStreamTrack;
+    if (raw.readyState !== "live" || raw.muted)
+        await restartMicTrack(call, track);
+    if (track.isMuted && !desiredMicMuted) await track.unmute();
+    syncMicSending(track, micSending());
+}
+
+/** Re-open the mic on the device it was using, falling back to the system
+ *  default. Constraints come from the call's audioCaptureDefaults, which
+ *  setVoiceCaptureConstraints keeps current. */
+async function restartMicTrack(
+    call: ActiveVoiceCall,
+    track: LivekitClient.LocalAudioTrack,
+): Promise<void> {
+    const defaults = call.local.options.audioCaptureDefaults ?? {};
+    const current = track.mediaStreamTrack.getSettings().deviceId || undefined;
+    const exact = current ?? settingsState.audioInputDeviceId ?? undefined;
+    // Exact first, as in setVoiceCaptureConstraints; then the default device.
+    const attempts = exact ? [{ exact }, "default"] : ["default"];
+    let failure: unknown = null;
+    for (const deviceId of attempts) {
+        try {
+            await track.restartTrack({
+                ...defaults,
+                voiceIsolation: false,
+                deviceId,
+            });
+            return;
+        } catch (err) {
+            console.warn(
+                "Mic recovery restart failed (deviceId %o):",
+                deviceId,
+                err,
+            );
+            failure = err;
+        }
+    }
+    throw failure;
 }
 // Whether the user currently wants the camera on. Intent, not LiveKit state:
 // turning the camera off only MUTES the publication, so "is a camera track
@@ -755,14 +995,14 @@ export function setShareWatched(identity: string, watched: boolean): void {
             if (track.source === "screen_share") track.setEnabled(watched);
     }
     for (const lkRoom of callLkRooms(call)) {
-        const p = lkRoom.remoteParticipants.get(identity);
-        if (!p) continue;
-        for (const pub of p.videoTrackPublications.values()) {
+        for (const pub of remotesNamed(lkRoom, identity).flatMap((p) => [
+            ...p.videoTrackPublications.values(),
+        ])) {
             if (pub.source !== call.lk.Track.Source.ScreenShare) continue;
             layerHolds.delete(pub);
             shareLayerMemories
                 .get(call)
-                ?.forget(`${p.identity}\u0000${String(pub.source)}`);
+                ?.forget(`${identity}\u0000${String(pub.source)}`);
             if (watched) pub.setVideoQuality(call.lk.VideoQuality.HIGH);
         }
     }
@@ -781,6 +1021,7 @@ const watchingSent = new WeakMap<LivekitRoom, string>();
 /** Tell the call which shares we watch (mesh viewers are not reported).
  *  Sends only when the value changes. */
 function announceWatching(call: ActiveVoiceCall): void {
+    latticeWatching.get(call)?.announcer.update();
     if (activeVoice !== call || !call.lkRoom) return;
     announceWatchingTo(call, call.lkRoom);
 }
@@ -844,18 +1085,185 @@ function callAttribute(
     key: string,
 ): string | undefined {
     for (const room of callLkRooms(call)) {
-        const v = peerAttributeBooks.get(room)?.get(p.identity, key);
-        if (v !== undefined) return v;
+        for (const q of remotesNamed(room, memberIdentity(p.identity))) {
+            const v = peerAttributeBooks.get(room)?.get(q.identity, key);
+            if (v !== undefined) return v;
+        }
     }
     return peerAttribute(undefined, p, key);
 }
 
-const watchersSubscribers = new Set<(watching: WatchingMap) => void>();
+// Viewers on Lattice, which says who watches what in to-device messages
+// instead of over the call (utils/latticeWatching).
+const latticeWatching = new WeakMap<
+    ActiveVoiceCall,
+    { watchers: LatticeWatchers; announcer: LatticeAnnouncer }
+>();
 
-/** Fires with the current watching map whenever it may have changed. */
-export function onShareWatchersChanged(
-    cb: (watching: WatchingMap) => void,
-): () => void {
+/** The other devices in the call, by membership. */
+function otherCallDevices(call: ActiveVoiceCall): CallDevice[] {
+    const me = matrixClient?.getUserId();
+    const myDevice = matrixClient?.getDeviceId();
+    return call.session.memberships
+        .filter((m) => !(m.userId === me && m.deviceId === myDevice))
+        .map((m) => ({ userId: m.userId, deviceId: m.deviceId }));
+}
+
+/** Whether `identity` tells us what it watches over the call, as Zam does. */
+function announcesOverCall(call: ActiveVoiceCall, identity: string): boolean {
+    return callLkRooms(call).some((room) =>
+        remotesNamed(room, identity).some(
+            (p) => callAttribute(call, p, WATCHING_ATTRIBUTE) !== undefined,
+        ),
+    );
+}
+
+/** The numbers of the shares `identity` runs; share 1 when none is known. */
+function shareNumbersOf(call: ActiveVoiceCall, identity: string): number[] {
+    const numbers = callLkRooms(call).flatMap((room) =>
+        remotesNamed(room, identity)
+            .flatMap((p) => [...p.videoTrackPublications.values()])
+            .filter((pub) => pub.source === call.lk.Track.Source.ScreenShare)
+            .map((pub) => shareNumberOfTrack(pub.trackName)),
+    );
+    return numbers.length > 0 ? numbers : [1];
+}
+
+/** Trade watching state with Lattice users for the length of the call. */
+function startLatticeWatching(
+    call: ActiveVoiceCall,
+    client: MatrixClient,
+): void {
+    const deviceId = client.getDeviceId();
+    const userId = client.getUserId();
+    if (!client.getCrypto() || !deviceId || !userId) return;
+    const live = () => activeVoice === call && matrixClient === client;
+    const send = async (
+        to: CallDevice[],
+        content: ReturnType<typeof encodeLatticeWatching>,
+    ) => {
+        // In an unencrypted room nobody's devices are known until asked for.
+        await client
+            .getCrypto()
+            ?.getUserDeviceInfo([...new Set(to.map((d) => d.userId))], true);
+        if (!live()) return;
+        await client.encryptAndSendToDevice(LATTICE_WATCHING_TYPE, to, {
+            ...content,
+        });
+    };
+    const watchers = new LatticeWatchers();
+    const announcer = new LatticeAnnouncer({
+        joined: () =>
+            live() &&
+            call.session.memberships.some(
+                (m) => m.userId === userId && m.deviceId === deviceId,
+            ),
+        members: () => otherCallDevices(call),
+        knowsZam: (d) => announcesOverCall(call, deviceIdentity(d)),
+        content: () => {
+            const watched = new Set(watchedShareIds(call));
+            return encodeLatticeWatching(
+                call.roomId,
+                deviceId,
+                otherCallDevices(call)
+                    .filter((d) => watched.has(deviceIdentity(d)))
+                    .map((d) => ({
+                        ...d,
+                        shares: shareNumbersOf(call, deviceIdentity(d)),
+                    })),
+            );
+        },
+        send: (to, content) =>
+            void send(to, content).catch((err: unknown) =>
+                console.warn("Couldn't tell Lattice what we watch:", err),
+            ),
+    });
+    latticeWatching.set(call, { watchers, announcer });
+
+    const onMembers = () => {
+        if (!live()) return;
+        watchers.setPresent(otherCallDevices(call).map(deviceIdentity));
+        announcer.update();
+        notifyCallWatchers(call);
+    };
+    const onToDevice = ({
+        message,
+        encryptionInfo,
+    }: ReceivedToDeviceMessage) => {
+        if (message.type !== LATTICE_WATCHING_TYPE || !live()) return;
+        // Who watches is the sender, never what the content claims.
+        if (!encryptionInfo || encryptionInfo.sender !== message.sender) return;
+        const said = decodeLatticeWatching(message.content, call.roomId);
+        if (!said) return;
+        const from = encryptionInfo.senderDevice;
+        if (from && from !== said.deviceId) return;
+        watchers.receive(
+            deviceIdentity({
+                userId: message.sender,
+                deviceId: said.deviceId,
+            }),
+            said.watching,
+        );
+        notifyCallWatchers(call);
+    };
+    call.session.on("memberships_changed" as never, onMembers as never);
+    client.on(ClientEvent.ReceivedToDeviceMessage, onToDevice);
+    call.cleanups.push(() => {
+        announcer.stop();
+        call.session.off("memberships_changed" as never, onMembers as never);
+        client.off(ClientEvent.ReceivedToDeviceMessage, onToDevice);
+    });
+    onMembers();
+}
+
+/** Lattice users' watching lists, as buildWatchingMap takes them. Someone who
+ *  also announces over the call is left out: that is the fresher word. */
+function latticeSnapshots(call: ActiveVoiceCall) {
+    const watchers = latticeWatching.get(call)?.watchers;
+    if (!watchers) return [];
+    return otherCallDevices(call).flatMap((d) => {
+        const identity = deviceIdentity(d);
+        const shares = watchers.watchedBy(identity);
+        if (!shares || announcesOverCall(call, identity)) return [];
+        return [{ identity, attribute: encodeWatchingAttribute(shares) }];
+    });
+}
+
+// Devices whose app never says what it watches (Element Call, Element X).
+// They receive every share, so they count as viewers of each.
+const silentDevices = new WeakMap<ActiveVoiceCall, SilentDevices>();
+let silentTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** The silent devices now; looks again when the next one's time is up. Only
+ *  members connected to a call server count: nobody else is receiving. */
+function readSilentDevices(call: ActiveVoiceCall): string[] {
+    let devices = silentDevices.get(call);
+    if (!devices) silentDevices.set(call, (devices = new SilentDevices()));
+    const rooms = callLkRooms(call);
+    devices.setConnected(
+        otherCallDevices(call)
+            .map(deviceIdentity)
+            .filter((id) => rooms.some((r) => remotesNamed(r, id).length > 0)),
+    );
+    const { silent, nextInMs } = devices.read(
+        (id) =>
+            announcesOverCall(call, id) ||
+            latticeWatching.get(call)?.watchers.watchedBy(id) !== undefined,
+    );
+    if (silentTimer) clearTimeout(silentTimer);
+    silentTimer =
+        nextInMs === null
+            ? null
+            : setTimeout(() => notifyCallWatchers(call), nextInMs);
+    return silent;
+}
+
+type WatchersListener = (watching: WatchingMap, silent: string[]) => void;
+const watchersSubscribers = new Set<WatchersListener>();
+
+/** Fires with the current watching map, and the devices whose app never says
+ *  what it watches, whenever either may have changed. */
+export function onShareWatchersChanged(cb: WatchersListener): () => void {
     watchersSubscribers.add(cb);
     return () => watchersSubscribers.delete(cb);
 }
@@ -864,22 +1272,19 @@ function notifyCallWatchers(call: ActiveVoiceCall): void {
     if (activeVoice !== call) return;
     const rooms = callLkRooms(call).map((room) =>
         [...room.remoteParticipants.values()].map((p) => ({
-            identity: p.identity,
+            identity: memberIdentity(p.identity),
             attribute: callAttribute(call, p, WATCHING_ATTRIBUTE),
         })),
     );
-    const me = matrixClient?.getUserId();
-    const myDevice = matrixClient?.getDeviceId();
-    const ownIdentity =
-        call.lkRoom?.localParticipant.identity ||
-        (me && myDevice ? `${me}:${myDevice}` : "");
+    const ownIdentity = ownDeviceIdentity();
     const watching = buildWatchingMap(
-        rooms,
+        [...rooms, latticeSnapshots(call)],
         ownIdentity
             ? { identity: ownIdentity, shares: watchedShareIds(call) }
             : null,
     );
-    for (const cb of watchersSubscribers) cb(watching);
+    const silent = readSilentDevices(call);
+    for (const cb of watchersSubscribers) cb(watching, silent);
 }
 
 /** Whether our own screen share has system audio published (SFU or mesh). */
@@ -1084,12 +1489,12 @@ function currentVideoInputs(call: ActiveVoiceCall): VideoPublicationInput[] {
                 ...(unwatched ? { unwatched: true } : {}),
             });
         }
-    const me = matrixClient?.getUserId();
-    const myDevice = matrixClient?.getDeviceId();
-    const ownIdentity =
-        call.lkRoom?.localParticipant.identity ||
-        (me && myDevice ? `${me}:${myDevice}` : "");
-    for (const track of call.local.tracks()) {
+    const ownIdentity = ownDeviceIdentity();
+    const localTracks = call.local.tracks();
+    for (const [source, r] of republishing)
+        if (r.call === call && !localTracks.some((t) => t.source === source))
+            localTracks.push(r.track);
+    for (const track of localTracks) {
         if (track.kind !== lk.Track.Kind.Video || track.isMuted) continue;
         const source =
             track.source === lk.Track.Source.Camera
@@ -1330,44 +1735,95 @@ export function getActiveVoiceRoomId(): string | null {
     return activeVoice?.roomId ?? null;
 }
 
-/** The homeserver's advertised MatrixRTC foci (MSC4143 .well-known). */
+/** The homeserver's call transports: `/rtc/transports` (spec v1.20), then the
+ *  older .well-known key, which many servers still only have. */
 export async function configuredRtcFoci(): Promise<unknown[]> {
     if (!matrixClient) return [];
-    let wk = matrixClient.getClientWellKnown() as
-        Record<string, unknown> | undefined;
-    if (!wk) {
-        // startClient() doesn't pass clientWellKnownPollPeriod, so the SDK
-        // never fetches .well-known on its own and getClientWellKnown()
-        // stays undefined — fetch it once on demand (the SDK caches it). A
-        // failed fetch just means no advertised foci, not a failed call.
-        wk = (await matrixClient.waitForClientWellKnown().catch(() => {
-            return undefined;
-        })) as Record<string, unknown> | undefined;
-    }
-    const foci = wk?.["org.matrix.msc4143.rtc_foci"];
-    if (Array.isArray(foci) && foci.length > 0) return foci;
-    // No well-known (the fetch failed, or the delegation lives elsewhere):
-    // ask the homeserver itself (MSC4143, stable on matrix.org). Treating
-    // "couldn't find out" as "no SFU" would put a call on the full mesh
-    // although the homeserver has one.
+    const client = matrixClient;
+    // startClient() doesn't pass clientWellKnownPollPeriod, so the SDK never
+    // fetches .well-known on its own: do it once on demand (the SDK caches
+    // it). A failed fetch just means no foci there, not a failed call.
+    const wellKnown =
+        client.getClientWellKnown() ??
+        client.waitForClientWellKnown().catch(() => undefined);
+    // A list that is slow to answer doesn't hold up the call...
+    const [listed, wk] = await Promise.all([promptRtcTransports(), wellKnown]);
+    const foci = (wk as Record<string, unknown> | undefined)?.[
+        "org.matrix.msc4143.rtc_foci"
+    ];
+    if (Array.isArray(foci) && foci.length > 0)
+        return homeserverFoci(listed, foci);
+    // ...unless it is all there is. Treating "couldn't find out" as "no SFU"
+    // would put a call on the full mesh although the homeserver has one.
+    return listed.length ? listed : homeserverRtcTransports();
+}
+
+const RTC_TRANSPORTS_WAIT_MS = 3000;
+const RTC_TRANSPORTS_TTL_MS = 10 * 60_000;
+const rtcTransports = new WeakMap<
+    MatrixClient,
+    { at: number; list: Promise<unknown[]> }
+>();
+
+/** The transports our homeserver lists (MSC4143), kept a while; a server
+ *  without the endpoint lists none. A failed request is asked again. */
+function homeserverRtcTransports(): Promise<unknown[]> {
+    const client = matrixClient;
+    if (!client) return Promise.resolve([]);
+    const cached = rtcTransports.get(client);
+    if (cached && Date.now() - cached.at < RTC_TRANSPORTS_TTL_MS)
+        return cached.list;
+    const list = (async () => {
+        try {
+            const res = await client.http.authedRequest<{
+                rtc_transports?: unknown;
+                transports?: unknown;
+            }>(Method.Get, "/rtc/transports", undefined, undefined, {
+                prefix: ClientPrefix.V1,
+            });
+            // The spec names the list `transports`; drafts of MSC4143 had
+            // `rtc_transports`.
+            const found = res.transports ?? res.rtc_transports;
+            return Array.isArray(found) ? found : [];
+        } catch (err) {
+            const status = (err as { httpStatus?: number }).httpStatus;
+            if (status !== 404 && status !== 405) {
+                rtcTransports.delete(client);
+                console.warn(
+                    "[call] couldn't read the homeserver's RTC transports",
+                    err,
+                );
+            }
+            return [];
+        }
+    })();
+    rtcTransports.set(client, { at: Date.now(), list });
+    return list;
+}
+
+/** homeserverRtcTransports, or none when it takes too long. */
+function promptRtcTransports(): Promise<unknown[]> {
+    return Promise.race([
+        homeserverRtcTransports(),
+        new Promise<unknown[]>((done) =>
+            setTimeout(done, RTC_TRANSPORTS_WAIT_MS, []),
+        ),
+    ]);
+}
+
+/** Name the SFU's own URL in `target` when the homeserver offers the SFU by
+ *  that URL alone: only a token says whether it is the one our
+ *  lk-jwt-service serves. */
+async function findSfuUrl(target: LivekitTarget, slot: SlotRef): Promise<void> {
+    if (target.sfuUrl || isWsSfuUrl(target.serviceUrl)) return;
+    const url = urlOnlySfu(await promptRtcTransports());
+    if (!url) return;
     try {
-        const res = await matrixClient.http.authedRequest<{
-            rtc_transports?: unknown;
-            transports?: unknown;
-        }>(Method.Get, "/rtc/transports", undefined, undefined, {
-            prefix: ClientPrefix.V1,
-        });
-        // MSC4143 names the list `rtc_transports`; tuwunel and matrix.org
-        // answer with `transports`.
-        const list = res.rtc_transports ?? res.transports;
-        if (Array.isArray(list)) return list;
+        const token = await fetchSfuJwt(target, slot);
+        if (sameSfuUrl(token.url, url)) target.sfuUrl = url;
     } catch (err) {
-        console.warn(
-            "[call] couldn't read the homeserver's RTC transports",
-            err,
-        );
+        console.warn("[call] couldn't check the homeserver's SFU URL", err);
     }
-    return [];
 }
 
 const ADVERTISED_SFU_TTL_MS = 10 * 60_000;
@@ -1461,6 +1917,16 @@ async function fetchHomeserverJwt(
     return { url: target.serviceUrl, jwt: res.jwt };
 }
 
+/** The error for a token request an lk-jwt-service refused. What it said goes
+ *  in the log: the status alone doesn't tell its refusals apart. */
+async function sfuRefusal(res: Response, serviceUrl: string): Promise<Error> {
+    const said = (await res.text().catch(() => "")).slice(0, 300);
+    console.warn(`[call] ${serviceUrl} answered ${res.status}: ${said}`);
+    return new Error(
+        t("client.voiceServerRejectedTheJoin", { status: res.status }),
+    );
+}
+
 /** Ask an SFU's lk-jwt-service for a LiveKit token (legacy /sfu/get). On our
  *  own SFU it may publish; on another homeserver's it is listen-only. */
 async function fetchSfuJwt(
@@ -1480,11 +1946,7 @@ async function fetchSfuJwt(
             device_id: matrixClient.getDeviceId(),
         }),
     });
-    if (!res.ok) {
-        throw new Error(
-            t("client.voiceServerRejectedTheJoin", { status: res.status }),
-        );
-    }
+    if (!res.ok) throw await sfuRefusal(res, target.serviceUrl);
     return (await res.json()) as { url: string; jwt: string };
 }
 
@@ -1555,22 +2017,19 @@ async function fetchSlotJwt(
             slotId: target.alias,
             memberId: slot.memberId,
         });
-    if (!res.ok) {
-        throw new Error(
-            t("client.voiceServerRejectedTheJoin", { status: res.status }),
-        );
-    }
+    if (!res.ok) throw await sfuRefusal(res, target.serviceUrl);
     return (await res.json()) as { url: string; jwt: string };
 }
 
 /** Join a LiveKit room no call knows about. Nothing goes in the Matrix room,
- *  so only someone told its name can find it (see fileTransfer.ts). */
+ *  so only someone told its name can find it (see fileTransfer.ts). `url` is
+ *  the SFU's own WebSocket URL, as the token's issuer named it. */
 export async function joinHiddenSfuRoom(
     target: LivekitTarget,
     slot: HiddenSlot,
 ) {
     const { url, jwt } = await fetchSlotJwt(target, slot);
-    return connectHiddenRoom(url, jwt);
+    return { ...(await connectHiddenRoom(url, jwt)), url };
 }
 
 /** No LiveKit relay on this account's homeserver, so no hidden room exists. */
@@ -1629,10 +2088,10 @@ function notifyCallSpeakers(call: ActiveVoiceCall): void {
     if (activeVoice !== call) return;
     const ids = new Set<string>();
     for (const list of call.speakersByRoom.values())
-        for (const id of list) ids.add(id);
+        for (const id of list) ids.add(memberIdentity(id));
     // Our own speaking state comes from our mic, not the SFU's report of it,
     // which lags a round trip plus the server's smoothing.
-    const own = call.lkRoom?.localParticipant.identity;
+    const own = call.lkRoom ? ownDeviceIdentity() : "";
     if (own) {
         ids.delete(own);
         if (localSpeaking.call === call && localSpeaking.speaking) ids.add(own);
@@ -1887,6 +2346,8 @@ function callListener(
 ): CallTransportListener {
     return {
         audioSubscribed: (track, source, identity) => {
+            // Our own voice, heard over a second connection to our room.
+            if (identity === ownDeviceIdentity()) return;
             if (source === "screen_share_audio") applyShareSmoothing(track);
             attachRemoteAudio(
                 call,
@@ -2003,8 +2464,8 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
     lkRoom.on(
         lk.RoomEvent.EncryptionError,
         (_err: Error, participant?: { identity: string }) => {
-            const id = participant?.identity;
-            if (!id || participant === lkRoom.localParticipant) return;
+            if (!participant || participant === lkRoom.localParticipant) return;
+            const id = memberIdentity(participant.identity);
             call.decryptErrors.set(id, (call.decryptErrors.get(id) ?? 0) + 1);
         },
     );
@@ -2049,20 +2510,17 @@ function wireCallMedia(call: ActiveVoiceCall, lkRoom: LivekitRoom): void {
     const watchersChanged = () => notifyCallWatchers(call);
     lkRoom.on(lk.RoomEvent.ParticipantConnected, watchersChanged);
     lkRoom.on(lk.RoomEvent.ParticipantDisconnected, watchersChanged);
+    // Lattice names a device's shares by number, known once published.
+    const sharesChanged = () => latticeWatching.get(call)?.announcer.update();
+    lkRoom.on(lk.RoomEvent.TrackPublished, sharesChanged);
+    lkRoom.on(lk.RoomEvent.TrackUnpublished, sharesChanged);
     // The same values over data messages (utils/peerAttributes): a newcomer
     // gets our record, and whoever we hear from first gets it back, in case
     // they joined before their data channel could take ours.
     lkRoom.on(lk.RoomEvent.ParticipantConnected, (p: { identity: string }) => {
         if (activeVoice !== call) return;
         sendOwnAttributes(lkRoom, p.identity);
-        const userId = userIdFromIdentity(p.identity);
-        for (const cb of peerConnectedSubscribers) {
-            try {
-                cb(userId);
-            } catch (err) {
-                console.warn("[voice] peer connected listener failed", err);
-            }
-        }
+        notifyPeerConnected(memberIdentity(p.identity));
     });
     lkRoom.on(
         lk.RoomEvent.ParticipantDisconnected,
@@ -2409,8 +2867,9 @@ const subscriptionsCutForKick = new WeakSet<object>();
 function applyKickedSubscriptions(call: ActiveVoiceCall): void {
     for (const room of callLkRooms(call)) {
         for (const p of room.remoteParticipants.values()) {
-            const userId = userIdFromIdentity(p.identity);
-            const deviceId = p.identity.slice(p.identity.lastIndexOf(":") + 1);
+            const identity = memberIdentity(p.identity);
+            const userId = userIdFromIdentity(identity);
+            const deviceId = identity.slice(identity.lastIndexOf(":") + 1);
             const kicked = isCallDeviceKicked(call.roomId, userId, deviceId);
             for (const pub of p.trackPublications.values()) {
                 if (kicked && pub.isSubscribed) {
@@ -2703,6 +3162,7 @@ async function syncRemoteSfus(call: ActiveVoiceCall): Promise<void> {
     if (activeVoice !== call || !matrixClient) return;
     const run = (remoteSyncRun.get(call) ?? 0) + 1;
     remoteSyncRun.set(call, run);
+    rememberCallMembers(call);
     const memberships = [...call.session.memberships];
     const sendersMatch = await meshSendersMatch(memberships);
     if (
@@ -2780,9 +3240,14 @@ async function syncRemoteSfus(call: ActiveVoiceCall): Promise<void> {
         dropLkTransport(call, lkRoom);
         void lkRoom.disconnect().catch(() => {});
     }
+    const open = callLkRooms(call);
+    for (const [key, covering] of call.remotesCovered)
+        if (!wanted.has(key) || !open.includes(covering))
+            call.remotesCovered.delete(key);
     for (const [key, target] of wanted)
         if (
             !call.remotes.has(key) &&
+            !call.remotesCovered.has(key) &&
             !call.remotesConnecting.has(key) &&
             !call.remotesRemoved.has(key)
         )
@@ -3062,6 +3527,24 @@ onPluginTransportsChange(() => {
     if (activeVoice) void syncRemoteSfus(activeVoice);
 });
 
+/** The connection we already have to the room `lkRoom` just joined, when its
+ *  address didn't give that away. */
+async function sameRoom(
+    call: ActiveVoiceCall,
+    lkRoom: LivekitRoom,
+): Promise<LivekitRoom | null> {
+    const sidOf = (r: LivekitRoom) =>
+        Promise.race([
+            r.getSid().catch(() => ""),
+            new Promise<string>((done) => setTimeout(done, 2000, "")),
+        ]);
+    const sid = await sidOf(lkRoom);
+    if (!sid) return null;
+    for (const r of callLkRooms(call))
+        if (r !== lkRoom && (await sidOf(r)) === sid) return r;
+    return null;
+}
+
 async function connectRemoteSfu(
     call: ActiveVoiceCall,
     key: string,
@@ -3081,6 +3564,22 @@ async function connectRemoteSfu(
             dropLkTransport(call, lkRoom, true);
             return;
         }
+        // The room we are in already, by its other address: a second
+        // connection would play everyone twice.
+        const roomKey = livekitRoomKey(url, jwt);
+        const covering = callLkRooms(call).find(
+            (r) => roomKey !== null && roomKeyOf.get(r) === roomKey,
+        );
+        if (covering) {
+            call.remotesCovered.set(key, covering);
+            const worker = roomWorkers.get(lkRoom);
+            if (worker) {
+                roomWorkers.delete(lkRoom);
+                call.e2ee?.releaseWorker(worker, true);
+            }
+            return;
+        }
+        roomKeyOf.set(lkRoom, roomKey);
         wireCallMedia(call, lkRoom);
         lkRoom.on(call.lk.RoomEvent.Disconnected, (reason) => {
             // Dropped by the SFU or the network (our own disconnects remove
@@ -3105,6 +3604,13 @@ async function connectRemoteSfu(
         if (activeVoice !== call) {
             await lkRoom.disconnect().catch(() => {});
             dropLkTransport(call, lkRoom);
+            return;
+        }
+        const twin = await sameRoom(call, lkRoom);
+        if (activeVoice !== call || twin) {
+            if (twin) call.remotesCovered.set(key, twin);
+            dropLkTransport(call, lkRoom);
+            await lkRoom.disconnect().catch(() => {});
             return;
         }
         call.remotes.set(key, lkRoom);
@@ -3149,10 +3655,37 @@ async function connectRemoteSfu(
  * `onVoiceConnStateChanged` / `getActiveVoiceRoomId`, not the returned
  * promise.
  */
+/** How long a join waits for a room the first sync has not delivered yet. */
+const JOIN_ROOM_WAIT_MS = 20_000;
+
+/**
+ * The room to join, waiting for it when it is not in the store yet. A call
+ * answered from a notification (Bark's ring on iOS, a CallKit answer) can
+ * start the app cold, and the join then runs before sync has the room.
+ */
+async function roomForJoin(
+    client: MatrixClient,
+    roomId: string,
+): Promise<Room | null> {
+    const handle = waitForRoomArrival<Room>(roomId, client.getRoom(roomId));
+    if (handle.settled()) return handle.result;
+    const onRoom = (room: Room) => handle.onRoomArrived(room.roomId, room);
+    const timer = setTimeout(() => handle.onTimeout(), JOIN_ROOM_WAIT_MS);
+    client.on(ClientEvent.Room, onRoom);
+    try {
+        return await handle.result;
+    } finally {
+        clearTimeout(timer);
+        client.off(ClientEvent.Room, onRoom);
+    }
+}
+
 export async function joinVoiceCall(roomId: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const room = matrixClient.getRoom(roomId);
-    if (!room) throw new Error(t("client.unknownRoom"));
+    const owner = matrixClient;
+    const room = await roomForJoin(owner, roomId);
+    if (!room || matrixClient !== owner)
+        throw new Error(t("client.unknownRoom"));
     const seq = ++voiceJoinSeq;
     // Start the chunk fetch now so it overlaps leaveVoiceCallInternal(), the
     // mic permission prompt and configuredRtcFoci(); it is awaited just
@@ -3181,6 +3714,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
               joinDenoise,
               DENOISE_JOIN_WAIT_MS,
               joinChain?.feGpu ?? false,
+              joinChain?.feNpu ?? false,
           )
         : Promise.resolve(false);
     await leaveVoiceCallInternal();
@@ -3271,7 +3805,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
     // end to end by itself: DTLS keyed over Olm.)
     const encrypted = room.hasEncryptionStateEvent();
     if (encrypted && !lk.isE2EESupported()) {
-        throw new Error(t("client.encryptedCallsUnsupported"));
+        throw new Error(tForPlatform("client.encryptedCallsUnsupported"));
     }
     const e2ee = encrypted ? await setupCallE2EE(lk, session) : null;
     if (seq !== voiceJoinSeq) {
@@ -3413,6 +3947,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         remotesConnecting: new Set(),
         remoteFailuresNotified: new Set(),
         remotesRemoved: new Set(),
+        remotesCovered: new Map(),
         speakersByRoom: new Map(),
         onMembershipsChanged: () => void syncRemoteSfus(call),
         lk,
@@ -3442,12 +3977,14 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         codecs: localCodecs,
         e2ee,
         decryptErrors: new Map(),
+        cleanups: [],
     };
     // The mesh's listener needed the call that holds the mesh.
     mesh.setListener(callListener(call, () => mesh));
     // Who was asked about at join counts as asked.
     for (const m of session.memberships) call.meshAsked.add(m.memberId);
     activeVoice = call;
+    startLatticeWatching(call, matrixClient);
     callFilterLease?.();
     callFilterLease = acquireVoiceFilters();
     installDecodePreferences();
@@ -3472,7 +4009,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         // its separately published audio ends with it.
         if (
             track.source === lk.Track.Source.ScreenShare &&
-            republishingSource !== track.source
+            !republishing.has(track.source)
         ) {
             stopShareAudio();
             // A file share that is unpublished from outside ends with its
@@ -3492,14 +4029,12 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
             getDirectRoomIds().has(roomId),
             callPeersBeforeJoin,
         );
+        if (target) {
+            await findSfuUrl(target, callSlot(call));
+            if (seq !== voiceJoinSeq) return;
+        }
         const transport = target
-            ? isWsSfuUrl(target.serviceUrl)
-                ? { type: "livekit", url: target.serviceUrl }
-                : {
-                      type: "livekit",
-                      livekit_service_url: target.serviceUrl,
-                      livekit_alias: target.alias,
-                  }
+            ? ownLivekitMembership(target)
             : viaPlugin
               ? ownPluginTransport(
                     viaPlugin.entry.pluginId,
@@ -3615,6 +4150,8 @@ async function connectPublishingRoom(
     let connected = false;
     const { url, jwt } = await fetchSfuJwt(target, callSlot(call));
     if (seq !== voiceJoinSeq) return;
+    roomKeyOf.set(lkRoom, livekitRoomKey(url, jwt));
+    rememberCallMembers(call);
 
     wireCallMedia(call, lkRoom);
     lkRoom.on(lk.RoomEvent.Reconnecting, () => {
@@ -3861,6 +4398,9 @@ async function leaveVoiceCallInternal(): Promise<void> {
     if (!call) return;
     const run = (async () => {
         activeVoice = null;
+        for (const undo of call.cleanups.splice(0)) undo();
+        if (silentTimer) clearTimeout(silentTimer);
+        silentTimer = null;
         callFilterLease?.();
         callFilterLease = null;
         // Ends plugins' data tracks while the rooms are still up to unpublish.
@@ -4628,6 +5168,41 @@ function screenShareQualityKey(): string {
     return `${settingsState.screenShareResolution}|${settingsState.screenShareFps}|${screenShareBitratePicked()}`;
 }
 
+function shareAudioCapture(): boolean | LivekitClient.AudioCaptureOptions {
+    const audio = pickerOffersShareAudio() || settingsState.shareSystemAudio;
+    if (!audio || !isMacDesktop()) return audio;
+    return {
+        // Leaves Zam out, so the others don't hear themselves.
+        restrictOwnAudio: true,
+        // Naming any option turns on the voice processing of the rest.
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        voiceIsolation: false,
+    };
+}
+
+/** macOS hands over an already ended audio track when it doesn't allow Zam to
+ *  record system audio, with no error: say so, as the share looks fine. */
+function warnIfShareAudioDenied(call: ActiveVoiceCall): void {
+    if (!isMacDesktop()) return;
+    const source = call.lk.Track.Source;
+    const audio = call.local.getTrack(
+        source.ScreenShareAudio,
+    )?.mediaStreamTrack;
+    if (!audio) return;
+    const warn = () => {
+        audio.removeEventListener("ended", warn);
+        const video = call.local.getTrack(source.ScreenShare)?.mediaStreamTrack;
+        if (activeVoice === call && video?.readyState === "live")
+            notifyVoiceNotice(t("client.couldNotShareScreenAudio"));
+    };
+    if (audio.readyState === "ended") return warn();
+    // The permission prompt, or the capture failing, takes a moment.
+    audio.addEventListener("ended", warn);
+    setTimeout(() => audio.removeEventListener("ended", warn), 60_000);
+}
+
 /** The capture options of a screen share (the picker's audio choice, the
  *  resolution, and the content hint). Shared by the start and the source
  *  change, so both open the picker the same way. */
@@ -4635,7 +5210,7 @@ function screenShareCapture(): LivekitClient.ScreenShareCaptureOptions {
     return {
         // The desktop picker asks about audio itself (defaulting to this
         // setting), and per-application choices need it asked.
-        audio: pickerOffersShareAudio() || settingsState.shareSystemAudio,
+        audio: shareAudioCapture(),
         resolution: screenShareCaptureResolution(
             settingsState.screenShareResolution,
             Number(settingsState.screenShareFps),
@@ -4724,6 +5299,8 @@ export function setScreenShareEnabled(on: boolean): Promise<boolean> {
 async function runSetScreenShareEnabled(on: boolean): Promise<boolean> {
     const call = activeVoice;
     if (!call) return false;
+    await republishSettled(call.lk.Track.Source.ScreenShare);
+    if (activeVoice !== call) return false;
     // A file share is a share too: a new screen share replaces it, and
     // turning the share off ends it.
     if (fileShareRun) {
@@ -4779,6 +5356,7 @@ async function runSetScreenShareEnabled(on: boolean): Promise<boolean> {
         else shareSupervision++;
         if (on) void publishShareAudio(call);
         else stopShareAudio();
+        if (on) warnIfShareAudioDenied(call);
         if (on && screenShareQualityKey() !== startedWith)
             void setScreenShareQuality(
                 settingsState.screenShareResolution,
@@ -5262,8 +5840,7 @@ async function republishShareSource(
 ): Promise<void> {
     const source = call.lk.Track.Source.ScreenShare;
     if (nativeShare?.call === call) endNativeShare(nativeShare.handle);
-    republishingSource = source;
-    try {
+    await whileRepublishing(call, source, cur, async () => {
         await call.local.unpublishTrack(cur);
         progress.oldGone = true;
         if (activeVoice !== call) {
@@ -5277,9 +5854,7 @@ async function republishShareSource(
             newVideo,
             await sharePublishOptions(call, newVideo, nativePick),
         );
-    } finally {
-        republishingSource = null;
-    }
+    });
     if (nativeShare?.call === call) {
         const ns = nativeShare;
         const pc =
@@ -5714,6 +6289,8 @@ export async function setCameraEnabled(on: boolean): Promise<boolean> {
         notifyVoiceNotice(t("client.cameraIsDisabledInSettings"));
         return false;
     }
+    await republishSettled(call.lk.Track.Source.Camera);
+    if (activeVoice !== call) return false;
     try {
         await call.local.setCameraEnabled(
             on,
@@ -5722,7 +6299,12 @@ export async function setCameraEnabled(on: boolean): Promise<boolean> {
         );
         // Disabled while it was starting (its permission prompt, say).
         if (on && settingsState.cameraDisabled) return setCameraEnabled(false);
-        if (activeVoice === call) desiredCameraOn = on;
+        if (activeVoice === call) {
+            desiredCameraOn = on;
+            // Someone may have joined while it was starting who can't watch
+            // the codec picked before. A no-op when it still fits.
+            if (on && call.e2ee) void queueVideoRepublish();
+        }
         return on;
     } catch (err) {
         console.error("Camera enable failed:", err);
@@ -5740,6 +6322,8 @@ export async function setVideoInputDevice(
 ): Promise<void> {
     const call = activeVoice;
     if (!call || !deviceId) return;
+    await republishSettled(call.lk.Track.Source.Camera);
+    if (activeVoice !== call) return;
     await switchInputWithRecovery(
         call,
         "videoinput",
@@ -5773,12 +6357,37 @@ function micTuning(): MicTuning {
     return {
         pauseGate: settingsState.micPauseGate,
         attenuationDb: settingsState.dfAttenuationDb,
-        feGpu: noiseSuppressionUsesGpu(
-            settingsState.noiseSuppressionMode,
-            settingsState.noiseSuppressionGpu,
-        ),
+        // A running game needs the GPU more; an NPU is not in its way.
+        feGpu:
+            !gameRunning() &&
+            noiseSuppressionUsesGpu(
+                settingsState.noiseSuppressionMode,
+                settingsState.noiseSuppressionGpu,
+            ),
+        feNpu: webnnActive(),
     };
 }
+
+/** Move the live mic's noise model to or from the GPU as a game starts or
+ *  ends. Only the mic chain is rebuilt; the mic itself keeps running. */
+async function followGameRunning(): Promise<void> {
+    const call = activeVoice;
+    const track = call?.local.getTrack(call.lk.Track.Source.Microphone) as
+        LivekitClient.LocalAudioTrack | undefined;
+    if (!track?.getProcessor()) return;
+    const { chain } = planMicProcessing(
+        settingsState.noiseSuppressionMode,
+        settingsState.micGainMode,
+        deepFilterSupported(),
+        micTuning(),
+    );
+    try {
+        await applyMicProcessor(track, chain);
+    } catch (err) {
+        console.warn("Mic chain change for a game failed:", err);
+    }
+}
+onGameRunningChange(() => void followGameRunning());
 
 /** Live NS/EC/AGC change on the published mic track (no-op when not in a
  *  call — the next join reads the settings via audioCaptureDefaults). */
@@ -5976,7 +6585,11 @@ function connectionVideos(
     for (const p of lkRoom.remoteParticipants.values())
         for (const pub of p.videoTrackPublications.values())
             out.push(
-                videoTrackDebug(call, pub as TrackPublication, p.identity),
+                videoTrackDebug(
+                    call,
+                    pub as TrackPublication,
+                    memberIdentity(p.identity),
+                ),
             );
     return out;
 }
@@ -6005,7 +6618,7 @@ function trackOwners(lkRoom: LivekitRoom): Record<string, StreamOwner> {
         add(pub.track, pub.source, null);
     for (const p of lkRoom.remoteParticipants.values())
         for (const pub of p.trackPublications.values())
-            add(pub.track, pub.source, p.identity);
+            add(pub.track, pub.source, memberIdentity(p.identity));
     return owners;
 }
 
@@ -6160,7 +6773,9 @@ function notifyCallEncryption(call: ActiveVoiceCall): void {
             for (const p of lkRoom.remoteParticipants.values())
                 for (const pub of p.trackPublications.values())
                     if (!pub.isEncrypted)
-                        unencrypted.add(userIdFromIdentity(p.identity));
+                        unencrypted.add(
+                            userIdFromIdentity(memberIdentity(p.identity)),
+                        );
     }
     const state: CallEncryptionState = {
         encrypted: call.e2ee !== null,
@@ -6501,26 +7116,26 @@ async function superviseShareEncoder(call: ActiveVoiceCall): Promise<void> {
             const backup = call.e2ee
                 ? null
                 : backupCodecFor(codec, sendableCodecs(call));
-            republishingSource = source;
             try {
-                await lp.unpublishTrack(track, false);
-                if (activeVoice !== call) {
-                    track.stop();
-                    return;
-                }
-                await publishWithRetry(lp, track, {
-                    ...pub.options,
-                    source,
-                    videoCodec: codec,
-                    backupCodec: backup ? { codec: backup } : false,
-                    simulcast: shareSimulcast(codec),
+                await whileRepublishing(call, source, track, async () => {
+                    await lp.unpublishTrack(track, false);
+                    if (activeVoice !== call) {
+                        track.stop();
+                        return;
+                    }
+                    await publishWithRetry(lp, track, {
+                        ...pub.options,
+                        source,
+                        videoCodec: codec,
+                        backupCodec: backup ? { codec: backup } : false,
+                        simulcast: shareSimulcast(codec),
+                    });
                 });
             } catch (err) {
                 console.error("Screen share encoder fallback failed:", err);
                 return;
-            } finally {
-                republishingSource = null;
             }
+            if (activeVoice !== call) return;
         }
         if (await shareEncoderWorks(track, codec, live)) return;
         if (!live()) return;
@@ -6873,9 +7488,49 @@ function notifyCallCodecs(call: ActiveVoiceCall): void {
     if (call.e2ee) queueVideoRepublish();
 }
 
-// Set while a video track is unpublished to come straight back with another
-// codec, so LocalTrackUnpublished doesn't take it for the share ending.
-let republishingSource: string | null = null;
+/** Our video tracks being unpublished to come straight back (another codec,
+ *  another captured source), by source. Until they are back the camera or
+ *  share still counts as on, and turning it on or off waits: a toggle in
+ *  between found nothing published, so "off" was undone when the track came
+ *  back and "on" published a second camera that no button could stop. */
+const republishing = new Map<
+    string,
+    {
+        call: ActiveVoiceCall;
+        track: LivekitClient.LocalTrack;
+        done: Promise<void>;
+    }
+>();
+
+/** Run `swap`, which unpublishes `track` and publishes it (or what replaces
+ *  it) again. */
+async function whileRepublishing(
+    call: ActiveVoiceCall,
+    source: LivekitClient.Track.Source,
+    track: LivekitClient.LocalTrack,
+    swap: () => Promise<void>,
+): Promise<void> {
+    let finish = () => {};
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const entry = { call, track, done };
+    republishing.set(source, entry);
+    try {
+        await swap();
+    } finally {
+        if (republishing.get(source) === entry) republishing.delete(source);
+        finish();
+        notifyCallVideo(call);
+    }
+}
+
+/** Resolves once no track of `source` is being republished. */
+async function republishSettled(
+    source: LivekitClient.Track.Source,
+): Promise<void> {
+    for (let r = republishing.get(source); r; r = republishing.get(source))
+        await r.done;
+}
+
 let codecSwitchChain: Promise<void> = Promise.resolve();
 
 /** Pick the codec for the camera and screen share, and move whatever is
@@ -6948,32 +7603,34 @@ async function republishVideo(
             Number(settingsState.screenShareFps),
         );
     }
-    republishingSource = source;
-    try {
-        await lp.unpublishTrack(track, false);
-        if (activeVoice !== call) {
-            track.stop();
-            return;
-        }
-        await publishWithRetry(lp, track, options);
-        if (source === call.lk.Track.Source.ScreenShare)
-            void superviseShareEncoder(call);
-    } catch (err) {
-        console.error("Video codec switch failed:", err);
-        if (activeVoice === call) {
-            // The old publication is already gone, so a failure here would
-            // end the share. Put it back the way it was while the capture
-            // still runs.
-            try {
-                await publishWithRetry(lp, track, previous);
-            } catch (restoreErr) {
-                console.error("Couldn't restore the video track:", restoreErr);
+    await whileRepublishing(call, source, track, async () => {
+        try {
+            await lp.unpublishTrack(track, false);
+            if (activeVoice !== call) {
+                track.stop();
+                return;
             }
-            notifyVoiceNotice(t("client.couldNotSwitchVideoCodec"));
+            await publishWithRetry(lp, track, options);
+            if (source === call.lk.Track.Source.ScreenShare)
+                void superviseShareEncoder(call);
+        } catch (err) {
+            console.error("Video codec switch failed:", err);
+            if (activeVoice === call) {
+                // The old publication is already gone, so a failure here would
+                // end the share. Put it back the way it was while the capture
+                // still runs.
+                try {
+                    await publishWithRetry(lp, track, previous);
+                } catch (restoreErr) {
+                    console.error(
+                        "Couldn't restore the video track:",
+                        restoreErr,
+                    );
+                }
+                notifyVoiceNotice(t("client.couldNotSwitchVideoCodec"));
+            }
         }
-    } finally {
-        republishingSource = null;
-    }
+    });
 }
 
 // Viewer health and redundancy run every UPLOAD_SAMPLE_MS. The upload itself
@@ -7165,7 +7822,7 @@ async function holdShareLayers(call: ActiveVoiceCall): Promise<void> {
                 if (!pub.simulcasted) continue;
                 // Per share, not per publication: a republished share is a
                 // new publication, and resumes the layer held for it before.
-                const memoryKey = `${p.identity}\u0000${String(pub.source)}`;
+                const memoryKey = `${memberIdentity(p.identity)}\u0000${String(pub.source)}`;
                 const memory = shareLayerMemoryOf(call);
                 let state = layerHolds.get(pub);
                 if (!state) {
@@ -7706,8 +8363,10 @@ export async function getCallDebugStats(): Promise<
                             call.lk.Track.Source.Microphone,
                         );
                         return {
-                            identity: p.identity,
-                            userId: userIdFromIdentity(p.identity),
+                            identity: memberIdentity(p.identity),
+                            userId: userIdFromIdentity(
+                                memberIdentity(p.identity),
+                            ),
                             quality: String(p.connectionQuality),
                             audio: pub?.track
                                 ? await reportValues(

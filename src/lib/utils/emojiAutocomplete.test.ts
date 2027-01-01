@@ -32,6 +32,23 @@ describe("emoji autocomplete", () => {
         expect(findEmojiQuery("hi :", 4)).toBeNull();
         expect(findEmojiQuery("hi :smile: ", 11)).toBeNull();
         expect(findEmojiQuery("no colon", 8)).toBeNull();
+        expect(findEmojiQuery(":cat-w", 6)?.query).toBe("cat-w");
+        expect(findEmojiQuery(":cat/my", 7)?.query).toBe("cat/my");
+        expect(findEmojiQuery("hi :-", 5)).toBeNull();
+        expect(findEmojiQuery("https://", 8)).toBeNull();
+    });
+
+    it("inserts the pack name for a shortcode two packs share", () => {
+        const list = rankEmojiCandidates(
+            "cat/",
+            [emote("cat"), { ...emote("cat"), token: "cat/my_pack" }],
+            [],
+        );
+        expect(list).toHaveLength(1);
+        expect(
+            applyEmojiCandidate(":cat/", { query: "cat/", start: 0 }, list[0])
+                .text,
+        ).toBe(":cat/my_pack: ");
     });
 
     it("needs two characters before suggesting", () => {
@@ -78,5 +95,13 @@ describe("emoji autocomplete", () => {
                 url: "",
             }),
         ).toEqual({ text: "hi :blob:  there", caret: 10 });
+        // An emote right after the caret is not part of the word.
+        expect(
+            applyEmojiCandidate("hi :smi:cat: there", q, {
+                kind: "custom",
+                shortcode: "blob",
+                url: "",
+            }),
+        ).toEqual({ text: "hi :blob: :cat: there", caret: 10 });
     });
 });

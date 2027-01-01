@@ -11,11 +11,16 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import {
     computeAndroidShellHash,
+    computeIosShellHash,
     computeShellHash,
 } from "./shell-hash-lib.mjs";
 
 const require = createRequire(import.meta.url);
-const { packBundle, signManifest } = require("../electron/bundleFormat.cjs");
+const {
+    packBundle,
+    signIosManifest,
+    signManifest,
+} = require("../electron/bundleFormat.cjs");
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const key = process.env.ZAM_BUNDLE_SIGNING_KEY;
@@ -31,11 +36,13 @@ const manifest = {
     version,
     shellHash: computeShellHash(root),
     androidShellHash: computeAndroidShellHash(root),
+    iosShellHash: computeIosShellHash(root),
     file,
     sha512: createHash("sha512").update(archive).digest("base64"),
     size: archive.length,
 };
 manifest.signature = signManifest(manifest, key);
+manifest.iosSignature = signIosManifest(manifest, key);
 
 mkdirSync(root + "dist-bundle", { recursive: true });
 writeFileSync(root + "dist-bundle/" + file, archive);

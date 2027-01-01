@@ -1,5 +1,7 @@
 import { escapeHtml, parseMarkdown } from "./markdown";
+import { emojiToken } from "./imageShortcode";
 import { matrixToUrl, parseMatrixLink } from "./matrixLinks";
+import { shortcodesIn } from "./shortcodes";
 
 /**
  * A composer map entry for a room link: a "#Room" token whose value is a
@@ -19,6 +21,35 @@ export function isRoomLinkEntry(token: string, value: string): boolean {
 export interface EmojiSubstitution {
     shortcode: string;
     mxcUrl: string; // mxc:// — embedded in formatted_body so other clients can proxy it
+    /** What it is typed as, when another emoji has the plain shortcode. */
+    token?: string;
+    /** Description of the image, for the `alt` text. */
+    body?: string;
+}
+
+const ENTITIES: Record<string, string> = {
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&#39;": "'",
+    "&#x27;": "'",
+    "&#58;": ":",
+    "&#64;": "@",
+    "&#35;": "#",
+};
+
+function decodeEntities(text: string): string {
+    return text.replace(/&(?:amp|lt|gt|quot|#\w+);/g, (e) => ENTITIES[e] ?? e);
+}
+
+/** A custom emoji's `alt`. The shortcode and mention passes run over the built
+ *  HTML, so the characters they look for must not appear in it as such. */
+function altText(body: string): string {
+    return escapeHtml(body)
+        .replace(/#(?!\w+;)/g, "&#35;")
+        .replace(/:/g, "&#58;")
+        .replace(/@/g, "&#64;");
 }
 
 export interface FormattedBodyInput {
@@ -71,13 +102,18 @@ export function emoticonsFromHtml(
     for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
         if (!/\bdata-mx-emoticon\b/i.test(tag)) continue;
         const src = /\bsrc\s*=\s*"(mxc:\/\/[^"]+)"/i.exec(tag)?.[1];
-        const name =
-            /\balt\s*=\s*"([^"]*)"/i.exec(tag)?.[1] ||
-            /\btitle\s*=\s*"([^"]*)"/i.exec(tag)?.[1];
-        // Senders differ on whether alt carries the colons (":blob:" vs "blob").
-        const shortcode = name?.replace(/^:|:$/g, "");
-        if (src && shortcode && /^\w+$/.test(shortcode))
-            out.push({ shortcode, mxcUrl: src });
+        // The title is the shortcode; alt can be a description instead. Senders
+        // differ on whether they carry the colons (":blob:" vs "blob").
+        const attr = (re: RegExp) =>
+            decodeEntities(re.exec(tag)?.[1] ?? "").replace(/^:|:$/g, "");
+        const alt = attr(/\balt\s*=\s*"([^"]*)"/i);
+        const shortcode = attr(/\btitle\s*=\s*"([^"]*)"/i) || alt;
+        if (src && /^[A-Za-z0-9_.+-]+$/.test(shortcode))
+            out.push({
+                shortcode,
+                mxcUrl: src,
+                ...(alt && alt !== shortcode ? { body: alt } : {}),
+            });
     }
     return out;
 }
@@ -94,19 +130,8 @@ export function mentionsFromHtml(
 ): Map<string, string> {
     const out = new Map<string, string>();
     if (!html) return out;
-    const entities: Record<string, string> = {
-        "&amp;": "&",
-        "&lt;": "<",
-        "&gt;": ">",
-        "&quot;": '"',
-        "&#39;": "'",
-        "&#x27;": "'",
-    };
     const textOf = (s: string) =>
-        s
-            .replace(/<[^>]*>/g, "")
-            .replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => entities[e] ?? e)
-            .trim();
+        decodeEntities(s.replace(/<[^>]*>/g, "")).trim();
     // Room links the room autocomplete inserted ("#Room" → its permalink),
     // so an edit keeps them as links.
     for (const [, rawHref, inner] of html.matchAll(
@@ -151,17 +176,23 @@ export function buildFormattedBody(
     let changed = hasFormatting;
 
     // Apply custom emoji shortcode substitution
-    const shortcodes = [...plain.matchAll(/:(\w+):/g)].map((m) => m[1]);
-    if (shortcodes.length > 0) {
-        const available = input.customEmojis;
-        const lookup = new Map(available.map((e) => [e.shortcode, e.mxcUrl]));
-        for (const shortcode of shortcodes) {
-            const mxcUrl = lookup.get(shortcode);
-            if (mxcUrl) {
-                const tag = `<img data-mx-emoticon src="${escapeHtml(mxcUrl)}" alt="${shortcode}" title="${shortcode}" height="32" />`;
-                html = html.replaceAll(`:${shortcode}:`, tag);
-                changed = true;
-            }
+    if (plain.includes(":")) {
+        const lookup = new Map(
+            input.customEmojis.map((e) => [emojiToken(e), e]),
+        );
+        let out = "";
+        let pos = 0;
+        for (const { shortcode: token, index } of shortcodesIn(html, (code) =>
+            lookup.has(code),
+        )) {
+            const { shortcode, mxcUrl, body } = lookup.get(token)!;
+            out += html.slice(pos, index);
+            out += `<img data-mx-emoticon src="${escapeHtml(mxcUrl)}" alt="${altText(body || shortcode)}" title="${escapeHtml(shortcode)}" height="32" />`;
+            pos = index + token.length + 2;
+        }
+        if (pos > 0) {
+            html = out + html.slice(pos);
+            changed = true;
         }
     }
 

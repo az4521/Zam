@@ -64,6 +64,7 @@ public class FileTransferPlugin extends Plugin {
         FileChannel channel;
         AutoCloseable owner;
         Uri uri;
+        String name;
         File part;
         File destination;
     }
@@ -185,9 +186,7 @@ public class FileTransferPlugin extends Plugin {
                 target.channel.close();
                 target.owner.close();
                 if (target.uri != null) {
-                    ContentValues done = new ContentValues();
-                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                    resolver().update(target.uri, done, null, null);
+                    MediaSaverPlugin.publish(resolver(), target.uri, target.name);
                 } else if (!target.part.renameTo(target.destination)) {
                     throw new IllegalStateException("rename failed");
                 }
@@ -272,6 +271,7 @@ public class FileTransferPlugin extends Plugin {
         }
         Target target = new Target();
         target.uri = uri;
+        target.name = name;
         target.owner = descriptor;
         target.channel = new ParcelFileDescriptor.AutoCloseOutputStream(descriptor).getChannel();
         return target;

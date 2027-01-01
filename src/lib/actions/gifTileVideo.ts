@@ -120,16 +120,61 @@ export function gifTileSlot(
 export function gifTileVideo(node: HTMLVideoElement, url: string) {
     let current = url;
     let loaded = false;
+    let frameWait: (() => void) | null = null;
+
+    // `data-frame` is set once the element really has a frame to show, and
+    // removed when its source goes. A caller can stack a still under the video
+    // and hide the video (CSS) until then, so the tile never paints blank.
+    function showFrame() {
+        if (!loaded) return;
+        node.setAttribute("data-frame", "");
+    }
+
+    // Wait for a frame to be available. Either signal counts, whichever comes
+    // first: requestVideoFrameCallback (a frame presented to the compositor),
+    // or loadeddata/playing. A video at opacity 0 still decodes and presents,
+    // and a refused or paused one still gets its first frame, so the event
+    // fallback never has to wait on the presentation path alone.
+    function awaitFrame() {
+        let cancelled = false;
+        let frameId: number | null = null;
+        const done = () => {
+            if (cancelled) return;
+            cancelled = true;
+            frameWait = null;
+            stop();
+            showFrame();
+        };
+        const onEvent = () => done();
+        node.addEventListener("loadeddata", onEvent, { once: true });
+        node.addEventListener("playing", onEvent, { once: true });
+        if (typeof node.requestVideoFrameCallback === "function") {
+            frameId = node.requestVideoFrameCallback(() => done());
+        }
+        function stop() {
+            node.removeEventListener("loadeddata", onEvent);
+            node.removeEventListener("playing", onEvent);
+            if (frameId !== null) node.cancelVideoFrameCallback?.(frameId);
+        }
+        frameWait = () => {
+            cancelled = true;
+            stop();
+        };
+    }
 
     function load() {
         if (loaded) return;
         loaded = true;
         node.src = current;
+        awaitFrame();
     }
 
     function unload() {
         if (!loaded) return;
         loaded = false;
+        frameWait?.();
+        frameWait = null;
+        node.removeAttribute("data-frame");
         node.removeAttribute("src");
         node.load();
     }
@@ -146,7 +191,13 @@ export function gifTileVideo(node: HTMLVideoElement, url: string) {
         update(next: string) {
             if (next === current) return;
             current = next;
-            if (loaded) node.src = next;
+            if (!loaded) return;
+            // A new source has no frame yet: hide the old one until it shows.
+            frameWait?.();
+            frameWait = null;
+            node.removeAttribute("data-frame");
+            node.src = next;
+            awaitFrame();
         },
         destroy() {
             stopReviving();

@@ -24,10 +24,11 @@ export async function prepareDenoiser(
     engine: DenoiseEngine,
     timeoutMs: number,
     gpu = false,
+    npu = false,
 ): Promise<boolean> {
     const release = acquireVoiceFilters();
     try {
-        return await prepareDenoiserNow(engine, timeoutMs, gpu);
+        return await prepareDenoiserNow(engine, timeoutMs, gpu, npu);
     } finally {
         release();
     }
@@ -37,8 +38,11 @@ async function prepareDenoiserNow(
     engine: DenoiseEngine,
     timeoutMs: number,
     gpu: boolean,
+    npu: boolean,
 ): Promise<boolean> {
     if (engine === "fastenhancer" || engine === "fastenhancer-tiny") {
+        if (npu && (await prepareFastEnhancerGpu(feModel(engine), "webnn")))
+            return true;
         // The GPU first where asked for; the chain falls back to the CPU
         // worklet without it, so get that ready instead.
         if (gpu && (await prepareFastEnhancerGpu(feModel(engine)))) return true;

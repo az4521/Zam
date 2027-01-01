@@ -7,6 +7,7 @@
 // sync lands. See stores/customizationSync.svelte for the transport.
 import { t } from "$lib/i18n";
 import { setCaptureProtection } from "$lib/desktopCapture";
+import { onIosDevice } from "$lib/utils/mobileNative";
 import { MIN_SOUND_INTERVAL_MS } from "$lib/utils/soundboard";
 import {
     parseReceiptOverrides,
@@ -31,6 +32,8 @@ import {
     type Theme,
 } from "$lib/utils/theme";
 import { customCssBlockedByUrl, setStyleSheet } from "$lib/utils/customCss";
+import { sanitizeThemeCss } from "$lib/utils/themeCss";
+import { planThemeCssMigration } from "$lib/utils/themeCssMigration";
 import {
     normalizeTimeClock,
     normalizeDateStyle,
@@ -48,6 +51,8 @@ import {
     serializeAudioMap,
     type ParticipantAudio,
 } from "$lib/utils/participantAudio";
+import { runtimeConfig } from "$lib/runtimeConfig";
+import { parseDeploymentTheme } from "$lib/utils/deploymentTheme";
 import { auth } from "$lib/stores/auth.svelte";
 import { accountsState, getActiveAccount } from "$lib/stores/accounts.svelte";
 import { showToast } from "$lib/stores/toasts.svelte";
@@ -104,12 +109,14 @@ import { sanitizeThemeColors, type ThemeColors } from "$lib/utils/themePalette";
 import {
     sanitizeCustomPreset,
     isBuiltinPreset,
+    setDefaultPreset,
     defaultActivePresetName,
     resolveActivePreset,
     forkFromEdit,
     migrateThemeToPresetName,
     type CustomPreset,
     type ThemeBase,
+    type ThemePresetSource,
 } from "$lib/utils/themePreset";
 import {
     resolveMessageFont,
@@ -165,6 +172,18 @@ import {
 
 const STORAGE_PREFIX = "settings:";
 
+/** The deployment's default appearance (config.json), loaded before this
+ *  module is. Each is used only while nothing is stored for that setting. */
+const appearance = runtimeConfig().appearance ?? {};
+const deploymentTheme = parseDeploymentTheme(appearance.theme);
+if (appearance.theme && !deploymentTheme) {
+    console.warn("config.json: appearance.theme is not a theme, ignoring it");
+}
+setDefaultPreset(deploymentTheme);
+/** Its defaults for on/off settings outside "appearance". */
+const deploymentSettings: Partial<Record<string, boolean>> =
+    runtimeConfig().settings ?? {};
+
 /** A non-negative number setting (local-only), or `fallback`. */
 function readNonNegative(key: string, fallback: number): number {
     try {
@@ -177,7 +196,8 @@ function readNonNegative(key: string, fallback: number): number {
     }
 }
 
-function readBool(key: string, fallback: boolean): boolean {
+function readBool(key: string, builtIn: boolean): boolean {
+    const fallback = deploymentSettings[key] ?? builtIn;
     try {
         const v = localStorage.getItem(STORAGE_PREFIX + key);
         return v === null ? fallback : v === "true";
@@ -233,9 +253,11 @@ export function readSplitHomeDmsFor(userId: string | null): boolean {
     return readScoped(STORAGE_PREFIX + "splitHomeDms", userId) === "true";
 }
 
-function readAccountBool(key: string, fallback: boolean): boolean {
+function readAccountBool(key: string, builtIn: boolean): boolean {
     const value = readAccountString(key);
-    return value === null ? fallback : value === "true";
+    return value === null
+        ? (deploymentSettings[key] ?? builtIn)
+        : value === "true";
 }
 
 function writeAccountBool(key: string, value: boolean): void {
@@ -288,14 +310,38 @@ function readSoundInterval(): number {
 }
 
 /** How the room list draws rooms: "channels" (Discord-style channel rows,
- *  in the order the space or tags give) or "classic" (one list ordered by
- *  latest activity, each row with its avatar and newest message). */
-export type RoomListStyle = "channels" | "classic";
+ *  in the order the space or tags give), "classic" (one list ordered by
+ *  latest activity, each row with its avatar and newest message) or
+ *  "classic-names" (the same without the message). */
+export type RoomListStyle = "channels" | "classic" | "classic-names";
+
+/** Whether the room list is one of the classic ones, with room pictures. */
+export function isClassicRoomList(): boolean {
+    return settingsState.roomListStyle !== "channels";
+}
+
+/** Size of the pictures in the classic room lists, in px. */
+export const ROOM_PICTURE_SIZES = { large: 32, medium: 24, small: 20 };
+export type RoomPictureSize = keyof typeof ROOM_PICTURE_SIZES;
+
+/** A pattern date-fns rejects would blank every timestamp in the app. */
+function defaultDatePattern(): string {
+    const p = appearance.customDatePattern;
+    return p && previewDatePattern(p) !== null ? p : "yyyy-MM-dd";
+}
 
 function readRoomListStyle(): RoomListStyle {
-    return readAccountString("roomListStyle") === "classic"
-        ? "classic"
+    const style =
+        readAccountString("roomListStyle") ?? appearance.roomListStyle;
+    return style === "classic" || style === "classic-names"
+        ? style
         : "channels";
+}
+
+function readRoomPictureSize(): RoomPictureSize {
+    const size =
+        readAccountString("roomPictureSize") ?? appearance.roomPictureSize;
+    return size === "medium" || size === "small" ? size : "large";
 }
 
 function readDmSortOrder(): DmSortOrder {
@@ -454,16 +500,23 @@ export const settingsState = $state({
         return resolved.base as Theme;
     },
     /** Timestamp display (device-global, like theme). See utils/timeFormat. */
-    timeClock: normalizeTimeClock(readString("timeClock")),
-    dateStyle: normalizeDateStyle(readString("dateStyle")),
+    timeClock: normalizeTimeClock(
+        readString("timeClock") ?? appearance.timeClock ?? null,
+    ),
+    dateStyle: normalizeDateStyle(
+        readString("dateStyle") ?? appearance.dateStyle ?? null,
+    ),
     /** Which tab the GIF picker opens on (device-global, like theme). */
     gifDefaultTab: normalizeGifTab(readString("gifDefaultTab")),
     /** Base URL of the user's own Discord link refresh service
      *  (services/discord-refresh-proxy), used by the Discord favourites
      *  import for GIFs uploaded to Discord. Device-global; "" when unset. */
     discordRefreshServiceUrl: readString("discordRefreshServiceUrl") ?? "",
-    customDatePattern: readString("customDatePattern") || "yyyy-MM-dd",
-    alwaysAbsolute: readBool("alwaysAbsolute", false),
+    customDatePattern: readString("customDatePattern") || defaultDatePattern(),
+    alwaysAbsolute: readBool(
+        "alwaysAbsolute",
+        appearance.alwaysAbsolute ?? false,
+    ),
     /** Show full Matrix ids (@user:server) instead of display names across
      *  the UI. Default OFF (display names). Rides customization sync so it
      *  follows the account across devices, like alwaysAbsolute. */
@@ -471,15 +524,42 @@ export const settingsState = $state({
     /** Right-align own message bubbles in a distinct coloured bubble (Discord/
      *  iMessage convention). Default OFF (Discord uniform-left). Rides
      *  customization sync so it follows the account across devices. */
-    rightAlignOwnBubbles: readBool("rightAlignOwnBubbles", false),
+    rightAlignOwnBubbles: readBool(
+        "rightAlignOwnBubbles",
+        appearance.rightAlignOwnBubbles ?? false,
+    ),
     /** Render everyone's messages in bubbles, not only own right-aligned ones. */
-    bubbleAllMessages: readBool("bubbleAllMessages", false),
+    bubbleAllMessages: readBool(
+        "bubbleAllMessages",
+        appearance.bubbleAllMessages ?? false,
+    ),
+    /** Float the message box over the end of the chat instead of below it.
+     *  Default OFF. Rides customization sync. */
+    floatingComposer: readBool(
+        "floatingComposer",
+        appearance.floatingComposer ?? false,
+    ),
+    /** Draw a custom emoji in the message box without its `:shortcode:`.
+     *  Default OFF. Rides customization sync. */
+    hideEmojiCodes: readBool("hideEmojiCodes", false),
+    /** Yellow highlight on mentions, replies and highlight-rule matches in the
+     *  timeline. Default ON. Rides customization sync. */
+    highlightMentions: readBool(
+        "highlightMentions",
+        appearance.highlightMentions ?? true,
+    ),
     /** Draw senders' names in the colour they chose in their profile
      *  (MSC4522). Default ON. Rides customization sync. */
-    showNameColours: readBool("showNameColours", true),
+    showNameColours: readBool(
+        "showNameColours",
+        appearance.showNameColours ?? true,
+    ),
     /** Show a compact line in the timeline when someone joins the room (a real
      *  join, not a name or avatar change). Default ON. Rides customization sync. */
     showJoinEvents: readBool("showJoinEvents", true),
+    /** Leave out the join lines of people who may not post in the room (most
+     *  of an announcement room). Default ON. Rides customization sync. */
+    hideReadOnlyJoins: readBool("hideReadOnlyJoins", true),
     /** Show a compact line when someone leaves, is kicked or is banned. Default
      *  OFF. Rides customization sync. */
     showLeaveEvents: readBool("showLeaveEvents", false),
@@ -500,6 +580,10 @@ export const settingsState = $state({
     /** Device-global: whether the packaged desktop/Android build auto-downloads
      *  updates. Default ON; the escape hatch is this toggle. */
     autoUpdateEnabled: readBool("autoUpdateEnabled", true),
+    /** Device-global: with autoUpdateEnabled, also auto-download updates on a
+     *  metered connection or mobile data. Default OFF: the update prompt
+     *  offers a Download button there instead. */
+    autoUpdateOnMetered: readBool("autoUpdateOnMetered", false),
     /** Debug: hide the update banner and toast. The checker still runs, and
      *  automatic updates still apply. Default OFF (prompts shown). */
     updateNagDisabled: readBool("updateNagDisabled", false),
@@ -587,6 +671,10 @@ export const settingsState = $state({
      *  only posts the event (see media.ts startPreUpload). Files removed before
      *  sending still count toward the server's upload limit. Default ON. Local-only. */
     preUploadAttachments: readBool("preUploadAttachments", true),
+    // Debug: full-size photos are decoded one at a time for their small copies
+    // (utils/tileImage). On by default where the system kills a page that uses
+    // too much memory.
+    lowMemoryDecoding: readBool("lowMemoryDecoding", onIosDevice()),
     /** Debug: room links from the # autocomplete use matrix: URIs instead of
      *  matrix.to links. */
     matrixUriRoomLinks: readBool("matrixUriRoomLinks", false),
@@ -650,24 +738,25 @@ export const settingsState = $state({
      *  regardless of this toggle (see utils/motionPreference resolveReducedMotion).
      *  Deliberately device-local (readBool/writeBool, no customization sync):
      *  motion/battery is a per-device call, like the OS setting it augments. */
-    reduceMotion: readBool("reduceMotion", false),
-    /** The user's own CSS (Settings > Appearance), applied on top of the
-     *  theme. Empty by default; the switch lets it be paused without losing it. */
-    customCss: readString("customCss") ?? "",
-    customCssEnabled: readBool("customCssEnabled", true),
+    reduceMotion: readBool("reduceMotion", appearance.reduceMotion ?? false),
     /** Device-local whole-UI scale in percent (75-150, step 5, default 100).
      *  Drives the root font-size. Falls back to migrating the legacy
      *  `messageFontSize` px key when `interfaceScale` was never written. NOT synced. */
     interfaceScale: resolveStoredInterfaceScale(
         readString("interfaceScale"),
         readString("messageFontSize"),
+        appearance.interfaceScale,
     ),
     /** Device-local chat message + composer text scale in percent (80-200,
      *  step 10, default 100). Drives --message-text-scale. NOT synced. */
-    messageTextScale: resolveMessageTextScale(readString("messageTextScale")),
+    messageTextScale: resolveMessageTextScale(
+        readString("messageTextScale") ?? appearance.messageTextScale,
+    ),
     /** Device-local message font family key ("system" | "inter" | "atkinson").
      *  NOT synced: a bundled font binary cannot ride the JSON theme sync. */
-    messageFont: resolveMessageFont(readString("messageFont")),
+    messageFont: resolveMessageFont(
+        readString("messageFont") ?? appearance.messageFont,
+    ),
     /** Device-local display name of the uploaded custom message font, or null.
      *  The font BINARY lives in IndexedDB (never synced — a font file cannot
      *  ride the JSON theme). Registered as a FontFace at boot (initCustomFont).
@@ -734,14 +823,21 @@ export const settingsState = $state({
      *  sound and push delivery. Off unregisters this device's pusher; other
      *  devices and the account's push rules are untouched. */
     deviceNotifications: readBool("deviceNotifications", true),
-    /** Device-global: which notifications raise the OS pop-up and taskbar
-     *  flash: "loud" (sound tweak only), "all" (loud + silent, the default) or
+    /** Device-global: which notifications raise the OS pop-up: "loud" (sound tweak only), "all" (loud + silent, the default) or
      *  "none". Device-local by design (readString/writeString, never scoped):
      *  it is a per-machine call, like hideNotificationBody. */
     desktopAlertMode: normalizeDesktopAlertMode(readString("desktopAlertMode")),
+    /** The same choice for the taskbar flash. One setting used to cover both,
+     *  so until this one is chosen it follows what was stored there. */
+    taskbarFlashMode: normalizeDesktopAlertMode(
+        readString("taskbarFlashMode") ?? readString("desktopAlertMode"),
+    ),
     /** Keep the mobile room-list drawer open after navigating (Home, spaces,
      *  rooms) instead of auto-closing it. */
-    keepSidebarOpen: readBool("keepSidebarOpen", false),
+    keepSidebarOpen: readBool(
+        "keepSidebarOpen",
+        appearance.keepSidebarOpen ?? false,
+    ),
     /** Hide widget launch messages (game and widget invites) from the room
      *  media browser. Device-local: readBool/writeBool, never customization sync. */
     hideWidgetLaunchesInMedia: readBool("hideWidgetLaunchesInMedia", false),
@@ -802,8 +898,33 @@ export const settingsState = $state({
     roomSortOrders: readRoomSortOrders(),
     /** Room list layout (Appearance); per account. */
     roomListStyle: readRoomListStyle(),
+    /** Per-account: see ROOM_PICTURE_SIZES. */
+    roomPictureSize: readRoomPictureSize(),
     /** Home's DMs get their own space-bar button (Appearance); per account. */
-    splitHomeDms: readAccountBool("splitHomeDms", false),
+    splitHomeDms: readAccountBool(
+        "splitHomeDms",
+        appearance.splitHomeDms ?? false,
+    ),
+    /** Per-account: no Home button while Home, split from the DMs, has nothing in
+     *  it. Default OFF. */
+    hideEmptyHome: readAccountBool(
+        "hideEmptyHome",
+        appearance.hideEmptyHome ?? false,
+    ),
+    /** Home lists every chat, and a # button the rooms in no space
+     *  (Appearance); per account. */
+    homeShowsAllRooms: readAccountBool(
+        "homeShowsAllRooms",
+        appearance.homeShowsAllRooms ?? false,
+    ),
+    /** Muted rooms show no unread dot (Appearance); per account. */
+    hideMutedUnread: readAccountBool("hideMutedUnread", false),
+    /** Single-clicking a space or Home in the space bar shows its overview
+     *  instead of opening a room (Appearance); per account. */
+    spaceClickOverview: readAccountBool(
+        "spaceClickOverview",
+        appearance.spaceClickOverview ?? false,
+    ),
     /** The presence status_msg we last mirrored our profile status into. A
      *  presence update without a status_msg clears it on some servers, so it
      *  is re-sent with every presence change. */
@@ -944,11 +1065,11 @@ export function activeBase(): ThemeBase {
     ).base;
 }
 
-/** COMPAT SHIM: Get just the colors from a preset by name. Returns empty object if preset not found.
+/** COMPAT SHIM: Get just the colors from a preset by name. A name that is not
+ * a preset gets the default preset's (none, unless the deployment set one).
  * Use this in components that were written for the old colors-only themePresets. */
 export function getPresetColors(name: string): ThemeColors {
-    const preset = settingsState.themePresets[name];
-    return preset?.colors ?? {};
+    return resolveActivePreset(name, settingsState.themePresets).colors;
 }
 
 // Boot apply: reflect the stored reduce-motion preference onto the root
@@ -957,9 +1078,6 @@ export function getPresetColors(name: string): ThemeColors {
 applyReduceMotion(settingsState.reduceMotion);
 applyStreamerMode(settingsState.streamerMode);
 if (settingsState.hideFromCapture) setCaptureProtection(true);
-
-// Boot apply: the user's own stylesheet, unless the URL asks for none.
-applyCustomCss();
 
 // Boot apply: turn spellcheck off globally for text fields that don't set
 // their own attribute. The message editors set theirs explicitly.
@@ -1023,9 +1141,10 @@ function syncActiveThemeFont(): void {
 
 /** Returns the colors for the active preset, or null if none is active or it has no overrides. */
 export function activePresetColors(): ThemeColors | null {
-    const name = settingsState.activePreset;
-    if (!name) return null;
-    const resolved = resolveActivePreset(name, settingsState.themePresets);
+    const resolved = resolveActivePreset(
+        settingsState.activePreset,
+        settingsState.themePresets,
+    );
     if (!resolved.colors || Object.keys(resolved.colors).length === 0)
         return null;
     return resolved.colors;
@@ -1047,9 +1166,23 @@ function customizationChanged(): void {
     customizationListener?.();
 }
 
-/** The Customization panel's settings, in account-data wire form. */
+/** Whether a setting is showing the deployment's default rather than the
+ *  user's choice. A synced value is stored too, so nothing stored means that
+ *  neither this device nor the account has one. */
+function isDeploymentDefault(key: keyof ClientCustomization): boolean {
+    if (key === "theme")
+        return !!deploymentTheme && !settingsState.activePreset;
+    return (
+        (key in appearance || key in deploymentSettings) &&
+        readString(key) === null
+    );
+}
+
+/** The Customization panel's settings, in account-data wire form. The
+ *  deployment's defaults are left out: they are not the user's choices, so
+ *  they must not follow the account to other clients. */
 export function customizationSnapshot(): ClientCustomization {
-    return {
+    const snapshot: ClientCustomization = {
         theme: settingsState.theme,
         timeClock: settingsState.timeClock,
         dateStyle: settingsState.dateStyle,
@@ -1060,8 +1193,12 @@ export function customizationSnapshot(): ClientCustomization {
         showMatrixIds: settingsState.showMatrixIds,
         rightAlignOwnBubbles: settingsState.rightAlignOwnBubbles,
         bubbleAllMessages: settingsState.bubbleAllMessages,
+        floatingComposer: settingsState.floatingComposer,
+        hideEmojiCodes: settingsState.hideEmojiCodes,
+        highlightMentions: settingsState.highlightMentions,
         showNameColours: settingsState.showNameColours,
         showJoinEvents: settingsState.showJoinEvents,
+        hideReadOnlyJoins: settingsState.hideReadOnlyJoins,
         showLeaveEvents: settingsState.showLeaveEvents,
         shareCallStatus: settingsState.shareCallStatus,
         themePresets: Object.fromEntries(
@@ -1073,6 +1210,10 @@ export function customizationSnapshot(): ClientCustomization {
         themePresetTombstones: { ...settingsState.themePresetTombstones },
         activePreset: settingsState.activePreset,
     };
+    for (const key of Object.keys(snapshot) as (keyof ClientCustomization)[]) {
+        if (isDeploymentDefault(key)) delete snapshot[key];
+    }
+    return snapshot;
 }
 
 /** This device's preset collection (presets and tombstones), as merged. */
@@ -1207,7 +1348,75 @@ function reapplyActivePreset(): void {
         }
     }
     applyPreset(resolved.base as Theme, colors);
+    applyThemePresetCss(resolved.css);
     syncActiveThemeFont();
+}
+
+/**
+ * Apply the active preset's CSS, or remove it. Sanitised again here (the
+ * stored copy was already, but a preset may come from anywhere). Off under
+ * ?nocustomcss, the escape hatch for a rule that locks the app.
+ */
+function applyThemePresetCss(css: string | undefined): void {
+    const safe = customCssBlockedByUrl() ? "" : sanitizeThemeCss(css);
+    setStyleSheet("zam-theme", safe);
+}
+
+/** Device-wide custom CSS the settings box used to write. Kept in localStorage
+ *  as a backup; read only by the one-time move below. */
+const LEGACY_CUSTOM_CSS_KEY = "customCss";
+const LEGACY_CUSTOM_CSS_ENABLED_KEY = "customCssEnabled";
+const CUSTOM_CSS_MIGRATED_KEY = "customCssMigrated";
+
+/**
+ * Move the retired global custom CSS into this account's theme CSS, once per
+ * account. Runs after the account's presets are loaded. The old key is never
+ * deleted, so it stays as a backup.
+ */
+function migrateLegacyCustomCss(): void {
+    if (!auth.userId) return;
+    if (readAccountString(CUSTOM_CSS_MIGRATED_KEY) !== null) return;
+    writeAccountString(CUSTOM_CSS_MIGRATED_KEY, "1");
+
+    let oldCss: string | null = null;
+    try {
+        oldCss = localStorage.getItem(STORAGE_PREFIX + LEGACY_CUSTOM_CSS_KEY);
+    } catch {
+        oldCss = null;
+    }
+    const plan = planThemeCssMigration({
+        oldCss,
+        enabled: readBool(LEGACY_CUSTOM_CSS_ENABLED_KEY, true),
+        activePreset: settingsState.activePreset,
+        presets: settingsState.themePresets,
+        newThemeName: t("themeCss.migratedName"),
+    });
+
+    if (plan.kind === "none") return;
+    if (plan.kind === "dropped") {
+        showToast(t("themeCss.migrateDropped"));
+        return;
+    }
+    if (plan.kind === "tooLarge") {
+        showToast(t("themeCss.migrateTooLarge"));
+        return;
+    }
+
+    const name = plan.name;
+    if (plan.kind === "update") {
+        const preset = settingsState.themePresets[name];
+        saveCustomPreset(name, preset.base, preset.colors, undefined, plan.css);
+    } else if (!plan.reuse) {
+        saveCustomPreset(name, plan.base, {}, undefined, plan.css);
+    }
+    if (plan.kind === "create") setActivePreset(name);
+
+    showToast(
+        t(plan.partly ? "themeCss.migratedPartly" : "themeCss.migrated", {
+            name,
+        }),
+        { tone: "accent" },
+    );
 }
 
 /**
@@ -1266,10 +1475,11 @@ export function reloadPresetCache(): void {
  * fields keep their current value.
  */
 export function applyCustomization(c: ClientCustomization): void {
-    // Legacy theme field: migrate to activePreset if activePreset is not already set
+    // Legacy theme field, from a build without presets. A build with them
+    // writes activePreset too, empty when the user has not picked a theme.
     if (
         c.theme !== undefined &&
-        !c.activePreset &&
+        c.activePreset === undefined &&
         !settingsState.activePreset
     ) {
         const migrated = migrateThemeToPresetName(c.theme);
@@ -1314,6 +1524,10 @@ export function applyCustomization(c: ClientCustomization): void {
         settingsState.showJoinEvents = c.showJoinEvents;
         writeBool("showJoinEvents", c.showJoinEvents);
     }
+    if (c.hideReadOnlyJoins !== undefined) {
+        settingsState.hideReadOnlyJoins = c.hideReadOnlyJoins;
+        writeBool("hideReadOnlyJoins", c.hideReadOnlyJoins);
+    }
     if (c.showLeaveEvents !== undefined) {
         settingsState.showLeaveEvents = c.showLeaveEvents;
         writeBool("showLeaveEvents", c.showLeaveEvents);
@@ -1325,6 +1539,18 @@ export function applyCustomization(c: ClientCustomization): void {
     if (c.bubbleAllMessages !== undefined) {
         settingsState.bubbleAllMessages = c.bubbleAllMessages;
         writeBool("bubbleAllMessages", c.bubbleAllMessages);
+    }
+    if (c.floatingComposer !== undefined) {
+        settingsState.floatingComposer = c.floatingComposer;
+        writeBool("floatingComposer", c.floatingComposer);
+    }
+    if (c.hideEmojiCodes !== undefined) {
+        settingsState.hideEmojiCodes = c.hideEmojiCodes;
+        writeBool("hideEmojiCodes", c.hideEmojiCodes);
+    }
+    if (c.highlightMentions !== undefined) {
+        settingsState.highlightMentions = c.highlightMentions;
+        writeBool("highlightMentions", c.highlightMentions);
     }
     if (c.gifDefaultTab !== undefined) {
         settingsState.gifDefaultTab = normalizeGifTab(c.gifDefaultTab);
@@ -1346,6 +1572,7 @@ export function applyCustomization(c: ClientCustomization): void {
 /** Reload settings whose meaning belongs to the active Matrix account. */
 export function reloadAccountSettings(): void {
     reloadPresetCache();
+    migrateLegacyCustomCss();
     settingsState.privateReadReceipts = readAccountBool(
         "privateReadReceipts",
         false,
@@ -1383,7 +1610,24 @@ export function reloadAccountSettings(): void {
     settingsState.dmSortOrder = readDmSortOrder();
     settingsState.roomSortOrders = readRoomSortOrders();
     settingsState.roomListStyle = readRoomListStyle();
-    settingsState.splitHomeDms = readAccountBool("splitHomeDms", false);
+    settingsState.roomPictureSize = readRoomPictureSize();
+    settingsState.splitHomeDms = readAccountBool(
+        "splitHomeDms",
+        appearance.splitHomeDms ?? false,
+    );
+    ((settingsState.hideEmptyHome = readAccountBool(
+        "hideEmptyHome",
+        appearance.hideEmptyHome ?? false,
+    )),
+        (settingsState.homeShowsAllRooms = readAccountBool(
+            "homeShowsAllRooms",
+            appearance.homeShowsAllRooms ?? false,
+        )));
+    settingsState.hideMutedUnread = readAccountBool("hideMutedUnread", false);
+    settingsState.spaceClickOverview = readAccountBool(
+        "spaceClickOverview",
+        appearance.spaceClickOverview ?? false,
+    );
     settingsState.ownStatusMessage =
         readAccountString("ownStatusMessage") ?? "";
     settingsState.audioInputDeviceId =
@@ -1538,6 +1782,24 @@ export function setBubbleAllMessages(value: boolean): void {
     customizationChanged();
 }
 
+export function setFloatingComposer(value: boolean): void {
+    settingsState.floatingComposer = value;
+    writeBool("floatingComposer", value);
+    customizationChanged();
+}
+
+export function setHideEmojiCodes(value: boolean): void {
+    settingsState.hideEmojiCodes = value;
+    writeBool("hideEmojiCodes", value);
+    customizationChanged();
+}
+
+export function setHighlightMentions(value: boolean): void {
+    settingsState.highlightMentions = value;
+    writeBool("highlightMentions", value);
+    customizationChanged();
+}
+
 export function setRightAlignOwnBubbles(value: boolean): void {
     settingsState.rightAlignOwnBubbles = value;
     writeBool("rightAlignOwnBubbles", value);
@@ -1547,6 +1809,11 @@ export function setRightAlignOwnBubbles(value: boolean): void {
 export function setShowJoinEvents(value: boolean): void {
     settingsState.showJoinEvents = value;
     writeBool("showJoinEvents", value);
+}
+
+export function setHideReadOnlyJoins(value: boolean): void {
+    settingsState.hideReadOnlyJoins = value;
+    writeBool("hideReadOnlyJoins", value);
 }
 
 export function setShowLeaveEvents(value: boolean): void {
@@ -1574,6 +1841,11 @@ export function setAutoUpdateEnabled(value: boolean): void {
     writeBool("autoUpdateEnabled", value);
 }
 
+export function setAutoUpdateOnMetered(value: boolean): void {
+    settingsState.autoUpdateOnMetered = value;
+    writeBool("autoUpdateOnMetered", value);
+}
+
 export function setUpdateNagDisabled(value: boolean): void {
     settingsState.updateNagDisabled = value;
     writeBool("updateNagDisabled", value);
@@ -1582,27 +1854,6 @@ export function setUpdateNagDisabled(value: boolean): void {
 export function setMinimizeToTrayOnClose(value: boolean): void {
     settingsState.minimizeToTrayOnClose = value;
     writeBool("minimizeToTrayOnClose", value);
-}
-
-export function applyCustomCss(): void {
-    setStyleSheet(
-        "user",
-        settingsState.customCssEnabled && !customCssBlockedByUrl()
-            ? settingsState.customCss
-            : "",
-    );
-}
-
-export function setCustomCss(value: string): void {
-    settingsState.customCss = value;
-    writeString("customCss", value);
-    applyCustomCss();
-}
-
-export function setCustomCssEnabled(value: boolean): void {
-    settingsState.customCssEnabled = value;
-    writeBool("customCssEnabled", value);
-    applyCustomCss();
 }
 
 export function setRichPresenceEnabled(value: boolean): void {
@@ -1760,6 +2011,11 @@ export function setNativeMessageMenuOnDesktop(value: boolean): void {
 export function setMatrixUriRoomLinks(value: boolean): void {
     settingsState.matrixUriRoomLinks = value;
     writeBool("matrixUriRoomLinks", value);
+}
+
+export function setLowMemoryDecoding(value: boolean): void {
+    settingsState.lowMemoryDecoding = value;
+    writeBool("lowMemoryDecoding", value);
 }
 
 export function setPreUploadAttachments(value: boolean): void {
@@ -1967,7 +2223,15 @@ export function setDeviceNotifications(value: boolean): void {
     writeBool("deviceNotifications", value);
 }
 
+export function setTaskbarFlashMode(value: DesktopAlertMode): void {
+    const next = normalizeDesktopAlertMode(value);
+    settingsState.taskbarFlashMode = next;
+    writeString("taskbarFlashMode", next);
+}
+
 export function setDesktopAlertMode(value: DesktopAlertMode): void {
+    // Or a taskbar setting never chosen would change with it at the next start.
+    setTaskbarFlashMode(settingsState.taskbarFlashMode);
     const next = normalizeDesktopAlertMode(value);
     settingsState.desktopAlertMode = next;
     writeString("desktopAlertMode", next);
@@ -2087,14 +2351,39 @@ export function setRoomSortOrder(
     writeAccountString("roomSortOrders", JSON.stringify(next));
 }
 
+export function setHomeShowsAllRooms(value: boolean): void {
+    settingsState.homeShowsAllRooms = value;
+    writeAccountBool("homeShowsAllRooms", value);
+}
+
 export function setSplitHomeDms(value: boolean): void {
     settingsState.splitHomeDms = value;
     writeAccountBool("splitHomeDms", value);
 }
 
+export function setHideEmptyHome(value: boolean): void {
+    settingsState.hideEmptyHome = value;
+    writeAccountBool("hideEmptyHome", value);
+}
+
+export function setHideMutedUnread(value: boolean): void {
+    settingsState.hideMutedUnread = value;
+    writeAccountBool("hideMutedUnread", value);
+}
+
+export function setSpaceClickOverview(value: boolean): void {
+    settingsState.spaceClickOverview = value;
+    writeAccountBool("spaceClickOverview", value);
+}
+
 export function setRoomListStyle(value: RoomListStyle): void {
     settingsState.roomListStyle = value;
     writeAccountString("roomListStyle", value);
+}
+
+export function setRoomPictureSize(value: RoomPictureSize): void {
+    settingsState.roomPictureSize = value;
+    writeAccountString("roomPictureSize", value);
 }
 
 export function setOwnPresenceSetting(value: PresenceState): void {
@@ -2429,12 +2718,18 @@ export function setActivePreset(name: string): void {
 
 /** Save a custom preset with base and color overrides. Refuses to shadow a built-in name.
  *  `font`: a font to set, `null` to remove it, or omitted to keep the preset's
- *  current font (the live colour editor saves without one). */
+ *  current font (the live colour editor saves without one).
+ *  `css`: theme CSS to set (sanitised), `null` or "" to remove it, or omitted to
+ *  keep the current CSS.
+ *  `options.source`: the repo theme it came from, `null` to clear it, or omitted
+ *  to keep the current source (a local edit keeps it). */
 export function saveCustomPreset(
     name: string,
     base: ThemeBase,
     colors: Partial<Record<string, string>>,
     font?: ThemeFont | null,
+    css?: string | null,
+    options: { source?: ThemePresetSource | null } = {},
 ): void {
     if (!name) return;
     if (isBuiltinPreset(name)) {
@@ -2447,10 +2742,22 @@ export function saveCustomPreset(
             : font === null
               ? undefined
               : sanitizeThemeFont(font, { allowSource: true });
+    const keptCss =
+        css === undefined
+            ? settingsState.themePresets[name]?.css
+            : css === null
+              ? undefined
+              : sanitizeThemeCss(css) || undefined;
+    const keptSource =
+        options.source === undefined
+            ? settingsState.themePresets[name]?.source
+            : (options.source ?? undefined);
     savePresetLocally(name, {
         base,
         colors: clean,
         ...(kept ? { font: kept } : {}),
+        ...(keptCss ? { css: keptCss } : {}),
+        ...(keptSource ? { source: keptSource } : {}),
     });
     if (settingsState.activePreset === name) {
         reapplyActivePreset();
@@ -2475,9 +2782,18 @@ export function forkActivePreset(
     newName: string,
     editedColors: Partial<Record<string, string>>,
 ): void {
-    const sourceBase = activeBase();
-    const forked = forkFromEdit(sourceBase, editedColors, newName);
-    saveCustomPreset(forked.name, forked.preset.base, forked.preset.colors);
+    const source = resolveActivePreset(
+        settingsState.activePreset,
+        settingsState.themePresets,
+    );
+    const forked = forkFromEdit(source.base, editedColors, newName);
+    saveCustomPreset(
+        forked.name,
+        forked.preset.base,
+        forked.preset.colors,
+        source.font,
+        source.css,
+    );
 }
 
 /** Rename a custom preset. Returns true on success, false if the rename was rejected.

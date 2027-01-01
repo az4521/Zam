@@ -41,11 +41,19 @@ import {
     sendExistingMedia,
     sendFile,
     sendGallery,
+    setOutgoingFileTransform,
+    resetMediaUploadSizeLimit,
+    startPreUpload,
+    detachPreUpload,
+    claimPreUpload,
 } from "./media";
 import { encryptAttachment } from "$lib/utils/encryptAttachment";
 import { GIF_VIDEO_INFO_FLAGS } from "$lib/utils/gifVideo";
 import type { ReusableMedia } from "./favouriteFile";
-import { setFaststartVideos } from "$lib/stores/settings.svelte";
+import {
+    setFaststartVideos,
+    setPreUploadAttachments,
+} from "$lib/stores/settings.svelte";
 
 function makeClient() {
     return {
@@ -94,7 +102,7 @@ describe("sendExistingMedia", () => {
     };
 
     it("points a new m.image at plaintext media without uploading", async () => {
-        expect(await sendExistingMedia("!r", plain, "cat.gif")).toBe(true);
+        expect(await sendExistingMedia("!r", plain, "cat.gif")).toBe("$e");
         expect(client().uploadContent).not.toHaveBeenCalled();
         expect(sentContent(client())).toEqual({
             msgtype: "m.image",
@@ -110,7 +118,7 @@ describe("sendExistingMedia", () => {
             url: "mxc://s/clip",
             info: { mimetype: "video/mp4", size: 9 },
         };
-        expect(await sendExistingMedia("!r", video, "clip.mp4")).toBe(true);
+        expect(await sendExistingMedia("!r", video, "clip.mp4")).toBe("$e");
         expect(sentContent(client()).msgtype).toBe("m.video");
     });
 
@@ -185,7 +193,7 @@ describe("sendExistingMedia", () => {
 
     it("sends encrypted media in an encrypted room, without uploading", async () => {
         room.encrypted = true;
-        expect(await sendExistingMedia("!r", encrypted, "cat.png")).toBe(true);
+        expect(await sendExistingMedia("!r", encrypted, "cat.png")).toBe("$e");
         expect(client().uploadContent).not.toHaveBeenCalled();
         const content = sentContent(client());
         expect(content.file).toEqual(encryptedFile);
@@ -357,6 +365,119 @@ describe("sendFile video faststart", () => {
         await send(doc);
         expect(faststart.fn).not.toHaveBeenCalled();
         expect(uploaded()).toBe(doc);
+    });
+});
+
+describe("sendFile file transform", () => {
+    // The upload limit is looked up once per session.
+    beforeEach(() => resetMediaUploadSizeLimit());
+    const client = () => slot.client as ReturnType<typeof makeClient>;
+    afterEach(() => {
+        setOutgoingFileTransform(null);
+        resetMediaUploadSizeLimit();
+    });
+    type Run = Parameters<typeof setOutgoingFileTransform>[0] & object;
+    const use = (run: Run["run"], key = "1") =>
+        setOutgoingFileTransform({ run, key: () => key });
+    /** Attach `file`, let its pre-upload settle, and claim it as Send does. */
+    const claim = async (file: File, beforeSend?: () => void) => {
+        setPreUploadAttachments(true);
+        startPreUpload("q", "!r:s", file, file.name, () => true);
+        await new Promise((r) => setTimeout(r, 30));
+        beforeSend?.();
+        return claimPreUpload(detachPreUpload("q"), "!r:s", file, file.name);
+    };
+
+    it("uploads and describes the file the transform returns", async () => {
+        const small = new File(["s"], "small.txt", { type: "text/plain" });
+        use(async () => small);
+        await sendFile("!r:s", new File(["large"], "large.bin"));
+        const uploaded = client().uploadContent.mock.calls[0][0] as File;
+        expect(uploaded.name).toBe("small.txt");
+        expect(sentContent(client())).toMatchObject({
+            body: "small.txt",
+            info: { mimetype: "text/plain", size: 1 },
+        });
+    });
+
+    it("checks the upload limit against the transformed file", async () => {
+        client().getMediaConfig.mockResolvedValue({ "m.upload.size": 2 });
+        use(async () => new File(["s"], "small.txt"));
+        await sendFile("!r:s", new File(["large"], "large.bin"));
+        expect(client().sendMessage).toHaveBeenCalledOnce();
+    });
+
+    it("uploads nothing when cancelled during the transform", async () => {
+        const abort = new AbortController();
+        use(async (file) => {
+            abort.abort();
+            return file;
+        });
+        await expect(
+            sendFile(
+                "!r:s",
+                new File(["x"], "x.bin"),
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                abort.signal,
+            ),
+        ).rejects.toMatchObject({ name: "AbortError" });
+        expect(client().uploadContent).not.toHaveBeenCalled();
+    });
+
+    it("does not wait for a transform that ignores the cancel", async () => {
+        const abort = new AbortController();
+        use(() => new Promise(() => {}));
+        const sent = sendFile(
+            "!r:s",
+            new File(["x"], "x.bin"),
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            abort.signal,
+        );
+        abort.abort();
+        await expect(sent).rejects.toMatchObject({ name: "AbortError" });
+    });
+
+    it("reuses the result when the pre-upload failed", async () => {
+        client().uploadContent.mockRejectedValueOnce(new Error("offline"));
+        const run = vi.fn(async () => new File(["s"], "small.bin"));
+        use(run);
+        const file = new File(["large"], "large.bin");
+        expect(await claim(file)).toBeNull();
+        await sendFile("!r:s", file);
+        expect(run).toHaveBeenCalledOnce();
+        expect(sentContent(client())).toMatchObject({ body: "small.bin" });
+    });
+
+    it("runs again once a reused result was still too large", async () => {
+        client().getMediaConfig.mockResolvedValue({ "m.upload.size": 2 });
+        const run = vi.fn(async () => new File(["still"], "small.bin"));
+        use(run);
+        const file = new File(["largest"], "large.bin");
+        expect(await claim(file)).toBeNull();
+        await expect(sendFile("!r:s", file)).rejects.toThrow();
+        expect(run).toHaveBeenCalledOnce();
+        await expect(sendFile("!r:s", file)).rejects.toThrow();
+        expect(run).toHaveBeenCalledTimes(2);
+    });
+
+    it("drops a pre-upload when the transforms changed since", async () => {
+        use(async () => new File(["s"], "small.bin"));
+        const file = new File(["large"], "large.bin");
+        expect(await claim(file, () => setOutgoingFileTransform(null))).toBe(
+            null,
+        );
+        await sendFile("!r:s", file);
+        expect(sentContent(client())).toMatchObject({ body: "large.bin" });
     });
 });
 

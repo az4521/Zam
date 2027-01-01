@@ -3,7 +3,9 @@ import {
     SWIPE_ENGAGE_PX,
     SWIPE_SHORT_PX,
     SWIPE_FAR_PX,
-    SWIPE_MAX_PX,
+    SWIPE_EDIT_MIN_GAP_PX,
+    editThresholdFromPercent,
+    swipeMaxTranslate,
     shouldEngageSwipe,
     swipeStage,
     resolveSwipeAction,
@@ -67,8 +69,30 @@ describe("clampSwipeTranslate", () => {
     it("tracks the finger 1:1 before the reply threshold", () => {
         expect(clampSwipeTranslate(-50)).toBe(-50);
     });
-    it("never exceeds -SWIPE_MAX_PX", () => {
-        expect(clampSwipeTranslate(-100000)).toBe(-SWIPE_MAX_PX);
+    it("never exceeds the derived max for the default threshold", () => {
+        expect(clampSwipeTranslate(-100000)).toBe(-swipeMaxTranslate());
+    });
+    it("max translate exceeds the translate at the edit threshold", () => {
+        for (const far of [
+            SWIPE_SHORT_PX + SWIPE_EDIT_MIN_GAP_PX,
+            120,
+            200,
+            600,
+        ]) {
+            const atFar = clampSwipeTranslate(-far, far);
+            expect(swipeMaxTranslate(far)).toBeGreaterThan(-atFar);
+            // The row can keep moving past the edit stage, visibly.
+            expect(clampSwipeTranslate(-(far + 40), far)).toBeLessThan(atFar);
+        }
+    });
+    it("scales the curve with a custom edit threshold", () => {
+        // A shorter edit threshold reaches the far resistance sooner.
+        expect(clampSwipeTranslate(-120, 120)).toBeCloseTo(
+            -(SWIPE_SHORT_PX + (120 - SWIPE_SHORT_PX) * 0.6),
+        );
+        expect(clampSwipeTranslate(-120, SWIPE_FAR_PX)).toBe(
+            -(SWIPE_SHORT_PX + (120 - SWIPE_SHORT_PX) * 0.6),
+        );
     });
     it("applies resistance past the reply threshold", () => {
         expect(clampSwipeTranslate(-(SWIPE_SHORT_PX + 10))).toBeCloseTo(
@@ -81,6 +105,25 @@ describe("clampSwipeTranslate", () => {
             atFar - 6,
         );
         expect(atFar).toBeLessThan(clampSwipeTranslate(-SWIPE_SHORT_PX));
+    });
+});
+
+describe("editThresholdFromPercent", () => {
+    it("is the given share of the display width", () => {
+        expect(editThresholdFromPercent(50, 400)).toBe(200);
+        expect(editThresholdFromPercent(75, 800)).toBe(600);
+    });
+    it("falls back to SWIPE_FAR_PX when no plugin provides a value", () => {
+        expect(editThresholdFromPercent(undefined, 400)).toBe(SWIPE_FAR_PX);
+        expect(editThresholdFromPercent(Number.NaN, 400)).toBe(SWIPE_FAR_PX);
+    });
+    it("never comes closer to the reply threshold than the minimum gap", () => {
+        const floor = SWIPE_SHORT_PX + SWIPE_EDIT_MIN_GAP_PX;
+        expect(editThresholdFromPercent(5, 400)).toBe(floor);
+        expect(editThresholdFromPercent(0, 400)).toBe(floor);
+    });
+    it("clamps the percentage to 0-100", () => {
+        expect(editThresholdFromPercent(150, 400)).toBe(400);
     });
 });
 

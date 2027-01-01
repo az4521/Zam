@@ -61,7 +61,11 @@
         {/if}
     </div>
     {#if playing}
+        <!-- YouTube refuses to play without a Referer (error 153), so send one
+             even where the server that hosts Zam sets Referrer-Policy:
+             no-referrer. Before src, so it applies to the first load. -->
         <iframe
+            referrerpolicy="strict-origin-when-cross-origin"
             src={playerSrc}
             class="w-full {sizeClass} rounded-lg block"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -74,7 +78,7 @@
             type="button"
             aria-label={t("linkPreview.playVideo")}
             title={label}
-            class="youtube-play group relative w-full {sizeClass} rounded-lg overflow-hidden cursor-pointer bg-black block p-0 border-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zam-accent"
+            class="youtube-play group relative w-full {sizeClass} rounded-lg overflow-hidden bg-black block p-0 border-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zam-accent"
             onclick={onplay}
         >
             <img

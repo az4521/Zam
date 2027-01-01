@@ -1,7 +1,14 @@
 <script lang="ts">
+    import {
+        isUserIgnored,
+        setUserIgnored,
+    } from "$lib/stores/softIgnore.svelte";
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { bannerThumbSize } from "$lib/utils/bannerThumb";
     import { untrack } from "svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
+    import { TEMP_IGNORE_DURATIONS_MS } from "$lib/utils/softIgnore";
     import type { Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -14,6 +21,10 @@
     } from "$lib/utils/powerLevelTags";
     import { nextRpcExpiry, parseRpcField } from "$lib/utils/richPresence";
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
+    import LayerSheet from "$lib/components/ui/LayerSheet.svelte";
+    import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import { focusTrap } from "$lib/actions/focusTrap";
+    import { placeMenu } from "$lib/actions/placeMenu";
     import { auth } from "$lib/stores/auth.svelte";
     import {
         interfaceState,
@@ -39,6 +50,7 @@
         getKnownUserAvatarUrl,
         getKnownUserDisplayName,
         getMemberAvatar,
+        fetchMutualRoomIds,
         getMutualRoomsWith,
         getMyPowerRank,
         getUserPowerLevel,
@@ -53,6 +65,7 @@
         getRoom,
         memberDisplayName,
         mxcToHttp,
+        getDirectRoomIds,
     } from "$lib/matrix/client";
     import {
         colourForPreference,
@@ -325,12 +338,37 @@
             : nameColourFor(userId),
     );
 
+    // The local member lists only know who has been seen this session, so ask
+    // the server as well.
+    let serverMutual = $state.raw<{ userId: string; ids: string[] } | null>(
+        null,
+    );
+    $effect(() => {
+        const id = userId;
+        if (!id || isSelf || preview) return;
+        let cancelled = false;
+        void fetchMutualRoomIds(id).then((ids) => {
+            if (!cancelled && ids) serverMutual = { userId: id, ids };
+        });
+        return () => (cancelled = true);
+    });
+
     const mutual = $derived.by(() => {
         void roomsState.roomsTick;
         if (!userId || isSelf) return { shown: [], moreCount: 0, total: 0 };
-        const rooms = getMutualRoomsWith(userId);
+        const rooms = getMutualRoomsWith(
+            userId,
+            serverMutual?.userId === userId ? serverMutual.ids : [],
+        );
+        const directIds = getDirectRoomIds();
         return {
-            ...summarizeMutualRooms(rooms.map((r) => r.name)),
+            ...summarizeMutualRooms(
+                rooms.map((r) => ({
+                    id: r.roomId,
+                    name: r.name,
+                    label: roomLabel(r.name, directIds.has(r.roomId)),
+                })),
+            ),
             total: rooms.length,
         };
     });
@@ -364,12 +402,24 @@
         canActOnTarget && !!pl && myPowerRank >= pl.ban,
     );
     const blocked = $derived(isUserBlocked(userId));
+    const ignored = $derived(isUserIgnored(userId));
 
     let pending = $state<
-        null | "message" | "block" | "kick" | "ban" | "verify"
+        null | "message" | "ignore" | "block" | "kick" | "ban" | "verify"
     >(null);
     let confirming = $state<null | "kick" | "ban">(null);
     let errorMsg = $state<string | null>(null);
+    // Duration choices for Ignore. `ms: null` is until turned off.
+    let ignorePickerOpen = $state(false);
+    let ignoreButton = $state<HTMLButtonElement | null>(null);
+    const [hourMs, eightHoursMs, dayMs, weekMs] = TEMP_IGNORE_DURATIONS_MS;
+    const ignoreDurationChoices: { label: string; ms: number | null }[] = [
+        { label: t("liveLocation.n1Hour"), ms: hourMs },
+        { label: t("liveLocation.n8Hours"), ms: eightHoursMs },
+        { label: t("ignoredUsers.oneDay"), ms: dayMs },
+        { label: t("ignoredUsers.oneWeek"), ms: weekMs },
+        { label: t("ignoredUsers.untilTurnedOff"), ms: null },
+    ];
     let copied = $state(false);
     let copyTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -458,6 +508,7 @@
         devicesError = false;
         pending = null;
         confirming = null;
+        ignorePickerOpen = false;
         errorMsg = null;
         copied = false;
         loadTrust();
@@ -500,12 +551,26 @@
             anchor,
             { width: cardW || 288, height: cardH || 380 },
             { width: innerWidth, height: innerHeight },
+            undefined,
+            profileCardState.placement,
         );
     });
     const asSheet = $derived(!preview && interfaceState.isTouchscreen);
     // In the sheet the banner tucks up under the grab handle (BottomSheet's
     // pt-2 + handle + mb-2 = 1.25rem) and the avatar rings match the sheet's
     // surface instead of the desktop card's.
+    // Dividers only on desktop; in the sheet the space between sections is enough.
+    const sectionClass = $derived(
+        asSheet ? "mt-3" : "mt-3 pt-3 border-t border-zam-divider",
+    );
+    const actionSize = $derived(
+        asSheet ? "flex-1 min-w-0 h-9 px-2 truncate" : "w-full px-3 py-1.5",
+    );
+    const quietAction = $derived(
+        asSheet
+            ? "bg-zam-backgroundSecondary text-zam-danger hover:bg-hover"
+            : "bg-zam-backgroundTertiary",
+    );
     const bannerPull = $derived(asSheet ? "-mt-5" : "");
     const ringColor = $derived(
         asSheet
@@ -624,6 +689,26 @@
         }
     }
 
+    /**
+     * Ignore for `durationMs` (omitted: until turned off), or stop when they
+     * are already ignored. A temporary ignore ends by itself.
+     */
+    async function toggleIgnore(durationMs?: number) {
+        pending = "ignore";
+        errorMsg = null;
+        ignorePickerOpen = false;
+        const target = userId;
+        const wasIgnored = ignored;
+        const until =
+            durationMs === undefined ? undefined : Date.now() + durationMs;
+        const outcome = await actionRequests.run(() =>
+            setUserIgnored(target, !wasIgnored, until),
+        );
+        if (outcome.status === "stale") return;
+        pending = null;
+        if (outcome.status === "error") errorMsg = t("ignoredUsers.failed");
+    }
+
     async function toggleBlock() {
         pending = "block";
         errorMsg = null;
@@ -714,7 +799,7 @@
                 class="font-bold text-zam-textPrimary truncate"
                 style:color={nameColour}
             >
-                {displayName}
+                {@html renderPlainTextWithTwemoji(displayName)}
             </p>
             {#if trustBadge}
                 <span
@@ -729,10 +814,12 @@
             {/if}
         </div>
         <div class="flex items-center gap-1 min-w-0">
-            <p class="text-xs text-zam-textMuted truncate">{userId}</p>
+            <p class="text-xs text-zam-textMuted truncate select-text">
+                {userId}
+            </p>
             <button
                 onclick={copyUserId}
-                class="flex-shrink-0 p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                class="flex-shrink-0 p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
                 title={t("userProfileCard.copyUserId")}
             >
                 {#if copied}
@@ -776,7 +863,7 @@
         {/if}
         {#if bio}
             <p
-                class="mt-2 text-xs text-zam-textSecondary whitespace-pre-wrap break-words max-h-24 overflow-y-auto"
+                class="mt-2 text-xs text-zam-textSecondary whitespace-pre-wrap break-words select-text max-h-24 overflow-y-auto"
             >
                 {@html renderPlainTextWithTwemoji(bio)}
             </p>
@@ -837,7 +924,7 @@
         {/if}
 
         {#if userMentionGroups.length > 0}
-            <div class="mt-3 pt-3 border-t border-zam-divider">
+            <div class={sectionClass}>
                 <p
                     class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1"
                 >
@@ -860,7 +947,7 @@
         {/if}
 
         {#if !isSelf && mutual.total > 0}
-            <div class="mt-3 pt-3 border-t border-zam-divider">
+            <div class={sectionClass}>
                 <p
                     class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-1"
                 >
@@ -868,9 +955,9 @@
                         total: mutual.total,
                     })}
                 </p>
-                {#each mutual.shown as name (name)}
+                {#each mutual.shown as mutualRoom (mutualRoom.id)}
                     <p class="text-xs text-zam-textSecondary truncate">
-                        #{name}
+                        {mutualRoom.label}
                     </p>
                 {/each}
                 {#if mutual.moreCount > 0}
@@ -884,7 +971,7 @@
         {/if}
 
         {#if isCryptoAvailable()}
-            <div class="mt-3 pt-3 border-t border-zam-divider">
+            <div class={sectionClass}>
                 <div class="flex items-center gap-1">
                     <button
                         onclick={toggleSessions}
@@ -919,7 +1006,7 @@
                             disabled={devicesLoading}
                             title={t("userProfileCard.refreshSessions")}
                             aria-label={t("userProfileCard.refreshSessions")}
-                            class="flex-shrink-0 p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50"
+                            class="icon-button flex-shrink-0 p-1"
                         >
                             <svg
                                 class="w-3.5 h-3.5 {devicesLoading
@@ -940,9 +1027,7 @@
                 </div>
                 {#if sessionsOpen}
                     {#if devices === null && devicesLoading}
-                        <p class="mt-1 text-xs text-zam-textMuted">
-                            {t("common.loading")}
-                        </p>
+                        <LoadingMessage size="xs" class="mt-1" />
                     {:else if devicesError && devices === null}
                         <p class="mt-1 text-xs text-zam-danger">
                             {t("userProfileCard.couldNotLoadSessions")}
@@ -1004,76 +1089,118 @@
         {/if}
 
         {#if !isSelf}
-            <div class="mt-3 pt-3 border-t border-zam-divider space-y-1.5">
-                <button
-                    onclick={openDM}
-                    disabled={pending !== null}
-                    class="w-full px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
-                >
-                    {pending === "message"
-                        ? t("userProfileCard.opening")
-                        : t("userProfileCard.message")}
-                </button>
-                {#if trustBadge && trustBadge.tone !== "verified"}
+            <div
+                class="{sectionClass} flex flex-col {asSheet
+                    ? 'gap-2'
+                    : 'gap-1.5'}"
+            >
+                <!-- Two rows of buttons on phones, one below the other on desktop. -->
+                <div class={asSheet ? "flex gap-2" : "contents"}>
                     <button
-                        onclick={startVerifyUser}
+                        onclick={openDM}
                         disabled={pending !== null}
-                        class="w-full px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors disabled:opacity-50"
+                        class="{actionSize} rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
                     >
-                        {pending === "verify"
-                            ? t("common.starting")
-                            : t("userProfileCard.verifyUser")}
+                        {pending === "message"
+                            ? t("userProfileCard.opening")
+                            : t("userProfileCard.message")}
                     </button>
-                {/if}
-                <button
-                    onclick={toggleBlock}
-                    disabled={pending !== null}
-                    class="w-full px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-sm font-semibold transition-colors disabled:opacity-50 {blocked
-                        ? 'text-zam-textPrimary'
-                        : 'text-zam-danger'}"
-                >
-                    {pending === "block"
-                        ? t("common.saving")
-                        : blocked
-                          ? t("common.unblock")
-                          : t("common.block")}
-                </button>
-                {#if canKickTarget || canBanTarget}
-                    <div class="flex gap-1.5">
-                        {#if canKickTarget}
-                            <button
-                                onclick={() => doModeration("kick")}
-                                disabled={pending !== null}
-                                class="flex-1 px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-warning/20 text-zam-warning text-sm font-semibold transition-colors disabled:opacity-50"
-                            >
-                                {pending === "kick"
-                                    ? t("userProfileCard.kicking")
-                                    : confirming === "kick"
-                                      ? t("userProfileCard.confirmKick")
-                                      : t("userProfileCard.kick")}
-                            </button>
-                        {/if}
-                        {#if canBanTarget}
-                            <button
-                                onclick={() => doModeration("ban")}
-                                disabled={pending !== null}
-                                class="flex-1 px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-danger/20 text-zam-danger text-sm font-semibold transition-colors disabled:opacity-50"
-                            >
-                                {pending === "ban"
-                                    ? t("userProfileCard.banning")
-                                    : confirming === "ban"
-                                      ? t("userProfileCard.confirmBan")
-                                      : t("userProfileCard.ban")}
-                            </button>
-                        {/if}
-                    </div>
-                {/if}
+                    {#if trustBadge && trustBadge.tone !== "verified"}
+                        <button
+                            onclick={startVerifyUser}
+                            disabled={pending !== null}
+                            class="{actionSize} rounded text-sm font-semibold transition-colors disabled:opacity-50 {asSheet
+                                ? 'bg-zam-backgroundSecondary text-zam-textPrimary'
+                                : 'bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary'}"
+                        >
+                            {pending === "verify"
+                                ? t("common.starting")
+                                : t("userProfileCard.verifyUser")}
+                        </button>
+                    {/if}
+                </div>
+                <div class={asSheet ? "flex gap-2" : "contents"}>
+                    <button
+                        bind:this={ignoreButton}
+                        onclick={() =>
+                            ignored
+                                ? toggleIgnore()
+                                : (ignorePickerOpen = !ignorePickerOpen)}
+                        aria-haspopup={ignored ? undefined : "menu"}
+                        aria-expanded={ignored ? undefined : ignorePickerOpen}
+                        disabled={pending !== null}
+                        title={t("ignoredUsers.ignoreHint")}
+                        class="{actionSize} {quietAction} rounded hover:bg-hover text-sm font-semibold transition-colors disabled:opacity-50 {asSheet
+                            ? ''
+                            : 'text-zam-textPrimary'}"
+                    >
+                        {pending === "ignore"
+                            ? t("common.saving")
+                            : ignored
+                              ? t("common.stopIgnoring")
+                              : t("common.ignore")}
+                    </button>
+                    <button
+                        onclick={toggleBlock}
+                        disabled={pending !== null}
+                        title={t("ignoredUsers.blockHint")}
+                        class="{actionSize} {quietAction} rounded hover:bg-hover text-sm font-semibold transition-colors disabled:opacity-50 {asSheet
+                            ? ''
+                            : blocked
+                              ? 'text-zam-textPrimary'
+                              : 'text-zam-danger'}"
+                    >
+                        {pending === "block"
+                            ? t("common.saving")
+                            : blocked
+                              ? t("common.unblock")
+                              : t("common.block")}
+                    </button>
+                    {#if canKickTarget || canBanTarget}
+                        <div class={asSheet ? "contents" : "flex gap-1.5"}>
+                            {#if canKickTarget}
+                                <button
+                                    onclick={() => doModeration("kick")}
+                                    disabled={pending !== null}
+                                    class="{actionSize} {quietAction} rounded text-sm {asSheet
+                                        ? ''
+                                        : 'hover:bg-zam-warning/20 text-zam-warning'} font-semibold transition-colors disabled:opacity-50"
+                                >
+                                    {pending === "kick"
+                                        ? t("userProfileCard.kicking")
+                                        : confirming === "kick"
+                                          ? t("userProfileCard.confirmKick")
+                                          : t("userProfileCard.kick")}
+                                </button>
+                            {/if}
+                            {#if canBanTarget}
+                                <button
+                                    onclick={() => doModeration("ban")}
+                                    disabled={pending !== null}
+                                    class="{actionSize} {quietAction} rounded text-sm {asSheet
+                                        ? ''
+                                        : 'hover:bg-zam-danger/20 text-zam-danger'} font-semibold transition-colors disabled:opacity-50"
+                                >
+                                    {pending === "ban"
+                                        ? t("userProfileCard.banning")
+                                        : confirming === "ban"
+                                          ? t("userProfileCard.confirmBan")
+                                          : t("userProfileCard.ban")}
+                                </button>
+                            {/if}
+                        </div>
+                    {/if}
+                </div>
             </div>
         {/if}
 
         {#if isSelf && !preview}
             <!-- Same card others see, plus what only the owner can do. -->
-            <div class="mt-3 pt-3 border-t border-zam-divider space-y-1.5">
+            <div
+                class="{sectionClass} flex flex-col {asSheet
+                    ? 'gap-2'
+                    : 'gap-1.5'}"
+            >
                 <button
                     onclick={editOwnProfile}
                     class="w-full px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors"
@@ -1084,12 +1211,16 @@
         {/if}
 
         {#if pluginActions.length > 0 && !preview}
-            <div class="mt-3 pt-3 border-t border-zam-divider space-y-1.5">
+            <div
+                class="{sectionClass} flex flex-col {asSheet
+                    ? 'gap-2'
+                    : 'gap-1.5'}"
+            >
                 {#each pluginActions as entry (entry.entryId)}
                     <button
                         onclick={() => runPluginAction(entry.value)}
                         data-zam-plugin={entry.pluginId}
-                        class="w-full px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm font-semibold transition-colors"
+                        class="w-full px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm font-semibold transition-colors"
                     >
                         {String(entry.value.label)}
                     </button>
@@ -1101,6 +1232,20 @@
             <p class="mt-2 text-xs text-zam-danger">{errorMsg}</p>
         {/if}
     </div>
+{/snippet}
+
+{#snippet ignoreChoices()}
+    {#each ignoreDurationChoices as choice (choice.label)}
+        <button
+            role="menuitem"
+            onclick={() => toggleIgnore(choice.ms ?? undefined)}
+            class="menu-row w-full text-start text-zam-textPrimary hover:bg-hover transition-colors {asSheet
+                ? 'min-h-11'
+                : ''}"
+        >
+            {choice.label}
+        </button>
+    {/each}
 {/snippet}
 
 {#if preview}
@@ -1115,7 +1260,7 @@
 {:else if open}
     {#if asSheet}
         <Portal>
-            <BottomSheet onClose={closeProfileCard}>
+            <BottomSheet banner onClose={closeProfileCard}>
                 {@render cardBody()}
             </BottomSheet>
         </Portal>
@@ -1130,5 +1275,38 @@
         >
             {@render cardBody()}
         </div>
+    {/if}
+{/if}
+
+{#if open && !preview && ignorePickerOpen && !ignored && ignoreButton}
+    {#if asSheet}
+        <LayerSheet
+            title={t("ignoredUsers.ignoreFor")}
+            onClose={() => (ignorePickerOpen = false)}
+        >
+            <div role="menu" class="pb-1">{@render ignoreChoices()}</div>
+        </LayerSheet>
+    {:else}
+        <!-- Beside the button, so the card keeps its height. -->
+        {@const rect = ignoreButton.getBoundingClientRect()}
+        <Portal>
+            <div
+                role="menu"
+                tabindex="-1"
+                aria-label={t("ignoredUsers.ignoreFor")}
+                use:placeMenu={{ x: rect.right + 4, y: rect.top }}
+                use:focusTrap={{ onEscape: () => (ignorePickerOpen = false) }}
+                use:dismissOnOutsidePointer={{
+                    onDismiss: () => (ignorePickerOpen = false),
+                    ignore: ignoreButton,
+                }}
+                class="fixed z-[60] bg-zam-backgroundTertiary border border-zam-divider rounded-lg shadow-xl py-1 w-44"
+            >
+                <p class="menu-heading text-xs text-zam-textMuted">
+                    {t("ignoredUsers.ignoreFor")}
+                </p>
+                {@render ignoreChoices()}
+            </div>
+        </Portal>
     {/if}
 {/if}

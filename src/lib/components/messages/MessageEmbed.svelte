@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import { t } from "$lib/i18n";
     import type { MatrixEvent, Room } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
@@ -88,13 +90,14 @@
         void messagesState.timelineTick;
         if (!target) return null;
         if (target.isRedacted()) return t("messageEmbed.deleted");
-        return eventPreviewText(target);
+        return hiddenSenderText(sender) ?? eventPreviewText(target);
     });
 
     // The linked message's clear content, read on the same tick as `text`.
     const targetContent = $derived.by((): Record<string, unknown> => {
         void messagesState.timelineTick;
-        if (!target || target.isRedacted()) return {};
+        if (!target || target.isRedacted() || hiddenSenderText(sender))
+            return {};
         return (target.getContent() ?? {}) as Record<string, unknown>;
     });
 
@@ -119,13 +122,13 @@
 
 {#if target && text}
     <div
-        class="mt-2 flex w-full max-w-lg rounded overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
+        class="mt-2 flex w-full max-w-lg rounded-lg overflow-hidden border border-zam-divider bg-zam-backgroundSecondary"
     >
         <div class="w-1 flex-shrink-0 bg-zam-accent"></div>
         <div class="flex flex-1 min-w-0 flex-col">
             <button
                 type="button"
-                class="flex w-full min-w-0 flex-col p-2.5 gap-1 text-start hover:bg-zam-messageHover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
+                class="flex w-full min-w-0 flex-col p-2.5 gap-1 text-start hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zam-accent"
                 onclick={(e) => {
                     e.preventDefault();
                     onOpen();
@@ -141,13 +144,15 @@
                     />
                     <span
                         class="text-xs font-semibold text-zam-textPrimary truncate"
-                        >{senderName}</span
+                        >{@html renderPlainTextWithTwemoji(senderName)}</span
                     >
                     {#if roomLabel}
                         <span class="text-xs text-zam-textMuted truncate"
-                            >{t("messageEmbed.inRoom", {
-                                room: roomLabel,
-                            })}</span
+                            >{@html renderPlainTextWithTwemoji(
+                                t("messageEmbed.inRoom", {
+                                    room: roomLabel,
+                                }),
+                            )}</span
                         >
                     {/if}
                     <span

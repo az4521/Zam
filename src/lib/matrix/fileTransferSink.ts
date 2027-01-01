@@ -12,14 +12,15 @@
 //     the browser's private disk space, up to its quota, then an ordinary
 //     download out of it. That takes the file's size twice over until the copy
 //     is cleaned up, because a page can't tell when a download has finished.
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 import { isMobileNative } from "../utils/mobileNative";
 import { downloadObjectUrl } from "$lib/utils/saveFile";
+import { randomToken, safeFileName } from "$lib/utils/fileTransfer";
 import {
-    bytesToBase64,
-    randomToken,
-    safeFileName,
-} from "$lib/utils/fileTransfer";
+    FileTransfer,
+    StorageFullError,
+    openNativeSink,
+} from "$lib/utils/nativeFileSink";
 import type {
     OpfsSinkRequest,
     OpfsSinkResponse,
@@ -35,7 +36,7 @@ export interface SaveSink extends TransferSink {
 }
 
 export class SaveUnsupportedError extends Error {}
-export class StorageFullError extends Error {}
+export { StorageFullError };
 
 interface WritableFile {
     write(chunk: {
@@ -55,33 +56,6 @@ type SavePicker = (options: {
     suggestedName: string;
 }) => Promise<WritableHandle>;
 
-interface FileTransferPlugin {
-    open(options: {
-        filename: string;
-        mimeType: string;
-        size: number;
-    }): Promise<{ id: string }>;
-    write(options: {
-        id: string;
-        position: number;
-        data: string;
-    }): Promise<void>;
-    finish(options: { id: string }): Promise<void>;
-    abort(options: { id: string }): Promise<void>;
-    keepRunning(): Promise<void>;
-    letStop(): Promise<void>;
-}
-
-const FileTransfer = registerPlugin<FileTransferPlugin>("FileTransfer");
-
-/** WebView's binary route to native code. Older WebViews don't have it. */
-interface BlockChannel {
-    postMessage(data: ArrayBuffer): void;
-    onmessage: ((e: { data: string }) => void) | null;
-}
-
-const BLOCK_HEADER_BYTES = 4 + 8 + 36;
-
 const SCRATCH_PREFIX = "zam-transfer-";
 /** A scratch copy older than this is from a finished or abandoned transfer.
  *  The browser needs it until its download has taken the bytes. */
@@ -89,68 +63,6 @@ const SCRATCH_MAX_AGE_MS = 6 * 60 * 60_000;
 
 function isAndroid(): boolean {
     return Capacitor.isNativePlatform() && isMobileNative();
-}
-
-let nextBlockSequence = 0;
-const blocksWaiting = new Map<
-    number,
-    { resolve: () => void; reject: (err: Error) => void }
->();
-
-/** Writes over the binary channel, or null where there isn't one. Sends
- *  blocks without the Capacitor bridge's cost (FileTransferPlugin.java). The
- *  channel is one object however many transfers run, so replies are matched
- *  by sequence number across all of them. */
-function blockWriter(
-    id: string,
-): ((position: number, data: Uint8Array) => Promise<void>) | null {
-    const channel = (window as unknown as { zamFileBlocks?: BlockChannel })
-        .zamFileBlocks;
-    if (!channel) return null;
-    channel.onmessage ??= (e) => {
-        const [sequence, outcome] = e.data.split(":");
-        const job = blocksWaiting.get(Number(sequence));
-        blocksWaiting.delete(Number(sequence));
-        if (outcome === "ok") job?.resolve();
-        else job?.reject(Object.assign(new Error(outcome), { code: outcome }));
-    };
-    const idBytes = new TextEncoder().encode(id);
-    return (position, data) =>
-        new Promise((resolve, reject) => {
-            const sequence = nextBlockSequence++;
-            const frame = new Uint8Array(BLOCK_HEADER_BYTES + data.length);
-            const view = new DataView(frame.buffer);
-            view.setUint32(0, sequence);
-            view.setBigUint64(4, BigInt(position));
-            frame.set(idBytes, 12);
-            frame.set(data, BLOCK_HEADER_BYTES);
-            blocksWaiting.set(sequence, { resolve, reject });
-            channel.postMessage(frame.buffer);
-        });
-}
-
-async function openedAndroidSink(
-    name: string,
-    mimeType: string,
-    size: number,
-): Promise<SaveSink> {
-    let id: string;
-    try {
-        ({ id } = await FileTransfer.open({ filename: name, mimeType, size }));
-    } catch (err) {
-        if ((err as { code?: string }).code === "STORAGE_FULL")
-            throw new StorageFullError();
-        throw err;
-    }
-    const write =
-        blockWriter(id) ??
-        ((position, data) =>
-            FileTransfer.write({ id, position, data: bytesToBase64(data) }));
-    return {
-        write,
-        finish: () => FileTransfer.finish({ id }),
-        abort: () => FileTransfer.abort({ id }).catch(() => {}),
-    };
 }
 
 function sinkOverWritable(writable: WritableFile): SaveSink {
@@ -247,7 +159,7 @@ export async function openSaveSink(
     size: number,
 ): Promise<SaveSink | null> {
     const name = safeFileName(rawName);
-    if (isAndroid()) return openedAndroidSink(name, mimeType, size);
+    if (isAndroid()) return openNativeSink(name, mimeType, size);
     const picker = (window as unknown as { showSaveFilePicker?: SavePicker })
         .showSaveFilePicker;
     if (picker) {

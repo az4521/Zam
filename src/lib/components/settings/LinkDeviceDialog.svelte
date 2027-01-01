@@ -277,7 +277,7 @@
                 <button
                     type="button"
                     onclick={startShowing}
-                    class="px-3 py-2 bg-zam-accent hover:bg-zam-accentHover text-white font-semibold rounded text-sm"
+                    class="button button-primary"
                 >
                     {t("qrLogin.showRetry")}
                 </button>
@@ -299,7 +299,7 @@
                 <button
                     type="button"
                     onclick={copyShownText}
-                    class="shrink-0 px-3 py-1 text-xs rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary"
+                    class="button button-small button-secondary shrink-0"
                 >
                     {copied ? t("qrLogin.copied") : t("qrLogin.copyCode")}
                 </button>
@@ -320,6 +320,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="show-password"
                 type="password"
                 bind:value={password}
@@ -331,7 +332,7 @@
                 <button
                     type="button"
                     onclick={cancelPassword}
-                    class="flex-1 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm"
+                    class="flex-1 py-2 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm"
                 >
                     {t("qrLogin.cancel")}
                 </button>
@@ -354,6 +355,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="show-number"
                 bind:value={typedNumber}
                 inputmode="numeric"
@@ -376,9 +378,9 @@
         <p class="mt-3 text-sm text-zam-textSecondary">
             {t("qrLogin.chooseIntro")}
         </p>
-        <ul class="mt-3 space-y-2">
+        <ul class="mt-3 row-group">
             {#each candidates as device (device.deviceId)}
-                <li>
+                <li class="overflow-hidden">
                     <button
                         type="button"
                         onclick={() => {
@@ -386,7 +388,7 @@
                             pickDevice = null;
                             step = "approve";
                         }}
-                        class="w-full text-start px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-sm text-zam-textPrimary"
+                        class="w-full text-start px-3 py-2 hover:bg-hover text-sm text-zam-textPrimary"
                     >
                         <span class="block font-medium"
                             >{device.displayName || device.deviceId}</span
@@ -415,6 +417,7 @@
             </label>
             <!-- svelte-ignore a11y_autofocus -->
             <input
+                enterkeyhint="done"
                 id="link-user-code"
                 bind:value={typedCode}
                 autofocus
@@ -514,7 +517,7 @@
     <button
         type="button"
         onclick={close}
-        class="mt-5 w-full py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm"
+        class="mt-5 w-full py-2 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm"
     >
         {step === "done" ? t("qrLogin.linkClose") : t("qrLogin.cancel")}
     </button>

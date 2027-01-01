@@ -92,7 +92,7 @@
                             void run(message.delayId, () =>
                                 sendScheduledNow(message.delayId),
                             )}
-                        class="flex-shrink-0 px-2 py-0.5 rounded text-zam-accent hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        class="flex-shrink-0 px-2 py-0.5 rounded text-zam-accent hover:bg-hover transition-colors disabled:opacity-40"
                     >
                         {t("scheduledMessages.sendNow")}
                     </button>
@@ -100,7 +100,7 @@
                         type="button"
                         disabled={!!busy[message.delayId]}
                         onclick={() => onCancel(message.delayId)}
-                        class="flex-shrink-0 px-2 py-0.5 rounded hover:bg-zam-messageHover transition-colors disabled:opacity-40 disabled:cursor-not-allowed {confirmingId ===
+                        class="flex-shrink-0 px-2 py-0.5 rounded hover:bg-hover transition-colors disabled:opacity-40 {confirmingId ===
                         message.delayId
                             ? 'text-zam-danger'
                             : 'text-zam-textMuted hover:text-zam-textPrimary'}"

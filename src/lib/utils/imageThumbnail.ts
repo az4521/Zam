@@ -21,33 +21,18 @@
 import { shrinkAnimatedImage } from "./gifToWebp";
 import { maybeDecodeHeif } from "./heif";
 import { isAnimatedJxl } from "./jxl";
+import { createSerialQueue } from "./serialQueue";
+import { encodeStillThumbnail, type StillThumbnail } from "./stillThumbnail";
 import { animatedMime, fitSize, isAnimatedImage } from "./tileImage";
-
-/** Size budget for a thumbnail. */
-export const THUMBNAIL_TARGET_BYTES = 10 * 1024;
+import { runInUploadWorker } from "./uploadPrep";
 
 /** Images up to this size load fast enough on their own: no thumbnail. */
 export const THUMBNAIL_MIN_SOURCE_BYTES = 100 * 1024;
 
-// Longest edge to try, largest first. A bigger edge at lower quality loses to
-// a smaller edge at decent quality once the artifacts show, so each size gets
-// only a couple of qualities before stepping down.
-const THUMBNAIL_EDGES = [640, 480, 360, 256];
-const THUMBNAIL_QUALITIES = [0.8, 0.6];
-
-export type ThumbnailEncoder = (
-    width: number,
-    height: number,
-    quality: number,
-) => Promise<Blob | null>;
-
-export interface ImageThumbnail {
-    blob: Blob;
+export interface ImageThumbnail extends StillThumbnail {
     /** Full image size, after EXIF orientation. */
     w: number;
     h: number;
-    thumbW: number;
-    thumbH: number;
     /** Whether the source animates (MSC4230 `is_animated`). */
     animated?: boolean;
 }
@@ -73,6 +58,23 @@ export function isAnimatedImageInfo(info: unknown): boolean {
 }
 
 /**
+ * Whether an image attachment animates as far as its event says: a GIF (by
+ * type or file name) or anything isAnimatedImageInfo recognises.
+ */
+export function isAnimatedAttachment(
+    info: unknown,
+    filename?: string | null,
+): boolean {
+    if (isAnimatedImageInfo(info)) return true;
+    const mime = (info as { mimetype?: unknown } | null | undefined)?.mimetype;
+    return (
+        (typeof mime === "string" &&
+            mime.split(";")[0].trim().toLowerCase() === "image/gif") ||
+        /\.gif$/i.test((filename ?? "").trim())
+    );
+}
+
+/**
  * The animation MIME type of `file` when it animates, else null. Errs as
  * isAnimatedImage does for formats it cannot walk; the transcode settles it.
  */
@@ -91,44 +93,97 @@ async function sniffAnimation(file: Blob): Promise<string | null> {
     }
 }
 
-/**
- * Walk the edge/quality ladder and keep the first encode within budget. If
- * nothing fits, the smallest encode is used: a 12 KB thumbnail still beats
- * fetching the original.
- */
-export async function fitThumbnail(
-    w: number,
-    h: number,
-    encode: ThumbnailEncoder,
-    targetBytes = THUMBNAIL_TARGET_BYTES,
-): Promise<{ blob: Blob; thumbW: number; thumbH: number } | null> {
-    let smallest: { blob: Blob; thumbW: number; thumbH: number } | null = null;
-    const longest = Math.max(w, h);
-    // Never upscale; an image already under the first edge starts at its own.
-    const edges = [
-        ...new Set(THUMBNAIL_EDGES.map((e) => Math.min(e, longest))),
-    ];
-    for (const edge of edges) {
-        const scale = edge / longest;
-        const thumbW = Math.max(1, Math.round(w * scale));
-        const thumbH = Math.max(1, Math.round(h * scale));
-        for (const quality of THUMBNAIL_QUALITIES) {
-            const blob = await encode(thumbW, thumbH, quality);
-            if (!blob) continue;
-            const attempt = { blob, thumbW, thumbH };
-            if (blob.size <= targetBytes) return attempt;
-            if (!smallest || blob.size < smallest.blob.size) smallest = attempt;
-        }
-    }
-    return smallest;
+/** Encode the thumbnail off the page's thread where the browser can. `bitmap`
+ *  is used up. */
+function encodeStill(bitmap: ImageBitmap): Promise<StillThumbnail | null> {
+    if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined")
+        return encodeStillThumbnail(bitmap);
+    return runInUploadWorker("encodeStillThumbnail", bitmap, [bitmap]);
 }
 
-function canvasToBlob(
-    canvas: HTMLCanvasElement,
-    type: string,
-    quality: number,
-): Promise<Blob | null> {
-    return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+/** The whole picture, or null when the browser cannot decode it. Upright:
+ *  the EXIF orientation is applied. The caller closes the bitmap. */
+export async function decodeImage(file: Blob): Promise<ImageBitmap | null> {
+    const options = { imageOrientation: "from-image" } as const;
+    try {
+        return await createImageBitmap(file, options);
+    } catch {
+        const decoded = await maybeDecodeHeif(file, { skipNativeCheck: true });
+        return decoded && createImageBitmap(decoded, options);
+    }
+}
+
+interface PictureSize {
+    w: number;
+    h: number;
+}
+
+// A decoded phone photo takes about 50 MB. Many are often attached together,
+// so only one is held in memory at a time.
+const decodeQueue = createSerialQueue();
+
+/** Decode `file` and pass the picture to `use`. Null when the browser cannot
+ *  decode it. */
+function withImage<T>(
+    file: Blob,
+    use: (bitmap: ImageBitmap, size: PictureSize) => T | Promise<T>,
+): Promise<T | null> {
+    return decodeQueue.run(async () => {
+        const bitmap = await decodeImage(file);
+        if (!bitmap) return null;
+        try {
+            const { width: w, height: h } = bitmap;
+            return w && h ? await use(bitmap, { w, h }) : null;
+        } finally {
+            bitmap.close();
+        }
+    });
+}
+
+function imageSize(file: Blob): Promise<PictureSize | null> {
+    return withImage(file, (_, size) => size);
+}
+
+type StillImage = PictureSize & { still: StillThumbnail | null };
+
+const stillImages = new WeakMap<Blob, Promise<StillImage | null>>();
+
+/** The size and still thumbnail of `file`. Kept per file, because the composer
+ *  shows the same thumbnail that the upload sends. */
+function stillImage(file: Blob): Promise<StillImage | null> {
+    let image = stillImages.get(file);
+    if (!image) {
+        image = withImage(file, async (bitmap, size) => ({
+            ...size,
+            still: await encodeStill(bitmap),
+        }));
+        stillImages.set(file, image);
+        // A later attempt may work.
+        image.catch(() => stillImages.delete(file));
+    }
+    return image;
+}
+
+/**
+ * A small still of a picture attached in the composer. Null when the file
+ * itself should be shown: it is small, animated, or cannot be decoded here.
+ */
+export async function attachmentStill(file: Blob): Promise<Blob | null> {
+    if (file.size < THUMBNAIL_MIN_SOURCE_BYTES || !canDecode(file)) return null;
+    if (await sniffAnimation(file)) return null;
+    try {
+        return (await stillImage(file))?.still?.blob ?? null;
+    } catch {
+        return null;
+    }
+}
+
+/** An SVG decodes through createImageBitmap in some engines only, and is
+ *  usually tiny anyway. */
+function canDecode(file: Blob): boolean {
+    return (
+        file.type !== "image/svg+xml" && typeof createImageBitmap === "function"
+    );
 }
 
 /**
@@ -144,99 +199,50 @@ export async function createImageThumbnail(
     | { blob: null; w: number; h: number; animated?: boolean }
     | null
 > {
-    // An SVG decodes through createImageBitmap in some engines only, and is
-    // usually tiny anyway.
-    if (file.type === "image/svg+xml") return null;
-    if (typeof createImageBitmap !== "function") return null;
-    let bitmap: ImageBitmap;
+    if (!canDecode(file)) return null;
     try {
-        bitmap = await createImageBitmap(file, {
-            imageOrientation: "from-image",
-        });
-    } catch {
-        const decoded = await maybeDecodeHeif(file, { skipNativeCheck: true });
-        if (!decoded) return null;
-        try {
-            bitmap = await createImageBitmap(decoded, {
-                imageOrientation: "from-image",
-            });
-        } catch {
-            return null;
-        }
-    }
-    try {
-        const w = bitmap.width;
-        const h = bitmap.height;
-        if (!w || !h) return null;
         const animType = await sniffAnimation(file);
         let animated = animType !== null;
         if (file.size < THUMBNAIL_MIN_SOURCE_BYTES) {
-            return { blob: null, w, h, animated };
+            const size = await imageSize(file);
+            return size && { blob: null, ...size, animated };
         }
+
         if (animType) {
-            const out = await shrinkAnimatedImage(file, animType, (sw, sh) =>
+            const size = await imageSize(file);
+            if (!size) return null;
+            const { w, h } = size;
+            const fit = (sw: number, sh: number) =>
                 fitSize(
                     sw,
                     sh,
                     ANIMATED_THUMBNAIL_EDGE,
                     ANIMATED_THUMBNAIL_EDGE,
-                ),
-            );
+                );
+            const out = await shrinkAnimatedImage(file, animType, fit);
             if (out === "still") animated = false;
             else if (out && out.size < file.size) {
-                const size = fitSize(
-                    w,
-                    h,
-                    ANIMATED_THUMBNAIL_EDGE,
-                    ANIMATED_THUMBNAIL_EDGE,
-                ) ?? { w, h };
+                const thumb = fit(w, h) ?? size;
                 return {
                     blob: out,
                     w,
                     h,
-                    thumbW: size.w,
-                    thumbH: size.h,
-                    animated: true,
+                    thumbW: thumb.w,
+                    thumbH: thumb.h,
+                    animated,
                 };
             }
         }
 
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return { blob: null, w, h, animated };
-        let type = "image/webp";
-        const draw = (tw: number, th: number) => {
-            canvas.width = tw;
-            canvas.height = th;
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = "high";
-            // JPEG has no alpha; transparent pixels would otherwise go black.
-            if (type === "image/jpeg") {
-                ctx.fillStyle = "#fff";
-                ctx.fillRect(0, 0, tw, th);
-            }
-            ctx.drawImage(bitmap, 0, 0, tw, th);
-        };
-        const encode: ThumbnailEncoder = async (tw, th, quality) => {
-            draw(tw, th);
-            let blob = await canvasToBlob(canvas, type, quality);
-            // No WebP encoder (Safari): the canvas silently returns PNG.
-            if (blob && blob.type !== type && type === "image/webp") {
-                type = "image/jpeg";
-                draw(tw, th);
-                blob = await canvasToBlob(canvas, type, quality);
-            }
-            return blob && blob.type === type ? blob : null;
-        };
-        const fit = await fitThumbnail(w, h, encode);
+        const image = await stillImage(file);
+        if (!image) return null;
+        const { w, h, still } = image;
         // Not worth sending one that saves nothing over the original.
-        if (!fit || fit.blob.size >= file.size) {
+        if (!still || still.blob.size >= file.size) {
             return { blob: null, w, h, animated };
         }
-        return { ...fit, w, h, animated };
+        return { ...still, w, h, animated };
     } catch {
         return null;
-    } finally {
-        bitmap.close();
     }
 }

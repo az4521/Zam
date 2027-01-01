@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { roomLabelFor } from "$lib/matrix/widgetHost";
     import { t, getLocale, type MessageKey } from "$lib/i18n";
     import { untrack } from "svelte";
@@ -61,7 +62,7 @@
     import WidgetModalDialog from "$lib/components/layout/WidgetModalDialog.svelte";
     import { provideWidgetPortal } from "$lib/components/layout/widgetPortalContext";
     import { pickPortalTarget } from "$lib/utils/widgetPortalTarget";
-    import { LayoutGrid } from "lucide-svelte";
+    import { LayoutGrid, Minimize } from "lucide-svelte";
 
     // One widget, sandboxed in an iframe. Owns the load consent card, the
     // capability/OpenID prompts it raises, and the postMessage bridge (via
@@ -71,9 +72,13 @@
     interface Props {
         room: Room;
         widget: RoomWidget;
+        /** Set while the frame is shown full screen: leaves it. The button is
+         *  drawn here, not by the page around the frame, because the desktop
+         *  app lays the frame's view over that page. */
+        exitFullscreen?: (() => void) | null;
     }
 
-    let { room, widget }: Props = $props();
+    let { room, widget, exitFullscreen = null }: Props = $props();
 
     const roomId = $derived(room.roomId);
     // The permission prompts this frame's widget raises belong to it alone.
@@ -384,7 +389,27 @@
     );
 </script>
 
-<div bind:this={frameEl} class="h-full w-full min-h-0 flex flex-col">
+<div bind:this={frameEl} class="relative h-full w-full min-h-0 flex flex-col">
+    {#if exitFullscreen}
+        <!-- A row of its own, not a button floating over the widget: that
+             covered whatever the widget keeps in its corner. -->
+        <div
+            class="shrink-0 flex items-center gap-2 bg-zam-backgroundTertiary pt-[env(safe-area-inset-top,0px)] ps-[calc(env(safe-area-inset-left,0px)+0.75rem)] pe-[calc(env(safe-area-inset-right,0px)+0.25rem)]"
+        >
+            <span class="min-w-0 flex-1 truncate text-sm text-zam-textMuted"
+                >{widget.name}</span
+            >
+            <button
+                type="button"
+                onclick={exitFullscreen}
+                title={t("widgets.exitFullscreen")}
+                aria-label={t("widgets.exitFullscreen")}
+                class="shrink-0 p-2 rounded text-zam-textSecondary transition-colors hover:text-zam-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zam-accent"
+            >
+                <Minimize size={18} />
+            </button>
+        </div>
+    {/if}
     {#if unsafe}
         <p class="p-4 text-sm text-zam-danger" role="alert">
             {t("widgets.unsafeUrl")}
@@ -440,7 +465,9 @@
                     {t("widgets.consent.title", { widget: widget.name })}
                 </h3>
                 <p class="text-sm text-zam-textMuted">
-                    {t("widgets.consent.addedBy", { user: creatorName })}
+                    {@html renderPlainTextWithTwemoji(
+                        t("widgets.consent.addedBy", { user: creatorName }),
+                    )}
                 </p>
                 {#if widget.bundle}
                     <p class="text-sm text-zam-textSecondary">
@@ -468,7 +495,7 @@
                 <button
                     type="button"
                     onclick={() => allowLoad(true)}
-                    class="w-full rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover"
+                    class="button button-primary w-full"
                 >
                     {t("widgets.consent.open")}
                 </button>

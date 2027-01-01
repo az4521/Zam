@@ -1,16 +1,32 @@
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import { clearPrivateAccountDataLocal } from "$lib/utils/privateAccountDataStorage";
+import { clearInvitePreviews } from "$lib/utils/invitePreview";
+import { updateInvitePreview } from "$lib/matrix/invitePreview";
+import {
+    SOFT_IGNORE_TYPE,
+    isUserSoftIgnored,
+    parseSoftIgnore,
+    planSoftIgnoreRules,
+    softIgnoredRoomIds,
+} from "$lib/utils/softIgnore";
 import { clearThemeCacheLocal } from "$lib/utils/themeStorage";
 import {
     groupReactionDetails,
     type ReactionDetailGroup,
 } from "$lib/utils/reactionDetails";
 import type { Sound, SoundPackContent } from "$lib/utils/soundboard";
-import type { GameEventInput } from "$lib/utils/liveGames";
+import type { EventPlacement, GameEventInput } from "$lib/utils/liveGames";
+import { placeGameRelation } from "$lib/utils/liveGames";
 import { soundMessageContent } from "$lib/utils/soundMessage";
 import { AUDIT_EVENT_TYPES, type RawAuditEvent } from "$lib/utils/auditLog";
 import type { DelayedEventItem } from "$lib/utils/scheduledMessages";
-import type { RecentEmoji } from "$lib/utils/recentEmoji";
+import type { RecentEmojiContent } from "$lib/utils/recentEmoji";
+import {
+    isValidImageShortcode,
+    mergePackEmojis,
+    toImageShortcode,
+} from "$lib/utils/imageShortcode";
 import {
     createClient,
     ClientEvent,
@@ -63,8 +79,14 @@ import type {
     RegisterResponse,
 } from "matrix-js-sdk";
 import { VerificationMethod } from "matrix-js-sdk/lib/types";
+import { RelationsContainer } from "matrix-js-sdk/lib/models/relations-container";
 import { DecryptionFailureCode } from "matrix-js-sdk/lib/crypto-api";
 import { installSharedReEmitter } from "$lib/matrix/sharedReEmitter";
+import {
+    installEditSelection,
+    loadNewestEdit,
+    patchEventMapper,
+} from "$lib/matrix/editDelivery";
 import {
     shouldKickSync,
     watchdogOverdueMs,
@@ -82,6 +104,7 @@ import {
     isSlidingSyncKnownSupported,
     setSlidingSyncEnabled,
 } from "$lib/matrix/slidingSyncPref";
+import { accountFetch } from "$lib/accountFetch";
 import { discoverOAuthMetadata, type PendingOAuth } from "$lib/matrix/oauth";
 import type { OAuthSessionInfo, StoredAccount } from "$lib/utils/accounts";
 import { plainExpiresAt, plainOauth } from "$lib/utils/swAuthMessage";
@@ -148,6 +171,7 @@ import {
     type NotificationReplyTarget,
 } from "$lib/utils/notificationReply";
 import { withUrlPreviewHints } from "$lib/utils/urlPreviews";
+import { hideThemeCodes } from "$lib/utils/themeCodeMessages";
 import { preloadEmojiPacks } from "$lib/utils/emojiPreload";
 import {
     applyPackMeta,
@@ -161,6 +185,8 @@ import {
     resolveImageUsage,
     ROOM_PACK_TYPE,
     uniqueShortcode,
+    coverImageUsage,
+    hasPackContent,
     usageWithout,
     withEmoteRoom,
     withKnownUsage,
@@ -169,6 +195,7 @@ import {
     type PackMetaUpdate,
 } from "$lib/utils/emotePacks";
 import { renameImagePackEntry } from "$lib/utils/packRename";
+import { offersRoomPack } from "$lib/utils/packDestinations";
 import { isMxcPreviewMedia } from "$lib/utils/linkPreviewPolicy";
 import { safePreviewCanonicalUrl } from "$lib/utils/previewCanonicalUrl";
 import { serializeServerAcl, type ServerAcl } from "$lib/utils/serverAcl";
@@ -213,6 +240,7 @@ import {
 } from "$lib/matrix/registration";
 import { resolveDisplayName } from "$lib/utils/displayName";
 import { nestedSpaceIds, topLevelSpaceOf } from "$lib/utils/spaceTree";
+import { spaceRoomIds } from "$lib/utils/spaceRooms";
 import { contextWindowCaughtUpToLive } from "$lib/utils/timelineWindow";
 import {
     CHANNEL_KEY,
@@ -249,6 +277,9 @@ import {
     type MaterializedCache,
 } from "./roomListCache";
 import { BootUnread, type UnreadVerdict } from "$lib/utils/bootUnread";
+import { dmAttentionCount } from "$lib/utils/dmAttention";
+import { otherRoomPacks, packsUsed } from "$lib/utils/otherPacks";
+import { emojiForShortcode } from "$lib/data/emojiShortcodes";
 import { ReceiptsLoaded } from "$lib/utils/receiptsLoaded";
 import {
     bindLearnedMediaSizes,
@@ -315,6 +346,10 @@ import {
 } from "$lib/utils/deviceSessions";
 import { readPositions, receiptTypeForSetting } from "$lib/utils/readReceipts";
 import {
+    countBadgeMatches,
+    type BadgePredicate,
+} from "$lib/utils/mentionBadges";
+import {
     isRoomReceiptPrivate,
     receiptPrivacyExceptions,
 } from "$lib/utils/receiptPrivacy";
@@ -374,6 +409,8 @@ import {
     withMessageRelation,
     threadRootForQuickReply,
 } from "$lib/utils/threadContent";
+import { originalRelation } from "$lib/utils/eventRelation";
+import { guardMemberClears } from "./memberClearGuard";
 import {
     belongsToMainTimeline,
     summarizeThread,
@@ -382,6 +419,7 @@ import {
 import {
     isCallEventType,
     isCallMemberEventType,
+    membershipExpiryTs,
     isMembershipLeave,
     summariseCallEvents,
     memberDeviceId,
@@ -404,6 +442,7 @@ import {
 } from "$lib/utils/threadName";
 import type { ThreadInfo } from "$lib/utils/threadList";
 import { addOrderHints, placeAfterHints } from "./orderHint";
+import { guardUnknownRooms } from "./unknownRoomGuard";
 import {
     COMMET_ORDER_KEY,
     ELEMENT_SPACE_ORDER_KEY,
@@ -462,14 +501,21 @@ import {
     type ProfileChange,
 } from "$lib/utils/profileChangeRedaction";
 import { mapWithConcurrency } from "$lib/utils/async";
+import { ownMemberSuggestsProfileChange } from "$lib/utils/ownProfileSync";
 import { createBoundedIdMap } from "$lib/utils/notifyDecrypted";
 import { isCustomNotifyType } from "$lib/utils/customEventNotify";
 import {
+    accountsState,
     getActiveAccount,
     syncRefreshedTokensFromStorage,
+    takeNewerStoredTokens,
     updateAccountProfile,
 } from "$lib/stores/accounts.svelte";
 import { holdAppPageLock, releaseAppPageLock } from "$lib/appPageLock";
+import {
+    settleTokenRefreshes,
+    waitForTokenRefresh,
+} from "$lib/inactiveAccountTokens";
 import {
     shouldPrimePaginationToken,
     shouldRecheckHistoryStart,
@@ -483,6 +529,7 @@ import {
     isStaleLocalUnread,
     receiptCoversEvent,
 } from "$lib/utils/roomUnread";
+import { shownUnread } from "$lib/utils/mutedUnread";
 import { localReadVerdict, type LocalReadMark } from "$lib/utils/localRead";
 import { shouldMarkRoomReadAfterThread } from "$lib/utils/threadReadMark";
 import { callMemberSendersMissingMembership } from "$lib/utils/callMemberSenders";
@@ -515,6 +562,8 @@ import {
 } from "$lib/utils/pollContent";
 import { buildForwardContent, readForward } from "$lib/utils/forwarded";
 import { displayContent } from "$lib/utils/displayContent";
+import { editToApply } from "$lib/utils/bundledEdit";
+import { RecentRedactions } from "$lib/utils/recentRedactions";
 import { buildCallNotifyPushRules } from "$lib/utils/callPushRule";
 import { buildLocationContent } from "$lib/utils/location";
 import { shouldWriteStopBeacon } from "$lib/utils/liveLocation";
@@ -555,7 +604,12 @@ import {
     waitForCryptoEngineIdle,
     getCachedDeviceDisplayNames,
     ENGINE_IDLE_TIMEOUT_MS,
+    deleteCryptoStore,
+    deleteDatabaseWithOutcome,
 } from "$lib/matrix/crypto";
+import { deletePackSheets } from "$lib/matrix/packSheets";
+import { deleteProfileCache } from "$lib/matrix/profileCacheStore";
+import { deleteFavouriteStillCache } from "$lib/matrix/favouriteStillStore";
 export { getCachedDeviceDisplayNames };
 import { mxcToHttp, resetMediaUploadSizeLimit, sendFile } from "./media";
 import { getCryptoDbName } from "$lib/utils/cryptoStore";
@@ -634,6 +688,7 @@ export type {
 
 // Must run before any MatrixClient is created; see sharedReEmitter.ts.
 installSharedReEmitter();
+installEditSelection();
 
 // The SDK (>=v35) strongly-types account-data methods against the
 // `AccountDataEvents` interface. Declare the custom, app-specific account-data
@@ -642,7 +697,7 @@ declare module "matrix-js-sdk" {
     interface AccountDataEvents {
         "moe.crafty.matrix.favourite_gifs": { gifs: FavouriteGif[] };
         "m.favourite_gifs": { gifs: FavouriteGif[] };
-        "moe.crafty.matrix.recent_emoji": { items: RecentEmoji[] };
+        "moe.crafty.matrix.recent_emoji": { items: [] };
         "moe.crafty.matrix.customization": ClientCustomization;
         "im.client.space_layout": SpaceLayout;
         "im.client.space_order": { order?: string[] };
@@ -686,9 +741,12 @@ export {
     sendVoiceMessage,
     mxcToHttp,
     fetchAttachmentBlob,
+    fetchDecryptedAttachment,
     fetchDecryptedAttachmentBlob,
     fetchRawAttachment,
     fetchRawDecryptedAttachment,
+    saveAttachment,
+    NotMediaError,
     fetchMediaBytes,
     explainMediaFailure,
     getContentType,
@@ -761,11 +819,50 @@ function getLocalStorage(): Storage | undefined {
     }
 }
 
-function getSyncDbName(userId: string, deviceId: string): string {
+function getSyncDbName(
+    userId: string,
+    deviceId: string,
+    sliding = isSlidingSyncEnabled(userId),
+): string {
     // Sliding sync feeds the store differently from /sync v2, so the two never
     // share a cache: flipping the toggle must not replay one's data as the other's.
-    const suffix = isSlidingSyncEnabled(userId) ? "sliding-sync" : "sync";
+    const suffix = sliding ? "sliding-sync" : "sync";
     return `matrix-client:${encodeURIComponent(userId)}:${encodeURIComponent(deviceId)}:${suffix}`;
+}
+
+/** Delete one of an account's sync stores, under the name the SDK gives it. */
+async function deleteSyncDb(name: string): Promise<void> {
+    const factory = getIndexedDBFactory();
+    if (factory)
+        await deleteDatabaseWithOutcome(
+            factory,
+            `matrix-js-sdk:${name}`,
+            5_000,
+        );
+}
+
+/**
+ * Delete everything cached for an account that is not running and leaves this
+ * device: its rooms and messages, encryption store, search index and pack
+ * images. The running account goes through logout().
+ */
+export async function deleteStoredAccountData(
+    userId: string,
+    deviceId: string,
+): Promise<void> {
+    const key = snapshotKey(userId, deviceId);
+    await Promise.all([
+        deleteCryptoStore(userId, deviceId),
+        deleteEventIndex(userId, deviceId),
+        deleteSyncDb(getSyncDbName(userId, deviceId, true)),
+        deleteSyncDb(getSyncDbName(userId, deviceId, false)),
+        deleteSnapshot(key),
+        deleteHierarchies(key),
+        deleteMediaSizes(key),
+        deletePackSheets(userId),
+        deleteProfileCache(userId),
+        deleteFavouriteStillCache(userId),
+    ]);
 }
 
 /** A refreshed OAuth token pair, handed to whoever persists the session. */
@@ -877,6 +974,27 @@ async function createAuthenticatedClient(opts: {
     if (!(await claimSessionOwnership(opts.userId, opts.deviceId)))
         throw new SessionInUseError();
     bootMark("session-owned");
+    if (opts.oauth) {
+        // Another tab may be refreshing this account while it runs nowhere
+        // (inactiveAccountTokens.ts). It is ours from here on: wait for that
+        // refresh and start with its result, not the used-up token.
+        await waitForTokenRefresh(opts.userId);
+        await takeNewerStoredTokens();
+        const stored = accountsState.registry.accounts.find(
+            (a) => a.userId === opts.userId && a.deviceId === opts.deviceId,
+        );
+        if (
+            stored?.refreshToken &&
+            (stored.accessTokenExpiresAt ?? 0) >
+                (opts.accessTokenExpiresAt ?? 0)
+        )
+            opts = {
+                ...opts,
+                accessToken: stored.accessToken,
+                refreshToken: stored.refreshToken,
+                accessTokenExpiresAt: stored.accessTokenExpiresAt,
+            };
+    }
     matrixClient?.stopClient();
     // The slot below only changes several awaits later, and stopClient() does
     // NOT abort the predecessor's in-flight requests — so retire its ownership
@@ -924,6 +1042,7 @@ async function createAuthenticatedClient(opts: {
               dbName: getSyncDbName(opts.userId, opts.deviceId),
           })
         : null;
+    if (store) guardMemberClears(store);
 
     // Offer SAS (emoji) AND QR verification. Set at createClient time so the
     // crypto layer advertises them from the first key upload (Layer 1).
@@ -1008,7 +1127,10 @@ async function createAuthenticatedClient(opts: {
     }
 
     addOrderHints(client, bottomEventId, () => settingsState.orderHints);
+    guardUnknownRooms(client);
     letPolicyRefusalsPassSendGate();
+    keepGameMovesInRoom();
+    applyEditsInJumpViews();
     installClient(client);
 
     // Warm the /versions cache. The SDK's getVersions keeps its promise
@@ -1379,14 +1501,32 @@ export async function getAccountManagementUrl(
 export async function signOutStoredAccount(
     account: StoredAccount,
 ): Promise<void> {
+    const fetchFn = accountFetch(account.userId);
     try {
         if (account.oauth) {
-            const metadata = await discoverOAuthMetadata(account.homeserverUrl);
+            // A refresh under way would replace the tokens revoked here.
+            await waitForTokenRefresh(account.userId);
+            account =
+                accountsState.registry.accounts.find(
+                    (a) =>
+                        a.userId === account.userId &&
+                        a.deviceId === account.deviceId,
+                ) ?? account;
+            if (!account.oauth) return;
+            const metadata = await discoverOAuthMetadata(
+                account.homeserverUrl,
+                fetchFn,
+            );
             if (!metadata) return;
-            const oauth2 = new OAuth2(metadata, {
-                clientId: account.oauth.clientId,
-                deviceId: account.deviceId,
-            });
+            const oauth2 = new OAuth2(
+                metadata,
+                {
+                    clientId: account.oauth.clientId,
+                    deviceId: account.deviceId,
+                },
+                undefined,
+                { fetchFn },
+            );
             await Promise.allSettled([
                 account.refreshToken
                     ? oauth2.revokeToken(account.refreshToken, "refresh_token")
@@ -1395,7 +1535,7 @@ export async function signOutStoredAccount(
             ]);
             return;
         }
-        await fetch(
+        await fetchFn(
             `${account.homeserverUrl.replace(/\/$/, "")}/_matrix/client/v3/logout`,
             {
                 method: "POST",
@@ -1837,6 +1977,8 @@ export async function releaseClientForBackground(): Promise<boolean> {
         }
     }
     releaseCryptoStoreLocks();
+    // Once the lock is gone the hidden push page may refresh the same token.
+    await settleTokenRefreshes();
     releaseAppPageLock();
     logSync("released in the background");
     return true;
@@ -1990,6 +2132,7 @@ export async function startSync(
     );
     client.on(RoomStateEvent.Events, onMemberState);
     decryptStickerRelationsOnMap(client);
+    patchEventMapper(client);
     // Sliding sync leaves timeline member changes out of room state; see
     // applyTimelineMemberEvent.
     const onTimelineMember = guardOwnership(
@@ -2020,7 +2163,12 @@ export async function startSync(
         owner,
         readOwner,
         (room: Room | undefined) => {
-            if (room) gappyStickerRooms.add(room.roomId);
+            if (!room) return;
+            gappyStickerRooms.add(room.roomId);
+            timelineResets.set(
+                room.roomId,
+                (timelineResets.get(room.roomId) ?? 0) + 1,
+            );
         },
     );
     client.on(
@@ -2047,6 +2195,12 @@ export async function startSync(
         },
     );
     client.on(ClientEvent.Event as never, onRedactionHydratedStickers as never);
+    const onRedactionDetached = guardOwnership(
+        owner,
+        readOwner,
+        (event: MatrixEvent) => redactDetachedCopies(client, event),
+    );
+    client.on(ClientEvent.Event as never, onRedactionDetached as never);
     // Our own receipt can land after the newest message already decrypted and
     // was counted unread (the receipts extension runs last under sliding sync).
     // Re-check the room then. Registered here, before AppShell subscribes
@@ -2107,6 +2261,7 @@ export async function startSync(
             ClientEvent.Event as never,
             onRedactionHydratedStickers as never,
         );
+        client.off(ClientEvent.Event as never, onRedactionDetached as never);
         client.off(RoomEvent.Receipt as never, onOwnReceipt as never);
         client.off(
             MatrixEventEvent.Decrypted as never,
@@ -2260,7 +2415,7 @@ export async function startSync(
             deferredKeysVerdicts.delete(client);
             void keysVerdict.then((verdict) => {
                 if (verdict !== "replaced" || !ownedClient(owner)) return;
-                showErrorToast(t("crypto.encryptionDataLost"));
+                showErrorToast(tForPlatform("crypto.encryptionDataLost"));
                 onSessionExpired?.();
             });
         }
@@ -2276,6 +2431,116 @@ export async function startSync(
     if (!ownedClient(owner)) dispose();
 
     return dispose;
+}
+
+let gameMovesPatched = false;
+
+/**
+ * Game moves whose genesis event is not loaded go in the room timeline instead
+ * of nowhere (utils/liveGames placeGameRelation). Without this our own move's
+ * remote echo dropped out of the pending list into no timeline at all.
+ * Patched on the Room prototype, once, since rooms are created by the SDK.
+ */
+function keepGameMovesInRoom(): void {
+    if (gameMovesPatched) return;
+    gameMovesPatched = true;
+    const proto = RoomClass.prototype as unknown as {
+        eventShouldLiveIn: (
+            this: Room,
+            event: MatrixEvent,
+            ...rest: unknown[]
+        ) => EventPlacement;
+    };
+    const original = proto.eventShouldLiveIn;
+    proto.eventShouldLiveIn = function (
+        this: Room,
+        event: MatrixEvent,
+        ...rest: unknown[]
+    ): EventPlacement {
+        return placeGameRelation(
+            original.call(this, event, ...rest),
+            event.getRelation()?.rel_type,
+        );
+    };
+}
+
+let jumpViewEditsPatched = false;
+
+/**
+ * Edits (and other relations) of a message open only in a jump view (a search
+ * hit, a reply or link far back) find their target there. The jump view has
+ * its own timeline set (contextTimelineSets) that the SDK does not know, so
+ * the SDK looked for the edit's target in the room's timelines, found none,
+ * and never applied the edit: the message kept its old text, ours and other
+ * people's alike. The room's own timelines and the SDK's other lookups are
+ * untouched; only a target found nowhere else is taken from the jump view.
+ */
+function applyEditsInJumpViews(): void {
+    if (jumpViewEditsPatched) return;
+    jumpViewEditsPatched = true;
+    const proto = RelationsContainer.prototype as unknown as {
+        aggregateChildEvent: (
+            this: { room?: Room },
+            event: MatrixEvent,
+            timelineSet?: EventTimelineSet,
+            targetEvent?: MatrixEvent,
+        ) => Promise<void> | void;
+    };
+    const original = proto.aggregateChildEvent;
+    proto.aggregateChildEvent = function (
+        this: { room?: Room },
+        event: MatrixEvent,
+        timelineSet?: EventTimelineSet,
+        targetEvent?: MatrixEvent,
+    ): Promise<void> | void {
+        // Here and not on RoomEvent.Timeline: an edit whose message is not
+        // loaded is put in no timeline.
+        void editFetchedCopy(event);
+        // Nor is anything else sure to decrypt it then (or in a thread), and
+        // the SDK holds an edit back until it is decrypted.
+        if (
+            event.getRelation()?.rel_type === "m.replace" &&
+            event.shouldAttemptDecryption()
+        )
+            void matrixClient?.decryptEventIfNeeded(event).catch(() => {});
+        if (!targetEvent) {
+            const target = jumpViewOnlyTarget(
+                this.room ?? timelineSet?.room,
+                event,
+                timelineSet,
+            );
+            if (target) {
+                // With a target the SDK hands back the promise instead of
+                // catching it itself.
+                void Promise.resolve(
+                    original.call(this, event, timelineSet, target),
+                ).catch((err) =>
+                    console.warn("Could not apply a jump-view edit:", err),
+                );
+                return;
+            }
+        }
+        return original.call(this, event, timelineSet, targetEvent);
+    };
+}
+
+/** The relation's target when only the room's jump view holds it. */
+function jumpViewOnlyTarget(
+    room: Room | undefined,
+    event: MatrixEvent,
+    timelineSet: EventTimelineSet | undefined,
+): MatrixEvent | undefined {
+    const targetId = event.getRelation()?.event_id;
+    if (!room || !targetId) return undefined;
+    const jumpSet = contextTimelineSets.get(room.roomId);
+    if (!jumpSet || jumpSet === timelineSet) return undefined;
+    if (
+        timelineSet?.findEventById(targetId) ||
+        room.findEventById(targetId) ||
+        room.getPendingEvent(targetId)
+    )
+        return undefined;
+    return jumpSet.findEventById(targetId);
 }
 
 /** Retry a failed (NOT_SENT) local echo. */
@@ -2347,7 +2612,7 @@ function discardRowlessFailedEchoes(room: Room): void {
             ev.status !== EventStatus.NOT_SENT ||
             isRenderableTimelineEvent(ev) ||
             !belongsToMainTimeline({
-                relatesTo: ev.getOriginalContent()?.["m.relates_to"],
+                relatesTo: originalRelation(ev),
                 eventId: ev.getId() ?? "",
             })
         )
@@ -2554,19 +2819,30 @@ export async function persistCustomization(
 }
 
 // Recently used emoji (utils/recentEmoji.ts). Raw on read: the store validates
-// it with parseRecentEmoji, since account data is untrusted.
-const RECENT_EMOJI_KEY = "moe.crafty.matrix.recent_emoji";
+// it, since account data is untrusted.
+export const RECENT_EMOJI_TYPE = "m.recent_emoji";
+/** Zam's own list from before the spec had one; emptied once moved over. */
+export const LEGACY_RECENT_EMOJI_TYPE = "moe.crafty.matrix.recent_emoji";
 
-/** The synced recent-emoji items as stored, unvalidated, or null when absent. */
-export function loadRecentEmoji(): unknown {
-    if (!matrixClient) return null;
-    const event = matrixClient.getAccountData(RECENT_EMOJI_KEY);
-    return event?.getContent()?.items ?? null;
+/** Recent emoji account data as sync last delivered it. */
+export function loadRecentEmoji(type: string): unknown {
+    return matrixClient?.getAccountData(type as never)?.getContent() ?? null;
 }
 
-export async function persistRecentEmoji(items: RecentEmoji[]): Promise<void> {
-    if (!matrixClient) return;
-    await matrixClient.setAccountData(RECENT_EMOJI_KEY, { items });
+// The raw request, as setAccountData waits without a timeout for the write to
+// come back over sync, and the store writes one after another.
+export async function persistRecentEmoji(
+    content: RecentEmojiContent,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    await matrixClient.setAccountDataRaw(RECENT_EMOJI_TYPE, content);
+}
+
+export async function clearLegacyRecentEmoji(): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    await matrixClient.setAccountDataRaw(LEGACY_RECENT_EMOJI_TYPE, {
+        items: [],
+    });
 }
 
 export function onAccountData(callback: (type: string) => void): () => void {
@@ -2767,6 +3043,7 @@ export async function logout(): Promise<void> {
         if (userId) {
             clearPrivateAccountDataLocal(userId);
             clearThemeCacheLocal(userId);
+            void clearInvitePreviews(userId);
         }
         // Remember the wipe BEFORE attempting it. `clearStores()` hangs forever
         // when another tab holds the crypto IndexedDB open (its `onblocked`
@@ -2785,6 +3062,10 @@ export async function logout(): Promise<void> {
             );
             // Decrypted message text: must not outlive the session.
             void deleteEventIndex(userId, deviceId);
+            void deletePackSheets(userId);
+            // Other people's profile fields are account-scoped too.
+            void deleteProfileCache(userId);
+            void deleteFavouriteStillCache(userId);
         }
         resetRoomListCache();
         resetHierarchyCache();
@@ -2825,6 +3106,15 @@ export async function logout(): Promise<void> {
                 if (userId && deviceId) {
                     await dropMirror(
                         cryptoDbNames(getCryptoDbName(userId, deviceId)),
+                    );
+                    // clearStores() below only knows the store in use. The
+                    // other one is left from before sliding sync was switched.
+                    void deleteSyncDb(
+                        getSyncDbName(
+                            userId,
+                            deviceId,
+                            !isSlidingSyncEnabled(userId),
+                        ),
                     );
                 }
                 return client.clearStores(
@@ -2868,6 +3158,7 @@ export async function logout(): Promise<void> {
 }
 
 export function stopClient(): void {
+    ownServerProfile = null;
     matrixClient?.stopClient();
     runSessionTeardown();
     // Write pending crypto changes to the vault before the account changes.
@@ -3462,6 +3753,36 @@ export function getSpaceChildIds(spaceId: string): string[] {
     return ids;
 }
 
+function isJoinedSpace(roomId: string): boolean {
+    const r = lookupRoom(roomId);
+    return (
+        !!r &&
+        r.isSpaceRoom() &&
+        r.getMyMembership() === "join" &&
+        !pendingLeaves.has(roomId)
+    );
+}
+
+/**
+ * getSpaceChildIds plus the children of sub-spaces we have NOT joined, as far
+ * as their /hierarchy listings have been read (see utils/spaceRooms). This is
+ * what "in this space" means everywhere outside the space's own editing UI: a
+ * room joined through such a sub-space belongs to the space, not to Home.
+ */
+export function getSpaceRoomIds(spaceId: string): string[] {
+    return spaceRoomIds(spaceId, {
+        isJoinedSpace,
+        childIdsOf: getSpaceChildIds,
+        listingOf: (id) => hierarchyCache.get(id),
+    });
+}
+
+/** Joined sub-spaces a space lists directly. With getRoomsUnderSpace on each,
+ *  a recursive walk covers every joined room below the space. */
+export function getJoinedSubspaceIds(spaceId: string): string[] {
+    return getSpaceChildIds(spaceId).filter(isJoinedSpace);
+}
+
 /**
  * Find a space (top-level, joined) that contains the given room as a child.
  * Returns null if the room isn't in any space (i.e. it's a home/DM/orphan room).
@@ -3470,7 +3791,12 @@ export function getSpaceChildIds(spaceId: string): string[] {
 export function findSpaceForRoom(roomId: string): string | null {
     // A room inside a sub-space opens under its top-level space, where the
     // sub-space renders as a category; the sub-space itself is not on the rail.
-    const parents = getDirectParentSpaceIds(roomId);
+    let parents = getDirectParentSpaceIds(roomId);
+    // Else through a sub-space we are not in, drawn as a category too.
+    if (!parents.length)
+        parents = getSpaces()
+            .filter((s) => getSpaceRoomIds(s.roomId).includes(roomId))
+            .map((s) => s.roomId);
     if (!parents.length) return null;
     const nested = getNestedSpaceIds();
     for (const p of parents) {
@@ -3500,8 +3826,18 @@ export function getDirectParentSpaceIds(roomId: string): string[] {
     return result;
 }
 
+/** Joined rooms a space lists directly. */
 export function getRoomsInSpace(spaceId: string): Room[] {
-    const childIds = getSpaceChildIds(spaceId);
+    return joinedRoomsOf(getSpaceChildIds(spaceId));
+}
+
+/** getRoomsInSpace plus joined rooms in sub-spaces we have not joined. */
+export function getRoomsUnderSpace(spaceId: string): Room[] {
+    return joinedRoomsOf(getSpaceRoomIds(spaceId));
+}
+
+function joinedRoomsOf(childIds: readonly string[]): Room[] {
+    const hidden = getSoftIgnoredRoomIds();
     return childIds
         .map((id) => lookupRoom(id))
         .filter(
@@ -3509,7 +3845,8 @@ export function getRoomsInSpace(spaceId: string): Room[] {
                 !!r &&
                 !r.isSpaceRoom() &&
                 r.getMyMembership() === "join" &&
-                !pendingLeaves.has(r.roomId),
+                !pendingLeaves.has(r.roomId) &&
+                !hidden.has(r.roomId),
         );
 }
 
@@ -3606,9 +3943,7 @@ export function getDirectRoomIds(): Set<string> {
 export function getOrphanRooms(): Room[] {
     const allSpaceChildIds = new Set<string>();
     getSpaces().forEach((space) => {
-        getSpaceChildIds(space.roomId).forEach((id) =>
-            allSpaceChildIds.add(id),
-        );
+        getSpaceRoomIds(space.roomId).forEach((id) => allSpaceChildIds.add(id));
     });
 
     const directIds = getDirectRoomIds();
@@ -3621,10 +3956,28 @@ export function getOrphanRooms(): Room[] {
     );
 }
 
+/** The ids of one `m.direct` content, so asking per room builds no set. */
+const directIdsByContent = new WeakMap<object, Set<string>>();
+function isDirectRoomId(roomId: string): boolean {
+    const content = lookupAccountData(EventType.Direct)?.getContent();
+    if (!content) return false;
+    let ids = directIdsByContent.get(content);
+    if (!ids) {
+        ids = getDirectRoomIds();
+        directIdsByContent.set(content, ids);
+    }
+    return ids.has(roomId);
+}
+
+/** Joined DMs, without those hidden by a soft ignore (which must not ring). */
 export function getDirectRooms(): Room[] {
     const directIds = getDirectRoomIds();
+    const hidden = getSoftIgnoredRoomIds();
     return getRooms().filter(
-        (r) => directIds.has(r.roomId) && !r.isSpaceRoom(),
+        (r) =>
+            directIds.has(r.roomId) &&
+            !r.isSpaceRoom() &&
+            !hidden.has(r.roomId),
     );
 }
 
@@ -3653,7 +4006,7 @@ export function getRoomClassification(
             // A rejected invite the server never cleared reads as left.
             membership:
                 membership === "invite" &&
-                (isDismissedInvite(r) || isInviteHiddenByBlock())
+                (isDismissedInvite(r) || isInviteHidden(r))
                     ? "leave"
                     : membership,
             pendingLeave: pendingLeaves.has(r.roomId),
@@ -3666,10 +4019,10 @@ export function getRoomClassification(
     const spaceChildIds = new Map<string, readonly string[]>();
     for (const d of rooms) {
         if (!d.isSpace || d.membership !== "join" || d.pendingLeave) continue;
-        spaceChildIds.set(d.roomId, getSpaceChildIds(d.roomId));
+        spaceChildIds.set(d.roomId, getSpaceRoomIds(d.roomId));
     }
 
-    return classifyRooms({
+    const buckets = classifyRooms({
         rooms,
         directIds: getDirectRoomIds(),
         spaceChildIds,
@@ -3682,6 +4035,19 @@ export function getRoomClassification(
             ? getSpaceChildIds(activeSpaceId)
             : [],
     });
+    // Only now: a hidden space must still keep its rooms from being orphans.
+    const hidden = getSoftIgnoredRoomIds();
+    if (hidden.size === 0) return buckets;
+    const shown = (list: Room[]) => list.filter((r) => !hidden.has(r.roomId));
+    return {
+        spaces: shown(buckets.spaces),
+        orphanRooms: shown(buckets.orphanRooms),
+        groupRooms: shown(buckets.groupRooms),
+        directRooms: shown(buckets.directRooms),
+        invitedRooms: buckets.invitedRooms,
+        knockedRooms: buckets.knockedRooms,
+        roomsInSpace: shown(buckets.roomsInSpace),
+    };
 }
 
 // ── Room tags (favourites / low priority) ──────────────────────────────────
@@ -3921,11 +4287,51 @@ function isShownMembershipEvent(e: MatrixEvent): boolean {
     });
     return (
         kind !== null &&
-        isMembershipLineVisible(kind, {
-            showJoins: settingsState.showJoinEvents,
-            showLeaves: settingsState.showLeaveEvents,
-        })
+        isMembershipLineVisible(
+            kind,
+            {
+                showJoins: settingsState.showJoinEvents,
+                showLeaves: settingsState.showLeaveEvents,
+                hideReadOnlyJoins: settingsState.hideReadOnlyJoins,
+            },
+            () => {
+                const room = matrixClient?.getRoom(e.getRoomId());
+                return !room || userMayPost(room, e.getStateKey() ?? "");
+            },
+        )
     );
+}
+
+/** Whether `userId` may post messages in the room, like canSendMessages for
+ *  oneself. Reads the power levels event, not the member, who may have left
+ *  or not be loaded. Yes while there is no such event. */
+function userMayPost(room: Room, userId: string): boolean {
+    if (!hasPowerLevelsEvent(room)) return true;
+    const pl = getRoomPowerLevels(room);
+    const level = effectivePowerLevel({
+        rawPowerLevel: coercePl(pl.users[userId], pl.users_default),
+        isCreator: isRoomCreator(room, userId),
+        immutableCreators: roomVersionHasImmutableCreators(room.getVersion()),
+    });
+    const required = pl.events[messageEventType(room)];
+    return level >= coercePl(required, pl.events_default);
+}
+
+/** Changes when what userMayPost goes by does: the timeline then has to be
+ *  read again, as its join lines depend on it. */
+export function postingRulesKey(room: Room): string {
+    const levels = room
+        .getLiveTimeline()
+        .getState(EventTimeline.FORWARDS)
+        ?.getStateEvents("m.room.power_levels", "");
+    return `${levels?.getId() ?? ""} ${messageEventType(room)}`;
+}
+
+/** The type a message is sent as, which is what power levels go by. */
+function messageEventType(room: Room): string {
+    return room.hasEncryptionStateEvent()
+        ? "m.room.encrypted"
+        : "m.room.message";
 }
 
 function isRenderableTimelineEvent(e: MatrixEvent): boolean {
@@ -3968,7 +4374,7 @@ function isRenderableTimelineEvent(e: MatrixEvent): boolean {
     // content so an edited reply is still recognised as a thread reply.
     if (
         !belongsToMainTimeline({
-            relatesTo: e.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(e),
             eventId: e.getId() ?? "",
         })
     )
@@ -4082,6 +4488,28 @@ function decryptForDisplay(events: MatrixEvent[]): void {
         if (replacement?.shouldAttemptDecryption())
             void matrixClient.decryptEventIfNeeded(replacement);
     }
+    applyKnownEdits(events);
+}
+
+/**
+ * Give messages about to be shown the newest edit the room knows. The SDK
+ * keeps one copy of a message up to date; this covers the others (a jump view,
+ * a window built ahead of time), whichever way they were loaded.
+ */
+function applyKnownEdits(events: MatrixEvent[]): void {
+    const stale = events.filter((e) => {
+        const room = matrixClient?.getRoom(e.getRoomId());
+        return !!room && !!editToApply(room.relations, e);
+    });
+    if (stale.length === 0) return;
+    // Applying one bumps a tick, which a $derived reading the messages may not.
+    queueMicrotask(() => {
+        for (const e of stale) {
+            const room = matrixClient?.getRoom(e.getRoomId());
+            const edit = room && editToApply(room.relations, e);
+            if (edit) e.makeReplaced(edit);
+        }
+    });
 }
 
 export function getTimelineMessages(room: Room): MatrixEvent[] {
@@ -4243,7 +4671,7 @@ export function getLatestTimelineEvent(room: Room): MatrixEvent | undefined {
 // MessageItem are unaffected.
 
 function eventThreadRoot(event: MatrixEvent): string | null {
-    const rel = event.getOriginalContent()?.["m.relates_to"];
+    const rel = originalRelation(event);
     return rel?.rel_type === "m.thread" ? (rel.event_id ?? null) : null;
 }
 
@@ -4260,7 +4688,7 @@ export function getThreadMessages(
         isThreadReplyContent({
             type: e.getType(),
             isRedacted: e.isRedacted(),
-            relatesTo: e.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(e),
             rootEventId,
         });
     // SDK-native: the per-thread timeline. Thread.events includes the root as
@@ -4286,6 +4714,10 @@ export function getThreadMessages(
     return [...threadEvents, ...pending];
 }
 
+function sendersOf(events: readonly MatrixEvent[]): string[] {
+    return events.map((e) => e.getSender()).filter((id) => id !== undefined);
+}
+
 export function getThreadSummary(
     room: Room,
     rootEventId: string,
@@ -4302,13 +4734,20 @@ export function getThreadSummary(
             length: messages.length,
             latestEventId: latest?.getId() ?? null,
             latestTs: latest?.getTs() ?? 0,
+            senders: sendersOf(messages),
         });
     }
     const latest = thread.replyToEvent ?? null;
+    // The SDK holds only part of a long thread, but always its latest reply.
+    const replies = thread.events.filter(
+        (e) => e.getId() !== rootEventId && !e.isRedacted(),
+    );
+    if (latest && !replies.includes(latest)) replies.push(latest);
     return summarizeThread({
         length: thread.length,
         latestEventId: latest?.getId() ?? null,
         latestTs: latest?.getTs() ?? 0,
+        senders: sendersOf(replies),
     });
 }
 
@@ -4367,6 +4806,7 @@ export async function sendThreadReply(
     // The composer's transform adds the preview list itself (with its
     // bundled previews); adding one here first would make it skip them.
     const base = content as unknown as Record<string, unknown>;
+    // Theme codes are hidden in sendMaybeHidden, after this transform.
     const outgoing = transformContent
         ? transformContent(base)
         : withUrlPreviewHints(base);
@@ -4459,6 +4899,7 @@ export function getRoomThreads(room: Room): ThreadInfo[] {
             replyCount: thread.length,
             latestTs: latest?.getTs() ?? root?.getTs() ?? 0,
             latestPreview: eventBodyText(latest),
+            latestSenderId: latest?.getSender() ?? null,
             // Not thread.hasCurrentUserParticipated alone: servers without
             // bundled thread relations never set it (see isThreadParticipant).
             participated: isThreadParticipant(room, thread.id),
@@ -5483,16 +5924,24 @@ export async function sendShare(
     roomId: string,
     share: { caption: string; files: File[] },
     onStepSent?: (i: number) => void,
+    signal?: AbortSignal,
 ): Promise<void> {
     const steps = planShareSend(share);
 
     for (let i = 0; i < steps.length; i++) {
+        signal?.throwIfAborted();
         const step = steps[i];
         if (step.kind === "file") {
             await sendFile(
                 roomId,
                 step.file,
                 step.caption ? { body: step.caption } : undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                signal,
             );
         } else {
             await sendTextMessage(roomId, step.text);
@@ -5526,10 +5975,9 @@ export async function sendFormattedMessage(
  * Send a fully-built message content object for the offline outbox
  * (stores/outbox). 2-arg sendMessage form ONLY (the 3-arg overload treats a
  * $-prefixed string as a thread id — CLAUDE.md landmine). On failure the SDK
- * has synthesized a NOT_SENT local echo; snapshot pending echoes before the
- * send so we cancel ONLY the echo our own send created — never a concurrent
- * file/thread/direct send's failed echo (which would make that other message
- * silently vanish).
+ * has synthesized a NOT_SENT local echo; cancel ONLY the one with our own
+ * transaction id — never a concurrent file/thread/direct send's failed echo
+ * (which would make that other message silently vanish).
  */
 export async function sendOutboxMessage(
     roomId: string,
@@ -5537,31 +5985,49 @@ export async function sendOutboxMessage(
     // Live sends from the notification quick reply pass the "Hide edit
     // history" setting; the offline queue never does.
     hideHistory = false,
+    // The outbox passes the same id on every retry, also after a restart, so
+    // a send that reached the server without us hearing of it is not repeated.
+    txnId?: string,
 ): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     const client = matrixClient;
-    const room = client.getRoom(roomId);
-    // Snapshot the echoes that already exist so that, on failure, we cancel
-    // ONLY the NOT_SENT echo our own send just created — never a concurrent
-    // file/thread/direct send's failed echo (which would make that other
-    // message silently vanish).
-    const before = new Set(
-        (room?.getPendingEvents() ?? []).map((e) => e.getId()),
-    );
+    if (txnId) {
+        // An earlier try may have arrived through sync already. Sending again
+        // would leave a local echo that nothing resolves.
+        const room = client.getRoom(roomId);
+        const delivered = room
+            ? liveChainEvents(room).find(
+                  (e) =>
+                      e.getUnsigned().transaction_id === txnId &&
+                      !isLocalEchoId(e.getId()),
+              )
+            : undefined;
+        if (delivered) return delivered.getId()!;
+    }
+    const ownTxnId = txnId ?? client.makeTxnId();
     try {
         return await sendMaybeHidden(client, roomId, content, {
             enabled: hideHistory,
+            txnId: ownTxnId,
             isCurrent: () => matrixClient === client,
         });
     } catch (err) {
-        const pending = client.getRoom(roomId)?.getPendingEvents() ?? [];
-        for (let i = pending.length - 1; i >= 0; i--) {
-            const ev = pending[i];
-            if (ev.status === EventStatus.NOT_SENT && !before.has(ev.getId())) {
-                forgetHiddenSend(ev);
-                client.cancelPendingEvent(ev);
-                break;
-            }
+        const room = client.getRoom(roomId);
+        const echo = room
+            ?.getPendingEvents()
+            .find(
+                (e) =>
+                    e.status === EventStatus.NOT_SENT &&
+                    e.getTxnId() === ownTxnId,
+            );
+        if (echo) {
+            forgetHiddenSend(echo);
+            client.cancelPendingEvent(echo);
+            // The SDK keeps a cancelled echo's transaction id, and refuses a
+            // new send with it ("known txnId").
+            (
+                room as unknown as { txnToEvent: Map<string, MatrixEvent> }
+            ).txnToEvent.delete(ownTxnId);
         }
         throw err;
     }
@@ -5578,26 +6044,29 @@ export async function sendEmote(
     formattedBody?: string,
     mentions?: { user_ids?: string[]; room?: boolean },
     thread?: { rootEventId: string },
-): Promise<void> {
+): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const content: Record<string, unknown> = withUrlPreviewHints({
-        msgtype: "m.emote",
-        body,
-        ...(formattedBody
-            ? {
-                  format: "org.matrix.custom.html",
-                  formatted_body: formattedBody,
-              }
-            : {}),
-        "m.mentions": mentions ?? {},
-    });
+    const content: Record<string, unknown> = withUrlPreviewHints(
+        hideThemeCodes({
+            msgtype: "m.emote",
+            body,
+            ...(formattedBody
+                ? {
+                      format: "org.matrix.custom.html",
+                      formatted_body: formattedBody,
+                  }
+                : {}),
+            "m.mentions": mentions ?? {},
+        }),
+    );
     const finalContent = thread
         ? withThreadRelation(
               content,
               threadRelationParams(roomId, thread.rootEventId),
           )
         : content;
-    await matrixClient.sendMessage(roomId, finalContent as never);
+    const res = await matrixClient.sendMessage(roomId, finalContent as never);
+    return res.event_id;
 }
 
 /** Forward a message or sticker as a fresh event in another joined room. */
@@ -5857,6 +6326,20 @@ export function clearServiceWorkerNotifications(): void {
 }
 
 /**
+ * Ask the service worker to take down its notifications of chats that have been
+ * read, here or on another device. It asks the server which those are, and only
+ * when it has notifications up.
+ */
+export function closeReadServiceWorkerNotifications(): void {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.ready
+        .then((reg) =>
+            reg.active?.postMessage({ type: "CLOSE_READ_NOTIFICATIONS" }),
+        )
+        .catch(() => {});
+}
+
+/**
  * Mirror the device-global "hide message text in notifications" setting into
  * the service worker. The SW has no localStorage, so it keeps its own copy in
  * IndexedDB; a push wake-up reads that copy.
@@ -6103,25 +6586,103 @@ export async function fetchServerNotifications(
     return fetchServerNotificationsForClient(matrixClient, limit, from);
 }
 
-export function getOwnAvatarUrl(): string | null {
-    const userId = matrixClient?.getUserId();
-    if (!userId) return null;
-    const mxc = matrixClient?.getUser(userId)?.avatarUrl;
-    return mxcToHttp(mxc);
+// ── Own profile ────────────────────────────────────────────────────────────
+// The footer, account switcher and pickers show the global profile as the
+// server reports it (GET /profile), the same source as Account settings. The
+// SDK's User is filled from whichever room's member event was read last, so a
+// room whose member event is stale (a server that did not copy a profile
+// change into every room) could pin an old avatar there. The User is only the
+// fallback until the first profile fetch answers.
+
+interface OwnServerProfile {
+    userId: string;
+    displayName: string | null;
+    avatarMxc: string | null;
+    /** When the fetch that produced this was started (ms). */
+    fetchedAt: number;
 }
 
-// ── Own profile ────────────────────────────────────────────────────────────
+let ownServerProfile: OwnServerProfile | null = null;
+
+function storeOwnServerProfile(profile: OwnServerProfile): void {
+    ownServerProfile = profile;
+    for (const cb of roomUpdateSubscribers) cb();
+}
+
+/** The cached server profile, only when it belongs to the active account. */
+function currentOwnServerProfile(): OwnServerProfile | null {
+    const userId = matrixClient?.getUserId();
+    return userId && ownServerProfile?.userId === userId
+        ? ownServerProfile
+        : null;
+}
+
+export function getOwnAvatarUrl(): string | null {
+    return mxcToHttp(getOwnAvatarMxc());
+}
 
 export function getOwnDisplayName(): string | null {
     const userId = matrixClient?.getUserId();
     if (!userId) return null;
+    const profile = currentOwnServerProfile();
+    if (profile) return profile.displayName;
     return matrixClient?.getUser(userId)?.displayName ?? null;
 }
 
 export function getOwnAvatarMxc(): string | null {
     const userId = matrixClient?.getUserId();
     if (!userId) return null;
+    const profile = currentOwnServerProfile();
+    if (profile) return profile.avatarMxc;
     return matrixClient?.getUser(userId)?.avatarUrl ?? null;
+}
+
+const OWN_PROFILE_REFETCH_DELAY_MS = 2_000;
+
+/**
+ * Keep the cached server profile current: when one of our own member events
+ * arrives with an avatar or name that differs from it (a change made on
+ * another device or client), fetch the profile again. Returns unsubscribe.
+ */
+export function watchOwnServerProfile(): () => void {
+    const client = matrixClient;
+    if (!client) return () => {};
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onState = (ev: MatrixEvent) => {
+        if (
+            !ownMemberSuggestsProfileChange(
+                {
+                    type: ev.getType(),
+                    stateKey: ev.getStateKey(),
+                    ts: ev.getTs(),
+                    content: ev.getContent(),
+                },
+                client.getUserId(),
+                currentOwnServerProfile(),
+            )
+        )
+            return;
+        if (timer !== null) return;
+        timer = setTimeout(() => {
+            timer = null;
+            if (matrixClient !== client) return;
+            void fetchOwnProfile()
+                .then((fresh) => {
+                    if (!fresh.userId || matrixClient !== client) return;
+                    updateAccountProfile(fresh.userId, {
+                        displayName: fresh.displayName,
+                        avatarUrl: mxcToHttp(fresh.avatarMxc, 64, 64),
+                    });
+                })
+                .catch(() => {});
+        }, OWN_PROFILE_REFETCH_DELAY_MS);
+    };
+    client.on(RoomStateEvent.Events, onState as never);
+    return () => {
+        client.off(RoomStateEvent.Events, onState as never);
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+    };
 }
 
 /**
@@ -6139,12 +6700,18 @@ export async function fetchOwnProfile(): Promise<{
     if (!matrixClient || !userId) {
         return { userId: null, displayName: null, avatarMxc: null };
     }
-    const profile = await matrixClient.getProfileInfo(userId);
-    return {
+    const client = matrixClient;
+    const fetchedAt = Date.now();
+    const profile = await client.getProfileInfo(userId);
+    const result = {
         userId,
         displayName: profile.displayname ?? null,
         avatarMxc: profile.avatar_url ?? null,
     };
+    if (matrixClient === client && client.getUserId() === userId) {
+        storeOwnServerProfile({ ...result, fetchedAt });
+    }
+    return result;
 }
 
 /**
@@ -6344,6 +6911,14 @@ export async function setOwnDisplayName(name: string): Promise<void> {
     );
     const live = ownedClient(owner);
     const userId = live?.getUserId();
+    const cached = currentOwnServerProfile();
+    if (live && cached) {
+        storeOwnServerProfile({
+            ...cached,
+            displayName: name || null,
+            fetchedAt: Date.now(),
+        });
+    }
     if (userId) {
         updateAccountProfile(userId, { displayName: name.trim() || null });
     }
@@ -6484,6 +7059,14 @@ export async function setOwnAvatarMxc(mxc: string): Promise<void> {
     );
     const live = ownedClient(owner);
     const userId = live?.getUserId();
+    const cached = currentOwnServerProfile();
+    if (live && cached) {
+        storeOwnServerProfile({
+            ...cached,
+            avatarMxc: mxc || null,
+            fetchedAt: Date.now(),
+        });
+    }
     if (userId) {
         updateAccountProfile(userId, {
             avatarUrl: mxcToHttp(mxc || null, 64, 64),
@@ -6598,6 +7181,55 @@ export async function getServerCapabilities(): Promise<
     }
 }
 
+/** Per-client cache of the server software. Only a successful read is cached. */
+const serverSoftwareCache = new WeakMap<
+    MatrixClient,
+    { name: string; version: string }
+>();
+
+/**
+ * The homeserver software and version from the unauthenticated federation
+ * endpoint `/_matrix/federation/v1/version`. Many servers do not serve federation
+ * on the client host, or block it by CORS, so every failure (404, CORS, timeout,
+ * non-JSON, missing fields) resolves to null rather than throwing.
+ */
+export async function getServerSoftware(): Promise<{
+    name: string;
+    version: string;
+} | null> {
+    if (!matrixClient) return null;
+    const owner = captureClient();
+    const client = owner.client;
+    const cached = serverSoftwareCache.get(client);
+    if (cached) return cached;
+    const base = client.getHomeserverUrl().replace(/\/+$/, "");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+        const res = await fetch(`${base}/_matrix/federation/v1/version`, {
+            signal: controller.signal,
+            credentials: "omit",
+        });
+        if (!res.ok) return null;
+        const body = (await res.json()) as {
+            server?: { name?: unknown; version?: unknown };
+        } | null;
+        const name = body?.server?.name;
+        if (typeof name !== "string" || !name.trim()) return null;
+        const version = body?.server?.version;
+        const result = {
+            name: name.trim(),
+            version: typeof version === "string" ? version.trim() : "",
+        };
+        if (ownedClient(owner)) serverSoftwareCache.set(client, result);
+        return result;
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 /**
  * Upgrade a room to `version`. Creates a replacement room, tombstones this one,
  * and auto-joins the caller to the successor. Returns the new room id.
@@ -6650,9 +7282,9 @@ export async function getRoomVersionCapability(): Promise<{
  * MatrixRTC never consults it, and its 404 is ambiguous (a conforming server
  * returns 200 with empty `uris` when TURN is simply unconfigured).
  *
- * - `rtcFoci`: the homeserver advertises at least one SFU focus via the
- *   `org.matrix.msc4143.rtc_foci` key in `.well-known/matrix/client` (reuses
- *   the same well-known fetch the voice-join path uses).
+ * - `rtcFoci`: the homeserver advertises at least one SFU, through
+ *   `/rtc/transports` or the older `org.matrix.msc4143.rtc_foci` key in
+ *   `.well-known/matrix/client` (the lookup the voice-join path uses).
  * - `delayedEvents`: delayed events, which let a crashed call's membership
  *   self-expire in ~8s instead of lingering up to ~4h. True when
  *   delayedEventsMode() finds a delayed-events API (stable `m.delayed_events`
@@ -6857,9 +7489,10 @@ export async function getDelayedEvent(
  */
 export async function scheduleRoomMessage(
     roomId: string,
-    content: Record<string, unknown>,
+    rawContent: Record<string, unknown>,
     delayMs: number,
 ): Promise<string> {
+    const content = hideThemeCodes(rawContent);
     const owner = captureClient();
     const client = owner.client;
     const room = client.getRoom(roomId);
@@ -7391,20 +8024,11 @@ export async function loadRoomMembersIfNeeded(room: Room): Promise<void> {
             // in an earlier session and never asks the server again, so anyone
             // who joined or changed their name or avatar since kept a
             // placeholder. Drop that cache first so this session's first load
-            // is fresh. Only clears the stored copy, never the live state.
-            //
-            // Only when there IS a stored copy (null means none): the
-            // IndexedDB backend builds its delete range from the stored keys,
-            // and with none it throws inside the store's degradable wrapper,
-            // which deletes the whole sync cache and drops to a MemoryStore for
-            // the session. The catch below never sees that.
-            const store = matrixClient?.store;
-            const stored = await store
-                ?.getOutOfBandMembers(room.roomId)
-                .catch(() => null);
-            if (store && stored) {
-                await store.clearOutOfBandMembers(room.roomId).catch(() => {});
-            }
+            // is fresh. Only clears the stored copy, never the live state
+            // (and does nothing when there is none: memberClearGuard.ts).
+            await matrixClient?.store
+                .clearOutOfBandMembers(room.roomId)
+                .catch(() => {});
             await room.loadMembersIfNeeded();
         })();
         freshMemberLoads.set(room, load);
@@ -7623,6 +8247,48 @@ export function getHighlightCount(room: Room): number {
     );
 }
 
+/**
+ * Unread mention badge counts (see mentionBadges.ts) in the room's loaded
+ * live timeline, one per predicate, taken apart from red mentions. Best
+ * effort: sliding sync loads only some events, so older ones may not count.
+ */
+export function getMentionBadgeCounts(
+    room: Room,
+    predicates: readonly BadgePredicate[],
+): number[] {
+    const zeros = predicates.map(() => 0);
+    if (predicates.length === 0) return zeros;
+    const userId = matrixClient?.getUserId();
+    if (!userId) return zeros;
+    // Like getRoomUnreadInfo: before receipts load, the read marker is unknown
+    // and every loaded match would look unread.
+    if (
+        roomListCache?.rooms.get(room.roomId) === room ||
+        (room.getMyMembership() === "join" &&
+            !receiptsLoaded.isLoaded(room.roomId))
+    )
+        return zeros;
+    return countBadgeMatches(
+        room
+            .getLiveTimeline()
+            .getEvents()
+            .map((event) => ({
+                id: event.getId() ?? null,
+                sender: event.getSender() ?? null,
+                ts: event.getTs(),
+                type: event.getType(),
+                redacted: event.isRedacted(),
+                content: event.getContent(),
+            })),
+        {
+            userId,
+            readUpToId: getReadUpToEventId(room),
+            readUpToTs: ownReceiptTs(room, userId, true),
+        },
+        predicates,
+    );
+}
+
 const NOTIFICATION_EVENT_TYPES = [
     "m.room.message",
     "m.room.encrypted",
@@ -7694,6 +8360,8 @@ function receiptCoversRoomEvent(
 export function getRoomUnreadInfo(room: Room): {
     unread: boolean;
     highlight: number;
+    /** The server's unread count, when it is known to be current. */
+    total?: number;
 } {
     // Still waiting on sync for this room: show what it was at the last run.
     const held = bootUnread.get(room.roomId);
@@ -7730,7 +8398,7 @@ export function getRoomUnreadInfo(room: Room): {
         }
     }
 
-    if (total >= 1) return { unread: true, highlight };
+    if (total >= 1) return { unread: true, highlight, total };
     if (getMarkedUnread(room)) return { unread: true, highlight };
 
     // getEventReadUpTo returns null when the receipt points at an event that
@@ -7750,6 +8418,50 @@ export function getRoomUnreadInfo(room: Room): {
         receiptTs: ownReceiptTs(room, userId),
     });
     return { unread, highlight };
+}
+
+/**
+ * getRoomUnreadInfo for display (dots, bold names, unread lists): a muted room
+ * reads as not unread when the user hides those. Never use it to decide what is
+ * read; the room's real state is unchanged.
+ */
+export function getShownUnreadInfo(room: Room): {
+    unread: boolean;
+    highlight: number;
+} {
+    // The info can be a held record (bootUnread), so it is copied, not changed.
+    const { unread, highlight, total } = getRoomUnreadInfo(room);
+    // A DM is always meant for the user, so all of its unread messages count
+    // (dmAttention.ts).
+    const count =
+        unread && isDirectRoomId(room.roomId)
+            ? dmAttentionCount(
+                  { unread, highlight, total },
+                  getRoomNotificationSetting(room.roomId),
+              )
+            : highlight;
+    return applyMutedUnread(room, { unread, highlight: count });
+}
+
+/** roomHasThreadUnread for display; see getShownUnreadInfo. */
+export function showsThreadUnread(room: Room): boolean {
+    return applyMutedUnread(room, {
+        unread: roomHasThreadUnread(room),
+        highlight: 0,
+    }).unread;
+}
+
+function applyMutedUnread(
+    room: Room,
+    info: { unread: boolean; highlight: number },
+): { unread: boolean; highlight: number } {
+    // Checked first so the push rules are only searched when it matters.
+    if (!settingsState.hideMutedUnread || !info.unread) return info;
+    return shownUnread(info, {
+        hideMuted: true,
+        muted: getRoomNotificationSetting(room.roomId) === "mute",
+        markedUnread: getMarkedUnread(room) !== null,
+    });
 }
 
 /** Zero an encrypted room's main unread counts when our receipt already covers its newest message (see isStaleLocalUnread). Returns whether it changed anything. */
@@ -7839,7 +8551,7 @@ export function onTimelineEvent(
         const isLiveAppend = data?.liveEvent === true;
         const isReplacement = isEditEvent(event);
         const isMainTimeline = belongsToMainTimeline({
-            relatesTo: event.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(event),
             eventId: event.getId() ?? "",
         });
         if (
@@ -7856,6 +8568,28 @@ export function onTimelineEvent(
         ) {
             callback(event, room, isLiveAppend);
         }
+    };
+    matrixClient.on(RoomEvent.Timeline, handler as never);
+    return () => matrixClient?.off(RoomEvent.Timeline, handler as never);
+}
+
+/**
+ * Call joins, leaves and rings reaching a room's timeline. onTimelineEvent
+ * leaves them out: they are not messages, and must not notify or count as
+ * unread, but the chat's call card is anchored to them.
+ */
+export function onCallTimelineEvent(
+    callback: (room: Room) => void,
+): () => void {
+    if (!matrixClient) return () => {};
+    const handler = (
+        event: MatrixEvent,
+        room: Room | undefined,
+        toStartOfTimeline?: boolean,
+        removed?: boolean,
+    ) => {
+        if (toStartOfTimeline || removed || !room) return;
+        if (isCallEventType(event.getType())) callback(room);
     };
     matrixClient.on(RoomEvent.Timeline, handler as never);
     return () => matrixClient?.off(RoomEvent.Timeline, handler as never);
@@ -7914,7 +8648,7 @@ export function onThreadReplyEvent(
         const isLiveAppend = data?.liveEvent === true;
         // Only diverted thread replies (exactly the events onTimelineEvent excludes).
         const isMainTimeline = belongsToMainTimeline({
-            relatesTo: event.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(event),
             eventId: event.getId() ?? "",
         });
         if (isMainTimeline) return;
@@ -7963,7 +8697,13 @@ export function onEditEvent(
     const onReplaced = (target: MatrixEvent) => {
         const roomId = target.getRoomId();
         const room = roomId ? matrixClient?.getRoom(roomId) : null;
-        if (room) callback(target, room);
+        if (!room) return;
+        // The jump view may show its own copy of the message.
+        const copy = contextTimelineSets
+            .get(room.roomId)
+            ?.findEventById(target.getId() ?? "");
+        if (copy && copy !== target) applyKnownEdits([copy]);
+        callback(target, room);
     };
     matrixClient.on(RoomEvent.Timeline, handler as never);
     matrixClient.on(MatrixEventEvent.Replaced as never, onReplaced as never);
@@ -8738,33 +9478,40 @@ export async function sendEdit(
         newText,
         newMentions,
     );
-    const newContent: Record<string, unknown> = {
+    const newContent: Record<string, unknown> = hideThemeCodes({
         ...(mediaBase ?? { msgtype: "m.text" }),
         body: newText,
         "m.mentions": resolved,
-    };
-    if (formattedBody) {
-        newContent.format = "org.matrix.custom.html";
-        newContent.formatted_body = formattedBody;
-    }
+        ...(formattedBody
+            ? {
+                  format: "org.matrix.custom.html",
+                  formatted_body: formattedBody,
+              }
+            : {}),
+    });
     const res = await client.sendEvent(
         roomId,
         "m.room.message" as never,
-        withUrlPreviewHints({
-            ...(mediaBase ?? { msgtype: "m.text" }),
-            body: `* ${newText}`,
-            ...(formattedBody
-                ? {
-                      format: "org.matrix.custom.html",
-                      formatted_body: `* ${formattedBody}`,
-                  }
-                : {}),
-            "m.mentions": topLevel,
-            "m.new_content": newContent,
-            "m.relates_to": { rel_type: "m.replace", event_id: eventId },
-        }) as never,
+        withUrlPreviewHints(
+            // The top level carries its own hidden codes (other clients read
+            // it); Zam reads m.new_content, which carries the same list.
+            hideThemeCodes({
+                ...(mediaBase ?? { msgtype: "m.text" }),
+                body: `* ${newText}`,
+                ...(formattedBody
+                    ? {
+                          format: "org.matrix.custom.html",
+                          formatted_body: `* ${formattedBody}`,
+                      }
+                    : {}),
+                "m.mentions": topLevel,
+                "m.new_content": newContent,
+                "m.relates_to": { rel_type: "m.replace", event_id: eventId },
+            }),
+        ) as never,
     );
     const editId = res.event_id;
+    void updateInvitePreview(roomId, eventId, newText);
     // In "latest" and "hidden" modes an earlier version must not outlive this
     // one. The sweep is background work; redactEditsOf logs its own failures.
     if (settingsState.editHistoryMode !== "full")
@@ -9129,6 +9876,7 @@ export async function jumpBackwardViaIndex(
             room.relations.aggregateChildEvent(rel);
         }
         gappyStickerRooms.add(room.roomId);
+        skippedHistoryRooms.add(room.roomId);
         await awaitBatchDecryption(liveClient, timelineEvents);
         return {
             jumped: true,
@@ -9174,9 +9922,49 @@ const MAX_SINGLE_EVENT_CACHE = 500;
 const singleEventCache = new Map<string, Promise<MatrixEvent | null>>();
 onSessionTeardown(() => singleEventCache.clear());
 
+/** Longest a fetched message waits for its newest edit. */
+const SINGLE_EVENT_EDIT_MS = 2000;
+
+/** Whether an edit of this event would change what is shown. */
+function canHaveEdits(event: MatrixEvent): boolean {
+    return (
+        !!event.getId()?.startsWith("$") &&
+        !event.isState() &&
+        !event.isRedacted() &&
+        event.getType() !== "m.sticker"
+    );
+}
+
+/** Give a message fetched on its own its newest edit. Never rejects. */
+async function applyNewestEdit(event: MatrixEvent): Promise<void> {
+    const owner = captureClient();
+    const room = owner.client.getRoom(event.getRoomId());
+    if (!room || !canHaveEdits(event)) return;
+    await loadNewestEdit(
+        owner.client,
+        room,
+        event,
+        () => !!ownedClient(owner),
+    ).catch((err) => console.warn("Could not load a message's edits:", err));
+}
+
+/** Apply an edit from sync to the fetched copy of its message, if any. */
+async function editFetchedCopy(edit: MatrixEvent): Promise<void> {
+    const client = matrixClient;
+    const rel = edit.getRelation();
+    if (!client || rel?.rel_type !== "m.replace" || !rel.event_id) return;
+    const cached = singleEventCache.get(`${edit.getRoomId()}|${rel.event_id}`);
+    if (!cached) return;
+    await client.decryptEventIfNeeded(edit).catch(() => {});
+    const copy = await cached;
+    if (copy) applyKnownEdits([copy]);
+}
+
 export function fetchSingleEvent(
     roomId: string,
     eventId: string,
+    // Off where the message has only just been sent (a push).
+    opts: { newestEdit?: boolean } = {},
 ): Promise<MatrixEvent | null> {
     if (!matrixClient) return Promise.resolve(null);
     const key = `${roomId}|${eventId}`;
@@ -9203,6 +9991,14 @@ export function fetchSingleEvent(
                 singleEventCache.get(key) === promise
             ) {
                 singleEventCache.delete(key);
+            }
+            if (opts.newestEdit !== false) {
+                // A slow answer must not hold up the message; the edit is
+                // applied to it when it comes.
+                await Promise.race([
+                    applyNewestEdit(ev),
+                    new Promise((r) => setTimeout(r, SINGLE_EVENT_EDIT_MS)),
+                ]);
             }
             return ev;
         })
@@ -9512,6 +10308,32 @@ const MAX_CONTEXT_TIMELINE_SETS = 4;
 const contextTimelineSets = new Map<string, EventTimelineSet>();
 onSessionTeardown(() => contextTimelineSets.clear());
 
+const recentRedactions = new RecentRedactions();
+onSessionTeardown(() => recentRedactions.clear());
+const detachedRedactionListeners = new Set<
+    (event: MatrixEvent, room: Room) => void
+>();
+
+/**
+ * Apply a deletion from sync to the copies of the message outside the room's
+ * own timelines: the jump view and a fetched reply target. Windows built ahead
+ * of time are checked when they are shown (getContextWindowEvents).
+ */
+function redactDetachedCopies(client: MatrixClient, event: MatrixEvent): void {
+    const targetId = recentRedactions.remember(event);
+    const room = targetId ? client.getRoom(event.getRoomId()) : null;
+    if (!targetId || !room) return;
+    const redact = (copy: MatrixEvent | null | undefined) => {
+        if (!copy || !recentRedactions.apply(room, [copy])) return;
+        for (const cb of detachedRedactionListeners) cb(event, room);
+    };
+    redact(contextTimelineSets.get(room.roomId)?.findEventById(targetId));
+    void singleEventCache
+        .get(`${room.roomId}|${targetId}`)
+        ?.then(redact)
+        .catch(() => {});
+}
+
 function rememberContextTimelineSet(
     roomId: string,
     set: EventTimelineSet,
@@ -9529,6 +10351,8 @@ function rememberContextTimelineSet(
  *  identically to the live timeline so the jump view matches normal rendering. */
 export function getContextWindowEvents(window: TimelineWindow): MatrixEvent[] {
     const raw = window.getEvents();
+    const room = contextWindowRooms.get(window);
+    if (room) recentRedactions.apply(room, raw);
     decryptForDisplay(raw);
     return dedupeById(
         collapseCallEvents(raw.filter(isRenderableTimelineEvent)),
@@ -9729,14 +10553,14 @@ export async function sendReadReceipt(event: MatrixEvent): Promise<void> {
     // Reading the room ends a "mark as unread", as the spec asks. Before the
     // guard below: the receipt is usually already on the newest event then.
     if (room && getMarkedUnread(room)) void clearMarkedUnread(roomId);
+    // The room can be missing: at app start the timeline shows the cached room
+    // before sync has delivered the live one.
+    const serverReadUpTo =
+        room && myUserId ? room.getEventReadUpTo(myUserId, true) : null;
     if (
-        room &&
-        myUserId &&
-        (receiptAlreadySent(
-            roomId,
-            eventId,
-            room.getEventReadUpTo(myUserId, true),
-        ) ||
+        receiptAlreadySent(roomId, eventId, serverReadUpTo) ||
+        (room &&
+            myUserId &&
             // Our server receipt sits on an event the SDK cannot place (a
             // reaction whose parent was not loaded when it arrived) and is not
             // older than this event: it already covers it, and sending this
@@ -9745,7 +10569,7 @@ export async function sendReadReceipt(event: MatrixEvent): Promise<void> {
             // failed must not block the retry.
             receiptCoversEvent({
                 sdkRead: false,
-                receiptPlaced: room.getEventReadUpTo(myUserId, true) !== null,
+                receiptPlaced: serverReadUpTo !== null,
                 receiptTs: ownReceiptTs(room, myUserId, true),
                 eventTs: event.getTs(),
             }))
@@ -9819,11 +10643,8 @@ export async function markSpaceAsRead(spaceId: string): Promise<void> {
     if (!matrixClient) return;
     const roomIds = collectSpaceDescendantRoomIds(
         spaceId,
-        (id) => getRoomsInSpace(id).map((r) => r.roomId),
-        (id) =>
-            getSpaceChildIds(id).filter(
-                (cid) => matrixClient?.getRoom(cid)?.isSpaceRoom() ?? false,
-            ),
+        (id) => getRoomsUnderSpace(id).map((r) => r.roomId),
+        getJoinedSubspaceIds,
     );
     await mapWithConcurrency(roomIds, 6, (id) => markRoomAsRead(id));
 }
@@ -10241,6 +11062,56 @@ function setHierarchyCache(spaceId: string, list: SpaceChildInfo[]): void {
         hierarchyCache.delete(oldest);
         hierarchyFetchedAt.delete(oldest);
     }
+    for (const cb of hierarchyListeners) cb();
+}
+
+const hierarchyListeners = new Set<() => void>();
+
+/** A space listing was read or restored: which rooms count as being in a
+ *  space (getSpaceRoomIds) may have changed. Returns the unsubscribe. */
+export function onSpaceListingsChanged(cb: () => void): () => void {
+    hierarchyListeners.add(cb);
+    return () => hierarchyListeners.delete(cb);
+}
+
+const MAX_LISTING_WARMUP = 40;
+
+/**
+ * Read the listings that decide whether Home's rooms are really in a space
+ * through a sub-space we have not joined. Opening a space reads them too, but
+ * until then such a room would sit in Home. One request at a time, only for
+ * spaces with no saved listing, so in practice once per device.
+ */
+export async function warmSpaceListings(): Promise<void> {
+    const owner = captureClient();
+    const queue = getSpaces()
+        .filter((s) => getSpaceChildIds(s.roomId).length > 0)
+        .map((s) => ({ id: s.roomId, joinedParent: s.roomId, depth: 0 }));
+    const seen = new Set(queue.map((q) => q.id));
+    let requests = 0;
+    for (let i = 0; i < queue.length; i++) {
+        const { id, joinedParent, depth } = queue[i];
+        let listing = hierarchyCache.get(id) ?? null;
+        if (!listing) {
+            if (requests >= MAX_LISTING_WARMUP) return;
+            // A full cache would only evict listings in use.
+            if (hierarchyCache.size >= MAX_HIERARCHY_CACHE) return;
+            if (getRoomClassification(null).orphanRooms.length === 0) return;
+            requests++;
+            listing = await fetchSpaceHierarchy(
+                id,
+                depth > 0 ? joinedParent : undefined,
+                depth || 1,
+            ).catch(() => null);
+            if (!ownedClient(owner)) return;
+        }
+        for (const child of listing ?? []) {
+            if (!child.isSpace || seen.has(child.roomId)) continue;
+            seen.add(child.roomId);
+            if (isJoinedSpace(child.roomId)) continue;
+            queue.push({ id: child.roomId, joinedParent, depth: depth + 1 });
+        }
+    }
 }
 
 // Written to IndexedDB shortly after a fetch lands (one write per burst of
@@ -10499,8 +11370,17 @@ export async function joinRoomByAlias(
     opts: { via?: string[]; onPhase?: (phase: JoinPhase) => void } = {},
 ): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    // By id if we are invited: the SDK only finds the invite, and with it the
+    // history keys the inviter shared, by that.
+    const invited = matrixClient
+        .getRooms()
+        .find(
+            (r) =>
+                r.getMyMembership() === "invite" &&
+                r.getCanonicalAlias() === alias,
+        );
     const result = await matrixClient.joinRoom(
-        alias,
+        invited?.roomId ?? alias,
         opts.via?.length ? { viaServers: opts.via } : undefined,
     );
     opts.onPhase?.("loading");
@@ -11271,7 +12151,7 @@ export function getInvitedRooms(): Room[] {
             (r) =>
                 r.getMyMembership() === "invite" &&
                 !isDismissedInvite(r) &&
-                !isInviteHiddenByBlock(),
+                !isInviteHidden(r),
         );
 }
 
@@ -11292,8 +12172,7 @@ export async function acceptInvite(roomId: string): Promise<void> {
     // Read whether this invite is a direct (1:1) chat and who sent it BEFORE
     // joining — once we join, the invite membership we inspect is superseded.
     const inviteRoom = matrixClient.getRoom(roomId);
-    const me = inviteRoom?.getMember(matrixClient.getUserId()!);
-    const isDirect = me?.events.member?.getContent().is_direct === true;
+    const isDirect = !!inviteRoom && isDirectInvite(inviteRoom);
     const inviter = inviteRoom ? getInviteSender(inviteRoom) : null;
     // Membership keeps reading "invite" until the join comes back over /sync;
     // claim the room as landable meanwhile so no refresh moves the user off it.
@@ -11479,6 +12358,13 @@ export function getKnockedRooms(): Room[] {
 export async function cancelKnock(roomId: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     await matrixClient.leave(roomId);
+}
+
+/** Whether our pending invite to `room` is for a direct chat. */
+export function isDirectInvite(room: Room): boolean {
+    const me = matrixClient?.getUserId();
+    const event = me ? room.getMember(me)?.events.member : undefined;
+    return event?.getContent().is_direct === true;
 }
 
 export function getInviteSender(room: Room): string | null {
@@ -11751,6 +12637,9 @@ export async function deleteMessage(
         }
         throw err;
     }
+    const deleted = matrixClient?.getRoom(roomId)?.findEventById(eventId);
+    if (!deleted || deleted.getSender() === matrixClient?.getUserId())
+        void updateInvitePreview(roomId, eventId, null);
     await redactEditsOf(roomId, eventId);
 }
 
@@ -11887,6 +12776,9 @@ export interface CustomEmoji {
     // that don't declare them (and unused for emoticon rendering).
     info?: Record<string, unknown>;
     body?: string;
+    /** What to type between colons for exactly this one, when an emoji before
+     *  it has the plain shortcode (`cat/my_pack`). Set by getCustomEmojis. */
+    token?: string;
     /** Where it comes from, for labels: the room or space holding its pack,
      *  or "user" for the account's own emotes. Set by getCustomEmojis. */
     source?: string;
@@ -12124,12 +13016,7 @@ function roomPackFromState(room: Room, state: RoomPackState): CustomImagePack {
         id: `${room.roomId}:${stateKey}`,
         roomId: room.roomId,
         stateKey,
-        name:
-            content.pack?.display_name ||
-            stateKey ||
-            t("client.emotes", {
-                value: room.name || t("client.room"),
-            }),
+        name: content.pack?.display_name || room.name || t("client.room"),
         sourceName: room.name || room.roomId,
         avatarUrl: packAvatarUrl(content, room),
         attribution: content.pack?.attribution || undefined,
@@ -12190,16 +13077,27 @@ function roomEmoteContentToImages(
         });
 }
 
-function getRoomEmotePacksBase(room: Room): CustomImagePack[] {
+function getRoomEmotePacksBase(
+    room: Room,
+    includeEmpty = false,
+): CustomImagePack[] {
     const globals = emoteRoomsContent();
     return roomPackStates(room)
         .map((state) => {
             const pack = roomPackFromState(room, state);
+            const keep =
+                pack.images.length > 0 ||
+                (includeEmpty &&
+                    offersRoomPack(
+                        0,
+                        mergePackContent(state.stable, state.legacy),
+                    ));
+            if (!keep) return null;
             return hasEmoteRoom(globals, room.roomId, pack.stateKey ?? "")
                 ? { ...pack, global: true }
                 : pack;
         })
-        .filter((pack) => pack.images.length > 0);
+        .filter((pack): pack is CustomImagePack => pack !== null);
 }
 
 function getRoomImagePacks(room: Room, kind: ImageUsage): CustomEmojiPack[] {
@@ -12212,9 +13110,7 @@ function getRoomImagePacks(room: Room, kind: ImageUsage): CustomEmojiPack[] {
                 roomId: room.roomId,
                 stateKey,
                 name:
-                    content.pack?.display_name ||
-                    stateKey ||
-                    `${room.name || t("client.room")} ${kind === "sticker" ? t("common.stickers") : t("client.emojis")}`,
+                    content.pack?.display_name || room.name || t("client.room"),
                 sourceName: room.name || room.roomId,
                 avatarUrl: packAvatarUrl(content, room),
                 emojis,
@@ -12223,9 +13119,12 @@ function getRoomImagePacks(room: Room, kind: ImageUsage): CustomEmojiPack[] {
         .filter((pack) => pack.emojis.length > 0);
 }
 
-export function getRoomEmotePacks(room: Room): CustomImagePack[] {
+export function getRoomEmotePacks(
+    room: Room,
+    includeEmpty = false,
+): CustomImagePack[] {
     try {
-        return getRoomEmotePacksBase(room);
+        return getRoomEmotePacksBase(room, includeEmpty);
     } catch {
         return [];
     }
@@ -12260,82 +13159,90 @@ export function getRoomStickerPacks(room: Room): CustomStickerPack[] {
     }
 }
 
-export function getParentSpaceIds(roomId: string): string[] {
+/** The spaces a room is in, and those they are in, nearest first. */
+export function getParentSpaceIds(
+    roomId: string,
+    maxDepth = Infinity,
+): string[] {
     if (!matrixClient) return [];
-    const result: string[] = [];
     const visited = new Set<string>();
+    const spaces = getSpaces().map((space) => ({
+        id: space.roomId,
+        children: new Set(getSpaceChildIds(space.roomId)),
+    }));
 
-    function add(parentId: string) {
-        if (visited.has(parentId)) return;
-        visited.add(parentId);
-        result.push(parentId);
-        visit(parentId);
-    }
-
-    function visit(childId: string) {
-        const child = matrixClient?.getRoom(childId);
-        const parentEvents =
-            child
+    function parentsOf(childId: string): string[] {
+        const declared =
+            matrixClient
+                ?.getRoom(childId)
                 ?.getLiveTimeline()
                 .getState(EventTimeline.FORWARDS)
                 ?.getStateEvents("m.space.parent") ?? [];
-        const parentArr = Array.isArray(parentEvents)
-            ? parentEvents
-            : [parentEvents];
-        for (const event of parentArr) {
-            const parentId = event.getStateKey();
-            if (parentId) add(parentId);
-        }
-
-        for (const space of getSpaces()) {
-            if (!getSpaceChildIds(space.roomId).includes(childId)) continue;
-            add(space.roomId);
-        }
+        return [
+            ...declared.map((event) => event.getStateKey() ?? ""),
+            ...spaces.filter((s) => s.children.has(childId)).map((s) => s.id),
+        ];
     }
 
-    visit(roomId);
-    return result;
+    let level = [roomId];
+    for (let depth = 0; level.length > 0 && depth < maxDepth; depth++) {
+        const next: string[] = [];
+        for (const parentId of level.flatMap(parentsOf)) {
+            if (!parentId || visited.has(parentId)) continue;
+            visited.add(parentId);
+            next.push(parentId);
+        }
+        level = next;
+    }
+    return [...visited];
+}
+
+/** How far up the spaces above a room are searched for image packs. */
+const MAX_PACK_SPACE_DEPTH = 8;
+
+/** The spaces whose packs a room gets: those above it the user is in. */
+function packSpaces(room: Room): Room[] {
+    return getParentSpaceIds(room.roomId, MAX_PACK_SPACE_DEPTH).flatMap(
+        (spaceId) => {
+            const space = matrixClient?.getRoom(spaceId);
+            return space?.getMyMembership() === "join" ? [space] : [];
+        },
+    );
 }
 
 export function getAvailableRoomEmojiPacks(room: Room): CustomEmojiPack[] {
     if (!matrixClient) return [];
     const current = getRoomEmojiPacks(room);
-    const inherited = getParentSpaceIds(room.roomId).flatMap((spaceId) => {
-        const parent = matrixClient!.getRoom(spaceId);
-        if (!parent) return [];
-        return getRoomEmojiPacks(parent).map((pack) => ({
-            ...pack,
-            inherited: true,
-        }));
-    });
+    const inherited = packSpaces(room).flatMap((space) =>
+        getRoomEmojiPacks(space).map((pack) => ({ ...pack, inherited: true })),
+    );
     return [...current, ...inherited];
 }
 
 export function getAvailableRoomStickerPacks(room: Room): CustomStickerPack[] {
     if (!matrixClient) return [];
     const current = getRoomStickerPacks(room);
-    const inherited = getParentSpaceIds(room.roomId).flatMap((spaceId) => {
-        const parent = matrixClient!.getRoom(spaceId);
-        if (!parent) return [];
-        return getRoomStickerPacks(parent).map((pack) => ({
+    const inherited = packSpaces(room).flatMap((space) =>
+        getRoomStickerPacks(space).map((pack) => ({
             ...pack,
             inherited: true,
-        }));
-    });
+        })),
+    );
     return [...current, ...inherited];
 }
 
-export function getAvailableRoomEmotePacks(room: Room): CustomImagePack[] {
+export function getAvailableRoomEmotePacks(
+    room: Room,
+    includeEmpty = false,
+): CustomImagePack[] {
     if (!matrixClient) return [];
-    const current = getRoomEmotePacks(room);
-    const inherited = getParentSpaceIds(room.roomId).flatMap((spaceId) => {
-        const parent = matrixClient!.getRoom(spaceId);
-        if (!parent) return [];
-        return getRoomEmotePacks(parent).map((pack) => ({
+    const current = getRoomEmotePacks(room, includeEmpty);
+    const inherited = packSpaces(room).flatMap((space) =>
+        getRoomEmotePacks(space, includeEmpty).map((pack) => ({
             ...pack,
             inherited: true,
-        }));
-    });
+        })),
+    );
     return [...current, ...inherited];
 }
 
@@ -12343,14 +13250,21 @@ function normalizeEmojiShortcode(shortcode: string): string {
     return shortcode.trim().replace(/^:+|:+$/g, "");
 }
 
-function isValidEmojiShortcode(shortcode: string): boolean {
-    return /^[A-Za-z0-9_.+-]+$/.test(shortcode);
+/** The key an image is stored under. Packs made elsewhere can hold names the
+ *  grammar refuses (even with colons), and those must stay removable. */
+function storedShortcode(
+    images: Record<string, unknown>,
+    shortcode: string,
+): string {
+    return Object.hasOwn(images, shortcode)
+        ? shortcode
+        : normalizeEmojiShortcode(shortcode);
 }
 
 export function validateEmojiShortcode(shortcode: string): string | null {
     const normalized = normalizeEmojiShortcode(shortcode);
     if (!normalized) return t("client.enterAShortcode");
-    if (!isValidEmojiShortcode(normalized)) {
+    if (!isValidImageShortcode(normalized)) {
         return t("client.useOnlyLettersNumbersDotsUnderscores");
     }
     return null;
@@ -12433,19 +13347,19 @@ async function setRoomPackImageUsage(
     usage: ImageUsage[],
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const nextUsage = normalizeUsage(usage);
     if (nextUsage.length === 0)
         throw new Error(t("client.chooseAtLeastOneUsage"));
     await updateRoomPack(roomId, stateKey, (current) => {
         const images = { ...(current.images ?? {}) };
-        const existing = images[normalized];
+        const key = storedShortcode(images, shortcode);
+        const existing = images[key];
         if (!existing?.url) throw new Error(t("client.imageNotFound"));
-        images[normalized] = {
+        images[key] = {
             ...existing,
             usage: withKnownUsage(existing.usage, nextUsage),
         };
-        return { ...current, images };
+        return coverImageUsage({ ...current, images });
     });
 }
 
@@ -12479,14 +13393,17 @@ async function addRoomPackImage(
             url: mxcUrl,
             usage: withUsage(existing.usage, kind),
         };
-        return {
-            ...current,
-            pack: {
-                ...(current.pack ?? {}),
-                display_name: current.pack?.display_name ?? packName,
+        return coverImageUsage(
+            {
+                ...current,
+                pack: {
+                    ...(current.pack ?? {}),
+                    display_name: current.pack?.display_name ?? packName,
+                },
+                images,
             },
-            images,
-        };
+            !hasPackContent(current),
+        );
     });
     return normalized;
 }
@@ -12518,14 +13435,17 @@ export async function addRoomEmote(
             ...(meta?.info ? { info: meta.info } : {}),
             ...(meta?.body ? { body: meta.body } : {}),
         };
-        return {
-            ...current,
-            pack: {
-                ...(current.pack ?? {}),
-                display_name: current.pack?.display_name ?? packName,
+        return coverImageUsage(
+            {
+                ...current,
+                pack: {
+                    ...(current.pack ?? {}),
+                    display_name: current.pack?.display_name ?? packName,
+                },
+                images,
             },
-            images,
-        };
+            !hasPackContent(current),
+        );
     });
     return normalized;
 }
@@ -12571,10 +13491,10 @@ async function removeRoomPackImage(
     kind: ImageUsage,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     await updateRoomPack(roomId, stateKey, (current) => {
         const images = { ...(current.images ?? {}) };
-        const existing = images[normalized];
+        const key = storedShortcode(images, shortcode);
+        const existing = images[key];
 
         if (existing) {
             const rest = usageWithout(
@@ -12582,8 +13502,8 @@ async function removeRoomPackImage(
                 current.pack?.usage,
                 kind,
             );
-            if (rest) images[normalized] = { ...existing, usage: rest };
-            else delete images[normalized];
+            if (rest) images[key] = { ...existing, usage: rest };
+            else delete images[key];
         }
 
         return { ...current, images };
@@ -12638,10 +13558,10 @@ export async function removeRoomEmoteImage(
     shortcode: string,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     await updateRoomPack(roomId, stateKey, (current) => {
         const images = { ...(current.images ?? {}) };
-        delete images[normalized];
+        const key = storedShortcode(images, shortcode);
+        delete images[key];
         return { ...current, images };
     });
 }
@@ -12823,15 +13743,15 @@ export async function setUserEmoteUsage(
     usage: ImageUsage[],
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const nextUsage = normalizeUsage(usage);
     if (nextUsage.length === 0)
         throw new Error(t("client.chooseAtLeastOneUsage"));
     const current = await fetchUserEmoteContent();
     const images = { ...(current.images ?? {}) };
-    const existing = images[normalized];
+    const key = storedShortcode(images, shortcode);
+    const existing = images[key];
     if (!existing?.url) throw new Error(t("client.imageNotFound"));
-    images[normalized] = {
+    images[key] = {
         ...existing,
         usage: withKnownUsage(existing.usage, nextUsage),
     };
@@ -12846,15 +13766,15 @@ async function removeUserPackImage(
     kind: ImageUsage,
 ): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const current = await fetchUserEmoteContent();
     const images = { ...(current.images ?? {}) };
-    const existing = images[normalized];
+    const key = storedShortcode(images, shortcode);
+    const existing = images[key];
 
     if (existing) {
         const rest = usageWithout(existing.usage, current.pack?.usage, kind);
-        if (rest) images[normalized] = { ...existing, usage: rest };
-        else delete images[normalized];
+        if (rest) images[key] = { ...existing, usage: rest };
+        else delete images[key];
     }
 
     await writeUserEmoteContent({
@@ -12874,8 +13794,9 @@ export function getUserStickerPack(): CustomSticker[] {
 export async function addUserEmoji(
     shortcode: string,
     mxcUrl: string,
+    meta?: PackImageMeta,
 ): Promise<string> {
-    return addUserPackImage(shortcode, mxcUrl, "My Emojis", "emoticon");
+    return addUserPackImage(shortcode, mxcUrl, "My Emojis", "emoticon", meta);
 }
 
 export async function removeUserEmoji(shortcode: string): Promise<void> {
@@ -12913,10 +13834,10 @@ export async function renameUserEmote(
 
 export async function removeUserEmoteImage(shortcode: string): Promise<void> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
-    const normalized = normalizeEmojiShortcode(shortcode);
     const current = await fetchUserEmoteContent();
     const images = { ...(current.images ?? {}) };
-    delete images[normalized];
+    const key = storedShortcode(images, shortcode);
+    delete images[key];
     await writeUserEmoteContent({
         ...current,
         images,
@@ -13072,8 +13993,7 @@ export async function importImagesToUserPack(
     for (const image of images) {
         if (!image.mxcUrl.startsWith("mxc://") || haveUrls.has(image.mxcUrl))
             continue;
-        const wanted = normalizeEmojiShortcode(image.shortcode);
-        if (validateEmojiShortcode(wanted)) continue;
+        const wanted = toImageShortcode(image.shortcode) || "emoji";
         const shortcode = uniqueShortcode(taken, wanted);
         taken.add(shortcode);
         haveUrls.add(image.mxcUrl);
@@ -13107,7 +14027,9 @@ function uniquePacks<T extends { id: string }>(packs: T[]): T[] {
     });
 }
 
-// Returns custom emoji packs (emoticons only): user pack first, then active space.
+// Custom emoji packs (emoticons only), in the order the spec gives: enabled
+// packs, the room's, its spaces'. The user's own pack, which the spec doesn't
+// have, goes first.
 export function getCustomEmojiPacks(
     activeSpaceId: string | null,
     _spaces: Room[],
@@ -13120,6 +14042,12 @@ export function getCustomEmojiPacks(
     if (userEmojis.length > 0)
         packs.push({ id: "user", name: "My Emojis", emojis: userEmojis });
 
+    packs.push(
+        ...getGlobalEmotePacks()
+            .map((pack) => imagePackToEmojiPack(pack, "emoticon"))
+            .filter((pack) => pack.emojis.length > 0),
+    );
+
     if (room) {
         packs.push(...getAvailableRoomEmojiPacks(room));
     }
@@ -13131,13 +14059,62 @@ export function getCustomEmojiPacks(
         }
     }
 
-    packs.push(
-        ...getGlobalEmotePacks()
-            .map((pack) => imagePackToEmojiPack(pack, "emoticon"))
-            .filter((pack) => pack.emojis.length > 0),
-    );
-
     return uniquePacks(packs);
+}
+
+/** One room's emoji packs, rebuilt only when its pack events change: the list
+ *  below covers every joined room and is read as the user types. */
+const roomPackCache = new WeakMap<
+    Room,
+    { seen: unknown[]; packs: CustomEmojiPack[] }
+>();
+function cachedRoomEmojiPacks(room: Room): CustomEmojiPack[] {
+    const states = roomPackStates(room);
+    if (states.length === 0) return [];
+    const seen: unknown[] = [room.name, room.getMxcAvatarUrl()];
+    for (const s of states) seen.push(s.stateKey, s.stable, s.legacy);
+    const hit = roomPackCache.get(room);
+    if (
+        hit &&
+        hit.seen.length === seen.length &&
+        hit.seen.every((v, i) => v === seen[i])
+    )
+        return hit.packs;
+    const packs = getRoomImagePacks(room, "emoticon");
+    roomPackCache.set(room, { seen, packs });
+    return packs;
+}
+
+/** Packs of the user's other rooms and spaces: not enabled, so not in the
+ *  pickers, but a typed `:shortcode:` finds them (utils/otherPacks.ts).
+ *  `offered` is what the user already has here. */
+function getOtherEmojiPacks(offered: CustomEmoji[]): CustomEmojiPack[] {
+    if (!matrixClient) return [];
+    try {
+        return otherRoomPacks(
+            [{ id: "", name: "", emojis: offered }],
+            matrixClient
+                .getRooms()
+                .filter((r) => r.getMyMembership() === "join")
+                .flatMap(cachedRoomEmojiPacks),
+            (code) => !!emojiForShortcode(code),
+        );
+    } catch {
+        return [];
+    }
+}
+
+/** The not-enabled packs that `used` emoji of a message come from. */
+export function getUnenabledPacksUsed(
+    used: readonly { shortcode: string; mxcUrl: string }[],
+    room?: Room,
+    activeSpaceId?: string | null,
+): CustomEmojiPack[] {
+    if (used.length === 0) return [];
+    return packsUsed(
+        getOtherEmojiPacks(getOfferedEmojis(room, activeSpaceId)),
+        used,
+    );
 }
 
 // Warm this room's custom emoji images in the background on room open. Custom
@@ -13162,7 +14139,7 @@ export function preloadRoomEmoji(
     }
 }
 
-// Returns custom sticker packs: user pack first, then active space.
+// Custom sticker packs, in the same order as getCustomEmojiPacks.
 export function getCustomStickerPacks(
     activeSpaceId: string | null,
     room?: Room | null,
@@ -13173,6 +14150,11 @@ export function getCustomStickerPacks(
     const userStickers = getUserPackImages("sticker");
     if (userStickers.length > 0)
         packs.push({ id: "user", name: "My Stickers", stickers: userStickers });
+
+    for (const pack of getGlobalEmotePacks()) {
+        const { emojis, ...rest } = imagePackToEmojiPack(pack, "sticker");
+        if (emojis.length > 0) packs.push({ ...rest, stickers: emojis });
+    }
 
     if (room) {
         packs.push(...getAvailableRoomStickerPacks(room));
@@ -13185,11 +14167,6 @@ export function getCustomStickerPacks(
         }
     }
 
-    for (const pack of getGlobalEmotePacks()) {
-        const { emojis, ...rest } = imagePackToEmojiPack(pack, "sticker");
-        if (emojis.length > 0) packs.push({ ...rest, stickers: emojis });
-    }
-
     return uniquePacks(packs);
 }
 
@@ -13197,38 +14174,34 @@ export function getCustomStickerPacks(
 /** CustomEmoji.source for the account's own emotes (im.ponies.user_emotes). */
 export const USER_EMOJI_SOURCE = "user";
 
+/** The emoji of the packs the pickers show here, in their order. Two packs may
+ *  share a shortcode: see mergePackEmojis. */
+function getOfferedEmojis(
+    room?: Room,
+    activeSpaceId?: string | null,
+): CustomEmoji[] {
+    return mergePackEmojis(
+        getCustomEmojiPacks(activeSpaceId ?? null, [], room).map((pack) => ({
+            name: pack.name,
+            source: pack.id === "user" ? USER_EMOJI_SOURCE : pack.sourceName,
+            emojis: pack.emojis,
+        })),
+    );
+}
+
+/** Every custom emoji a typed `:shortcode:` can mean: the offered ones, then
+ *  those of every other joined room, never over a taken name. */
 export function getCustomEmojis(
     room?: Room,
     activeSpaceId?: string | null,
 ): CustomEmoji[] {
-    if (!matrixClient) return [];
-    const seen = new Set<string>();
-    const result: CustomEmoji[] = [];
-    const add = (emojis: CustomEmoji[], source: string | undefined) => {
-        for (const e of emojis) {
-            if (!seen.has(e.shortcode)) {
-                seen.add(e.shortcode);
-                result.push(source ? { ...e, source } : e);
-            }
-        }
-    };
-    const addPacks = (packs: CustomEmojiPack[]) => {
-        for (const pack of packs) add(pack.emojis, pack.sourceName);
-    };
-
-    add(getUserPackImages("emoticon"), USER_EMOJI_SOURCE);
-    if (room) addPacks(getAvailableRoomEmojiPacks(room));
-    if (activeSpaceId) {
-        const spaceRoom = matrixClient.getRoom(activeSpaceId);
-        if (spaceRoom) addPacks(getAvailableRoomEmojiPacks(spaceRoom));
-    }
-    addPacks(
-        getGlobalEmotePacks().map((pack) =>
-            imagePackToEmojiPack(pack, "emoticon"),
+    const offered = getOfferedEmojis(room, activeSpaceId);
+    return [
+        ...offered,
+        ...getOtherEmojiPacks(offered).flatMap((pack) =>
+            pack.emojis.map((e) => ({ ...e, source: pack.sourceName })),
         ),
-    );
-
-    return result;
+    ];
 }
 
 // ── Admin / moderation helpers ────────────────────────────────────────────────
@@ -13352,6 +14325,13 @@ export function getRoomPowerLevels(room: Room): PowerLevels {
     const creatorId =
         state?.getStateEvents("m.room.create", "")?.getSender() ?? null;
     return normalizePowerLevels(content ?? null, creatorId);
+}
+
+/** Whether my power level lets me change anything in a space's settings. */
+export function canOpenSpaceSettings(space: Room): boolean {
+    const mine = getMyPowerLevel(space);
+    const pl = getRoomPowerLevels(space);
+    return mine >= pl.state_default || mine >= pl.kick || mine >= pl.ban;
 }
 
 /**
@@ -13537,10 +14517,7 @@ export function canSendEventType(
  *  `events_default`. With no power-levels event loaded yet this says yes, so
  *  a room whose state is still arriving never locks the composer. */
 export function canSendMessages(room: Room): boolean {
-    const type = room.hasEncryptionStateEvent()
-        ? "m.room.encrypted"
-        : "m.room.message";
-    return canSendEventType(room, type);
+    return canSendEventType(room, messageEventType(room));
 }
 
 const roomStateFetches = new Map<string, Promise<void>>();
@@ -14039,31 +15016,141 @@ export async function setIgnoredUsers(userIds: string[]): Promise<void> {
     await matrixClient.setIgnoredUsers(userIds);
 }
 
+// ── Soft ignores (MSC4584) ─────────────────────────────────────────────────
+// The rules are in utils/softIgnore.ts, the UI state in
+// stores/softIgnore.svelte.ts.
+
+/** The soft-ignore account data; undefined when there is none (yet). */
+export function getSoftIgnoreContent(): unknown {
+    return lookupAccountData(SOFT_IGNORE_TYPE)?.getContent();
+}
+
+/** The same straight from the server, for a write before sync delivered it. */
+export async function fetchSoftIgnoreContent(): Promise<unknown> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    return (
+        (await matrixClient.getAccountDataFromServer(
+            SOFT_IGNORE_TYPE as never,
+        )) ?? undefined
+    );
+}
+
+export async function setSoftIgnoreContent(
+    content: Record<string, unknown>,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    await matrixClient.setAccountData(
+        SOFT_IGNORE_TYPE as never,
+        content as never,
+    );
+}
+
+/** Rooms a soft ignore keeps out of the room lists (DMs and ignored rooms). */
+function getSoftIgnoredRoomIds(): Set<string> {
+    const content = getSoftIgnoreContent();
+    if (!content) return new Set();
+    return softIgnoredRoomIds(
+        parseSoftIgnore(content),
+        lookupAccountData(EventType.Direct)?.getContent(),
+        matrixClient?.getUserId() ?? null,
+    );
+}
+
+/**
+ * Bring the push rules that silence ignored people in line with the account
+ * data. Best-effort, never throws: the app's own notifications check the
+ * sender anyway, so a failure only lets the homeserver push and count them.
+ */
+export async function syncSoftIgnorePushRules(): Promise<void> {
+    const client = matrixClient;
+    if (!client) return;
+    return pushRuleWriteQueue.run(async () => {
+        const plan = () => {
+            // Live data only: a missing event is not an empty list.
+            const event = client.getAccountData(SOFT_IGNORE_TYPE as never);
+            const rules = client.pushRules?.global?.override;
+            if (!event || !rules) return null;
+            return planSoftIgnoreRules(
+                rules.map((r) => r.rule_id),
+                parseSoftIgnore(event.getContent()),
+            );
+        };
+        const differs = (p: ReturnType<typeof plan>) =>
+            !!p && p.add.length + p.remove.length > 0;
+        try {
+            if (!differs(plan())) return;
+            // The cached rules may be behind another session's change.
+            await refreshCachedPushRules(client);
+            const todo = plan();
+            if (!todo || !differs(todo)) return;
+            for (const rule of todo.add)
+                await client.addPushRule(
+                    "global",
+                    PushRuleKind.Override,
+                    rule.ruleId,
+                    {
+                        conditions: [
+                            {
+                                kind: "event_match",
+                                key: "sender",
+                                pattern: rule.pattern,
+                            },
+                        ],
+                        actions: [],
+                    } as never,
+                );
+            for (const ruleId of todo.remove)
+                await client.deletePushRule(
+                    "global",
+                    PushRuleKind.Override,
+                    ruleId,
+                );
+            await refreshCachedPushRules(client);
+        } catch (e) {
+            console.warn("[soft ignore] couldn't update push rules", e);
+        } finally {
+            pushRulesState.revision++;
+        }
+    });
+}
+
 // ── Invite blocking (MSC4380) ──────────────────────────────────────────────
 // Account data that blocks every invite (utils/inviteBlocking.ts). A server
 // that advertises MSC4380 enforces it and rejects invites. Otherwise the app
 // hides pending invites itself (classification, inbox, notifications) and the
 // invites still reach the server.
 
-/** Show invites while blocked: this session only, set from the inbox. */
+/** Show hidden invites: this session only, set from the inbox. */
 let showBlockedInvites = false;
 
 export function setShowBlockedInvites(show: boolean): void {
     showBlockedInvites = show;
 }
 
-/** Whether pending invites are hidden here: blocked, and not shown anyway. */
-export function isInviteHiddenByBlock(): boolean {
-    return !showBlockedInvites && getInvitesBlocked();
+/** Whether an invite is one to hide: all are blocked, or its sender is
+ *  soft-ignored (the homeserver only withholds invites from blocked users). */
+function isUnwantedInvite(room: Room): boolean {
+    if (getInvitesBlocked()) return true;
+    const content = getSoftIgnoreContent();
+    const sender = content ? getInviteSender(room) : null;
+    return !!sender && isUserSoftIgnored(parseSoftIgnore(content), sender);
 }
 
-/** Pending invites that the block is hiding, for the inbox note. */
-export function getBlockedInviteCount(): number {
-    if (!matrixClient || !getInvitesBlocked()) return 0;
+/** Whether a pending invite is hidden here: unwanted, and not shown anyway. */
+export function isInviteHidden(room: Room): boolean {
+    return !showBlockedInvites && isUnwantedInvite(room);
+}
+
+/** Pending invites that are hidden unless shown anyway, for the inbox note. */
+export function getUnwantedInviteCount(): number {
+    if (!matrixClient) return 0;
     return matrixClient
         .getRooms()
         .filter(
-            (r) => r.getMyMembership() === "invite" && !isDismissedInvite(r),
+            (r) =>
+                r.getMyMembership() === "invite" &&
+                !isDismissedInvite(r) &&
+                isUnwantedInvite(r),
         ).length;
 }
 
@@ -14082,11 +15169,11 @@ export function getInvitesBlocked(): boolean {
     );
 }
 
-/** What the homeserver does with the setting, from the `/versions` flags. */
+/** What the homeserver does with the setting, from `/versions`. */
 export async function getInviteBlockingSupport(): Promise<InviteBlockingSupport> {
     if (!matrixClient) return "none";
-    const { unstableFeatures } = await getServerVersions();
-    return inviteBlockingSupport(unstableFeatures);
+    const { versions, unstableFeatures } = await getServerVersions();
+    return inviteBlockingSupport(unstableFeatures, versions);
 }
 
 /** Write the invite block. Uses the stable type unless the server only knows
@@ -14200,6 +15287,18 @@ export function getHistoryVisibility(room: Room): string {
     return (
         state?.getStateEvents("m.room.history_visibility", "")?.getContent()
             ?.history_visibility ?? "shared"
+    );
+}
+
+/** Whether an invite to this room also shares the keys to its earlier
+ *  messages (see keyBundleGuard.ts). */
+export function sharesEncryptedHistory(
+    room: Room,
+    visibility = getHistoryVisibility(room),
+): boolean {
+    return (
+        room.hasEncryptionStateEvent() &&
+        (visibility === "shared" || visibility === "world_readable")
     );
 }
 
@@ -14742,6 +15841,11 @@ function decryptStickerRelationsOnMap(client: MatrixClient): void {
 }
 
 const gappyStickerRooms = new Set<string>();
+/** Timeline resets per room: edits may have been missed at each. */
+const timelineResets = new Map<string, number>();
+/** Rooms whose live chain has a hole, left by jumpBackwardViaIndex. */
+const skippedHistoryRooms = new Set<string>();
+const editHydrator = createStickerRelationHydrator();
 const stickerHydrator = createStickerRelationHydrator();
 const MAX_HYDRATED_STICKER_EVENTS = 1000;
 const hydratedStickerEvents = new Map<string, MatrixEvent>();
@@ -14769,9 +15873,51 @@ function notifyStickerHydrationListeners(event: MatrixEvent, room: Room): void {
 
 onSessionTeardown(() => {
     gappyStickerRooms.clear();
+    timelineResets.clear();
+    skippedHistoryRooms.clear();
+    editHydrator.clear();
     stickerHydrator.clear();
     hydratedStickerEvents.clear();
 });
+
+/**
+ * Fetch the newest edit of a message on screen when the loaded history may
+ * lack it (a jump view, unread messages, a thread, skipped history), whether or
+ * not the server bundles edits. Without it such a message can show an older
+ * edit, or none.
+ * Returns a cleanup callback that cancels a still-queued request.
+ */
+export function hydrateNewestEdit(room: Room, event: MatrixEvent): () => void {
+    const client = matrixClient;
+    const eventId = event.getId();
+    if (!client || !eventId || !canHaveEdits(event)) return () => {};
+    if (isRoomCachedOnly(room.roomId)) return () => {};
+    // Without a jump over history, the live chain holds everything after the
+    // message, so also its edits.
+    if (
+        isInLiveTimeline(room, eventId) &&
+        !skippedHistoryRooms.has(room.roomId)
+    )
+        return () => {};
+
+    const owner = captureClient();
+    const key = `${room.roomId}\0${eventId}\0${timelineResets.get(room.roomId) ?? 0}`;
+    return editHydrator.schedule(key, async () => {
+        if (!ownedClient(owner)) return "retry";
+        try {
+            await loadNewestEdit(
+                owner.client,
+                room,
+                event,
+                () => !!ownedClient(owner),
+            );
+            return "done";
+        } catch (err) {
+            console.warn("Could not load a message's edits:", err);
+            return "retry";
+        }
+    });
+}
 
 /**
  * Fetch and aggregate `moe.crafty.matrix.sticker_attachment` relations for
@@ -15078,8 +16224,7 @@ export interface DecryptedTimelineMeta {
      * content for clients that put it there (which is why `getRelation()` reads
      * wire content at all), or the decrypted clear content for matrix-js-sdk
      * senders, whose `makeEncrypted` replaces the wire content wholesale. So
-     * both halves are consulted, and `getEventThreadRootId()` — clear content
-     * only — is not sufficient here.
+     * both halves are consulted (utils/eventRelation).
      */
     threadRootId: string | null;
     /**
@@ -15167,8 +16312,7 @@ export function onDecryptedTimelineEvent(
         // decrypted. Consult BOTH, or an encrypted edit or thread reply gets
         // misfiled as a plain message.
         if (isEditEvent(event)) return;
-        const relatesTo =
-            event.getRelation() ?? event.getOriginalContent()?.["m.relates_to"];
+        const relatesTo = originalRelation(event);
         // NOT a filter any more (NOTIF-02). A thread reply used to be dropped
         // here on the assumption that onThreadReplyEvent would carry it, but
         // that subscription gates on the cleartext event type and an encrypted
@@ -15275,8 +16419,7 @@ async function recoverSkippedEvents(
         const eventId = event.getId();
         if (!eventId || event.isRedacted()) continue;
         if (isEditEvent(event)) continue;
-        const relatesTo =
-            event.getRelation() ?? event.getOriginalContent()?.["m.relates_to"];
+        const relatesTo = originalRelation(event);
         const type = event.getType();
         const custom = !event.isState() && isCustomNotifyType(type);
         if (
@@ -15565,8 +16708,16 @@ export function onRedactionEvent(
     callback: (event: MatrixEvent, room: Room) => void,
 ): () => void {
     const handler = (event: MatrixEvent, r: Room) => callback(event, r);
+    // A copy outside the room's timelines (redactDetachedCopies).
+    const onDetached = (event: MatrixEvent, r: Room) => {
+        if (r.roomId === room.roomId) callback(event, r);
+    };
     room.on(RoomEvent.Redaction as never, handler as never);
-    return () => room.off(RoomEvent.Redaction as never, handler as never);
+    detachedRedactionListeners.add(onDetached);
+    return () => {
+        room.off(RoomEvent.Redaction as never, handler as never);
+        detachedRedactionListeners.delete(onDetached);
+    };
 }
 
 export function onReceiptEvent(room: Room, callback: () => void): () => void {
@@ -15857,14 +17008,39 @@ export interface MutualRoomInfo {
     name: string;
 }
 
-/** Non-space rooms both the current user and `userId` are joined to, DM rooms
- *  with that user excluded (a shared DM is not a "mutual room"). */
-export function getMutualRoomsWith(userId: string): MutualRoomInfo[] {
+/**
+ * Ids of the rooms we share with `userId` as the server knows them, or null
+ * when it has no mutual rooms API or the request failed.
+ */
+export async function fetchMutualRoomIds(
+    userId: string,
+): Promise<string[] | null> {
+    if (!matrixClient) return null;
+    try {
+        if (!(await matrixClient.doesServerSupportMutualRooms())) return null;
+        return await matrixClient.getMutualRooms(userId);
+    } catch (err) {
+        console.warn("Failed to fetch mutual rooms:", err);
+        return null;
+    }
+}
+
+/**
+ * Non-space rooms both the current user and `userId` are joined to, DM rooms
+ * with that user excluded (a shared DM is not a "mutual room"). Members load
+ * lazily, so on its own this only finds rooms where that user has already been
+ * seen this session; `serverRoomIds` (fetchMutualRoomIds) supplies the rest.
+ */
+export function getMutualRoomsWith(
+    userId: string,
+    serverRoomIds: readonly string[] = [],
+): MutualRoomInfo[] {
     if (!matrixClient) return [];
     const direct = matrixClient
         .getAccountData(EventType.Direct)
         ?.getContent() as Record<string, string[]> | undefined;
     const dmRoomIds = new Set(direct?.[userId] ?? []);
+    const fromServer = new Set(serverRoomIds);
     return matrixClient
         .getRooms()
         .filter(
@@ -15872,7 +17048,8 @@ export function getMutualRoomsWith(userId: string): MutualRoomInfo[] {
                 !room.isSpaceRoom() &&
                 !dmRoomIds.has(room.roomId) &&
                 room.getMyMembership() === "join" &&
-                room.getMember(userId)?.membership === "join",
+                (fromServer.has(room.roomId) ||
+                    room.getMember(userId)?.membership === "join"),
         )
         .map((room) => ({
             roomId: room.roomId,
@@ -16046,7 +17223,11 @@ function callSummaryMap(
             const base = toCallEventInputBasic(e);
             if (isCallMemberEventType(base.type)) {
                 const device = memberDeviceId(base.content);
-                base.live = liveKeys.has(`${base.sender}|${device}`);
+                // An expired join is from an earlier call, even when the
+                // same device is in the current one.
+                base.live =
+                    liveKeys.has(`${base.sender}|${device}`) &&
+                    membershipExpiryTs(base) > Date.now();
             }
             return base;
         });

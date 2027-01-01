@@ -7,6 +7,8 @@ export interface ReleaseAsset {
     name: string;
     browser_download_url: string;
     content_type?: string;
+    /** Bytes. */
+    size?: number;
 }
 
 // ABI qualifiers a per-arch (split) APK name carries. A universal APK has none.

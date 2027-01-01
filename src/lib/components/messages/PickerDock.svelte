@@ -12,12 +12,11 @@
 
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import { fly } from "svelte/transition";
-    import { cubicIn, cubicOut } from "svelte/easing";
     import { t } from "$lib/i18n";
     import Portal from "$lib/components/ui/Portal.svelte";
     import { sheetDrag } from "$lib/actions/sheetDrag";
     import { motionOK } from "$lib/utils/motionPreference";
+    import { sheetSlide } from "$lib/utils/pageTransition";
 
     interface Props {
         /** Close the picker (outside tap or a swipe down). */
@@ -67,9 +66,11 @@
     <div
         bind:this={dockEl}
         use:sheetDrag={drag}
-        in:fly|global={{ y: "100%", duration: duration(240), easing: cubicOut }}
-        out:fly|global={{ y: "100%", duration: duration(180), easing: cubicIn }}
-        class="fixed start-0 end-0 z-50 overscroll-contain"
+        in:sheetSlide|global={{ duration: duration(240) }}
+        out:sheetSlide|global={{ duration: duration(180) }}
+        class="fixed start-0 end-0 z-50 overscroll-contain rounded-t-2xl bg-zam-backgroundSecondary {keyboardOffset
+            ? ''
+            : 'pb-safe'}"
         style="bottom: {keyboardOffset}px;"
     >
         {@render children()}

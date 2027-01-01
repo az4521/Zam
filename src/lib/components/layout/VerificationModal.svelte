@@ -260,13 +260,13 @@
                 <div class="mt-5 flex gap-2">
                     <button
                         onclick={denyScanned}
-                        class="flex-1 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-danger/20 text-zam-danger text-sm font-semibold transition-colors"
+                        class="button button-secondary !text-zam-danger flex-1"
                     >
                         {t("verificationModal.no")}
                     </button>
                     <button
                         onclick={confirmScanned}
-                        class="flex-1 px-3 py-2 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors"
+                        class="button button-primary flex-1"
                     >
                         {t("verificationModal.yesIScannedIt")}
                     </button>
@@ -304,14 +304,14 @@
                     <button
                         onclick={noMatch}
                         disabled={busy}
-                        class="flex-1 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-danger/20 text-zam-danger text-sm font-semibold transition-colors disabled:opacity-50"
+                        class="button button-secondary !text-zam-danger flex-1"
                     >
                         {t("verificationModal.theyDonTMatch")}
                     </button>
                     <button
                         onclick={match}
                         disabled={busy}
-                        class="flex-1 px-3 py-2 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
+                        class="button button-primary flex-1"
                     >
                         {busy
                             ? t("verificationModal.confirming")
@@ -391,7 +391,7 @@
                                  link would send the user the long way round. -->
                             <button
                                 onclick={() => attempt++}
-                                class="px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-xs transition-colors"
+                                class="px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-xs transition-colors"
                             >
                                 {t("verificationModal.scanAgain")}
                             </button>
@@ -424,7 +424,7 @@
                             <button
                                 onclick={openShowQr}
                                 disabled={busy || startPending}
-                                class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm text-start transition-colors disabled:opacity-50"
+                                class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm text-start transition-colors disabled:opacity-50"
                             >
                                 <QrCode
                                     size={18}
@@ -437,7 +437,7 @@
                             <button
                                 onclick={openScanQr}
                                 disabled={busy || startPending}
-                                class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm text-start transition-colors disabled:opacity-50"
+                                class="flex items-center gap-3 px-3 py-2 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-textPrimary text-sm text-start transition-colors disabled:opacity-50"
                             >
                                 <Camera
                                     size={18}
@@ -478,7 +478,7 @@
 
             <button
                 onclick={closeActive}
-                class="mt-5 w-full px-3 py-1.5 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary text-sm transition-colors"
+                class="button button-secondary mt-5 w-full"
             >
                 {kind === "success" || kind === "cancelled"
                     ? t("common.close")

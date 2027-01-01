@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tForPlatform } from "$lib/i18n/appText";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import { page } from "$app/state";
@@ -51,6 +52,7 @@
         switchActive,
     } from "$lib/stores/accounts.svelte";
     import { holdAppPageLock } from "$lib/appPageLock";
+    import { setProxyAccount } from "$lib/proxyBridge";
     import { getLastOpenedRoomId } from "$lib/stores/rooms.svelte";
     import {
         deepLinkBootAccount,
@@ -441,10 +443,13 @@
             const recovered = await recoverRegistryFromBackup();
             bootMark("registry-recovered");
             if (recovered) {
-                showToast(t("rootPage.storageWipedSessionRecovered"), {
-                    tone: "accent",
-                    sticky: true,
-                });
+                showToast(
+                    tForPlatform("rootPage.storageWipedSessionRecovered"),
+                    {
+                        tone: "accent",
+                        sticky: true,
+                    },
+                );
             }
             // Finish any crypto-store wipe a previous logout could not complete
             // (another tab held the IndexedDB open, so the delete was blocked
@@ -472,6 +477,7 @@
                 if (bootAs && !addModeAtInit && !oauthReturnAtInit) {
                     restoring = true;
                 } else {
+                    await setProxyAccount("");
                     return;
                 }
             }
@@ -481,6 +487,8 @@
                 reloadPresetCache();
             }
             const stored = loadStoredSession();
+            // Before this account's first request.
+            await setProxyAccount(stored?.userId ?? "");
             if (!stored) {
                 restoring = false;
                 return;
@@ -691,7 +699,7 @@
     <div class="fixed inset-0 z-[200]" out:fade={{ duration: splashFadeMs }}>
         <Splash
             message={sessionInUse
-                ? t("rootPage.sessionOpenInAnotherTab")
+                ? tForPlatform("rootPage.sessionOpenInAnotherTab")
                 : null}
             quiet={hadSessionAtInit}
         />

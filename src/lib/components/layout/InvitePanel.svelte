@@ -8,6 +8,7 @@
         getRoom,
         inviteEmailToRoom,
         getIdentityServer,
+        sharesEncryptedHistory,
     } from "$lib/matrix/client";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { isInviteBlockedError } from "$lib/utils/inviteBlocking";
@@ -118,6 +119,11 @@
                     : t("invitePanel.thisRoom"))}</span
         >.
     </p>
+    {#if room && sharesEncryptedHistory(room)}
+        <p class="text-xs text-zam-textMuted">
+            {t("invitePanel.sharesHistory")}
+        </p>
+    {/if}
 
     <UserPicker mode="multi" bind:selected {excludeUserIds} autofocus />
 
@@ -157,17 +163,18 @@
             <div class="flex gap-2">
                 <input
                     type="email"
+                    enterkeyhint="send"
                     bind:value={emailAddress}
                     placeholder={t("invitePanel.nameExampleCom")}
                     onkeydown={(e) => {
-                        if (e.key === "Enter") doEmailInvite();
+                        if (e.key === "Enter") void doEmailInvite();
                     }}
-                    class="flex-1 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                    class="field flex-1"
                 />
                 <button
                     onclick={doEmailInvite}
                     disabled={!emailAddress.trim() || emailInviting}
-                    class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
+                    class="button button-primary"
                     >{emailInviting
                         ? t("invitePanel.inviting")
                         : t("invitePanel.invite")}</button
@@ -217,7 +224,7 @@
         <button
             onclick={doInvite}
             disabled={!selected.length || inviting}
-            class="px-4 py-2 bg-zam-accent hover:bg-zam-accentHover text-white rounded font-medium text-sm transition-colors disabled:opacity-50"
+            class="button button-primary {onClose ? '' : 'w-full'}"
             >{inviting
                 ? t("invitePanel.inviting")
                 : selected.length > 1

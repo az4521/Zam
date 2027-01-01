@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { t } from "$lib/i18n";
     import {
@@ -148,7 +149,7 @@
                     type="button"
                     onclick={locate}
                     disabled={locating}
-                    class="self-start flex items-center gap-2 rounded bg-zam-backgroundTertiary px-3 py-2 text-sm font-medium text-zam-textPrimary hover:bg-zam-messageHover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="button button-secondary self-start"
                 >
                     <svg
                         class="w-4 h-4 text-zam-accent flex-shrink-0"
@@ -179,12 +180,13 @@
                     {t("shareLocationDialog.descriptionOptional")}
                 </label>
                 <input
+                    enterkeyhint="done"
                     id="location-description"
                     type="text"
                     bind:value={description}
                     placeholder={t("shareLocationDialog.eGHomeTheCafOn")}
                     maxlength="340"
-                    class="w-full rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary placeholder:text-zam-textMuted focus:outline-none focus:ring-2 focus:ring-zam-accent"
+                    class="field w-full"
                 />
             </div>
         {:else}
@@ -196,15 +198,16 @@
                 >
                     {t("shareLocationDialog.duration")}
                 </label>
-                <select
+                <Select
+                    label={t("shareLocationDialog.duration")}
+                    class="w-full"
                     id="live-duration"
                     bind:value={durationMs}
-                    class="w-full rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
                 >
                     {#each LIVE_SHARE_DURATIONS as d}
                         <option value={d.ms}>{d.label}</option>
                     {/each}
-                </select>
+                </Select>
                 <p class="text-xs text-zam-textMuted">
                     {t("shareLocationDialog.yourLiveLocationIsSharedWith")}
                 </p>
@@ -227,7 +230,7 @@
                 type="button"
                 onclick={share}
                 disabled={sending || (mode === "once" && !coords)}
-                class="px-4 py-2 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                class="button button-primary"
             >
                 {#if mode === "live"}
                     {sending

@@ -4,12 +4,38 @@
     import { mergeComposerActions } from "$lib/utils/pluginComposer";
     import { invitableGames } from "$lib/stores/richPresence.svelte";
 
+    import {
+        AudioLines,
+        Camera,
+        CalendarClock,
+        ChartColumn,
+        Check,
+        Clock,
+        FileText,
+        Gamepad2,
+        Image,
+        LayoutGrid,
+        MapPin,
+        Menu,
+        MessageSquareText,
+        Mic,
+        Send,
+        Video,
+    } from "lucide-svelte";
+    import GalleryGrid from "$lib/components/messages/GalleryGrid.svelte";
+    import type { GalleryItem, GalleryPickState } from "$lib/nativeGallery";
+    import type { IconComponent } from "$lib/utils/settingsIcons";
+
     interface Props {
+        /** `sheet`: the photo grid and a bar of buttons, in the phone apps. */
+        layout?: "menu" | "sheet";
         roomId: string;
         onClose: () => void;
         onUpload: () => void;
         onPickPhotos?: () => void;
         onTakePhoto?: () => void;
+        /** Set where the camera button takes only photos. */
+        onRecordVideo?: () => void;
         onSendDirectly?: () => void;
         onCreatePoll?: () => void;
         /** Set only when the room has a sound pack available. */
@@ -22,13 +48,23 @@
         onScheduleMessage?: () => void;
         /** Set only when the user may manage the room's widgets. */
         onAddWidget?: () => void;
+        /** For the photo grid of the sheet. */
+        galleryPickState?: (uri: string) => GalleryPickState | undefined;
+        /** How many photos are picked; from one on, the sheet has a Done button. */
+        galleryPickCount?: number;
+        onToggleGalleryItem?: (
+            item: GalleryItem,
+            thumbnailUrl?: string,
+        ) => void;
     }
     let {
+        layout = "menu",
         roomId,
         onClose,
         onUpload,
         onPickPhotos,
         onTakePhoto,
+        onRecordVideo,
         onSendDirectly,
         onCreatePoll,
         onSendSound,
@@ -39,6 +75,9 @@
         onInsertTimestamp,
         onScheduleMessage,
         onAddWidget,
+        galleryPickState,
+        galleryPickCount = 0,
+        onToggleGalleryItem,
     }: Props = $props();
 
     const FALLBACK_ICON =
@@ -53,6 +92,16 @@
                           label: t("composerActionsMenu.camera"),
                           run: () => onTakePhoto?.(),
                           icon: "M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z",
+                      },
+                  ]
+                : []),
+            ...(onRecordVideo
+                ? [
+                      {
+                          key: "video",
+                          label: t("composerActionsMenu.recordVideo"),
+                          run: () => onRecordVideo?.(),
+                          icon: "M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z",
                       },
                   ]
                 : []),
@@ -184,6 +233,67 @@
             roomId,
         ).map((item) => ({ ...item, icon: item.icon || FALLBACK_ICON }));
     });
+    const SHEET_ICONS: Record<string, IconComponent> = {
+        video: Video,
+        voice: Mic,
+        poll: ChartColumn,
+        location: MapPin,
+        timestamp: Clock,
+        schedule: CalendarClock,
+        sound: AudioLines,
+        "invite-game": Gamepad2,
+        widget: LayoutGrid,
+        direct: Send,
+        thread: MessageSquareText,
+    };
+    // These are in the bar at the bottom of the sheet.
+    const BAR_KEYS = ["photos", "upload", "camera"];
+
+    type Item = (typeof items)[number];
+    // A plugin may use any key, so only the built-in actions have one here.
+    const keyOf = (item: Item) => ("entryId" in item ? "" : item.key);
+    const byKey = (key: string) => items.find((item) => keyOf(item) === key);
+    const moreItems = $derived(
+        items.filter((item) => !BAR_KEYS.includes(keyOf(item))),
+    );
+
+    let sheetTab = $state<"photos" | "more">("photos");
+    const showsPhotos = $derived(
+        sheetTab === "photos" && !!onToggleGalleryItem && !!galleryPickState,
+    );
+
+    interface BarButton {
+        label: string;
+        icon: IconComponent;
+        /** Set for a button that switches the page above. */
+        tab?: "photos" | "more";
+        run: () => void;
+    }
+
+    const barButtons = $derived.by(() => {
+        const action = (key: string, icon: IconComponent): BarButton[] => {
+            const item = byKey(key);
+            if (!item) return [];
+            return [{ label: item.label, icon, run: () => choose(item.run) }];
+        };
+        return [
+            {
+                label: t("composerActionsMenu.photosAndVideos"),
+                icon: Image,
+                tab: "photos",
+                run: () => (sheetTab = "photos"),
+            } satisfies BarButton,
+            ...action("upload", FileText),
+            ...action("camera", Camera),
+            {
+                label: t("composerActionsMenu.more"),
+                icon: Menu,
+                tab: "more",
+                run: () => (sheetTab = "more"),
+            } satisfies BarButton,
+        ];
+    });
+
     function choose(run: () => void | Promise<void>) {
         // Close this menu FIRST — it shares the single modal slot, so if `run`
         // opens another modal (e.g. the create-poll dialog), closing afterwards
@@ -201,22 +311,107 @@
     }
 </script>
 
-<div
-    class="w-52 bg-zam-backgroundSecondary border border-zam-divider rounded-lg overflow-hidden shadow-lg py-1"
-    role="menu"
->
-    {#each items as item ("entryId" in item ? item.entryId : item.key)}
-        <button
-            role="menuitem"
-            onclick={() => choose(item.run)}
-            class="w-full flex items-center gap-2.5 px-3 py-2 text-start text-sm text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+{#if layout === "sheet"}
+    <!-- The list of actions sets the height, also while the photos cover it: all
+         of its rows fit, and switching the page does not resize the sheet. Only
+         on a screen too short for the list does it scroll. The 2rem are the
+         sheet's grab handle and border. -->
+    <div
+        class="relative flex flex-col min-h-[58vh] max-h-[calc(85vh_-_2rem_-_env(safe-area-inset-bottom,0px))]"
+    >
+        <div
+            class="flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-hide px-3 pb-20 {showsPhotos
+                ? 'invisible'
+                : ''}"
         >
-            <svg
-                class="w-5 h-5 text-zam-textMuted flex-shrink-0"
-                fill="currentColor"
-                viewBox="0 0 24 24"><path d={item.icon} /></svg
+            <div role="menu" class="row-group">
+                {#each moreItems as item ("entryId" in item ? item.entryId : item.key)}
+                    {@const Icon = SHEET_ICONS[keyOf(item)]}
+                    <button
+                        role="menuitem"
+                        onclick={() => choose(item.run)}
+                        class="min-h-11 flex items-center gap-3 px-3.5 text-start text-[15px] text-zam-textPrimary hover:bg-hover"
+                    >
+                        {#if Icon}
+                            <Icon
+                                size={20}
+                                class="flex-shrink-0 text-zam-textMuted"
+                            />
+                        {:else}
+                            <svg
+                                class="w-5 h-5 text-zam-textMuted flex-shrink-0"
+                                fill="currentColor"
+                                viewBox="0 0 24 24"><path d={item.icon} /></svg
+                            >
+                        {/if}
+                        <span class="min-w-0 truncate">{item.label}</span>
+                    </button>
+                {/each}
+            </div>
+        </div>
+        {#if showsPhotos && onToggleGalleryItem && galleryPickState}
+            <div class="absolute inset-0">
+                <GalleryGrid
+                    pickState={galleryPickState}
+                    onToggle={onToggleGalleryItem}
+                />
+            </div>
+            {#if galleryPickCount > 0}
+                <!-- The picked photos are already attached, so this only closes. -->
+                <button
+                    type="button"
+                    onclick={onClose}
+                    class="absolute bottom-[4.25rem] end-4 h-11 ps-4 pe-5 flex items-center gap-2 rounded-full bg-zam-accent text-white text-[15px] font-medium shadow-xl active:brightness-125"
+                >
+                    <Check size={20} strokeWidth={3} />
+                    <span
+                        >{t("securitySettings.done")} ({galleryPickCount})</span
+                    >
+                </button>
+            {/if}
+        {/if}
+        <div
+            class="absolute bottom-2 inset-x-4 h-12 flex overflow-hidden rounded-lg bg-zam-background border border-zam-divider shadow-xl"
+        >
+            {#each barButtons as button (button.label)}
+                <button
+                    type="button"
+                    onclick={button.run}
+                    aria-label={button.label}
+                    aria-current={button.tab === sheetTab ? "true" : undefined}
+                    class="relative flex-1 min-w-0 grid place-items-center focus-visible:-outline-offset-2 hover:bg-hover {button.tab ===
+                    sheetTab
+                        ? 'text-zam-accent'
+                        : 'text-zam-textMuted'}"
+                >
+                    <button.icon size={20} />
+                    {#if button.tab === sheetTab}
+                        <span
+                            class="absolute bottom-0 inset-x-0 h-0.5 bg-zam-accent"
+                        ></span>
+                    {/if}
+                </button>
+            {/each}
+        </div>
+    </div>
+{:else}
+    <div
+        class="w-52 bg-zam-backgroundSecondary border border-zam-divider rounded-lg overflow-hidden shadow-lg py-1"
+        role="menu"
+    >
+        {#each items as item ("entryId" in item ? item.entryId : item.key)}
+            <button
+                role="menuitem"
+                onclick={() => choose(item.run)}
+                class="w-full flex items-center gap-2.5 px-3 py-2 text-start text-sm text-zam-textPrimary hover:bg-hover transition-colors"
             >
-            {item.label}
-        </button>
-    {/each}
-</div>
+                <svg
+                    class="w-5 h-5 text-zam-textMuted flex-shrink-0"
+                    fill="currentColor"
+                    viewBox="0 0 24 24"><path d={item.icon} /></svg
+                >
+                {item.label}
+            </button>
+        {/each}
+    </div>
+{/if}

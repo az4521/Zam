@@ -12,7 +12,7 @@ import type { EncryptedFileInfo } from "./decryptAttachment";
 import { thumbnailPrefixLength } from "./thumbnailPrefix";
 import { isOversizedImage, type ImageLimits } from "./oversizedImage";
 import { galleryItems, isGalleryContent } from "./gallery";
-import { isGifVideoInfo } from "./gifVideo";
+import { isGifVideoInfo, isSequenceContent } from "./gifVideo";
 import { displayMsgtype } from "./attachmentMime";
 import { parseWidgetLaunch } from "./widgetLaunch";
 
@@ -364,7 +364,10 @@ function mediaItemFromContent(
         thumbnailPrefix: thumbnailPrefixLength(info) ?? undefined,
         ...(typeof info.w === "number" ? { w: info.w } : {}),
         ...(typeof info.h === "number" ? { h: info.h } : {}),
-        ...(kind === "video" && isGifVideoInfo(info) ? { gif: true } : {}),
+        ...(kind === "video" &&
+        (isGifVideoInfo(info) || isSequenceContent(content))
+            ? { gif: true }
+            : {}),
         ...(parseWidgetLaunch(content) !== null ? { widgetLaunch: true } : {}),
     };
 }

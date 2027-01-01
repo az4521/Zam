@@ -50,6 +50,17 @@ describe("syncAppBadge", () => {
         expect(nav.clearAppBadge).toHaveBeenCalledTimes(1);
     });
 
+    it("sends an unchanged value again when forced", () => {
+        const nav = fakeNav();
+        syncAppBadge(0, nav);
+        // The service worker sets the badge here, unseen by the page.
+        syncAppBadge(0, nav, true);
+        expect(nav.clearAppBadge).toHaveBeenCalledTimes(2);
+        syncAppBadge(3, nav);
+        syncAppBadge(3, nav, true);
+        expect(nav.setAppBadge).toHaveBeenCalledTimes(2);
+    });
+
     it("does nothing when the API is missing", () => {
         expect(() => syncAppBadge(3, {})).not.toThrow();
         expect(() => syncAppBadge(0, {})).not.toThrow();

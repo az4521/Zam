@@ -1,4 +1,6 @@
 <script lang="ts">
+    import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import { untrack } from "svelte";
@@ -35,6 +37,7 @@
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
     import RenameInline from "$lib/components/ui/RenameInline.svelte";
+    import PackHeader from "$lib/components/ui/PackHeader.svelte";
     import PackUploadForm from "$lib/components/ui/PackUploadForm.svelte";
     import {
         MAX_SOUND_BYTES,
@@ -176,6 +179,12 @@
         load();
     }
 
+    function packSource(pack: SoundPack): string | undefined {
+        if (!pack.sourceName) return undefined;
+        if (!pack.inherited) return pack.sourceName;
+        return t("soundboard.inheritedFrom", { sourceName: pack.sourceName });
+    }
+
     function soundKey(pack: SoundPack, sound: Sound): string {
         return `${pack.id}:${sound.name}`;
     }
@@ -292,10 +301,13 @@
         }
     }
 
+    let question = $state<{
+        kind: "delete" | "normalize";
+        pack: SoundPack;
+    } | null>(null);
+
     async function deletePack(pack: SoundPack) {
         if (!room || pack.stateKey === undefined) return;
-        if (!confirm(t("soundboard.confirmDeletePack", { name: pack.name })))
-            return;
         pending = `${pack.id}:pack`;
         error = "";
         try {
@@ -349,8 +361,6 @@
      *  page, keeps the sounds done so far. */
     async function normalizePack(pack: SoundPack) {
         if (!pack.editable || normalizing || uploading) return;
-        if (!confirm(t("soundboard.confirmNormalize", { name: pack.name })))
-            return;
         let owner: ReturnType<typeof captureClient>;
         try {
             owner = captureClient();
@@ -469,9 +479,7 @@
 <div class="space-y-4">
     {#if canAdd}
         <section class="space-y-2">
-            <h3
-                class="block text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-            >
+            <h3 class="section-heading block">
                 {t("soundboard.add")}
             </h3>
             <p class="text-xs text-zam-textMuted">
@@ -494,11 +502,11 @@
                 {#snippet leading()}
                     {#if room}
                         <div class="grid gap-2 min-w-0">
-                            <select
+                            <Select
+                                label={t("soundboard.pack")}
+                                class="w-full"
                                 bind:value={selectedKey}
                                 disabled={uploading}
-                                aria-label={t("soundboard.pack")}
-                                class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
                             >
                                 {#each editablePacks as pack (pack.id)}
                                     <option value={pack.stateKey}
@@ -510,13 +518,14 @@
                                         >{t("soundboard.newPack")}</option
                                     >
                                 {/if}
-                            </select>
+                            </Select>
                             {#if selectedKey === "__new"}
                                 <input
+                                    enterkeyhint="done"
                                     bind:value={newPackName}
                                     disabled={uploading}
                                     placeholder={t("soundboard.packName")}
-                                    class="min-w-0 bg-zam-backgroundTertiary text-zam-textPrimary placeholder-zam-textMuted text-sm rounded px-3 py-2 outline-none border border-transparent focus:border-zam-accent/50"
+                                    class="field min-w-0"
                                 />
                             {/if}
                         </div>
@@ -524,9 +533,7 @@
                 {/snippet}
                 {#snippet extra()}
                     <div class="flex items-center gap-2">
-                        <span
-                            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-                        >
+                        <span class="section-heading">
                             {t("soundboard.emoji")}
                         </span>
                         <button
@@ -535,7 +542,7 @@
                             disabled={uploading}
                             aria-expanded={stagedPicker}
                             aria-label={t("soundboard.emoji")}
-                            class="min-w-[2.5rem] px-2 py-1 rounded bg-zam-backgroundSecondary hover:bg-zam-messageHover disabled:opacity-50"
+                            class="min-w-[2.5rem] px-2 py-1 rounded bg-zam-backgroundSecondary hover:bg-hover disabled:opacity-50"
                         >
                             {#if stagedEmoji}
                                 <span class="inline-flex align-middle"
@@ -555,7 +562,7 @@
                                 type="button"
                                 onclick={() => (stagedEmoji = "")}
                                 disabled={uploading}
-                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover disabled:opacity-50"
                             >
                                 {t("soundboard.clearEmoji")}
                             </button>
@@ -577,35 +584,17 @@
     {#if error}<p class="text-sm text-zam-danger">{error}</p>{/if}
     {#if notice}<p class="text-sm text-zam-textMuted">{notice}</p>{/if}
 
-    <div class="space-y-3">
+    <div class="space-y-4">
         {#each packs as pack (pack.id)}
-            <div class="rounded bg-zam-backgroundTertiary overflow-hidden">
-                <div
-                    class="flex items-center gap-2 px-3 py-2 border-b border-zam-divider"
-                >
-                    <div class="min-w-0 flex-1">
-                        <p
-                            class="text-sm font-semibold text-zam-textPrimary truncate"
-                        >
-                            {pack.name}
-                        </p>
-                        {#if pack.sourceName}
-                            <p class="text-xs text-zam-textMuted truncate">
-                                {pack.inherited
-                                    ? t("soundboard.inheritedFrom", {
-                                          sourceName: pack.sourceName,
-                                      })
-                                    : pack.sourceName}
-                            </p>
-                        {/if}
-                    </div>
+            <div>
+                <PackHeader name={pack.name} subtitle={packSource(pack)}>
                     {#if room}
                         <button
                             onclick={() => toggleGlobal(pack)}
                             disabled={pending === `${pack.id}:global`}
                             aria-pressed={!!pack.global}
                             title={t("soundboard.useEverywhereHint")}
-                            class="px-2 py-1 rounded text-xs hover:bg-zam-messageHover disabled:opacity-50 {pack.global
+                            class="px-2 py-1 rounded text-xs hover:bg-hover disabled:opacity-50 {pack.global
                                 ? 'text-zam-accent font-semibold'
                                 : 'text-zam-textPrimary'}"
                         >
@@ -615,15 +604,16 @@
                         </button>
                         <button
                             onclick={() => addToMine(pack.sounds)}
-                            class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover"
+                            class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-hover"
                         >
                             {t("soundboard.addToMine")}
                         </button>
                         {#if pack.editable}
                             <button
-                                onclick={() => deletePack(pack)}
+                                onclick={() =>
+                                    (question = { kind: "delete", pack })}
                                 disabled={pending === `${pack.id}:pack`}
-                                class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover disabled:opacity-50"
+                                class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-hover disabled:opacity-50"
                             >
                                 {t("soundboard.deletePack")}
                             </button>
@@ -639,143 +629,152 @@
                             </span>
                             <button
                                 onclick={stopNormalizing}
-                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover"
+                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-hover"
                             >
                                 {t("soundboard.normalizeStop")}
                             </button>
                         {:else}
                             <button
-                                onclick={() => normalizePack(pack)}
+                                onclick={() =>
+                                    (question = { kind: "normalize", pack })}
                                 disabled={normalizing !== null || uploading}
-                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                                class="px-2 py-1 rounded text-xs text-zam-textPrimary hover:bg-hover disabled:opacity-50"
                             >
                                 {t("soundboard.normalize")}
                             </button>
                         {/if}
                     {/if}
-                </div>
-                <div class="space-y-1 p-2">
-                    {#each pack.sounds as sound (sound.name)}
-                        <div
-                            class="flex items-center gap-3 p-2 rounded bg-zam-backgroundSecondary"
+                </PackHeader>
+                {#each pack.sounds as sound (sound.name)}
+                    <div class="setting-row">
+                        <button
+                            onclick={() => previewSound(sound)}
+                            class="p-2 rounded-full text-zam-textPrimary hover:bg-hover"
+                            title={t("soundboard.preview")}
+                            aria-label={t("soundboard.preview")}
                         >
-                            <button
-                                onclick={() => previewSound(sound)}
-                                class="p-2 rounded-full text-zam-textPrimary hover:bg-zam-messageHover"
-                                title={t("soundboard.preview")}
-                                aria-label={t("soundboard.preview")}
-                            >
-                                <Play size={14} aria-hidden="true" />
-                            </button>
-                            {#if pack.editable && renamingKey === soundKey(pack, sound)}
-                                <RenameInline
-                                    value={sound.name}
-                                    label={t("common.rename")}
-                                    busy={pending !== null}
-                                    onSave={(name) =>
-                                        saveRename(pack, sound, name)}
-                                    onCancel={() => (renamingKey = null)}
-                                />
-                            {:else}
-                                <div class="flex-1 min-w-0">
-                                    <p
-                                        class="text-sm font-medium text-zam-textPrimary truncate"
-                                        title={sound.body}
-                                    >
-                                        {#if sound.emoji}<span
-                                                class="me-1 inline-flex align-text-bottom"
-                                                aria-hidden="true"
-                                                ><SoundEmojiGlyph
-                                                    emoji={sound.emoji}
-                                                /></span
-                                            >{/if}{sound.name}
+                            <Play size={14} aria-hidden="true" />
+                        </button>
+                        {#if pack.editable && renamingKey === soundKey(pack, sound)}
+                            <RenameInline
+                                value={sound.name}
+                                label={t("common.rename")}
+                                busy={pending !== null}
+                                onSave={(name) => saveRename(pack, sound, name)}
+                                onCancel={() => (renamingKey = null)}
+                            />
+                        {:else}
+                            <div class="flex-1 min-w-0">
+                                <p
+                                    class="text-sm font-medium text-zam-textPrimary truncate"
+                                    title={sound.body}
+                                >
+                                    {#if sound.emoji}<span
+                                            class="me-1 inline-flex align-text-bottom"
+                                            aria-hidden="true"
+                                            ><SoundEmojiGlyph
+                                                emoji={sound.emoji}
+                                            /></span
+                                        >{/if}{sound.name}
+                                </p>
+                                {#if sound.info?.duration !== undefined}
+                                    <p class="text-xs text-zam-textMuted">
+                                        {formatDuration(sound.info.duration)}
                                     </p>
-                                    {#if sound.info?.duration !== undefined}
-                                        <p class="text-xs text-zam-textMuted">
-                                            {formatDuration(
-                                                sound.info.duration,
-                                            )}
-                                        </p>
-                                    {/if}
-                                </div>
-                            {/if}
-                            {#if room}
-                                <button
-                                    onclick={() => addToMine([sound])}
-                                    class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
-                                >
-                                    {t("soundboard.addToMine")}
-                                </button>
-                            {/if}
-                            {#if pack.editable}
-                                <button
-                                    onclick={() =>
-                                        (renamingKey = soundKey(pack, sound))}
-                                    disabled={pending !== null}
-                                    class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
-                                >
-                                    {t("common.rename")}
-                                </button>
-                                <button
-                                    onclick={() => toggleEmojiEdit(pack, sound)}
-                                    disabled={pending === soundKey(pack, sound)}
-                                    aria-expanded={emojiEditKey ===
-                                        soundKey(pack, sound)}
-                                    class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
-                                >
-                                    {t("soundboard.editEmoji")}
-                                </button>
-                                <button
-                                    onclick={() => remove(pack, sound)}
-                                    disabled={pending ===
-                                        `${pack.id}:${sound.name}`}
-                                    class="p-1 rounded text-zam-textMuted hover:text-zam-danger hover:bg-zam-messageHover disabled:opacity-50"
-                                    title={t("soundboard.remove")}
-                                    aria-label={t("soundboard.remove")}
-                                >
-                                    <X size={14} aria-hidden="true" />
-                                </button>
-                            {/if}
-                        </div>
-                        {#if pack.editable && emojiEditKey === soundKey(pack, sound)}
-                            <div class="space-y-2 px-2 pb-2">
-                                {#if sound.emoji}
-                                    <button
-                                        type="button"
-                                        onclick={() =>
-                                            setSoundEmoji(
-                                                pack,
-                                                sound,
-                                                undefined,
-                                            )}
-                                        disabled={pending ===
-                                            soundKey(pack, sound)}
-                                        class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-zam-messageHover disabled:opacity-50"
-                                    >
-                                        {t("soundboard.clearEmoji")}
-                                    </button>
                                 {/if}
-                                <EmojiPicker
-                                    onSelect={(picked) =>
-                                        setSoundEmoji(pack, sound, picked)}
-                                    onSelectCustom={(picked) =>
-                                        setSoundEmoji(
-                                            pack,
-                                            sound,
-                                            picked.mxcUrl,
-                                        )}
-                                    onClose={() => (emojiEditKey = null)}
-                                />
                             </div>
                         {/if}
-                    {/each}
-                    {#if pack.sounds.length === 0}
-                        <p class="text-sm text-zam-textMuted text-center py-2">
-                            {t("soundboard.noSounds")}
-                        </p>
+                        {#if room}
+                            <button
+                                onclick={() => addToMine([sound])}
+                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover"
+                            >
+                                {t("soundboard.addToMine")}
+                            </button>
+                        {/if}
+                        {#if pack.editable}
+                            <button
+                                onclick={() =>
+                                    (renamingKey = soundKey(pack, sound))}
+                                disabled={pending !== null}
+                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover disabled:opacity-50"
+                            >
+                                {t("common.rename")}
+                            </button>
+                            <button
+                                onclick={() => toggleEmojiEdit(pack, sound)}
+                                disabled={pending === soundKey(pack, sound)}
+                                aria-expanded={emojiEditKey ===
+                                    soundKey(pack, sound)}
+                                class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover disabled:opacity-50"
+                            >
+                                {t("soundboard.editEmoji")}
+                            </button>
+                            <button
+                                onclick={() => remove(pack, sound)}
+                                disabled={pending ===
+                                    `${pack.id}:${sound.name}`}
+                                class="icon-button p-1"
+                                title={t("soundboard.remove")}
+                                aria-label={t("soundboard.remove")}
+                            >
+                                <X size={14} aria-hidden="true" />
+                            </button>
+                        {/if}
+                    </div>
+                    {#if pack.editable && emojiEditKey === soundKey(pack, sound)}
+                        <div class="setting-row setting-row-tall space-y-2">
+                            {#if sound.emoji}
+                                <button
+                                    type="button"
+                                    onclick={() =>
+                                        setSoundEmoji(pack, sound, undefined)}
+                                    disabled={pending === soundKey(pack, sound)}
+                                    class="px-2 py-1 rounded text-xs text-zam-danger hover:bg-hover disabled:opacity-50"
+                                >
+                                    {t("soundboard.clearEmoji")}
+                                </button>
+                            {/if}
+                            <EmojiPicker
+                                onSelect={(picked) =>
+                                    setSoundEmoji(pack, sound, picked)}
+                                onSelectCustom={(picked) =>
+                                    setSoundEmoji(pack, sound, picked.mxcUrl)}
+                                onClose={() => (emojiEditKey = null)}
+                            />
+                        </div>
                     {/if}
-                </div>
+                {/each}
+                {#if pack.sounds.length === 0}
+                    <p
+                        class="setting-row justify-center text-sm text-zam-textMuted"
+                    >
+                        {t("soundboard.noSounds")}
+                    </p>
+                {/if}
             </div>
         {/each}
     </div>
 </div>
+
+{#if question}
+    {@const { kind, pack } = question}
+    {#if kind === "delete"}
+        <ConfirmDialog
+            danger
+            title={t("common.deleteNamed", { name: pack.name })}
+            message={t("soundboard.deletePackDetail")}
+            confirmLabel={t("soundboard.deletePack")}
+            onConfirm={() => void deletePack(pack)}
+            onClose={() => (question = null)}
+        />
+    {:else}
+        <ConfirmDialog
+            title={t("soundboard.normalizeTitle", { name: pack.name })}
+            message={t("soundboard.normalizeDetail")}
+            confirmLabel={t("soundboard.normalize")}
+            onConfirm={() => void normalizePack(pack)}
+            onClose={() => (question = null)}
+        />
+    {/if}
+{/if}

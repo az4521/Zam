@@ -28,6 +28,7 @@ import {
 } from "$lib/utils/nativeSessionRecord";
 import type { StoredAccount } from "$lib/utils/accounts";
 import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
+import { clearPushKeys } from "$lib/pushKeys";
 
 const KEY_HIDE_BODY = "matrix_hide_notification_body";
 // Read by MatrixMessagingService.java (KEY_RING_ENABLED): "false" → a DM call
@@ -151,6 +152,14 @@ export async function syncNativeNotificationPrivacy(
     hide: boolean,
 ): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
+    if (Capacitor.getPlatform() === "ios") {
+        // The Bark / ntfy relay gets the flag with the pusher.
+        void Promise.all([import("$lib/push"), import("$lib/matrix/runtime")])
+            .then(([push, runtime]) =>
+                push.syncIosSideloadHideBody(runtime.getClient(), hide),
+            )
+            .catch(() => {});
+    }
     try {
         await Preferences.set({ key: KEY_HIDE_BODY, value: String(hide) });
     } catch (err) {
@@ -212,6 +221,7 @@ export async function clearNativeSession(): Promise<void> {
     // stale value on every boot. It is still removed here so logout doesn't
     // strand it for the next account.
     await removeQuietly(KEY_HIDE_BODY);
+    await clearPushKeys();
     // Account settings: the next account re-mirrors its own on boot.
     await removeQuietly(KEY_RING_ENABLED);
     await removeQuietly(KEY_RECEIPT_PRIVACY);

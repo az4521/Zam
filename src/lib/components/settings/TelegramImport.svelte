@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import {
         createTelegramTransport,
@@ -147,22 +148,21 @@
 </script>
 
 <section class="space-y-2 pt-2 border-t border-zam-backgroundTertiary">
-    <h3
-        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
-    >
+    <h3 class="section-heading">
         {t("telegramImport.title")}
     </h3>
     <label class="block text-xs text-zam-textMuted" for="telegram-import-link"
         >{t("telegramImport.linkLabel")}</label
     >
     <input
+        enterkeyhint="done"
         id="telegram-import-link"
         bind:value={link}
         disabled={running}
         placeholder={t("telegramImport.linkPlaceholder")}
         autocomplete="off"
         spellcheck="false"
-        class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm px-3 py-2 rounded outline-none border border-transparent focus:border-zam-accent/50"
+        class="field w-full"
     />
 
     <details
@@ -172,9 +172,8 @@
             tokenOpen = event.currentTarget.open;
         }}
     >
-        <summary
-            class="cursor-pointer text-xs text-zam-textMuted hover:text-zam-textPrimary"
-            >{t("telegramImport.useOwnToken")}</summary
+        <summary class=" text-xs text-zam-textMuted hover:text-zam-textPrimary"
+            ><DisclosureArrow />{t("telegramImport.useOwnToken")}</summary
         >
         <div class="space-y-2 pt-2">
             <label
@@ -183,6 +182,7 @@
                 >{t("telegramImport.tokenLabel")}</label
             >
             <input
+                enterkeyhint="done"
                 id="telegram-import-token"
                 type="password"
                 bind:value={token}
@@ -190,7 +190,7 @@
                 placeholder={t("telegramImport.tokenPlaceholder")}
                 autocomplete="off"
                 spellcheck="false"
-                class="w-full bg-zam-backgroundTertiary text-zam-textPrimary text-sm px-3 py-2 rounded outline-none border border-transparent focus:border-zam-accent/50"
+                class="field w-full"
             />
             <p class="text-xs text-zam-textMuted">
                 {t("telegramImport.tokenHelp")}
@@ -203,7 +203,7 @@
             type="button"
             onclick={run}
             disabled={running}
-            class="px-3 py-2 rounded bg-zam-accent text-white text-sm font-semibold disabled:opacity-50"
+            class="button button-primary"
         >
             {running
                 ? t("telegramImport.importing")
@@ -213,7 +213,7 @@
             <button
                 type="button"
                 onclick={cancel}
-                class="px-3 py-2 rounded text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                class="px-3 py-2 rounded text-sm text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover"
             >
                 {t("common.cancel")}
             </button>

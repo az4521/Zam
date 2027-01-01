@@ -15,6 +15,10 @@ export interface AuthedVideoSrcParams {
     decrypt?: EncryptedFileInfo;
     expectedSize?: number | null;
     onProgress?: (p: DownloadProgress) => void;
+    /** Each (decrypted) chunk; copy it to keep it. */
+    onData?: (chunk: Uint8Array) => void;
+    /** The whole file has arrived and, if encrypted, passed its check. */
+    onDownloaded?: () => void;
     /** Download fully and play as a blob instead of streaming. */
     forceBlob?: boolean;
 }
@@ -40,6 +44,8 @@ export function authedVideoSrc(
             forceBlob: current.forceBlob,
             // Read through `current` so a re-bound callback is honoured.
             onProgress: (p) => current.onProgress?.(p),
+            onData: (chunk) => current.onData?.(chunk),
+            onDownloaded: () => current.onDownloaded?.(),
             onError: (err) => current.onError?.(err),
         });
     }

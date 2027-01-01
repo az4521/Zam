@@ -7,6 +7,8 @@
  * and authed-fetch paths hand bytes to `maybeDecodeHeif`, which sniffs the
  * ISO-BMFF `ftyp` brands (excluding AVIF) and, only then, lazy-loads the
  * libheif WASM decoder in a worker to transcode to WebP (or PNG fallback).
+ * H.264 pictures (.avci) go to WebCodecs instead (heifAvc.ts), and image
+ * sequences play as video in the timeline (heifSequence.ts).
  */
 
 import type {
@@ -23,6 +25,8 @@ const HEIF_BRANDS = new Set([
     "heis",
     "hevm",
     "hevs",
+    "avci",
+    "avcs",
 ]);
 
 const AVIF_BRANDS = new Set(["avif", "avis"]);
@@ -205,6 +209,11 @@ export async function maybeDecodeHeif(
         if (!opts?.skipNativeCheck && (await canDecodeNatively(blob))) {
             return null;
         }
+        const { decodeHeifAvc } = await import("./heifAvc");
+        const avc = await decodeHeifAvc(
+            new Uint8Array(await blob.arrayBuffer()),
+        );
+        if (avc) return avc;
         const res = await decodeInWorker(await blob.arrayBuffer());
         if (res.kind === "blob") return res.blob;
         return await rgbaToBlob(res.rgba, res.width, res.height);

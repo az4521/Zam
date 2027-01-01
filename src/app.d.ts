@@ -26,6 +26,13 @@ declare global {
         rules: string;
         /** Manual mode: hosts, IPs or CIDRs that skip the proxy. */
         bypass: string;
+        /** Manual mode: the proxy's sign-in. Absent in the info of an older
+         *  native app, which can't sign in. */
+        username?: string;
+        password?: string;
+        /** Manual mode, SOCKS5: random credentials per account, so Tor keeps
+         *  accounts on separate circuits. */
+        isolate?: boolean;
         pacUrl: string;
         /** How calls treat the proxy: Chromium's default (UDP direct, TCP
          *  through it), straight to the call servers, or only through it. */
@@ -40,12 +47,24 @@ declare global {
         /** False when calls can't bypass (OS proxy settings in use). */
         callBypassAvailable: boolean;
         error: string | null;
+        /** Accounts really are kept apart: `isolate`, on a SOCKS5 proxy. */
+        isolated?: boolean;
+        /** The app can send other accounts' background requests on circuits
+         *  of their own. Absent in native apps older than this page. */
+        accountRequests?: boolean;
         /** Android: false when the WebView can't override the proxy. */
         supported?: boolean;
         /** Proxy / call modes this platform offers; all when absent
          *  (desktop). Android has no PAC and no "proxy" call mode. */
         modes?: DesktopProxyPrefs["mode"][];
         callModes?: DesktopProxyPrefs["calls"][];
+    }
+
+    interface DesktopAutostartInfo {
+        available: boolean;
+        enabled: boolean;
+        /** Older desktop builds leave it out. */
+        startMinimized?: boolean;
     }
 
     interface DesktopRichPresenceStatus {
@@ -124,6 +143,8 @@ declare global {
         source: "msc4544" | "arrpc";
         app: { id: string; name: string };
         presenceId: string;
+        /** The app is a game, as far as the desktop side can tell. */
+        game?: boolean;
         presence: unknown;
     }
 
@@ -150,6 +171,11 @@ declare global {
          *  arbitrates screen-share source selection. */
         desktop?: {
             showWindow?: () => void;
+            /** The system's permission pages; not on Linux. */
+            permissionSettings?: {
+                available: boolean;
+                open: (permission: "microphone" | "camera") => void;
+            };
             /** Settings > Messages > GIFs: the GIFs favourited in the Discord
              *  desktop app on this machine (electron, read-only). Discord's
              *  links are unverified: the renderer checks each one. */
@@ -226,6 +252,16 @@ declare global {
                 /** Hosts of call servers about to be connected to, so they
                  *  can bypass the proxy; resolves once the rules apply. */
                 callTargets: (hosts: string[]) => Promise<void>;
+                /** The account whose traffic follows, for `isolate`; ""
+                 *  while signing in. Older native apps lack it. */
+                account?: (name: string) => Promise<void>;
+                /** Make a request as an account that isn't the active one, on
+                 *  that account's own circuits. Null when accounts aren't
+                 *  kept apart: send it the ordinary way. */
+                accountRequest?: (
+                    request: import("$lib/utils/hostFetch").HostRequest,
+                ) => Promise<import("$lib/utils/hostFetch").HostAnswer>;
+                accountCancel?: (id: string) => void;
                 /** How a request to `url` is routed right now, in PAC form
                  *  ("DIRECT", "PROXY host:port", "SOCKS5 host:port"); null
                  *  when it can't be told. */
@@ -359,10 +395,52 @@ declare global {
                 setH264ProfileFix: (enabled: boolean) => Promise<void>;
                 setGameAuto: (enabled: boolean) => Promise<void>;
                 setSkiaGraphite: (enabled: boolean) => Promise<void>;
+                /** WebNN for noise suppression (the NPU), off by default. */
+                webnn?: {
+                    /** Whether this run uses it. */
+                    active: () => Promise<boolean>;
+                    info: () => Promise<{
+                        /** The NPU's name; null without one WebNN can use. */
+                        npu: string | null;
+                        /** The saved choice (applies on the next launch). */
+                        enabled: boolean;
+                        /** Whether this run uses it. */
+                        activeAtLaunch: boolean;
+                    }>;
+                    set: (enabled: boolean) => Promise<void>;
+                };
+                /** Whether images loaded from now on may animate. */
+                setImagesAnimated?: (animated: boolean) => Promise<void>;
                 setNvidiaEncode: (enabled: boolean) => Promise<void>;
                 setNvidiaVideo: (
                     mode: "auto" | "vulkan" | "off",
                 ) => Promise<void>;
+                /** GPU experiments (electron/gpuDebug.cjs), on the next
+                 *  start. */
+                debug?: {
+                    get: () => Promise<{
+                        /** `values` is null for a text field. */
+                        definitions: {
+                            id: string;
+                            group: string;
+                            values: string[] | null;
+                        }[];
+                        /** The saved choices. */
+                        options: Record<string, string>;
+                        /** The ones this run started with. */
+                        applied: Record<string, string>;
+                        /** Left out because a start with them failed. */
+                        paused: boolean;
+                        /** Whether this run writes the log. */
+                        logging: boolean;
+                    }>;
+                    /** Returns what was accepted. */
+                    set: (
+                        options: Record<string, string>,
+                    ) => Promise<Record<string, string>>;
+                    readLog: () => Promise<string>;
+                    clearLog: () => Promise<void>;
+                };
                 relaunch: () => void;
                 /** Restart the GPU process so the window is drawn again. */
                 repaint?: () => Promise<void>;
@@ -396,7 +474,7 @@ declare global {
                 check: () => void;
                 download: () => void;
                 restartToInstall: () => void;
-                setAutoDownload: (enabled: boolean) => void;
+                setAutoDownload: (enabled: boolean, onMetered: boolean) => void;
                 /** The page loaded, so a web bundle just applied is good. */
                 bundleReady: () => void;
                 onStatus: (
@@ -412,6 +490,14 @@ declare global {
                     ) => void,
                 ) => () => void;
                 onCancel: (cb: (requestId: number) => void) => () => void;
+                /** The open picker's applications, looked up again. Missing
+                 *  on older shells. */
+                onAudioApps?: (
+                    cb: (update: {
+                        requestId: number;
+                        apps: import("$lib/utils/displaySources").ShareAudioOffer["apps"];
+                    }) => void,
+                ) => () => void;
                 respond: (
                     requestId: number,
                     sourceId: string | null,
@@ -492,7 +578,53 @@ declare global {
                 }) => void;
                 close: (id: number) => void;
                 onEvent: (
-                    cb: (ev: { id: number; type: "click" | "close" }) => void,
+                    cb: (ev: {
+                        id: number;
+                        type: "click" | "close" | "failed";
+                        error?: string;
+                    }) => void,
+                ) => () => void;
+            };
+            /** Notifications while Zam is quit (electron/desktopPush.cjs). */
+            push?: {
+                supported: boolean;
+                service?: "unifiedpush" | "wns";
+                signedIn?: () => void;
+                /** The open account and all signed-in ones, where each has a
+                 *  registration of its own (Linux). */
+                account?: (
+                    userId: string,
+                    accounts: string[],
+                    /** The server key to register each one for. */
+                    vapids?: Record<string, string | null>,
+                ) => Promise<import("$lib/desktopPush").DesktopPushStatus>;
+                forget?: (userId: string) => void;
+                /** The homeserver's test push of a new pusher arrived. */
+                onAck?: (
+                    cb: (ack: {
+                        userId: string;
+                        appId: string;
+                        token: string;
+                    }) => void,
+                ) => () => void;
+                info: () => Promise<
+                    import("$lib/desktopPush").DesktopPushStatus
+                >;
+                setEnabled: (
+                    enabled: boolean,
+                    distributor?: string,
+                ) => Promise<import("$lib/desktopPush").DesktopPushStatus>;
+                onStatus: (
+                    cb: (
+                        status: import("$lib/desktopPush").DesktopPushStatus,
+                    ) => void,
+                ) => () => void;
+                onOpen: (cb: (hash: string) => void) => () => void;
+                onMessage?: (cb: (message: string) => void) => () => void;
+                onReply?: (
+                    cb: (
+                        reply: import("$lib/desktopPush").DesktopPushReply,
+                    ) => void,
                 ) => () => void;
             };
             /** Hide every window from screen capture (setContentProtection).
@@ -563,12 +695,14 @@ declare global {
                 ) => () => void;
             };
             /** Run at startup (electron/autostart.cjs). `available` is false
-             *  in an unpacked build. `set` rejects if the system refuses. */
+             *  in an unpacked build. `set` rejects if the system refuses.
+             *  `startMinimized`: a login launch stays in the tray. */
             autostart?: {
-                info: () => Promise<{ available: boolean; enabled: boolean }>;
-                set: (
-                    enabled: boolean,
-                ) => Promise<{ available: boolean; enabled: boolean }>;
+                info: () => Promise<DesktopAutostartInfo>;
+                set: (enabled: boolean) => Promise<DesktopAutostartInfo>;
+                setStartMinimized?: (
+                    on: boolean,
+                ) => Promise<DesktopAutostartInfo>;
             };
             /** Write bytes into the Downloads folder with no save dialog;
              *  resolves to the path written. */
@@ -583,7 +717,19 @@ declare global {
                 onCopyImage?: (
                     cb: (id: number, url: string) => void,
                 ) => () => void;
-                copyImageData?: (id: number, png: ArrayBuffer) => void;
+                copyImageData?: (
+                    id: number,
+                    png: ArrayBuffer,
+                    jpeg?: ArrayBuffer,
+                    name?: string,
+                ) => void;
+                /** Put an image on the clipboard as PNG, plus the original's
+                 *  bytes (and a file called `name`) when it is a JPEG. Missing on older builds. */
+                writeImage?: (
+                    png: ArrayBuffer,
+                    jpeg?: ArrayBuffer,
+                    name?: string,
+                ) => Promise<void>;
                 /** Actions for the message under the next right-click; null clears. */
                 setMessageActions: (
                     items:
@@ -655,6 +801,33 @@ declare global {
                     referrer?: string;
                 }) => Promise<boolean>;
                 remove: (id: string) => Promise<void>;
+            };
+            /** zam.network.fetch (electron/pluginFetch.cjs). `redirect` is
+             *  where a 3xx points; it was not followed. A read without
+             *  `data` is the end of the body. */
+            pluginFetch?: {
+                open: (req: {
+                    id: number;
+                    pluginId: string;
+                    url: string;
+                    method: string;
+                    headers: [string, string][];
+                    body: Uint8Array | null;
+                    cache?: RequestCache;
+                }) => Promise<{
+                    ok: boolean;
+                    status?: number;
+                    statusText?: string;
+                    headers?: [string, string][];
+                    redirect?: string;
+                    error?: string;
+                }>;
+                read: (id: number) => Promise<{
+                    ok: boolean;
+                    data?: Uint8Array<ArrayBuffer>;
+                    error?: string;
+                }>;
+                cancel: (id: number) => Promise<void>;
             };
             /** zam.network (electron/pluginSockets.cjs): raw sockets. */
             pluginSockets?: {

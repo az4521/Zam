@@ -1,4 +1,10 @@
 <script lang="ts">
+    import { floatOverChat } from "$lib/actions/floatOverChat";
+    import { toastDock } from "$lib/actions/toastDock.svelte";
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
+    import { pageSlide } from "$lib/utils/pageTransition";
+    import { roomLabel } from "$lib/utils/roomLabel";
     import { localeInfo, t } from "$lib/i18n";
     import { tick, untrack, onMount } from "svelte";
     import { innerWidth } from "svelte/reactivity/window";
@@ -8,6 +14,8 @@
     import MessageItem from "$lib/components/messages/MessageItem.svelte";
     import MembershipLine from "$lib/components/messages/MembershipLine.svelte";
     import MessageInput from "$lib/components/messages/MessageInput.svelte";
+    import MessageSelectionBar from "$lib/components/messages/MessageSelectionBar.svelte";
+    import { messageSelection } from "$lib/stores/messageSelection.svelte";
     import MemberList from "$lib/components/layout/MemberList.svelte";
     import DebugEventItem from "$lib/components/debug/DebugEventItem.svelte";
 
@@ -41,12 +49,17 @@
     const loadWidgetsPanel = lazy(
         () => import("$lib/components/layout/WidgetsPanel.svelte"),
     );
-    import { settingsState } from "$lib/stores/settings.svelte";
+    import {
+        isClassicRoomList,
+        settingsState,
+    } from "$lib/stores/settings.svelte";
     import {
         getTimelineMessages,
+        postingRulesKey,
         getLatestTimelineEvent,
         resolveQuickReplyThreadRoot,
         onTimelineEvent,
+        onCallTimelineEvent,
         onEventDecrypted,
         onDecryptedTimelineEvent,
         onLocalEchoUpdated,
@@ -122,9 +135,8 @@
         clearSelectedMessage,
         type SidebarId,
     } from "$lib/stores/interface.svelte";
-    import { getLoudNotificationCount } from "$lib/stores/notifications.svelte";
-    import { ignoredUsersState } from "$lib/stores/ignoredUsers.svelte";
-    import { shouldHideMessage } from "$lib/utils/ignoredUsers";
+    import { hiddenSender } from "$lib/stores/softIgnore.svelte";
+    import HiddenMessagesHeader from "$lib/components/messages/HiddenMessagesHeader.svelte";
     import {
         isEditableContent,
         lastEditableOwnMessage,
@@ -143,6 +155,7 @@
     } from "$lib/stores/liveGames.svelte";
     import { searchState } from "$lib/stores/search.svelte";
     import UserProfileCard from "$lib/components/ui/UserProfileCard.svelte";
+    import { openProfileCard } from "$lib/stores/profileCard.svelte";
     import {
         getPinnedEventIds,
         findEventById,
@@ -158,6 +171,7 @@
     } from "$lib/utils/mentionGroups";
     import {
         shouldShowHeader,
+        hiddenRuns,
         countMessageRows,
         dateSeparatorLabel,
         unreadDividerIndex,
@@ -179,6 +193,9 @@
     } from "$lib/utils/historyEdge";
     import {
         BACKFILL_BUFFER_ROWS,
+        BACKFILL_BUFFER_ROWS_SPACER,
+        BACKFILL_ROWS_PER_PAGE,
+        BACKFILL_ROWS_PER_PAGE_SPACER,
         BACKFILL_MIN_EVENTS,
         INITIAL_VISIBLE_RATIO,
         countRowsAbove,
@@ -187,9 +204,12 @@
         shouldTryIndexJump,
         updateVisibleRatio,
     } from "$lib/utils/backfillSizing";
+    import { isWebKitEngine } from "$lib/utils/webmPlayback";
     import {
         DEFAULT_ROW_HEIGHT,
         INITIAL_WINDOW_ROWS,
+        INITIAL_WINDOW_ROWS_MOBILE,
+        tailWindow,
         WINDOW_MARGIN_MIN_PX,
         WINDOW_MARGIN_SCREENS,
         nextWindow,
@@ -208,6 +228,12 @@
     import { pluginMount } from "$lib/plugins/pluginMount";
     import { rollupRoomThreadUnread } from "$lib/utils/threadUnread";
     import { isOffCanvasClosed } from "$lib/utils/drawerInert";
+    import {
+        blurEditableFocus,
+        createDrawerFrame,
+        DRAG_SLOP_PX,
+        type DrawerFrame,
+    } from "$lib/utils/drawerFrame";
     import { preventDefault } from "svelte/legacy";
     import { isPollStartEventType } from "$lib/utils/pollContent";
     import { isFileOfferEventType } from "$lib/utils/fileTransfer";
@@ -256,7 +282,7 @@
         callControlMode,
         isRecentlyLeftHere,
     } from "$lib/utils/voiceCall";
-    import { scrollBehavior } from "$lib/utils/motionPreference";
+    import { motionOK, scrollBehavior } from "$lib/utils/motionPreference";
     import {
         ANNOUNCE_DEBOUNCE_MS,
         EMPTY_ANNOUNCER,
@@ -274,9 +300,15 @@
         room: Room;
         isMobile?: boolean;
         onMenuOpen?: () => void;
+        onOpenRoomSettings?: (room: Room) => void;
     }
 
-    let { room, isMobile = false, onMenuOpen }: Props = $props();
+    let {
+        room,
+        isMobile = false,
+        onMenuOpen,
+        onOpenRoomSettings,
+    }: Props = $props();
 
     // Let the room's own content (timeline, avatars) claim connections first,
     // then warm its custom emoji in the background.
@@ -290,6 +322,17 @@
     // present" / "Searching…" pills always clear the input, however tall it
     // grows with multi-line drafts, replies or the attachment drawer.
     let composerHeight = $state(0);
+    // Multi-select mode for THIS room: the action bar takes the composer's
+    // place, and the composer stays mounted (hidden) so its draft and focus
+    // survive. Leaving the room drops the selection.
+    const selectionOn = $derived(
+        messageSelection.roomId !== null &&
+            messageSelection.roomId === room.roomId,
+    );
+    $effect(() => {
+        const rid = room.roomId;
+        untrack(() => messageSelection.leaveIfNotIn(rid));
+    });
     // True while the composer is showing a mention/emoji/slash suggestion list.
     // The "jump to present" pill is hidden under it (Discord-style: the list
     // takes that space — you're not jumping back mid-mention).
@@ -356,6 +399,7 @@
     let threadJumpEventId = $state<string | null>(null);
     function openThread(rootEventId: string) {
         threadRootId = rootEventId;
+        clearSelectedMessage();
         closeSidebar();
     }
     function closeThread() {
@@ -370,16 +414,16 @@
         setThreadClose(closeThread);
         return () => clearThreadCloseIfOwner(closeThread);
     });
-    // Blocked-message placeholders the user chose to reveal, by event id.
-    let revealedBlockedIds = $state<Record<string, boolean>>({});
+    // Messages of blocked and ignored users the user chose to show, by event id.
+    let revealedHiddenIds = $state<Record<string, boolean>>({});
 
-    // Close any open thread and re-collapse blocked messages when switching rooms.
+    // Close any open thread and re-collapse hidden messages when switching rooms.
     $effect(() => {
         void room.roomId;
         threadRootId = null;
         threadJumpEventId = null;
         threadFullscreen = false;
-        revealedBlockedIds = {};
+        revealedHiddenIds = {};
     });
 
     // Bridged/quiet senders whose m.room.member event wasn't lazy-loaded render
@@ -450,10 +494,18 @@
     let intervalId: NodeJS.Timeout | undefined = $state();
     let scrollStopTimeout: NodeJS.Timeout | undefined = $state();
     let stopScrollListeners: (() => void) | null = null;
+    // A jump to a message has positioned the room since it was opened, so the
+    // room-open positioning (unread divider or bottom), which may still be
+    // waiting for its rows or a context window, must leave the view alone.
+    let jumpLanded = false;
 
     // Stop any in-flight "keep scrolling into view" loop (started by
     // scrollToMessage). Safe to call repeatedly.
     function stopScrollIntoView() {
+        if (scrollTargetId !== null) {
+            if (canWindow && !windowKeys) setRowWindow(rowWindow);
+            scrollTargetId = null;
+        }
         stopScrollListeners?.();
         stopScrollListeners = null;
         if (intervalId !== undefined) {
@@ -729,12 +781,21 @@
     }
 
     // Tapping the room name or topic in the header opens the room info popup
-    // (a bottom sheet on mobile, a centred card on desktop). Same shared modal
+    // (a bottom sheet on mobile, a centred card on desktop); a DM's name and
+    // avatar open its partner's profile card instead. Same shared modal
     // slot (and same stranding guard, via releaseOverflowSlot) as the overflow
     // menu.
     const topicOpen = $derived(interfaceState.modal === "room-topic");
     function openRoomInfo() {
         openModal("room-topic", () => {});
+    }
+    // The card drops down from the avatar whichever of the two was clicked, so
+    // it never covers the status line under the name.
+    let dmAvatarEl = $state<HTMLElement | null>(null);
+    function onHeaderNameClick() {
+        if (dmPartner && dmAvatarEl)
+            openProfileCard(dmPartner, dmAvatarEl, "below");
+        else openRoomInfo();
     }
 
     // Tracks `isMobile` and nothing else — the interfaceState read AND write
@@ -786,9 +847,6 @@
     });
 
     onMount(() => releasePluginPanelSlot);
-
-    // Any loud (red) notification anywhere → badge the mobile hamburger.
-    const hasAnyLoud = $derived(getLoudNotificationCount() > 0);
 
     let jumpingToEventId = $state<string | null>(null);
 
@@ -879,6 +937,7 @@
         // Cancel any previous scroll loop so we never leak an interval that
         // would keep yanking the scroll position and block the user.
         stopScrollIntoView();
+        jumpLanded = true;
         // Smooth-scroll only to a message that is nearly on screen. Further
         // away, the animation ran through spacer where no rows are mounted
         // (window updates wait for the jump), so it showed blank space for
@@ -892,12 +951,15 @@
                 isAtBottom = false;
                 setRowWindow(windowAround(i, messages.length));
                 await tick();
-                const again = scrollEl?.querySelector<HTMLElement>(
-                    `[data-event-id="${CSS.escape(eventId)}"]`,
-                );
+                const again = rowElement(eventId);
                 if (again) target = again;
+                // Another jump can have started its own loop during the tick.
+                // Overwriting intervalId would orphan that loop, and nothing
+                // could stop it pulling the view back from then on.
+                stopScrollIntoView();
             }
         }
+        scrollTargetId = eventId;
         target.scrollIntoView({
             behavior: far ? "instant" : scrollBehavior(),
             block: "center",
@@ -911,7 +973,7 @@
         if (scrollEl) {
             const abortPin = () => {
                 stopScrollIntoView();
-                catchUpContextView();
+                settleAtPosition();
             };
             const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
             const elRef = scrollEl;
@@ -934,10 +996,19 @@
         scrollStopTimeout = setTimeout(() => {
             target.classList.remove("message-highlight");
             stopScrollIntoView();
-            // A short context window can sit near the bottom without ever
-            // scrolling, so onScroll would never page it forward.
-            catchUpContextView();
+            settleAtPosition();
         }, 2000);
+    }
+
+    // A jump or the unread divider's hold has let go of the view. No scroll
+    // event need follow, so do here what onScroll would: page a window that
+    // ends on screen towards the present, and read the room if its newest
+    // message is showing. Otherwise it stayed unread until the user scrolled.
+    function settleAtPosition() {
+        isAtBottom = measureAtBottom();
+        captureScrollAnchor();
+        if (isAtBottom && atLiveEdge()) markAsReadIfDisplayable();
+        catchUpContextView();
     }
 
     /** Where `el` sits in the scrolled content, independent of scrolling. */
@@ -1013,40 +1084,97 @@
         }
     }
 
-    // Animated right drawer (mobile member list)
-    const MEMBER_WIDTH = 280;
+    // 44px touch areas on phones, touching each other inside the 48px header.
+    const headerButton = $derived(
+        isMobile
+            ? "w-11 h-11 grid place-items-center rounded"
+            : "p-1.5 rounded",
+    );
+
+    // Animated right drawers (mobile member list and pinned panel)
+    // Both slide in from the right. While a finger moves one, the DOM is driven
+    // by a drawerFrame (see utils/drawerFrame.ts); $state is written only when
+    // the drag is recognised and when it settles.
+    const DRAWER_EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
+    const DRAWER_SETTLE_MS = 300;
     // The side drawers always slide in from the right: the panel arrangement
     // is pinned left-to-right in every language (see the root below).
     const DIR = 1;
     const uiDir = localeInfo().dir;
+
+    // Animated right drawer (mobile member list)
+    const MEMBER_WIDTH = 280;
     let memberTranslate = $state(MEMBER_WIDTH);
     let isMemberDragging = $state(false);
+    let memberDrawerMotion: "dragging" | "settling" | null = $state(null);
+    // Inert while closed (A11Y-02). Opening clears it at once; closing sets it
+    // only after the slide, so a tap during the settle cannot fall through.
+    let memberInert = $state(true);
     let memberDragPending = false;
     let memberDragStartX = 0;
     let memberDragStartY = 0;
     let memberDragBase = 0;
+    let memberDragSlopDx = 0;
+    // Whether the member drag began with the list open (decides the release).
+    let memberDragStartedOpen = false;
+    let memberEl: HTMLElement | undefined = $state();
+    let memberBackdropEl: HTMLElement | undefined = $state();
+    let memberShadowEl: HTMLElement | undefined = $state();
+    let memberFrame: DrawerFrame | null = null;
 
     // Element the touch began on — used to detect swipes that should scroll a
     // wide code block / table natively rather than dragging a drawer open.
     let dragTarget: Element | null = null;
 
     $effect(() => {
-        if (!isMemberDragging) {
-            memberTranslate = showMemberList ? 0 : MEMBER_WIDTH;
-        }
+        const drawer = memberEl;
+        const backdrop = memberBackdropEl;
+        const shadow = memberShadowEl;
+        if (!drawer || !backdrop || !shadow) return;
+        const frame = untrack(() =>
+            createDrawerFrame({
+                drawer,
+                backdrop,
+                shadow,
+                width: () => MEMBER_WIDTH,
+                initial: untrack(() => memberTranslate),
+            }),
+        );
+        memberFrame = frame;
+        return () => {
+            frame.destroy();
+            if (memberFrame === frame) memberFrame = null;
+        };
     });
 
-    const memberBackdropOpacity = $derived(
-        isMobile ? ((MEMBER_WIDTH - memberTranslate) / MEMBER_WIDTH) * 0.5 : 0,
-    );
+    /** Animate the member list to `target` (0 open, MEMBER_WIDTH closed). */
+    function settleMember(target: number) {
+        if (target === 0) memberInert = false;
+        memberTranslate = target;
+        memberDrawerMotion = "settling";
+        if (!memberFrame) {
+            memberDrawerMotion = null;
+            memberInert = isOffCanvasClosed(target, MEMBER_WIDTH);
+            return;
+        }
+        memberFrame.settle(target, {
+            durationMs: motionOK() ? DRAWER_SETTLE_MS : 0,
+            easing: DRAWER_EASE,
+            onDone: () => {
+                memberDrawerMotion = null;
+                memberInert = isOffCanvasClosed(target, MEMBER_WIDTH);
+            },
+        });
+    }
 
-    // Right-hand drawer: it parks at +MEMBER_WIDTH when closed and opens at 0.
-    // It stays mounted while closed, so without this a hardware keyboard tabs
-    // into invisible controls (audit A11Y-02). Same notion as the box-shadow
-    // gate in the markup (`memberTranslate >= MEMBER_WIDTH`).
-    const memberDrawerClosed = $derived(
-        isOffCanvasClosed(memberTranslate, MEMBER_WIDTH),
-    );
+    $effect(() => {
+        const open = showMemberList;
+        untrack(() => {
+            if (!isMemberDragging) settleMember(open ? 0 : MEMBER_WIDTH);
+        });
+    });
+
+    const memberBackdropRest = $derived(memberTranslate === 0 ? 0.5 : 0);
 
     function memberDragMove(e: TouchEvent) {
         if (!memberDragPending && !isMemberDragging) return;
@@ -1057,7 +1185,7 @@
             cleanupMemberListeners();
             if (isMemberDragging) {
                 isMemberDragging = false;
-                memberTranslate = memberDragBase;
+                settleMember(memberDragStartedOpen ? 0 : MEMBER_WIDTH);
             }
             return;
         }
@@ -1067,7 +1195,8 @@
         const dy = touch.clientY - memberDragStartY;
 
         if (memberDragPending) {
-            if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            if (Math.abs(dx) < DRAG_SLOP_PX && Math.abs(dy) < DRAG_SLOP_PX)
+                return;
             if (Math.abs(dy) > Math.abs(dx)) {
                 memberDragPending = false;
                 cleanupMemberListeners();
@@ -1089,14 +1218,23 @@
             }
             memberDragPending = false;
             isMemberDragging = true;
-            (document.activeElement as HTMLElement)?.blur();
+            memberDrawerMotion = "dragging";
+            memberDragSlopDx = dx > 0 ? DRAG_SLOP_PX : -DRAG_SLOP_PX;
+            if (openingGesture) memberInert = false;
+            memberDragBase = memberFrame?.beginDrag() ?? memberDragBase;
+            blurEditableFocus();
         }
 
         if (isMemberDragging) {
             e.preventDefault();
-            memberTranslate = Math.max(
-                0,
-                Math.min(MEMBER_WIDTH, memberDragBase + dx),
+            memberFrame?.move(
+                Math.max(
+                    0,
+                    Math.min(
+                        MEMBER_WIDTH,
+                        memberDragBase + dx - memberDragSlopDx,
+                    ),
+                ),
             );
         }
     }
@@ -1106,12 +1244,15 @@
         cleanupMemberListeners();
         if (!isMemberDragging) return;
         isMemberDragging = false;
-        const progress = (MEMBER_WIDTH - memberTranslate) / MEMBER_WIDTH;
-        const startedOpen = memberDragBase === 0;
+        // The release decision uses the finger's final position, even if its
+        // frame has not run yet.
+        const current = memberFrame?.latest ?? memberTranslate;
+        const progress = (MEMBER_WIDTH - current) / MEMBER_WIDTH;
+        const startedOpen = memberDragStartedOpen;
         const open = startedOpen ? progress >= 0.75 : progress > 0.25;
         if (open) openSidebar("members", () => {});
         else if (interfaceState.sidebar === "members") closeSidebar();
-        memberTranslate = open ? 0 : MEMBER_WIDTH;
+        settleMember(open ? 0 : MEMBER_WIDTH);
     }
 
     function cleanupMemberListeners() {
@@ -1134,6 +1275,7 @@
             return;
         memberDragStartX = e.touches[0].clientX;
         memberDragStartY = e.touches[0].clientY;
+        memberDragStartedOpen = showMemberList;
         memberDragBase = showMemberList ? 0 : MEMBER_WIDTH;
         memberDragPending = true;
         document.addEventListener("touchmove", memberDragMove, {
@@ -1148,36 +1290,121 @@
     // beside a sliver of chat, so on a phone it takes the whole width. The
     // width is set when a panel opens and kept while it slides shut, so a
     // closing drawer does not jump narrower mid-animation.
-    const PINNED_WIDTH_DEFAULT = 280;
+    const PINNED_WIDTH_DEFAULT = 320;
+    // Kept visible beside the drawer on narrow screens, to tap it closed.
+    const CHAT_STRIP_WIDTH = 48;
     let PINNED_WIDTH = $state(PINNED_WIDTH_DEFAULT);
     let pinnedTranslate = $state(PINNED_WIDTH_DEFAULT);
     let isPinnedDragging = $state(false);
+    let pinnedDrawerMotion: "dragging" | "settling" | null = $state(null);
+    // Inert while closed; see memberInert. The panel content stays mounted
+    // until the slide has finished.
+    let pinnedInert = $state(true);
     let pinnedDragPending = false;
     let pinnedDragStartX = 0;
     let pinnedDragStartY = 0;
     let pinnedDragBase = 0;
+    let pinnedDragSlopDx = 0;
+    let pinnedEl: HTMLElement | undefined = $state();
+    let pinnedBackdropEl: HTMLElement | undefined = $state();
+    let pinnedShadowEl: HTMLElement | undefined = $state();
+    let pinnedFrame: DrawerFrame | null = null;
+
+    $effect(() => {
+        const drawer = pinnedEl;
+        const backdrop = pinnedBackdropEl;
+        const shadow = pinnedShadowEl;
+        if (!drawer || !backdrop || !shadow) return;
+        const frame = untrack(() =>
+            createDrawerFrame({
+                drawer,
+                backdrop,
+                shadow,
+                width: () => PINNED_WIDTH,
+                initial: untrack(() => pinnedTranslate),
+            }),
+        );
+        pinnedFrame = frame;
+        return () => {
+            frame.destroy();
+            if (pinnedFrame === frame) pinnedFrame = null;
+        };
+    });
+
+    /** Animate the pinned panel to `target` (0 open, PINNED_WIDTH closed). */
+    function settlePinned(target: number) {
+        if (target === 0) pinnedInert = false;
+        pinnedTranslate = target;
+        pinnedDrawerMotion = "settling";
+        if (!pinnedFrame) {
+            pinnedDrawerMotion = null;
+            pinnedInert = isOffCanvasClosed(target, PINNED_WIDTH);
+            return;
+        }
+        pinnedFrame.settle(target, {
+            durationMs: motionOK() ? DRAWER_SETTLE_MS : 0,
+            easing: DRAWER_EASE,
+            onDone: () => {
+                pinnedDrawerMotion = null;
+                pinnedInert = isOffCanvasClosed(target, PINNED_WIDTH);
+            },
+        });
+    }
 
     $effect(() => {
         if (showRightPanel) {
+            const screenWidth = innerWidth.current ?? PINNED_WIDTH_DEFAULT;
             PINNED_WIDTH = showMediaPanel
-                ? (innerWidth.current ?? PINNED_WIDTH_DEFAULT)
-                : PINNED_WIDTH_DEFAULT;
+                ? screenWidth
+                : Math.min(
+                      PINNED_WIDTH_DEFAULT,
+                      screenWidth - CHAT_STRIP_WIDTH,
+                  );
         }
-        if (!isPinnedDragging) {
-            pinnedTranslate = showRightPanel ? 0 : untrack(() => PINNED_WIDTH);
-        }
+        const open = showRightPanel;
+        untrack(() => {
+            if (isPinnedDragging) return;
+            // A width change while closed (media panel) must re-park the drawer at
+            // the new width before it slides in, or it starts on screen.
+            if (
+                open &&
+                pinnedFrame &&
+                !pinnedFrame.settling &&
+                pinnedTranslate !== 0
+            )
+                pinnedFrame.settle(PINNED_WIDTH, {
+                    durationMs: 0,
+                    easing: DRAWER_EASE,
+                });
+            settlePinned(open ? 0 : PINNED_WIDTH);
+        });
     });
 
-    const pinnedBackdropOpacity = $derived(
-        isMobile ? ((PINNED_WIDTH - pinnedTranslate) / PINNED_WIDTH) * 0.5 : 0,
+    // Which right-hand panel the drawer shows. While it slides out it keeps the
+    // panel that was open, so closing one panel never mounts a different one.
+    type RightPanel =
+        "notifications" | "search" | "threads" | "media" | "pinned";
+    const rightPanelNow = $derived<RightPanel | null>(
+        showNotificationsPanel
+            ? "notifications"
+            : showSearchPanel
+              ? "search"
+              : showThreadsPanel
+                ? "threads"
+                : showMediaPanel
+                  ? "media"
+                  : showPinnedPanel
+                    ? "pinned"
+                    : null,
     );
+    let retainedRightPanel: RightPanel | null = $state(null);
+    $effect(() => {
+        if (rightPanelNow) retainedRightPanel = rightPanelNow;
+        else if (pinnedInert) retainedRightPanel = null;
+    });
+    const displayedRightPanel = $derived(rightPanelNow ?? retainedRightPanel);
 
-    // Right-hand drawer: parks at +PINNED_WIDTH when closed, opens at 0. Same
-    // notion as the box-shadow gate in the markup
-    // (`pinnedTranslate >= PINNED_WIDTH`).
-    const rightPanelClosed = $derived(
-        isOffCanvasClosed(pinnedTranslate, PINNED_WIDTH),
-    );
+    const pinnedBackdropRest = $derived(pinnedTranslate === 0 ? 0.5 : 0);
 
     function pinnedDragMove(e: TouchEvent) {
         if (!pinnedDragPending && !isPinnedDragging) return;
@@ -1186,7 +1413,7 @@
             cleanupPinnedListeners();
             if (isPinnedDragging) {
                 isPinnedDragging = false;
-                pinnedTranslate = pinnedDragBase;
+                settlePinned(0);
             }
             return;
         }
@@ -1195,7 +1422,8 @@
         const dx = rawDx * DIR;
         const dy = touch.clientY - pinnedDragStartY;
         if (pinnedDragPending) {
-            if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            if (Math.abs(dx) < DRAG_SLOP_PX && Math.abs(dy) < DRAG_SLOP_PX)
+                return;
             if (Math.abs(dy) > Math.abs(dx) || dx <= 0) {
                 pinnedDragPending = false;
                 cleanupPinnedListeners();
@@ -1210,13 +1438,21 @@
             }
             pinnedDragPending = false;
             isPinnedDragging = true;
-            (document.activeElement as HTMLElement)?.blur();
+            pinnedDrawerMotion = "dragging";
+            pinnedDragSlopDx = DRAG_SLOP_PX;
+            pinnedDragBase = pinnedFrame?.beginDrag() ?? pinnedDragBase;
+            blurEditableFocus();
         }
         if (isPinnedDragging) {
             e.preventDefault();
-            pinnedTranslate = Math.max(
-                0,
-                Math.min(PINNED_WIDTH, pinnedDragBase + dx),
+            pinnedFrame?.move(
+                Math.max(
+                    0,
+                    Math.min(
+                        PINNED_WIDTH,
+                        pinnedDragBase + dx - pinnedDragSlopDx,
+                    ),
+                ),
             );
         }
     }
@@ -1226,10 +1462,13 @@
         cleanupPinnedListeners();
         if (!isPinnedDragging) return;
         isPinnedDragging = false;
-        const progress = (PINNED_WIDTH - pinnedTranslate) / PINNED_WIDTH;
+        // The release decision uses the finger's final position, even if its
+        // frame has not run yet.
+        const current = pinnedFrame?.latest ?? pinnedTranslate;
+        const progress = (PINNED_WIDTH - current) / PINNED_WIDTH;
         const stayOpen = progress > 0.75; // close if dragged more than 25% away
         if (!stayOpen) closeSidebar();
-        pinnedTranslate = stayOpen ? 0 : PINNED_WIDTH;
+        settlePinned(stayOpen ? 0 : PINNED_WIDTH);
     }
 
     function cleanupPinnedListeners() {
@@ -1292,6 +1531,9 @@
             isThread: bridgedThreadParent(room.roomId) !== null,
         });
     });
+    const headerAvatar = $derived(
+        (void roomsState.roomsTick, getRoomAvatar(room)),
+    );
     // Re-reads the live Room's state; depends on roomsTick to refresh when the
     // m.room.encryption state event lands (the Room mutates in place).
     const roomEncrypted = $derived(
@@ -1401,7 +1643,11 @@
     // list never holds; "" keeps the types honest.
     const rowKey = (event: MatrixEvent) => timelineKey(event) ?? "";
 
-    function rowHeight(event: MatrixEvent): number {
+    function rowHeight(event: MatrixEvent, i: number): number {
+        // Only the first row of a collapsed block shows anything. The observer
+        // skips heights of 0, so the last recorded height is out of date.
+        const run = hiddenBlocks[i];
+        if (run && !run.open && run.start !== i) return 0;
         return rowHeights.get(rowKey(event)) ?? estimatedRowHeight();
     }
 
@@ -1416,6 +1662,16 @@
         rowHeights.set(key, height);
     }
 
+    /** The message a jump is holding in view (until stopScrollIntoView). */
+    let scrollTargetId = $state<string | null>(null);
+
+    /** Rows mounted at once when the view lands on the newest message. */
+    const tailRows = $derived(
+        interfaceState.isMobile
+            ? INITIAL_WINDOW_ROWS_MOBILE
+            : INITIAL_WINDOW_ROWS,
+    );
+
     const rowWindow = $derived.by((): RowWindow => {
         const n = messages.length;
         if (!canWindow) return { start: 0, end: n };
@@ -1426,17 +1682,28 @@
             const e = messages.findIndex((e) => rowKey(e) === last);
             if (s >= 0 && e >= s) w = { start: s, end: e + 1 };
         }
-        w ??= { start: Math.max(0, n - INITIAL_WINDOW_ROWS), end: n };
+        // Without keys the window is the newest rows and moves on as newer
+        // messages load, which unmounted a jump's target halfway through.
+        if (!w && scrollTargetId) {
+            const i = messages.findIndex((e) => e.getId() === scrollTargetId);
+            if (i >= 0) w = windowAround(i, n);
+        }
+        w ??= tailWindow(n, tailRows);
         if (isAtBottom && !isContextView) w.end = n;
         return w;
     });
 
     // Native scroll anchoring (Chromium, Firefox) cancels shifts from rows
     // mounting above the viewport by itself, adjusting a running wheel or
-    // fling animation rather than cutting it off. WebKit has none.
+    // fling animation rather than cutting it off. Older WebKit has none, and
+    // newer versions that list `overflow-anchor` as supported let the timeline
+    // jump all the same (measured in 27.2: 40 jumps of up to 700px in 15
+    // seconds of scrolling back, none in Chromium). So on WebKit it is turned
+    // off (see the timeline element) and shifts are always cancelled here.
     const nativeAnchoring =
         typeof CSS !== "undefined" &&
-        !!CSS.supports?.("overflow-anchor", "auto");
+        !!CSS.supports?.("overflow-anchor", "auto") &&
+        !isWebKitEngine(navigator.userAgent);
 
     // Pixels the top spacer is off from its estimate (WebKit only). Rows
     // mounting above the viewport rarely measure what the spacer assumed (and
@@ -1462,17 +1729,31 @@
     });
     const slackKey = $derived(contextWindow ?? roomId);
 
+    // On touchscreens without native anchoring the slack rests at this height
+    // while there is more history to load: empty space above the oldest
+    // message, which loaded pages then fill instead of pushing everything
+    // down. Slack equal to what was loaded ahead ran out after a few quick
+    // flicks (it is only paid back when scrolling stops), and from then on
+    // every row that mounted took a scroll write, which iOS shows as a jump.
+    const SPACER_RESERVE_PX = 100_000;
+
+    function restingSlack(): number {
+        return !nativeAnchoring &&
+            canWindow &&
+            interfaceState.isTouchscreen &&
+            hasOlderToLoad()
+            ? SPACER_RESERVE_PX
+            : 0;
+    }
+
     const spacerHeights = $derived.by(() => {
         let estTop = 0;
         let bottom = 0;
         for (let i = 0; i < rowWindow.start; i++)
-            estTop += rowHeight(messages[i]);
+            estTop += rowHeight(messages[i], i);
         for (let i = rowWindow.end; i < messages.length; i++)
-            bottom += rowHeight(messages[i]);
-        // With the oldest loaded row mounted nothing is above it: any slack
-        // would show as a gap under the room's welcome header.
-        const slack =
-            topSlack.key === slackKey && rowWindow.start > 0 ? topSlack.px : 0;
+            bottom += rowHeight(messages[i], i);
+        const slack = topSlack.key === slackKey ? topSlack.px : 0;
         return { top: Math.max(0, estTop + slack), estTop, bottom };
     });
 
@@ -1486,7 +1767,9 @@
             topSpacerEl &&
             canWindow &&
             !nativeAnchoring &&
-            rowWindow.start > 0
+            // A jump re-aims when its target moves in the list, which the
+            // spacer would hide. No fling to protect then.
+            intervalId === undefined
         ) {
             const h = topSpacerEl.getBoundingClientRect().height;
             const next = Math.max(0, h - delta);
@@ -1514,18 +1797,23 @@
 
     function settleTopSlack() {
         if (!scrollEl || !topSpacerEl || touching) return;
-        if (topSlack.key !== slackKey || topSlack.px === 0) return;
-        // A load or jump in progress positions the view itself; try later.
-        if (loadingOlder || intervalId !== undefined) {
+        const slack = topSlack.key === slackKey ? topSlack.px : 0;
+        const resting = restingSlack();
+        // Half used up is soon enough: every refill is a scroll write.
+        if (resting ? slack >= resting / 2 && slack <= resting : slack === 0)
+            return;
+        // A load (with native anchoring) or jump in progress positions the
+        // view itself; try later.
+        if ((loadingOlder && nativeAnchoring) || intervalId !== undefined) {
             scheduleSettle();
             return;
         }
         const h = topSpacerEl.getBoundingClientRect().height;
-        const next = Math.max(0, spacerHeights.estTop);
-        topSlack = { key: slackKey, px: 0 };
+        const next = Math.max(0, spacerHeights.estTop + resting);
+        topSlack = { key: slackKey, px: resting };
         topSpacerEl.style.height = `${next}px`;
-        // At the bottom the stick-to-bottom observer keeps the view there.
-        if (!isAtBottom) scrollEl.scrollTop += next - h;
+        if (followsBottom()) scrollEl.scrollTop = scrollEl.scrollHeight;
+        else scrollEl.scrollTop += next - h;
         captureScrollAnchor();
     }
 
@@ -1548,6 +1836,10 @@
                     entry.contentRect.height;
                 if (k) recordRowHeight(k, h);
             }
+            // A row can grow without the list changing (an image taking its
+            // height), which the mutation observer below doesn't see. This
+            // runs before the frame is painted, so the shift never shows.
+            if (!nativeAnchoring) restoreScrollAnchor();
         });
         rowKeyOf.set(node, key);
         rowObserver.observe(node);
@@ -1627,10 +1919,20 @@
         const height = scrollEl.clientHeight;
         if (height === 0) return; // hidden: nothing to fit
         const current = rowWindow;
-        // Slack is ignored while the oldest row is mounted (spacerHeights);
-        // drop it so it can't reappear as a jump once that row unmounts.
-        if (current.start === 0 && topSlack.px !== 0)
+        // With the oldest row mounted the spacer is already as short as it can
+        // be; drop negative slack so it can't reappear as a jump once that row
+        // unmounts.
+        if (current.start === 0 && topSlack.px < 0)
             topSlack = { key: slackKey, px: 0 };
+        // Images that just loaded have already changed their rows, but the
+        // observer only reports it later in the frame. Fitted to the old
+        // heights the window could drop the rows on screen.
+        if (!nativeAnchoring)
+            for (const row of scrollEl.querySelectorAll("[data-row-index]")) {
+                const key = rowKeyOf.get(row);
+                if (key)
+                    recordRowHeight(key, row.getBoundingClientRect().height);
+            }
         const offsets = rowOffsets(messages.map(rowHeight));
         // In list coordinates, measured from the first mounted row: the top
         // spacer carries slack (see topSlack), so its height is not where
@@ -1670,13 +1972,20 @@
         });
     }
 
+    /** The mounted element for `eventId`, or its place in a collapsed block. */
+    function rowElement(eventId: string): HTMLElement | null {
+        const id = CSS.escape(eventId);
+        return (
+            scrollEl?.querySelector<HTMLElement>(
+                `[data-event-id="${id}"], [data-collapsed-event-id="${id}"]`,
+            ) ?? null
+        );
+    }
+
     /** The row element for `eventId`, mounting it first if it is loaded but
      *  outside the window. Null when the list doesn't hold it. */
     async function revealRow(eventId: string): Promise<HTMLElement | null> {
-        const query = () =>
-            scrollEl?.querySelector<HTMLElement>(
-                `[data-event-id="${CSS.escape(eventId)}"]`,
-            ) ?? null;
+        const query = () => rowElement(eventId);
         const found = query();
         if (found || !canWindow) return found;
         const i = messages.findIndex((e) => e.getId() === eventId);
@@ -1740,6 +2049,11 @@
     // (see isGroupPingOfUser): a sender whose client did not expand the group
     // into m.mentions would otherwise leave its members unhighlighted.
     const highlightedIds = $derived.by(() => {
+        // Encrypted mentions decrypt after the row first renders: the list
+        // array is not replaced then, so the tick is what makes the set
+        // re-evaluate and the highlight appear at all.
+        void messagesState.timelineTick;
+        if (!settingsState.highlightMentions) return new Set<string>();
         const groups = mentionGroupsFor(roomId);
         const me = getOwnUserId();
         return new Set(
@@ -1793,14 +2107,15 @@
         const userTookOver = () => finish();
         const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
         const finish = () => {
+            // Always its own timer first: this hold must end here even if
+            // intervalId no longer points at it.
+            clearInterval(hold);
             for (const type of inputs)
                 el.removeEventListener(type, userTookOver);
             // Something else (a jump, a room switch) already took over.
             if (intervalId !== hold) return;
             stopScrollIntoView();
-            isAtBottom = measureAtBottom();
-            captureScrollAnchor();
-            if (isAtBottom && atLiveEdge()) markAsReadIfDisplayable();
+            settleAtPosition();
         };
         for (const type of inputs)
             el.addEventListener(type, userTookOver, { passive: true });
@@ -1847,6 +2162,19 @@
         }
         return unreadDividerIndex(messages, unreadDividerEventId, unreadReadTs);
     });
+    // Blocks of messages from blocked and ignored people, by row.
+    const hiddenBlocks = $derived(
+        hiddenRuns(
+            messages,
+            (e) => (isRawDebugEvent(e) ? null : hiddenSender(e.getSender())),
+            (id) => !!revealedHiddenIds[id],
+            (i) =>
+                i === dividerIndex || dateSeparatorLabel(messages, i) !== null,
+        ),
+    );
+    function setHiddenShown(ids: string[], shown: boolean) {
+        for (const id of ids) revealedHiddenIds[id] = shown;
+    }
     // The unread bar's "N new messages since <time>". When the read position
     // is further back than the loaded history, the count is a lower bound and
     // "since" is when the user last read the room.
@@ -1919,6 +2247,7 @@
     // Load messages when room changes — always reload from SDK state (fast, in-memory)
     $effect(() => {
         const id = room.roomId; // track room changes
+        jumpLanded = false;
         let readUpTo: string | null = null;
         let readTs: number | null = null;
         let fromFirst = false;
@@ -1995,7 +2324,10 @@
         unreadFromFirst = fromFirst;
         keepUnreadHere = false;
         tick().then(async () => {
-            if (readUpTo) {
+            // A jump (a notification tap) that landed first owns the view.
+            if (jumpLanded) {
+                // Nothing to position.
+            } else if (readUpTo) {
                 // The read position isn't loaded (under sliding sync a room
                 // opens with only its newest event). Open a window AT it, as
                 // a jump to that message would, instead of paging back from
@@ -2016,7 +2348,7 @@
                         jumpingToEventId = null;
                     }
                     if (room.roomId !== id) return;
-                    if (win) {
+                    if (win && !jumpLanded) {
                         contextWindow = win;
                         resetContextBackfill();
                         contextMessages = getContextWindowEvents(win);
@@ -2028,11 +2360,14 @@
                 // Scroll so the first unread message is visible near the top
                 const firstUnreadId =
                     dividerIndex >= 0 ? messages[dividerIndex].getId() : null;
-                const markerEl = firstUnreadId
-                    ? await revealRow(firstUnreadId)
-                    : null;
+                const markerEl =
+                    firstUnreadId && !jumpLanded
+                        ? await revealRow(firstUnreadId)
+                        : null;
                 if (room.roomId !== id) return;
-                if (markerEl && scrollEl) {
+                if (jumpLanded) {
+                    // The jump landed while this was loading.
+                } else if (markerEl && scrollEl) {
                     const divider = scrollEl.querySelector<HTMLElement>(
                         "[data-unread-divider]",
                     );
@@ -2066,6 +2401,7 @@
     $effect(() => {
         settingsState.showAllEvents; // track only the toggles
         settingsState.showJoinEvents;
+        settingsState.hideReadOnlyJoins;
         settingsState.showLeaveEvents;
         untrack(() => {
             if (isContextView) return;
@@ -2365,44 +2701,78 @@
         const currentRoom = room;
         let decryptFlushQueued = false;
         let cancelled = false;
-        const unsub = onEventDecrypted(
-            (_event: MatrixEvent, eventRoom: Room) => {
-                if (eventRoom.roomId !== currentRoomId || decryptFlushQueued)
+        const reread = (eventRoom: Room) => {
+            if (eventRoom.roomId !== currentRoomId || decryptFlushQueued)
+                return;
+            decryptFlushQueued = true;
+            queueMicrotask(() => {
+                decryptFlushQueued = false;
+                if (cancelled || room.roomId !== currentRoomId) return;
+                if (isContextView) {
+                    if (loadingOlder || loadingNewer || !contextWindow) return;
+                    const next = getContextWindowEvents(contextWindow);
+                    if (
+                        !contextMessages ||
+                        !sameEventList(next, contextMessages)
+                    ) {
+                        contextMessages = next;
+                    }
                     return;
-                decryptFlushQueued = true;
-                queueMicrotask(() => {
-                    decryptFlushQueued = false;
-                    if (cancelled || room.roomId !== currentRoomId) return;
-                    if (isContextView) {
-                        if (loadingOlder || loadingNewer || !contextWindow)
-                            return;
-                        const next = getContextWindowEvents(contextWindow);
-                        if (
-                            !contextMessages ||
-                            !sameEventList(next, contextMessages)
-                        ) {
-                            contextMessages = next;
-                        }
-                        return;
-                    }
-                    if (loadingOlder) {
-                        decryptedWhileLoading = true;
-                        return;
-                    }
-                    const next = getTimelineMessages(currentRoom);
-                    const prev = getMessages(currentRoomId);
-                    if (sameEventList(next, prev)) return;
-                    setMessages(currentRoomId, next);
-                    if (isAtBottom) {
-                        tick().then(() => scrollToBottom(false));
-                    }
-                });
-            },
+                }
+                if (loadingOlder) {
+                    decryptedWhileLoading = true;
+                    return;
+                }
+                const next = getTimelineMessages(currentRoom);
+                const prev = getMessages(currentRoomId);
+                if (sameEventList(next, prev)) return;
+                setMessages(currentRoomId, next);
+                if (isAtBottom) {
+                    tick().then(() => scrollToBottom(false));
+                }
+            });
+        };
+        const unsub = onEventDecrypted((_event, eventRoom) =>
+            reread(eventRoom),
         );
+        // Call joins, leaves and rings are left out of onTimelineEvent too, so
+        // the call card only showed once the room was reopened.
+        const unsubCall = onCallTimelineEvent(reread);
         return () => {
             cancelled = true;
             unsub();
+            unsubCall();
         };
+    });
+
+    // Join lines depend on who may post (hideReadOnlyJoins). Under sliding sync
+    // the power levels can arrive after the messages, and they can change.
+    const postingRules = $derived(
+        (void roomsState.roomsTick, postingRulesKey(room)),
+    );
+    $effect(() => {
+        void postingRules;
+        const currentRoom = room;
+        const currentRoomId = roomId;
+        untrack(() => {
+            if (isContextView) {
+                if (loadingOlder || loadingNewer || !contextWindow) return;
+                const next = getContextWindowEvents(contextWindow);
+                if (contextMessages && !sameEventList(next, contextMessages))
+                    contextMessages = next;
+                return;
+            }
+            if (loadingOlder) {
+                decryptedWhileLoading = true;
+                return;
+            }
+            // Not loaded yet: opening the room reads it with these rules.
+            if (!messagesState.byRoom[currentRoomId]) return;
+            const next = getTimelineMessages(currentRoom);
+            if (sameEventList(next, getMessages(currentRoomId))) return;
+            setMessages(currentRoomId, next);
+            if (isAtBottom) tick().then(() => scrollToBottom(false));
+        });
     });
 
     // Subscribe to local echo updates (own pending messages in Detached ordering mode)
@@ -2456,6 +2826,8 @@
         const currentRoomId = roomId;
         const unsub = onRedactionEvent(currentRoom, () => {
             setMessages(currentRoomId, getTimelineMessages(currentRoom));
+            if (isContextView && contextWindow)
+                contextMessages = getContextWindowEvents(contextWindow);
             bumpReactionTick();
         });
         return unsub;
@@ -2595,8 +2967,32 @@
         };
     });
 
+    /** Before the view goes to the bottom from far back in history: move the
+     *  window to the newest rows. Being at the bottom stretches it to the end
+     *  (see rowWindow), which mounted every row in between in one frame, only
+     *  to unmount them again, so sending a message or jumping to the present
+     *  froze the app. False when the window is already near the end. */
+    function moveWindowToTail(): boolean {
+        if (!canWindow || isContextView) return false;
+        const n = messages.length;
+        if (rowWindow.end >= n || rowWindow.start >= n - tailRows) return false;
+        setRowWindow(tailWindow(n, tailRows, pinnedRows()));
+        return true;
+    }
+
     function scrollToBottom(instant: boolean) {
         if (!scrollEl) return;
+        userScrolled = false;
+        if (moveWindowToTail()) {
+            isAtBottom = true;
+            void tick().then(() => {
+                // Another jump may have taken the view in the meantime.
+                if (!scrollEl || !isAtBottom) return;
+                scrollEl.scrollTop = scrollEl.scrollHeight;
+                markAsReadIfDisplayable();
+            });
+            return;
+        }
         // Set here, not left to onScroll: a scroll that doesn't move (content
         // still shorter than the viewport on entering a room) fires no scroll
         // event, which would leave the previous room's verdict in place and
@@ -2619,6 +3015,7 @@
     // bottom-sticking, backfill's own scroll preservation, or a jump animation.
     let anchorEl: HTMLElement | null = null;
     let anchorOffset = 0;
+    let anchorScrollTop = 0;
 
     // scrollTop captured when a touch message-selection appeared; the baseline the
     // scroll-dismiss delta is measured from. Adjusted by restoreScrollAnchor so a
@@ -2628,8 +3025,11 @@
     function anchoringActive(): boolean {
         return (
             !!scrollEl &&
-            !stickToBottom &&
-            !loadingOlder &&
+            !followsBottom() &&
+            // Where shifts are cancelled here, that has to go on while history
+            // loads: scrolling back loads nearly all the time, and rows keep
+            // mounting above the view meanwhile.
+            (!loadingOlder || !nativeAnchoring) &&
             intervalId === undefined &&
             jumpingToEventId === null
         );
@@ -2712,7 +3112,8 @@
         anchorEl = found;
         // Kept in content coordinates (offset + scrollTop), so a user scroll
         // that lands before the next scroll event isn't mistaken for a shift.
-        anchorOffset = foundOffset + scrollEl.scrollTop;
+        anchorScrollTop = scrollEl.scrollTop;
+        anchorOffset = foundOffset + anchorScrollTop;
     }
 
     // If the anchored message moved (content above/within it changed size),
@@ -2747,8 +3148,17 @@
             if (++correctionsThisFrame > MAX_CORRECTIONS_PER_FRAME) return;
             if (correctionsThisFrame === 1)
                 requestAnimationFrame(() => (correctionsThisFrame = 0));
+            // Rows shorter than estimated can leave too little below the view
+            // near the bottom, and the browser moves the position up to fit.
+            const at = scrollEl!.scrollTop;
+            const pulledUp =
+                delta < 0 &&
+                at < anchorScrollTop &&
+                scrollEl!.scrollHeight - at - scrollEl!.clientHeight < 1;
             // Usually absorbed by the top spacer without scrolling at all.
             const scrolled = cancelShift(delta);
+            if (pulledUp)
+                scrollEl!.scrollTop = Math.min(anchorScrollTop, at - delta);
             // What scrolling covered is still off in content coordinates:
             // move the baseline so it isn't corrected again.
             anchorOffset += scrolled;
@@ -2759,11 +3169,48 @@
         }
     }
 
+    let lastScrollHeight = 0;
+    // Touch, wheel or keys since the view was last flush with the bottom.
+    let userScrolled = false;
+    let lastBottomGap = 0;
+
+    /** Whether content that changes size should keep the view at the bottom.
+     *  "At the bottom" includes the last 100px: someone who just started to
+     *  scroll up from there was pulled back whenever an image loaded. */
+    function followsBottom(): boolean {
+        if (nativeAnchoring) return stickToBottom;
+        return stickToBottom && !(userScrolled && lastBottomGap >= 2);
+    }
+
     function onScroll() {
         if (!scrollEl) return;
         const { scrollTop, clientHeight, scrollHeight } = scrollEl;
         const wasAtBottom = isAtBottom;
-        isAtBottom = isNearBottom(scrollTop, clientHeight, scrollHeight);
+        let nowAtBottom = isNearBottom(scrollTop, clientHeight, scrollHeight);
+        // At the bottom, content that changes size moves the position too, and
+        // the event can arrive when more has been added below (images loading
+        // one after another). That looks like having scrolled up, and without
+        // native anchoring the view was left there. Leave the bottom only if
+        // the user scrolled, or if nothing changed size.
+        if (
+            !nativeAnchoring &&
+            stickToBottom &&
+            !nowAtBottom &&
+            !userScrolled &&
+            scrollHeight !== lastScrollHeight &&
+            intervalId === undefined &&
+            jumpingToEventId === null
+        ) {
+            nowAtBottom = true;
+            scrollEl.scrollTop = scrollHeight;
+        }
+        lastScrollHeight = scrollHeight;
+        lastBottomGap =
+            scrollEl.scrollHeight - scrollEl.scrollTop - clientHeight;
+        if (!touching && lastBottomGap < 2) userScrolled = false;
+        // Scrolled there in one go (scrollbar, End key).
+        if (nowAtBottom && !wasAtBottom) moveWindowToTail();
+        isAtBottom = nowAtBottom;
         // Track the reading position so a late content change can be undone.
         captureScrollAnchor();
         scheduleWindowUpdate();
@@ -2939,9 +3386,10 @@
         try {
             if (isContextView && contextWindow) {
                 const limit = nextBackfillLimit(
-                    BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                    olderBufferRows - rowsAboveViewport(),
                     contextBackRatio,
                     contextBackEmptyStreak,
+                    olderPageRows,
                 );
                 const prevCount = contextMessages?.length ?? 0;
                 await paginateContextWindow(contextWindow, false, limit);
@@ -2981,9 +3429,10 @@
                         eventsRequested = 30;
                     } else {
                         eventsRequested = nextBackfillLimit(
-                            BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                            olderBufferRows - rowsAboveViewport(),
                             visibleRatio,
                             emptyStreak,
+                            olderPageRows,
                         );
                         hasMore = await loadPreviousMessages(
                             room,
@@ -2993,9 +3442,10 @@
                     }
                 } else {
                     eventsRequested = nextBackfillLimit(
-                        BACKFILL_BUFFER_ROWS - rowsAboveViewport(),
+                        olderBufferRows - rowsAboveViewport(),
                         visibleRatio,
                         emptyStreak,
+                        olderPageRows,
                     );
                     hasMore = await loadPreviousMessages(room, eventsRequested);
                     if (room.roomId !== rid) return;
@@ -3045,17 +3495,28 @@
                 prevTop !== undefined
             ) {
                 const el = scrollEl.querySelector(`[data-event-id="${refId}"]`);
-                // Native anchoring usually leaves nothing to fix; skip the
-                // no-op write, since any programmatic scroll can cut off a
-                // running wheel or fling animation.
+                // Native anchoring, or restoreScrollAnchor without it, usually
+                // leaves nothing to fix; skip the no-op write, since any
+                // programmatic scroll can cut off a running wheel or fling
+                // animation. cancelShift avoids one where it can.
                 const shift = el ? el.getBoundingClientRect().top - prevTop : 0;
-                if (shift >= 1 || shift <= -1) scrollEl.scrollTop += shift;
+                if (!nativeAnchoring && followsBottom()) {
+                    scrollEl.scrollTop = scrollEl.scrollHeight;
+                } else if (shift >= 1 || shift <= -1) {
+                    cancelShift(shift);
+                    captureScrollAnchor();
+                }
             }
         } finally {
             // Only release the lock for our own room. On a mid-load switch the
             // room-switch effect already reset it for the new room; clearing it
             // unconditionally here would corrupt that room's in-flight load (F2).
-            if (room.roomId === rid) loadingOlder = false;
+            if (room.roomId === rid) {
+                loadingOlder = false;
+                // The reserve may have to go (that was the room's start) or
+                // be set up, and no scroll event need follow.
+                if (!nativeAnchoring) scheduleSettle();
+            }
         }
     }
 
@@ -3335,6 +3796,13 @@
             : canLoadMore(roomId);
     }
 
+    const olderBufferRows = nativeAnchoring
+        ? BACKFILL_BUFFER_ROWS
+        : BACKFILL_BUFFER_ROWS_SPACER;
+    const olderPageRows = nativeAnchoring
+        ? BACKFILL_ROWS_PER_PAGE
+        : BACKFILL_ROWS_PER_PAGE_SPACER;
+
     // Messages loaded above the viewport, i.e. what the user can scroll up
     // into without waiting.
     function rowsAboveViewport(): number {
@@ -3376,8 +3844,7 @@
     // joins the old rule stopped after a single visible message.
     function needsOlderMessages(): boolean {
         return (
-            isTopSentinelNearViewport() ||
-            rowsAboveViewport() < BACKFILL_BUFFER_ROWS
+            isTopSentinelNearViewport() || rowsAboveViewport() < olderBufferRows
         );
     }
 
@@ -3509,6 +3976,7 @@
         // scrolling: settling then would yank the view under it.
         const onTouchStart = () => {
             touching = true;
+            userScrolled = true;
             clearTimeout(settleTimer);
         };
         const onTouchEnd = (e: TouchEvent) => {
@@ -3521,6 +3989,10 @@
         // Chromium wait for the main thread before scrolling each notch, so
         // scrolling stuttered whenever history or rows were loading.
         root.addEventListener("wheel", stopScrollIntoView, { passive: true });
+        const onScrollInput = () => (userScrolled = true);
+        const scrollInputs = ["wheel", "pointerdown", "keydown"];
+        for (const type of scrollInputs)
+            root.addEventListener(type, onScrollInput, { passive: true });
         root.addEventListener("touchstart", onTouchStart, { passive: true });
         root.addEventListener("touchend", onTouchEnd, { passive: true });
         root.addEventListener("touchcancel", onTouchEnd, { passive: true });
@@ -3528,11 +4000,35 @@
             mo.disconnect();
             root.removeEventListener("load", onMediaLoad, true);
             root.removeEventListener("wheel", stopScrollIntoView);
+            for (const type of scrollInputs)
+                root.removeEventListener(type, onScrollInput);
             root.removeEventListener("touchstart", onTouchStart);
             root.removeEventListener("touchend", onTouchEnd);
             root.removeEventListener("touchcancel", onTouchEnd);
         };
     });
+
+    // Images that scale with the chat have fractional heights, but scroll
+    // positions are whole screen pixels. While the chat's width was dragged, the
+    // lines below such an image wobbled by a pixel as the remainder changed. An
+    // empty element above the timeline rounds up the height of everything above
+    // the row that scroll anchoring holds in place.
+    let pixelFillEl: HTMLDivElement | undefined = $state();
+
+    function fillToWholePixel() {
+        const anchor = nativeAnchorRow ?? bottomAnchorEl;
+        if (!pixelFillEl || !anchor?.isConnected) return;
+        const heightAbove =
+            anchor.getBoundingClientRect().top -
+            pixelFillEl.getBoundingClientRect().bottom;
+        const screenPixels = heightAbove * window.devicePixelRatio;
+        // layout rounds to 1/64 px, so allow for that much error
+        const missing = Math.max(
+            0,
+            Math.ceil(screenPixels - 0.05) - screenPixels,
+        );
+        pixelFillEl.style.height = `${missing / window.devicePixelRatio}px`;
+    }
 
     // Stay at the bottom while content grows under a user who is there. Native
     // `overflow-anchor` (the bottom anchor row) is meant to do this, but Chrome
@@ -3548,14 +4044,16 @@
         roomId; // re-establish per room
         if (!root || typeof ResizeObserver === "undefined") return;
         const stick = () => {
-            if (!isAtBottom || isContextView || jumpingToEventId !== null) {
-                return;
-            }
+            fillToWholePixel();
+            if (!followsBottom() || jumpingToEventId !== null) return;
             const gap = root.scrollHeight - root.scrollTop - root.clientHeight;
-            if (gap > 1) root.scrollTop = root.scrollHeight;
+            if (gap >= 1) root.scrollTop = root.scrollHeight;
         };
         const ro = new ResizeObserver(stick);
-        for (const child of root.children) ro.observe(child);
+        for (const child of root.children) {
+            // resizing an observed element from its own observer would loop
+            if (child !== pixelFillEl) ro.observe(child);
+        }
         // Rows mount and unmount as the timeline changes: follow them.
         const mo = new MutationObserver((records) => {
             for (const r of records) {
@@ -3584,7 +4082,7 @@
      language; the chat and each panel get the UI direction back. -->
 <div
     dir="ltr"
-    class="flex flex-1 min-w-0 overflow-hidden relative"
+    class="flex flex-1 min-w-0 overflow-hidden relative pt-safe"
     ondragenter={onDragEnter}
     ondragleave={onDragLeave}
     ondragover={onDragOver}
@@ -3607,7 +4105,7 @@
             class="absolute inset-0 z-50 pointer-events-none flex items-center justify-center"
         >
             <div
-                class="absolute inset-2 rounded-xl border-2 border-dashed border-zam-accent bg-zam-accent/10"
+                class="absolute inset-2 rounded-lg border-2 border-dashed border-zam-accent bg-zam-accent/10"
             ></div>
             <div
                 class="relative flex flex-col items-center gap-2 text-zam-accent"
@@ -3644,12 +4142,14 @@
         <div
             data-zam-region="room-header"
             bind:clientWidth={headerWidth}
-            class="h-12 px-4 flex items-center gap-3 border-b border-zam-divider shadow-sm flex-shrink-0"
+            class="h-12 flex items-center border-b border-zam-divider shadow-sm flex-shrink-0 {isMobile
+                ? 'px-1'
+                : 'px-4 gap-3'}"
         >
             {#if isMobile}
                 <button
                     onclick={onMenuOpen}
-                    class="relative p-1.5 -ms-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                    class="icon-button relative {headerButton} flex-shrink-0"
                     title={t("common.openRoomList")}
                 >
                     <svg
@@ -3661,12 +4161,7 @@
                             d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"
                         />
                     </svg>
-                    {#if hasAnyLoud}
-                        <span
-                            class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-danger border border-zam-background"
-                            aria-label={t("messageArea.unreadNotifications")}
-                        ></span>
-                    {/if}
+                    <MenuAttentionDot class="top-2 end-2" />
                 </button>
             {/if}
             {#if threadParentRoom}
@@ -3698,7 +4193,17 @@
             {#if dmPartner}
                 <!-- A DM shows its partner's avatar with their presence dot,
                      like Discord's header. -->
-                <div class="relative flex-shrink-0">
+                <!-- The avatar opens the partner's profile card like the name
+                     beside it, which is the control keyboards and screen
+                     readers use. -->
+                <button
+                    bind:this={dmAvatarEl}
+                    type="button"
+                    tabindex="-1"
+                    aria-label={roomName}
+                    onclick={onHeaderNameClick}
+                    class="relative flex-shrink-0"
+                >
                     <Avatar
                         src={getRoomAvatar(room)}
                         name={roomName}
@@ -3711,24 +4216,43 @@
                             presenceDot(dmState),
                         )}"
                     ></span>
-                </div>
+                </button>
             {:else}
-                <ChannelTypeIcon
-                    kind={headerIconKind}
-                    size={20}
-                    class="text-zam-textMuted flex-shrink-0"
-                />
+                <!-- The Classic room lists show room pictures, so the header
+                     does too. -->
+                <button
+                    type="button"
+                    tabindex="-1"
+                    aria-label={roomName}
+                    onclick={openRoomInfo}
+                    class="icon-button flex-shrink-0 p-1 -m-1"
+                >
+                    {#if isClassicRoomList()}
+                        <Avatar
+                            src={headerAvatar}
+                            name={roomName}
+                            id={room.roomId}
+                            size={28}
+                        />
+                    {:else}
+                        <ChannelTypeIcon kind={headerIconKind} size={20} />
+                    {/if}
+                </button>
             {/if}
             <!-- The name keeps its natural width (flex: 0 1 auto) so it is shown
                  in full whenever it fits; the topic takes only the space left over
                  (flex: 1 1 0). The name truncates only when it alone does not fit,
                  and the header buttons never shrink, so the name cannot push them
                  off-screen. A DM adds its partner's status line under the name. -->
-            <div class="flex-initial min-w-0 flex flex-col leading-tight">
+            <div
+                class="flex-initial min-w-0 flex flex-col leading-tight {isMobile
+                    ? 'ms-2'
+                    : ''}"
+            >
                 <h2 class="min-w-0 font-semibold truncate">
                     <button
                         type="button"
-                        onclick={openRoomInfo}
+                        onclick={onHeaderNameClick}
                         aria-haspopup="dialog"
                         title={hideDmName ? undefined : roomName}
                         class="block max-w-full truncate text-start text-zam-textPrimary hover:text-zam-textPrimary"
@@ -3753,7 +4277,9 @@
             </div>
             {#if roomEncrypted}
                 <span
-                    class="flex-shrink-0 text-zam-textMuted"
+                    class="flex-shrink-0 text-zam-textMuted {isMobile
+                        ? 'ms-2'
+                        : ''}"
                     title={t("messageArea.encryptionEnabled")}
                     aria-label={t("messageArea.encryptionEnabled")}
                 >
@@ -3761,7 +4287,9 @@
                 </span>
             {/if}
             {#if topic}
-                <div class="w-px h-5 bg-zam-divider"></div>
+                <div
+                    class="w-px h-5 bg-zam-divider {isMobile ? 'mx-2.5' : ''}"
+                ></div>
                 <button
                     type="button"
                     onclick={openRoomInfo}
@@ -3780,7 +4308,7 @@
                 <button
                     onclick={() => joinCall(room.roomId)}
                     disabled={voiceCallState.joinPendingRoomId !== null}
-                    class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50 {joining
+                    class="icon-button {headerButton} flex-shrink-0 {joining
                         ? 'animate-pulse'
                         : ''}"
                     title={joining
@@ -3797,7 +4325,7 @@
             {#if callCount > 0 || isVideoRoomView}
                 <button
                     onclick={() => showCallView(room.roomId)}
-                    class="p-1.5 rounded transition-colors text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                    class="icon-button {headerButton} flex-shrink-0"
                     title={t("messageArea.showCall")}
                     aria-label={t("messageArea.showCall")}
                 >
@@ -3808,9 +4336,9 @@
             {#if !searchState.unsupported}
                 <button
                     onclick={() => toggleSidebar("search")}
-                    class="p-1.5 rounded transition-colors {showSearchPanel
+                    class="{headerButton} transition-colors flex-shrink-0 {showSearchPanel
                         ? 'text-zam-accent bg-zam-messageHover'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                     title={t("messageArea.searchMessages")}
                 >
                     <Search size={20} />
@@ -3826,19 +4354,18 @@
                         onclick={() => toggleSidebar("threads")}
                         class="relative p-1.5 rounded transition-colors {showThreadsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
-                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                         title={t("messageArea.threads")}
                         aria-label={t("messageArea.toggleThreadsList")}
                     >
                         <MessageSquareText size={20} />
                         {#if threadRollup.mentions > 0}
-                            <span
-                                class="absolute -top-1 -end-1 flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
+                            <PingBadge
+                                count={threadRollup.mentions}
+                                size="small"
+                                class="absolute -top-1 -end-1 ring-2 ring-zam-backgroundSecondary"
                                 title={t("messageArea.unreadThreadMentions")}
-                                >{threadRollup.mentions > 99
-                                    ? "99+"
-                                    : threadRollup.mentions}</span
-                            >
+                            />
                         {:else if threadRollup.anyUnread}
                             <span
                                 class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
@@ -3853,7 +4380,7 @@
                         onclick={() => toggleSidebar("pinned")}
                         class="p-1.5 rounded transition-colors {showPinnedPanel
                             ? 'text-zam-accent bg-zam-messageHover'
-                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                         title={pinnedCount > 0
                             ? t("messageArea.pinnedMessagesCount", {
                                   count: pinnedCount,
@@ -3869,7 +4396,7 @@
                         onclick={() => toggleSidebar("notifications")}
                         class="p-1.5 rounded transition-colors {showNotificationsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
-                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                         title={t("messageArea.notificationsInbox")}
                     >
                         <Bell size={20} />
@@ -3881,7 +4408,7 @@
                         onclick={() => toggleSidebar("media")}
                         class="p-1.5 rounded transition-colors {showMediaPanel
                             ? 'text-zam-accent bg-zam-messageHover'
-                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                         title={t("messageArea.mediaAndFiles")}
                         aria-label={t("messageArea.mediaAndFiles")}
                     >
@@ -3894,7 +4421,7 @@
                         onclick={() => toggleSidebar("members")}
                         class="p-1.5 rounded transition-colors {showMemberList
                             ? 'text-zam-accent bg-zam-messageHover'
-                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                         title={t("messageArea.toggleMemberList")}
                     >
                         <Users size={20} />
@@ -3906,7 +4433,7 @@
                         onclick={() => toggleSidebar("widgets")}
                         class="relative p-1.5 rounded transition-colors {showWidgetsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
-                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                         title={widgetsButtonLabel}
                         aria-label={widgetsButtonLabel}
                     >
@@ -3925,7 +4452,7 @@
                         class="p-1.5 rounded transition-colors {activePluginPanelKey ===
                         btn.key
                             ? 'text-zam-accent bg-zam-messageHover'
-                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                            : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                         title={btn.label}
                         aria-label={btn.label}
                     >
@@ -3947,9 +4474,9 @@
                 <button
                     bind:this={moreButtonEl}
                     onclick={toggleOverflowMenu}
-                    class="relative p-1.5 rounded transition-colors flex-shrink-0 {overflowActive
+                    class="relative {headerButton} transition-colors flex-shrink-0 {overflowActive
                         ? 'text-zam-accent bg-zam-messageHover'
-                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                        : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                     title={t("messageArea.more")}
                     aria-label={moreButtonLabel}
                     aria-haspopup="menu"
@@ -3958,22 +4485,27 @@
                     <MoreHorizontal size={20} />
                     {#if moreLiveGames > 0}
                         <span
-                            class="absolute bottom-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
+                            class="absolute {isMobile
+                                ? 'bottom-2.5 end-2.5'
+                                : 'bottom-0.5 end-0.5'} w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
                         ></span>
                     {/if}
                     <!-- Only while the threads button is folded away; otherwise
                          it badges itself. -->
                     {#if headerHiddenKeys.has("threads") && threadRollup.mentions > 0}
-                        <span
-                            class="absolute -top-1 -end-1 flex-shrink-0 bg-zam-danger text-white text-[10px] leading-none font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center ring-2 ring-zam-backgroundSecondary"
+                        <PingBadge
+                            count={threadRollup.mentions}
+                            size="small"
+                            class="absolute {isMobile
+                                ? 'top-1 end-1'
+                                : '-top-1 -end-1'} ring-2 ring-zam-backgroundSecondary"
                             title={t("messageArea.unreadThreadMentions")}
-                            >{threadRollup.mentions > 99
-                                ? "99+"
-                                : threadRollup.mentions}</span
-                        >
+                        />
                     {:else if headerHiddenKeys.has("threads") && threadRollup.anyUnread}
                         <span
-                            class="absolute top-0.5 end-0.5 w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
+                            class="absolute {isMobile
+                                ? 'top-2.5 end-2.5'
+                                : 'top-0.5 end-0.5'} w-2 h-2 rounded-full bg-zam-accent ring-2 ring-zam-backgroundSecondary"
                             title={t("messageArea.unreadThreads")}
                         ></span>
                     {/if}
@@ -3997,11 +4529,12 @@
             role="log"
             aria-label={t("messageArea.messageTimeline")}
             aria-live="off"
-            class="overflow-y-auto overflow-x-hidden flex flex-1 flex-col *:[overflow-anchor:none]"
+            class="chat-behind-box overflow-y-auto overflow-x-hidden flex flex-1 flex-col *:[overflow-anchor:none]"
+            style:overflow-anchor={nativeAnchoring ? undefined : "none"}
         >
             <!-- Pushes a short timeline down so it hugs the composer, like
                  flex-col-reverse used to. -->
-            <div class="mt-auto flex-shrink-0"></div>
+            <div bind:this={pixelFillEl} class="mt-auto flex-shrink-0"></div>
 
             <!-- Backfill sentinel at the visual top (= oldest-loaded edge).
                  The IntersectionObserver watches it to load older history —
@@ -4050,7 +4583,9 @@
                         >
                     </h3>
                     <p class="text-zam-textMuted streamer-hide">
-                        {t("messageArea.dmStart", { name: roomName })}
+                        {@html renderPlainTextWithTwemoji(
+                            t("messageArea.dmStart", { name: roomName }),
+                        )}
                     </p>
                 </div>
             {:else if historyEdgeState === "start"}
@@ -4081,12 +4616,22 @@
                 bind:this={topSpacerEl}
                 class="flex-shrink-0"
                 style:height="{spacerHeights.top}px"
-            ></div>
+            >
+                {#if !nativeAnchoring && rowWindow.start === 0 && historyEdgeState === "loading" && messages.length > 0}
+                    <!-- Scrolled past what has loaded, into the reserve. -->
+                    <div class="sticky top-1/2 flex justify-center">
+                        <div
+                            class="w-6 h-6 border-2 border-zam-accent border-t-transparent rounded-full animate-spin"
+                        ></div>
+                    </div>
+                {/if}
+            </div>
             {#each messages.slice(rowWindow.start, rowWindow.end) as event, j (timelineKey(event))}
                 {@const i = rowWindow.start + j}
                 {@const sepTs = dateSeparatorLabel(messages, i)}
                 {@const receipts =
                     receiptsByEvent?.get(event.getId() ?? "") ?? NO_RECEIPTS}
+                {@const hidden = hiddenBlocks[i]}
                 {@const unreadHere = i === dividerIndex}
                 {@const anchorHere = unreadHere && unreadMarkerEventId !== null}
                 <!-- One box per row, measured for the spacers. It carries the
@@ -4124,40 +4669,28 @@
                             <div class="flex-1 h-px bg-zam-danger/60"></div>
                         </div>
                     {/if}
+                    {#if hidden?.start === i}
+                        <HiddenMessagesHeader
+                            reason={hidden.reason}
+                            count={hidden.ids.length}
+                            open={hidden.open}
+                            onToggle={() =>
+                                setHiddenShown(hidden.ids, !hidden.open)}
+                        />
+                    {/if}
                     {#if isRawDebugEvent(event)}
                         <DebugEventItem {event} />
-                    {:else if shouldHideMessage(event.getSender(), ignoredUsersState.userIds, auth.userId) && !revealedBlockedIds[event.getId() ?? ""]}
-                        <div
-                            class="px-4 py-1.5 flex items-center gap-2 text-xs text-zam-textMuted"
-                        >
-                            <svg
-                                class="w-3.5 h-3.5 flex-shrink-0"
-                                fill="currentColor"
-                                viewBox="0 0 24 24"
-                                ><path
-                                    d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.902 7.902 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.902 7.902 0 0 1 20 12c0 4.42-3.58 8-8 8z"
-                                /></svg
-                            >
-                            <span class="italic"
-                                >{t(
-                                    "messageArea.messageFromABlockedUser",
-                                )}</span
-                            >
-                            <button
-                                onclick={() =>
-                                    (revealedBlockedIds[event.getId() ?? ""] =
-                                        true)}
-                                class="text-zam-accent hover:underline font-medium"
-                                >{t("messageArea.showBlockedMessage")}</button
-                            >
-                        </div>
+                    {:else if hidden && !hidden.open}
+                        <!-- Lets a jump find a collapsed message. -->
+                        <div data-collapsed-event-id={event.getId()}></div>
                     {:else if event.getType() === "m.room.member"}
                         <MembershipLine {event} {room} />
                     {:else}
                         <MessageItem
                             {event}
                             {room}
-                            showHeader={shouldShowHeader(messages, i)}
+                            showHeader={shouldShowHeader(messages, i) ||
+                                hidden?.start === i}
                             timelineEvents={messages}
                             timelineIndex={i}
                             onReply={(e) => {
@@ -4217,7 +4750,7 @@
                     <button
                         onclick={joinUpgrade}
                         disabled={joiningUpgrade}
-                        class="flex-shrink-0 px-3 py-1.5 rounded bg-zam-accent hover:bg-zam-accentHover text-white text-sm font-semibold transition-colors disabled:opacity-50"
+                        class="button button-primary flex-shrink-0"
                     >
                         {replacementAlreadyJoined
                             ? t("messageArea.goToNewRoom")
@@ -4263,7 +4796,7 @@
                         isContextView
                             ? void rejoinLive()
                             : scrollToBottom(false)}
-                    class="pointer-events-auto bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary px-3 py-1.5 rounded-full shadow-lg text-sm font-medium border border-zam-divider transition-colors flex items-center gap-1.5"
+                    class="pointer-events-auto bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary px-3 py-1.5 rounded-full shadow-lg text-sm font-medium border border-zam-divider transition-colors flex items-center gap-1.5"
                 >
                     <svg
                         class="w-4 h-4"
@@ -4350,32 +4883,53 @@
             </div>
         {/if}
 
-        <!-- Message input. Wrapped so its rendered height can be measured and
-             the floating pills above can be offset to clear it. A room sync
-             has not delivered yet still gets the real composer: plain text
-             sent there waits in the outbox until the room arrives. -->
-        <div bind:clientHeight={composerHeight} class="flex-shrink-0">
-            <MessageInput
-                bind:this={messageInputEl}
-                bind:autocompleteOpen={composerAutocompleteOpen}
-                {roomId}
-                roomName={hideDmName ? "•••" : roomName}
-                {room}
-                {replyToEvent}
-                {editEvent}
-                onCancelEdit={() => {
-                    editEvent = null;
-                }}
-                {scrollEl}
-                keepScrollOnSend={isContextView}
-                onCancelReply={() => {
-                    replyToEvent = null;
-                }}
-                onRequestEditLast={requestEditLastMessage}
-                onSedEdit={(cmd) =>
-                    sedEditLastMessage(room, messages, auth.userId, cmd)}
-                onThreadCreated={openThread}
-            />
+        <!-- Message input. With the "Floating message box" setting it is over
+             the end of the timeline: only what it draws covers messages, and
+             taps beside it reach them. Wrapped so its rendered height can be
+             measured and the floating pills above can be offset to clear it.
+             A room sync has not delivered yet still gets the real composer:
+             plain text sent there waits in the outbox until the room
+             arrives. -->
+        <div
+            bind:clientHeight={composerHeight}
+            use:toastDock
+            use:floatOverChat={{
+                chat: () => scrollEl,
+                floats: () => settingsState.floatingComposer,
+                isPaused: () =>
+                    jumpingToEventId !== null || intervalId !== undefined,
+            }}
+            class="flex-shrink-0 floating:absolute floating:bottom-0 floating:start-0 floating:end-0 floating:z-20 floating:pointer-events-none"
+        >
+            {#if selectionOn}
+                <MessageSelectionBar {room} />
+            {/if}
+            <div class:hidden={selectionOn}>
+                <MessageInput
+                    bind:this={messageInputEl}
+                    bind:autocompleteOpen={composerAutocompleteOpen}
+                    {roomId}
+                    roomName={hideDmName
+                        ? "•••"
+                        : roomLabel(roomName, isDirectRoom)}
+                    {room}
+                    {replyToEvent}
+                    {editEvent}
+                    onCancelEdit={() => {
+                        editEvent = null;
+                    }}
+                    {scrollEl}
+                    keepScrollOnSend={isContextView}
+                    onSnapToBottom={() => scrollToBottom(true)}
+                    onCancelReply={() => {
+                        replyToEvent = null;
+                    }}
+                    onRequestEditLast={requestEditLastMessage}
+                    onSedEdit={(cmd) =>
+                        sedEditLastMessage(room, messages, auth.userId, cmd)}
+                    onThreadCreated={openThread}
+                />
+            </div>
         </div>
     </div>
 
@@ -4395,8 +4949,7 @@
             <!-- Widgets take the whole room view on mobile: the 280px drawer
                  below is too narrow for a widget. -->
             <div
-                class="absolute inset-0 z-40 flex flex-col bg-zam-backgroundSecondary"
-                style="padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);"
+                class="absolute inset-0 z-40 flex flex-col pt-safe pb-safe bg-zam-backgroundSecondary"
             >
                 {#await loadWidgetsPanel() then { default: WidgetsPanel }}
                     <WidgetsPanel {room} onClose={closeSidebar} />
@@ -4404,36 +4957,35 @@
             </div>
         {:else if isMobile}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+            <!-- Backdrop and edge shadow are written per frame by drawerFrame.ts. -->
             <div
-                class="absolute inset-0 z-30"
-                style="background: rgba(0,0,0,{pinnedBackdropOpacity}); pointer-events: {pinnedBackdropOpacity >
-                0.01
-                    ? 'auto'
-                    : 'none'};"
+                bind:this={pinnedBackdropEl}
+                class="absolute inset-0 z-30 bg-black will-change-[opacity]"
+                style:opacity={pinnedBackdropRest}
+                style:pointer-events={isPinnedDragging || pinnedTranslate === 0
+                    ? "auto"
+                    : "none"}
                 onclick={() => {
                     if (!isPinnedDragging) closeSidebar();
                 }}
             ></div>
             <div
-                class="absolute inset-y-0 right-0 z-40 h-full"
-                style="width: {PINNED_WIDTH}px; transform: translateX({pinnedTranslate *
-                    DIR}px); {isPinnedDragging
-                    ? ''
-                    : 'transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);'} {pinnedTranslate >=
-                PINNED_WIDTH
-                    ? ''
-                    : 'box-shadow: -25px 0 50px -12px rgba(0,0,0,0.5);'}"
-                inert={rightPanelClosed}
-                aria-hidden={rightPanelClosed ? "true" : undefined}
+                bind:this={pinnedEl}
+                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary will-change-transform"
+                style:width="{PINNED_WIDTH}px"
+                style:transform="translateX({pinnedTranslate * DIR}px)"
+                data-drawer-motion={pinnedDrawerMotion ?? undefined}
+                inert={pinnedInert}
+                aria-hidden={pinnedInert ? "true" : undefined}
             >
-                {#if showNotificationsPanel}
+                {#if displayedRightPanel === "notifications"}
                     {#await loadNotificationsPanel() then { default: NotificationsPanel }}
                         <NotificationsPanel
                             onClose={closeSidebar}
                             onJumpTo={(_rid, eid) => scrollToMessage(eid)}
                         />
                     {/await}
-                {:else if showSearchPanel}
+                {:else if displayedRightPanel === "search"}
                     {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
                         <MessageSearchPanel
                             {room}
@@ -4441,7 +4993,7 @@
                             onJumpTo={scrollToMessage}
                         />
                     {/await}
-                {:else if showThreadsPanel}
+                {:else if displayedRightPanel === "threads"}
                     {#await loadThreadsListPanel() then { default: ThreadsListPanel }}
                         <ThreadsListPanel
                             {room}
@@ -4449,7 +5001,7 @@
                             onOpenThread={openThread}
                         />
                     {/await}
-                {:else if showMediaPanel}
+                {:else if displayedRightPanel === "media"}
                     {#await loadRoomMediaPanel() then { default: RoomMediaPanel }}
                         <RoomMediaPanel
                             {room}
@@ -4457,7 +5009,7 @@
                             onJumpTo={scrollToMessage}
                         />
                     {/await}
-                {:else if showPinnedPanel || !rightPanelClosed}
+                {:else if displayedRightPanel === "pinned"}
                     {#await loadPinnedMessagesPanel() then { default: PinnedMessagesPanel }}
                         <PinnedMessagesPanel
                             {room}
@@ -4466,6 +5018,14 @@
                         />
                     {/await}
                 {/if}
+                <!-- Edge shadow, outside the drawer box and in its layer. It is
+                     invisible at rest and faded in by the frame writes, so the
+                     moving drawer itself never repaints for it. -->
+                <div
+                    bind:this={pinnedShadowEl}
+                    class="pointer-events-none absolute inset-y-0 right-full w-6 will-change-[opacity]"
+                    style="background: linear-gradient(to left, rgba(0,0,0,0.45), rgba(0,0,0,0));"
+                ></div>
             </div>
         {:else if showNotificationsPanel}
             {#await loadNotificationsPanel() then { default: NotificationsPanel }}
@@ -4515,29 +5075,38 @@
         <!-- Member list sidebar (animated overlay on mobile, inline on desktop) -->
         {#if isMobile}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+            <!-- Backdrop and edge shadow are written per frame by drawerFrame.ts. -->
             <div
-                class="absolute inset-0 z-30"
-                style="background: rgba(0,0,0,{memberBackdropOpacity}); pointer-events: {memberBackdropOpacity >
-                0.01
-                    ? 'auto'
-                    : 'none'};"
+                bind:this={memberBackdropEl}
+                class="absolute inset-0 z-30 bg-black will-change-[opacity]"
+                style:opacity={memberBackdropRest}
+                style:pointer-events={isMemberDragging || memberTranslate === 0
+                    ? "auto"
+                    : "none"}
                 onclick={() => {
                     if (!isMemberDragging) closeSidebar();
                 }}
             ></div>
             <div
-                class="absolute inset-y-0 right-0 z-40 h-full"
-                style="width: {MEMBER_WIDTH}px; transform: translateX({memberTranslate *
-                    DIR}px); {isMemberDragging
-                    ? ''
-                    : 'transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);'} {memberTranslate >=
-                MEMBER_WIDTH
-                    ? ''
-                    : 'box-shadow: -25px 0 50px -12px rgba(0,0,0,0.5);'}"
-                inert={memberDrawerClosed}
-                aria-hidden={memberDrawerClosed ? "true" : undefined}
+                bind:this={memberEl}
+                class="absolute inset-y-0 right-0 z-40 pt-safe pb-safe bg-zam-backgroundSecondary will-change-transform"
+                style:width="{MEMBER_WIDTH}px"
+                style:transform="translateX({memberTranslate * DIR}px)"
+                data-drawer-motion={memberDrawerMotion ?? undefined}
+                inert={memberInert}
+                aria-hidden={memberInert ? "true" : undefined}
             >
-                <MemberList {room} visible={!memberDrawerClosed} />
+                <!-- visible: false while closed, so the roster is not built for a
+                     drawer nobody can see. It turns true when a drag or open starts
+                     and stays true through the close slide. -->
+                <MemberList {room} visible={!memberInert} />
+                <!-- Edge shadow, outside the drawer box and in its layer (see the
+                     pinned panel). -->
+                <div
+                    bind:this={memberShadowEl}
+                    class="pointer-events-none absolute inset-y-0 right-full w-6 will-change-[opacity]"
+                    style="background: linear-gradient(to left, rgba(0,0,0,0.45), rgba(0,0,0,0));"
+                ></div>
             </div>
         {:else if showMemberList}
             <MemberList {room} />
@@ -4550,7 +5119,7 @@
             {@const panel = pluginPanel.current}
             {#if isMobile}
                 <div
-                    class="absolute inset-0 z-40 flex flex-col bg-zam-backgroundPrimary"
+                    class="absolute inset-0 z-40 flex flex-col pt-safe pb-safe bg-zam-background"
                 >
                     <div
                         class="flex items-center justify-between px-4 h-12 flex-shrink-0 border-b border-zam-divider"
@@ -4561,7 +5130,7 @@
                         >
                         <button
                             onclick={closeSidebar}
-                            class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                            class="icon-button p-1.5"
                             aria-label={t("messageArea.closePanel")}
                         >
                             <X size={20} />
@@ -4587,7 +5156,7 @@
                         >
                         <button
                             onclick={closeSidebar}
-                            class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                            class="icon-button p-1.5"
                             aria-label={t("messageArea.closePanel")}
                         >
                             <X size={20} />
@@ -4608,7 +5177,10 @@
          with an expand toggle that swaps it to fullscreen. -->
         {#if threadRootId}
             {#if isMobile}
-                <div class="absolute inset-0 z-40">
+                <div
+                    transition:pageSlide|global
+                    class="absolute inset-0 z-40 pt-safe bg-zam-background page-above"
+                >
                     <ThreadPanel
                         bind:this={threadPanelEl}
                         {room}
@@ -4620,7 +5192,7 @@
                     />
                 </div>
             {:else if threadFullscreen}
-                <div class="absolute inset-0 z-30">
+                <div class="absolute inset-0 z-30 pt-safe bg-zam-background">
                     <ThreadPanel
                         bind:this={threadPanelEl}
                         {room}
@@ -4662,6 +5234,9 @@
         pluginRows={pluginOverflowRows}
         onChoose={chooseOverflowItem}
         onChoosePlugin={choosePluginOverflow}
+        onOpenSettings={isMobile && onOpenRoomSettings
+            ? () => onOpenRoomSettings(room)
+            : undefined}
         onClose={closeModal}
     />
 {/if}
@@ -4673,6 +5248,9 @@
         {topic}
         iconKind={headerIconKind}
         {isMobile}
+        onOpenSettings={onOpenRoomSettings
+            ? () => onOpenRoomSettings(room)
+            : undefined}
         onClose={closeModal}
     />
 {/if}

@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
+    import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
     import {
@@ -20,7 +23,7 @@
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import { pinnedDate } from "$lib/utils/timeFormat";
     import { ChevronRight, Circle, MessagesSquare } from "lucide-svelte";
-    import { getRoomUnreadInfo } from "$lib/matrix/client";
+    import { getShownUnreadInfo } from "$lib/matrix/client";
     import {
         bridgedThreadsOf,
         openBridgedThread,
@@ -84,7 +87,7 @@
         return bridgedThreadsOf(room.roomId).map((info) => ({
             ...info,
             counts: info.room
-                ? getRoomUnreadInfo(info.room)
+                ? getShownUnreadInfo(info.room)
                 : { unread: false, highlight: 0 },
         }));
     });
@@ -108,7 +111,7 @@
         </h3>
         <button
             onclick={onClose}
-            class="text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+            class="icon-button p-1 -m-1"
             title={t("common.close")}
             aria-label={t("threadsListPanel.closeThreadsPanel")}
         >
@@ -132,7 +135,7 @@
                 class="flex-1 px-2 py-1 rounded text-xs font-medium transition-colors {filter ===
                 opt.value
                     ? 'bg-zam-messageHover text-zam-textPrimary'
-                    : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover'}"
+                    : 'text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover'}"
                 >{opt.label}</button
             >
         {/each}
@@ -154,7 +157,7 @@
                             void openBridgedThread(thread.roomId);
                             onClose();
                         }}
-                        class="w-full text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors flex items-center gap-2"
+                        class="w-full text-start p-2 rounded hover:bg-hover transition-colors flex items-center gap-2"
                         title={thread.joined
                             ? t("messageItem.openThread")
                             : t("bridgedThreads.joinThread")}
@@ -169,7 +172,7 @@
                                     ? 'font-semibold text-zam-textPrimary'
                                     : 'text-zam-textSecondary'}"
                             >
-                                {thread.name}
+                                {@html renderPlainTextWithTwemoji(thread.name)}
                             </p>
                             <p class="text-xs text-zam-textMuted truncate">
                                 {#if thread.numMembers !== null}{t(
@@ -184,13 +187,10 @@
                             </p>
                         </div>
                         {#if thread.counts.highlight > 0}
-                            <span
-                                class="flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                            <PingBadge
+                                count={thread.counts.highlight}
                                 title={t("threadsListPanel.unreadMentions")}
-                                >{thread.counts.highlight > 99
-                                    ? "99+"
-                                    : thread.counts.highlight}</span
-                            >
+                            />
                         {:else if thread.counts.unread}
                             <span
                                 class="flex-shrink-0 w-2 h-2 rounded-full bg-zam-accent"
@@ -235,7 +235,7 @@
                             onOpenThread(item.rootId);
                             onClose();
                         }}
-                        class="w-full text-start p-2 rounded-lg hover:bg-zam-messageHover transition-colors"
+                        class="w-full text-start p-2 rounded hover:bg-hover transition-colors"
                     >
                         <div class="flex items-center gap-2 mb-1">
                             <Avatar
@@ -246,7 +246,9 @@
                             />
                             <span
                                 class="text-xs font-semibold text-zam-textPrimary truncate"
-                                >{senderName}</span
+                                >{@html renderPlainTextWithTwemoji(
+                                    senderName,
+                                )}</span
                             >
                             {#if item.participated}
                                 <span
@@ -263,13 +265,11 @@
                                 </span>
                             {/if}
                             {#if badge === "mention"}
-                                <span
-                                    class="ms-auto flex-shrink-0 bg-zam-danger text-white text-xs font-bold rounded-full px-1.5 min-w-[1.2rem] text-center"
+                                <PingBadge
+                                    count={item.unreadHighlight}
+                                    class="ms-auto"
                                     title={t("threadsListPanel.unreadMentions")}
-                                    >{item.unreadHighlight > 99
-                                        ? "99+"
-                                        : item.unreadHighlight}</span
-                                >
+                                />
                             {:else if badge === "unread"}
                                 <span
                                     class="ms-auto flex-shrink-0 w-2 h-2 rounded-full bg-zam-accent"
@@ -288,7 +288,7 @@
                             <p
                                 class="text-sm font-semibold text-zam-textPrimary truncate"
                             >
-                                {item.name}
+                                {@html renderPlainTextWithTwemoji(item.name)}
                             </p>
                         {/if}
                         <p
@@ -296,7 +296,8 @@
                                 ? 'line-clamp-1'
                                 : 'line-clamp-2'}"
                         >
-                            {item.rootPreview}
+                            {hiddenSenderText(item.rootSenderId) ??
+                                item.rootPreview}
                         </p>
                         <div
                             class="flex items-center gap-1 mt-1 text-xs text-zam-textMuted"
@@ -307,7 +308,10 @@
                                 })}</span
                             >
                             <span>·</span>
-                            <span class="truncate">{item.latestPreview}</span>
+                            <span class="truncate"
+                                >{hiddenSenderText(item.latestSenderId) ??
+                                    item.latestPreview}</span
+                            >
                         </div>
                     </button>
                 {/each}

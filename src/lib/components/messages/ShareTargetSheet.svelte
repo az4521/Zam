@@ -1,22 +1,10 @@
 <script lang="ts">
+    import ChatPicker from "$lib/components/ui/ChatPicker.svelte";
     import { t } from "$lib/i18n";
-    import {
-        X,
-        ArrowLeft,
-        Search,
-        Image as ImageIcon,
-        FileText,
-    } from "lucide-svelte";
-    import Avatar from "$lib/components/ui/Avatar.svelte";
+    import { X, ArrowLeft, Image as ImageIcon, FileText } from "lucide-svelte";
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import Portal from "$lib/components/ui/Portal.svelte";
-    import {
-        getRooms,
-        getRoomAvatar,
-        getRoomDisplayName,
-        getRoomTags,
-    } from "$lib/matrix/client";
-    import { sortRoomsByTag } from "$lib/utils/roomOrdering";
+    import { previewBlobOf } from "$lib/utils/attachmentMime";
     import { shareFileRows } from "$lib/utils/shareFileRows";
     import {
         SHARE_MAX_FILES,
@@ -29,7 +17,6 @@
         clearShare,
     } from "$lib/stores/shareInbox.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
-    import { roomsState } from "$lib/stores/rooms.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
 
     // Send button calls deliverShareToRoom with send:true, which sends via
@@ -39,9 +26,9 @@
 
     const payload = $derived(shareInboxState.payload);
 
-    let query = $state("");
     let caption = $state("");
-    let selectedRoomId = $state<string | null>(null);
+    let selected = $state<string[]>([]);
+    const selectedRoomId = $derived(selected[0] ?? null);
 
     // Initialise the caption from the incoming payload text, once per payload.
     let lastPayloadRef: unknown = null;
@@ -50,8 +37,7 @@
         if (p && p !== lastPayloadRef) {
             lastPayloadRef = p;
             caption = p.text;
-            selectedRoomId = null;
-            query = "";
+            selected = [];
         }
     });
 
@@ -69,32 +55,25 @@
         const files =
             p && p.kind === "files" ? (p.files as File[]) : ([] as File[]);
         const rows = shareFileRows(files);
-        const built: PreviewRow[] = rows.map((r, i) => ({
-            ...r,
-            url:
-                r.isImage && files[i] instanceof File
-                    ? URL.createObjectURL(files[i])
-                    : null,
-        }));
-        previews = built;
+        previews = rows.map((r) => ({ ...r, url: null }));
+        const urls: string[] = [];
+        let gone = false;
+        rows.forEach((r, i) => {
+            const file = files[i];
+            if (!r.isImage || !(file instanceof File)) return;
+            void previewBlobOf(file)
+                .then((blob) => {
+                    if (gone) return;
+                    const url = URL.createObjectURL(blob);
+                    urls.push(url);
+                    previews[i].url = url;
+                })
+                .catch((err) => console.warn("Share preview failed:", err));
+        });
         return () => {
-            for (const b of built) if (b.url) URL.revokeObjectURL(b.url);
+            gone = true;
+            for (const url of urls) URL.revokeObjectURL(url);
         };
-    });
-
-    const rooms = $derived.by(() => {
-        void roomsState.roomsTick; // refresh when rooms update
-        const needle = query.trim().toLocaleLowerCase();
-        const ordered = sortRoomsByTag(
-            getRooms().filter((room) => !room.isSpaceRoom()),
-            (room) => getRoomTags(room.roomId),
-        );
-        return ordered.filter(
-            (room) =>
-                !needle ||
-                getRoomDisplayName(room).toLocaleLowerCase().includes(needle) ||
-                room.roomId.toLocaleLowerCase().includes(needle),
-        );
     });
 
     // Nothing to send: a text share whose caption was cleared. Send would
@@ -170,58 +149,21 @@
             bind:value={caption}
             rows="2"
             placeholder={t("shareTargetSheet.addAMessage")}
-            class="w-full resize-none rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none placeholder:text-zam-textMuted focus:ring-1 focus:ring-zam-accent"
+            class="field w-full resize-none h-auto py-2"
         ></textarea>
     </div>
 {/snippet}
 
-{#snippet roomSearch()}
-    <div class="px-3 pb-2 pt-3">
-        <label class="relative block">
-            <Search
-                size={16}
-                class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-zam-textMuted"
-            />
-            <input
-                data-autofocus
-                bind:value={query}
-                placeholder={t("shareTargetSheet.searchRooms")}
-                class="w-full rounded bg-zam-backgroundTertiary py-2 ps-9 pe-3 text-sm text-zam-textPrimary outline-none placeholder:text-zam-textMuted focus:ring-1 focus:ring-zam-accent"
-            />
-        </label>
-    </div>
-{/snippet}
-
-{#snippet roomList()}
-    <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {#each rooms as room (room.roomId)}
-            <button
-                type="button"
-                onclick={() => (selectedRoomId = room.roomId)}
-                aria-pressed={selectedRoomId === room.roomId}
-                class="flex w-full items-center gap-3 rounded px-2 py-2 text-start transition-colors hover:bg-zam-messageHover {selectedRoomId ===
-                room.roomId
-                    ? 'bg-zam-messageHover ring-1 ring-zam-accent'
-                    : ''}"
-            >
-                <Avatar
-                    src={getRoomAvatar(room)}
-                    name={getRoomDisplayName(room)}
-                    id={room.roomId}
-                    size={36}
-                />
-                <span
-                    class="min-w-0 truncate text-sm font-medium text-zam-textPrimary"
-                >
-                    {getRoomDisplayName(room)}
-                </span>
-            </button>
-        {:else}
-            <p class="px-3 py-8 text-center text-sm text-zam-textMuted">
-                {t("shareTargetSheet.noJoinedRoomsFound")}
-            </p>
-        {/each}
-    </div>
+{#snippet picker()}
+    <!-- A new share starts over, the search included. -->
+    {#key payload}
+        <ChatPicker
+            bind:selected
+            searchPlaceholder={t("shareTargetSheet.searchRooms")}
+            emptyText={t("shareTargetSheet.noJoinedRoomsFound")}
+            onSubmit={submit}
+        />
+    {/key}
 {/snippet}
 
 {#snippet footer()}
@@ -229,15 +171,13 @@
         <button
             type="button"
             onclick={clearShare}
-            class="px-3 py-2 text-sm font-semibold text-zam-textMuted hover:text-zam-textPrimary"
-            >{t("common.cancel")}</button
+            class="button button-secondary">{t("common.cancel")}</button
         >
         <button
             type="button"
             onclick={submit}
             disabled={!selectedRoomId || empty}
-            class="rounded bg-zam-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-zam-accentHover disabled:cursor-not-allowed disabled:opacity-50"
-            >{t("shareTargetSheet.send")}</button
+            class="button button-primary">{t("shareTargetSheet.send")}</button
         >
     </div>
 {/snippet}
@@ -246,7 +186,7 @@
     {#if interfaceState.isTouchscreen}
         <Portal>
             <div
-                class="fixed inset-0 z-[90] flex flex-col bg-zam-background"
+                class="fixed inset-0 z-[90] flex flex-col pt-safe pb-safe bg-zam-background"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="share-target-title"
@@ -258,7 +198,7 @@
                     <button
                         type="button"
                         onclick={clearShare}
-                        class="rounded p-1.5 text-zam-textMuted hover:bg-zam-messageHover hover:text-zam-textPrimary"
+                        class="icon-button p-1.5"
                         aria-label={t("common.close")}
                         title={t("common.close")}
                         ><ArrowLeft
@@ -275,8 +215,7 @@
                 </div>
                 {@render fileList()}
                 {@render captionField()}
-                {@render roomSearch()}
-                {@render roomList()}
+                {@render picker()}
                 {@render footer()}
             </div>
         </Portal>
@@ -286,7 +225,7 @@
                 onClose={clearShare}
                 labelledBy="share-target-title"
                 layerClass="z-[90] flex items-center justify-center p-3"
-                panelClass="relative flex max-h-[min(680px,90dvh)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-zam-divider bg-zam-backgroundSecondary shadow-2xl"
+                panelClass="relative flex h-[min(680px,90dvh)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-zam-divider bg-zam-backgroundSecondary shadow-2xl"
             >
                 <div
                     class="flex items-center justify-between border-b border-zam-divider px-4 py-3"
@@ -300,15 +239,14 @@
                     <button
                         type="button"
                         onclick={clearShare}
-                        class="ms-2 rounded p-1.5 text-zam-textMuted hover:bg-zam-messageHover hover:text-zam-textPrimary"
+                        class="icon-button ms-2 p-1.5"
                         aria-label={t("common.close")}
                         title={t("common.close")}><X size={20} /></button
                     >
                 </div>
                 {@render fileList()}
                 {@render captionField()}
-                {@render roomSearch()}
-                {@render roomList()}
+                {@render picker()}
                 {@render footer()}
             </ModalDialog>
         </Portal>

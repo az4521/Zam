@@ -19,6 +19,7 @@ const {
     session,
     desktopCapturer,
     clipboard,
+    ClipboardItem,
     Notification,
     screen,
     powerMonitor,
@@ -31,6 +32,7 @@ const { detectInstallSource } = require("./installSource.cjs");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const { execFileSync } = require("child_process");
 const {
     resolveStaticPath,
@@ -41,32 +43,59 @@ const { createBundleUpdater } = require("./bundleUpdater.cjs");
 const { PACK_PATH, openTwemojiPack } = require("./twemojiPack.cjs");
 const { BUNDLE_PUBLIC_KEY } = require("./bundleKey.cjs");
 const { createWidgetSurfaces } = require("./widgetSurfaces.cjs");
+const { syncPageFullscreen } = require("./fullscreenSync.cjs");
 const {
     installPermissionHandlers,
     displayRequesterOrigin,
 } = require("./permissions.cjs");
+const { writeClipboardImage } = require("./clipboardImage.cjs");
+const {
+    clipboardFilesSupported,
+    createClipboardFiles,
+} = require("./clipboardFile.cjs");
 const { parseWindowState, fitToDisplays } = require("./windowState.cjs");
 const { registerPluginNative } = require("./pluginNative.cjs");
 const { registerPluginFrames } = require("./pluginFrames.cjs");
 const { registerPluginSockets } = require("./pluginSockets.cjs");
+const { registerPluginFetch } = require("./pluginFetch.cjs");
 const { registerGlobalHotkeys } = require("./globalHotkeys.cjs");
 const { createUpdateSchedule } = require("./updateSchedule.cjs");
+const { isMeteredNetwork } = require("./meteredNetwork.cjs");
 const { createCallPriority } = require("./callPriority.cjs");
 const { createGameGpuPause } = require("./gameGpuPause.cjs");
+const { webnnReachesNpus, findNpu } = require("./webnn.cjs");
 const { createProxyManager } = require("./proxy.cjs");
+const { registerAccountRequests } = require("./accountRequests.cjs");
 const { createAutostart } = require("./autostart.cjs");
+const { createDesktopPush, PUSH_WAKE_FLAG } = require("./desktopPush.cjs");
+const { createWindowsPush, setToastText } = require("./windowsPush.cjs");
+const { randomUUID } = require("crypto");
+const { createPushWake } = require("./pushWake.cjs");
+const {
+    TOAST_START_FLAG,
+    wakeToastXml,
+    parseActivation,
+} = require("./wakeToast.cjs");
 const { createRichPresence } = require("./richPresence.cjs");
 const { createPresenceImages } = require("./presenceImages.cjs");
 const { linuxExeIconAsync, windowsSteamIcon } = require("./exeIcon.cjs");
 const { createAppAudio } = require("./appAudio.cjs");
 const { createNativeShare } = require("./nativeShare.cjs");
 const { createObsHook } = require("./obsHook.cjs");
-const { resolveShareAudio } = require("./shareAudio.cjs");
+const {
+    resolveShareAudio,
+    macSystemAudio,
+    macHasSystemPicker,
+} = require("./shareAudio.cjs");
 const { createFileLog } = require("./fileLog.cjs");
 const { createVault } = require("./vault.cjs");
 const { fetchLinkPage, netRequestFetch } = require("./linkPage.cjs");
 const dns = require("dns");
 const { createUpdateGuard } = require("./updateGuard.cjs");
+const {
+    createRestartWindowState,
+    windowMode,
+} = require("./restartWindowState.cjs");
 const {
     createFlatpakShellUpdate,
     AFTER_UPDATE_FLAG,
@@ -85,6 +114,12 @@ const {
     createMemoryGuard,
     formatMemoryBreakdown,
 } = require("./gpuMemoryGuard.cjs");
+const { createGpuDebug } = require("./gpuDebug.cjs");
+const {
+    idleInSight,
+    heapBytes,
+    worthCollecting,
+} = require("./idleCollect.cjs");
 
 // userData/main.log: what a packaged app would otherwise lose (crashes, renderer
 // and GPU exits). Capped at start by fileLog.cjs.
@@ -220,7 +255,7 @@ const SSO_DONE_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Z
 function handleSsoCallback(reqUrl) {
     if (!mainWindow) return;
     mainWindow.webContents.send("sso:callback", reqUrl);
-    showWindow();
+    showWindow("sign-in finished");
 }
 
 // The renderer opens its sign-in page (OAuth or SSO) here. The general link
@@ -230,6 +265,26 @@ function handleSsoCallback(reqUrl) {
 ipcMain.on("sso:open-external", (e, rawUrl) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
     if (isSignInUrl(rawUrl)) shell.openExternal(rawUrl);
+});
+
+// The system's page for one of Zam's permissions. The page names the permission
+// and never a URL, so it can't open anything else.
+const PERMISSION_SETTINGS = {
+    win32: {
+        microphone: "ms-settings:privacy-microphone",
+        camera: "ms-settings:privacy-webcam",
+    },
+    darwin: {
+        microphone:
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+        camera: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
+    },
+};
+ipcMain.on("permission-settings:open", (e, permission) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents) return;
+    const pages = PERMISSION_SETTINGS[process.platform];
+    if (pages && Object.hasOwn(pages, permission))
+        shell.openExternal(pages[permission]);
 });
 
 // The Twemoji pack of the site being served, opened on first use and again
@@ -246,6 +301,10 @@ function packedTwemoji(urlPath) {
     }
     return twemojiPack.pack?.get(m[1]) ?? null;
 }
+
+// A blank page on the app's origin for a push-started Zam to reach the service
+// worker from, without loading the app (pushWakePreload.cjs).
+const PUSH_PAGE_PATH = "/zam-push-page";
 
 // Minimal static server for ../build with SPA fallback to index.html.
 function startServer() {
@@ -266,6 +325,11 @@ function startServer() {
                 return;
             }
             const urlPath = (req.url || "/").split("?")[0];
+            if (urlPath === PUSH_PAGE_PATH) {
+                res.writeHead(200, { "Content-Type": MIME[".html"] });
+                res.end("<!doctype html><title>Zam</title>");
+                return;
+            }
             if (urlPath.startsWith("/twemoji/svg/")) {
                 // The desktop app ships Twemoji packed, not as loose files.
                 const svg = packedTwemoji(urlPath);
@@ -374,8 +438,10 @@ function startServer() {
     });
 }
 
-function showWindow() {
+/** `why` goes to the log, for "Zam took the focus by itself" reports. */
+function showWindow(why) {
     if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainLog.info("window brought up", why);
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
@@ -383,7 +449,7 @@ function showWindow() {
 
 // The renderer asks for this when a call notification is clicked while the
 // window is hidden in the tray.
-ipcMain.on("show-window", showWindow);
+ipcMain.on("show-window", () => showWindow("the page asked"));
 
 // The call's pop-out (preload callPip). Sizes are clamped to what a pop-out
 // can sensibly be; anything else is ignored.
@@ -464,6 +530,9 @@ registerPluginFrames(app, ipcMain, () => mainWindow);
 // Plugins' raw TCP/UDP sockets (zam.network).
 registerPluginSockets(ipcMain);
 
+// Plugins' HTTP requests (zam.network.fetch).
+registerPluginFetch(ipcMain, net);
+
 // --- Auto-updater (packaged desktop app only) -----------------------------
 //
 // electron-updater is the single authority for check → download → install.
@@ -479,6 +548,9 @@ registerPluginSockets(ipcMain);
 // and never auto-downloads — the renderer offers a "Download & install" choice
 // and only then asks for the download.
 let autoUpdatePref = false;
+// Whether that check may also download on a metered connection
+// (meteredNetwork.cjs). Off unless the user turned it on.
+let autoUpdateMeteredPref = false;
 
 // Inside Flatpak electron-updater has nothing it can replace (it only updates
 // AppImages on Linux). The web UI updates through bundles as everywhere else,
@@ -512,6 +584,15 @@ const updateGuard = createUpdateGuard({
     currentVersion: app.getVersion(),
     log: (level, text) => updaterLog[level](text),
 });
+// Opens the window after a self-restart the way it was before (in the tray,
+// minimised), so an update does not pop Zam up (restartWindowState.cjs).
+const restartWindowState = createRestartWindowState({
+    userDataDir: app.getPath("userData"),
+});
+const recordRestartWindow = () =>
+    restartWindowState.record(
+        windowMode(mainWindow, !!BrowserWindow.getFocusedWindow()),
+    );
 
 // Post a status object to the current window (reassigned by createWindow).
 // The latest status, so a check asked for mid-download (opening About) can
@@ -586,20 +667,25 @@ const UPDATE_PREFS_FILE = () =>
 
 // The renderer's "automatic updates" choice, kept here too so a launch can
 // apply a staged bundle before any page exists to tell us. On unless turned off.
-function readAutoUpdatePref() {
+function readUpdatePrefs() {
     try {
-        return (
-            JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE(), "utf8")).auto !==
-            false
-        );
+        return JSON.parse(fs.readFileSync(UPDATE_PREFS_FILE(), "utf8")) ?? {};
     } catch {
-        return true;
+        return {};
     }
 }
 
-function writeAutoUpdatePref(auto) {
+const readAutoUpdatePref = () => readUpdatePrefs().auto !== false;
+
+function writeUpdatePrefs() {
     try {
-        fs.writeFileSync(UPDATE_PREFS_FILE(), JSON.stringify({ auto }));
+        fs.writeFileSync(
+            UPDATE_PREFS_FILE(),
+            JSON.stringify({
+                auto: autoUpdatePref,
+                autoMetered: autoUpdateMeteredPref,
+            }),
+        );
     } catch {
         /* best-effort: the renderer re-sends it every launch */
     }
@@ -672,6 +758,16 @@ async function downloadToFile(url, dest, { maxBytes, onProgress }) {
 }
 
 async function checkBundleThenInstaller(manual) {
+    // Asked before the check, so an update that may download goes straight to
+    // "downloading" without flashing a Download button first.
+    const metered =
+        !manual &&
+        autoUpdatePref &&
+        !autoUpdateMeteredPref &&
+        (await isMeteredNetwork());
+    // The toggles are read at the last moment: the check itself takes a while.
+    const mayAutoDownload = () =>
+        !manual && autoUpdatePref && (autoUpdateMeteredPref || !metered);
     let shellVersion = null;
     if (bundleUpdater) {
         sendUpdateStatus({ phase: "checking" });
@@ -687,7 +783,7 @@ async function checkBundleThenInstaller(manual) {
                 sendUpdateStatus({ phase: "available", ...status });
                 // A manual check only offers the download; the background check
                 // takes it when automatic updates are on.
-                if (!manual && autoUpdatePref) await downloadFoundBundle();
+                if (mayAutoDownload()) await downloadFoundBundle();
                 return;
             }
             if (found.kind === "current") {
@@ -706,7 +802,7 @@ async function checkBundleThenInstaller(manual) {
         }
     }
     if (IN_FLATPAK && shellVersion && flatpakShell) {
-        flatpakShell.offer(shellVersion, { manual, auto: autoUpdatePref });
+        flatpakShell.offer(shellVersion, { manual, auto: mayAutoDownload() });
         return;
     }
     if (IN_FLATPAK || NO_SHELL_INSTALL) {
@@ -737,7 +833,7 @@ async function checkBundleThenInstaller(manual) {
         );
         return;
     }
-    runInstallerCheck(manual);
+    runInstallerCheck(mayAutoDownload());
 }
 
 async function downloadFoundBundle() {
@@ -838,10 +934,13 @@ function setupFlatpakUpdater() {
 async function restartIntoFlatpakUpdate() {
     if (!flatpakShell?.isInstalled()) return;
     let started;
+    // Before the new version starts: it reads this on its way up.
+    recordRestartWindow();
     try {
         started = await flatpakShell.restart();
     } catch (err) {
         updaterLog.error("[flatpak] could not start the update:", err);
+        restartWindowState.clear();
         sendUpdateStatus(mapUpdateError(err));
         return;
     }
@@ -849,6 +948,7 @@ async function restartIntoFlatpakUpdate() {
         updaterLog.error(
             "[flatpak] the new version did not start; asking for a manual reopen",
         );
+        restartWindowState.clear();
         if (lastUpdateStatus?.phase === "downloaded")
             sendUpdateStatus(lastUpdateStatus);
         return;
@@ -861,9 +961,9 @@ async function restartIntoFlatpakUpdate() {
     app.quit();
 }
 
-function runInstallerCheck(manual) {
+function runInstallerCheck(autoDownload) {
     if (IN_FLATPAK || NO_SHELL_INSTALL) return;
-    autoUpdater.autoDownload = manual ? false : autoUpdatePref;
+    autoUpdater.autoDownload = autoDownload;
     try {
         const p = autoUpdater.checkForUpdates();
         if (p && typeof p.catch === "function") {
@@ -972,6 +1072,7 @@ function setupAutoUpdater() {
     // The saved choice (on unless turned off) governs from the first check; the
     // renderer re-sends it at boot.
     autoUpdatePref = readAutoUpdatePref();
+    autoUpdateMeteredPref = readUpdatePrefs().autoMetered === true;
     // Flatpak builds take their shell through the Flatpak portal, and portable
     // ones cannot install one (IS_PORTABLE); both still check for web bundles
     // below.
@@ -1013,12 +1114,13 @@ ipcMain.on("updates:download", () => {
     }
 });
 
-ipcMain.on("updates:set-auto", (_e, enabled) => {
+ipcMain.on("updates:set-auto", (_e, enabled, onMetered) => {
     if (!app.isPackaged) return;
     // Stored, not applied to autoDownload directly: each check sets autoDownload
     // from its own manual/background context (a manual check always stays off).
     autoUpdatePref = !!enabled;
-    writeAutoUpdatePref(autoUpdatePref);
+    autoUpdateMeteredPref = !!onMetered;
+    writeUpdatePrefs();
 });
 
 // The page finished loading: a web bundle that was just applied is good.
@@ -1184,10 +1286,320 @@ function clampText(v, max) {
     return typeof v === "string" ? v.slice(0, max) : "";
 }
 
+// --- Notifications while Zam is quit (desktopPush.cjs, windowsPush.cjs, pushWake.cjs) --------
+const PUSH_WAKE = process.argv.includes(PUSH_WAKE_FLAG);
+// Set while a push-started process has not become the full app.
+let pushWake = null;
+// The room to open once the page loads, as in a cold start from a web
+// notification (src/lib/utils/deepLinkHash.ts).
+let startHash = "";
+
+const createPush =
+    process.platform === "win32" ? createWindowsPush : createDesktopPush;
+const desktopPush = createPush({
+    app,
+    inFlatpak: IN_FLATPAK,
+    fetch: async (url, init, userId) => {
+        const own = await proxyManager.accountSession(userId);
+        return (own ?? net).fetch(url, init);
+    },
+    // The full app syncs its open account; the page shows those of the others
+    // (src/lib/inactiveAccountNotifier.ts).
+    onMessage: (message) => {
+        if (pushWake) void pushWake.push(message);
+        else pushToPage(message.toString("utf8"));
+    },
+    onStatus: (status) => {
+        if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send("desktop-push:status", status);
+    },
+    // Confirmed by the page, or without one by the service worker.
+    onAck: ({ userId, appId, token }) => {
+        if (pushWake)
+            void pushWake.push(
+                Buffer.from(
+                    JSON.stringify({
+                        app_id: appId,
+                        ack_token: token,
+                        zam_account: userId,
+                    }),
+                ),
+            );
+        else if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send("desktop-push:ack", {
+                userId,
+                appId,
+                token,
+            });
+    },
+});
+// Kept while no page takes them: at a start, or while accounts are switched.
+const MAX_WAITING_PUSHES = 50;
+let pageTakesPushes = false;
+let waitingPushes = [];
+function pushToPage(message) {
+    if (pageTakesPushes && mainWindow && !mainWindow.isDestroyed())
+        mainWindow.webContents.send("desktop-push:message", message);
+    else waitingPushes = [...waitingPushes, message].slice(-MAX_WAITING_PUSHES);
+}
+ipcMain.on("desktop-push:takes-messages", (_e, takes) => {
+    pageTakesPushes = !!takes;
+    if (!takes) return;
+    const waiting = waitingPushes;
+    waitingPushes = [];
+    waiting.forEach(pushToPage);
+});
+ipcMain.handle("desktop-push:info", () => desktopPush.info());
+// Linux only: a registration for each account (desktopPush.cjs).
+ipcMain.handle("desktop-push:account", (_e, userId, accounts, vapids) => {
+    if (typeof userId !== "string" || !userId || !Array.isArray(accounts))
+        return desktopPush.status();
+    return desktopPush.account(
+        userId,
+        accounts.filter((id) => typeof id === "string" && id),
+        Object.fromEntries(
+            Object.entries(vapids || {}).filter(
+                ([, key]) =>
+                    key === null ||
+                    (typeof key === "string" &&
+                        /^[A-Za-z0-9_-]{87}$/.test(key)),
+            ),
+        ),
+    );
+});
+ipcMain.on("desktop-push:forget", (_e, userId) => {
+    if (typeof userId === "string" && userId) void desktopPush.forget(userId);
+});
+// Windows only: on by default there (windowsPush.cjs).
+ipcMain.on("desktop-push:signed-in", () => void desktopPush.signedIn?.());
+ipcMain.handle("desktop-push:set", (_e, enabled, distributor) =>
+    desktopPush.setEnabled(
+        !!enabled,
+        typeof distributor === "string" ? distributor : undefined,
+    ),
+);
+
+function pushRoomHash({ roomId, eventId, userId }) {
+    if (typeof roomId !== "string" || !roomId) return "";
+    const params = new URLSearchParams({ room: roomId });
+    if (typeof eventId === "string" && eventId) params.set("event", eventId);
+    if (typeof userId === "string" && userId) params.set("user", userId);
+    return `#${params}`;
+}
+
+// Kept from being collected, which would lose the click, once pushWake is gone.
+const wakeNotifications = new Map(); // id -> Notification
+const WAKE_TOAST_GROUP = "zam-wake";
+function showWakeNotification({ title, body, silent, canReply, plain, data }) {
+    const icon = getNotificationIcon();
+    const id = randomUUID();
+    const holdsDraft = process.platform === "win32" && !!canReply;
+    const growing = holdsDraft && !plain;
+    const content = {
+        title: clampText(title, 256),
+        body: clampText(body, 1024),
+        silent,
+    };
+    const n = new Notification({
+        ...content,
+        // Linux has no reply field, and forgets a notification's click with
+        // the process.
+        ...(process.platform === "win32"
+            ? {
+                  id,
+                  groupId: WAKE_TOAST_GROUP,
+                  toastXml: wakeToastXml({
+                      ...content,
+                      id,
+                      canReply,
+                      growing,
+                      data,
+                      icon: path.join(ICONS_DIR, "icon.png"),
+                  }),
+              }
+            : icon.isEmpty()
+              ? {}
+              : { icon }),
+    });
+    wakeNotifications.set(id, n);
+    // A Windows toast that timed out has only moved into the Action Center,
+    // where it can still be clicked and replied to.
+    const onClose = (cb) =>
+        n.on("close", (details) => {
+            if (details?.reason !== "timedOut") cb();
+        });
+    onClose(() => wakeNotifications.delete(id));
+    n.show();
+    return {
+        onClick: (cb) => n.on("click", cb),
+        onClose,
+        onTimedOut: (cb) =>
+            n.on("close", (details) => {
+                if (details?.reason === "timedOut") cb();
+            }),
+        holdsDraft,
+        setMore: growing
+            ? (text) =>
+                  setToastText(app, {
+                      appId: APP_USER_MODEL_ID,
+                      tag: id,
+                      group: WAKE_TOAST_GROUP,
+                      text,
+                  })
+            : null,
+        onReply: (cb) =>
+            n.on("reply", (details, text) =>
+                cb(String(details?.reply ?? text ?? "")),
+            ),
+        close: () => n.close(),
+    };
+}
+
+// Replies for the page, kept until it is there to take them: `unsent` ones go
+// back into the composer, the others are sent.
+let wakeReplies = [];
+let pageTakesReplies = false;
+function replyInPage(reply) {
+    if (pageTakesReplies && mainWindow && !mainWindow.isDestroyed())
+        mainWindow.webContents.send("desktop-push:reply", reply);
+    else wakeReplies.push(reply);
+}
+ipcMain.on("desktop-push:takes-replies", (_e, takes) => {
+    pageTakesReplies = !!takes;
+    if (!takes) return;
+    const waiting = wakeReplies;
+    wakeReplies = [];
+    waiting.forEach(replyInPage);
+});
+
+/** A notification was clicked, here or after its process was gone. */
+function openFromNotification(data) {
+    const { roomId, eventId, userId, unsentReply } = data;
+    if (unsentReply)
+        replyInPage({
+            roomId,
+            eventId,
+            userId,
+            text: unsentReply,
+            unsent: true,
+        });
+    const hash = pushRoomHash(data);
+    if (pushWake) startFullApp(hash);
+    // Already the full app: the page takes the room from the address the way it
+    // does at a start.
+    else if (mainWindow && !mainWindow.isDestroyed()) {
+        showWindow("push notification clicked");
+        if (hash && !unsentReply)
+            mainWindow.webContents.send("desktop-push:open", hash);
+    } else startHash = hash;
+}
+
+// Clicks and replies on Windows toasts whose process is gone. Kept until this
+// process is either the full app or here for a push, and then taken at once.
+let takesActivations = false;
+let activations = [];
+function activated(activation) {
+    if (!takesActivations) {
+        activations.push(activation);
+        return;
+    }
+    const { data, text } = activation;
+    if (text === null) openFromNotification(data);
+    else if (pushWake) pushWake.reply(data, text);
+    else if (text.trim())
+        replyInPage({
+            roomId: data.roomId,
+            eventId: data.eventId,
+            userId: data.userId,
+            text: text.trim(),
+            unsent: false,
+        });
+}
+function takeActivations() {
+    takesActivations = true;
+    listenForActivations();
+    const waiting = activations;
+    activations = [];
+    waiting.forEach(activated);
+}
+let listeningForActivations = false;
+function listenForActivations(onEach) {
+    if (process.platform !== "win32" || listeningForActivations) return;
+    listeningForActivations = true;
+    Notification.handleActivation((details) => {
+        const activation = parseActivation(details);
+        // Still ours: its own click or reply event follows.
+        if (wakeNotifications.has(activation.id)) return;
+        activated(activation);
+        onEach?.();
+    });
+    // Electron tells Windows to deliver them here only once it has set up its
+    // notifications, which this does. Without it, Windows would start a second
+    // Zam for each.
+    Notification.isSupported();
+}
+
+async function openPushPage() {
+    const url = await appUrl();
+    const win = new BrowserWindow({
+        show: false,
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            preload: path.join(__dirname, "pushWakePreload.cjs"),
+        },
+    });
+    await win.loadURL(url + PUSH_PAGE_PATH);
+    return {
+        send: (channel, ...args) => {
+            if (!win.isDestroyed()) win.webContents.send(channel, ...args);
+        },
+        close: () => {
+            if (!win.isDestroyed()) win.destroy();
+        },
+    };
+}
+
+async function startPushWake() {
+    const wake = createPushWake({
+        openPage: openPushPage,
+        showNotification: showWakeNotification,
+        exit: () => app.quit(),
+        onReply: ({ roomId, eventId, userId }, text) =>
+            replyInPage({ roomId, eventId, userId, text, unsent: false }),
+        onOpen: openFromNotification,
+    });
+    pushWake = wake;
+    // Also once this is the full app, for a reply still on its way.
+    ipcMain.on("push-wake:worker", (_e, id, message) =>
+        wake.fromWorker(id, message),
+    );
+    // Started for a reply, it stays until that is out, pushes or not.
+    const forToast = activations.length > 0;
+    takeActivations();
+    try {
+        const listening = await desktopPush.listen();
+        // Not once the user has opened Zam meanwhile.
+        if (!listening && !forToast && pushWake === wake) app.quit();
+    } catch (err) {
+        console.error("[push] could not take delivery:", err);
+        if (!forToast && pushWake === wake) app.quit();
+    }
+}
+
 ipcMain.on("notify:show", (_e, payload) => {
-    if (!Notification.isSupported()) return;
     const { id, title, body, tag, silent } = payload || {};
     if (!Number.isFinite(id)) return;
+    const report = (type, error) => {
+        if (mainWindow && !mainWindow.isDestroyed())
+            mainWindow.webContents.send("notify:event", { id, type, error });
+    };
+    if (!Notification.isSupported()) {
+        console.warn("[notify] this system has no notification service");
+        report("failed", "unsupported");
+        return;
+    }
     // Same tag = the previous popup is replaced, like Web Notification's tag.
     const tagStr = clampText(tag, 200);
     const previous = tagStr ? notificationIdByTag.get(tagStr) : undefined;
@@ -1221,13 +1633,14 @@ ipcMain.on("notify:show", (_e, payload) => {
     liveNotifications.set(id, n);
     if (tagStr) notificationIdByTag.set(tagStr, id);
     trimLiveNotifications();
-    const report = (type) => {
-        if (mainWindow && !mainWindow.isDestroyed())
-            mainWindow.webContents.send("notify:event", { id, type });
-    };
     n.on("click", () => {
-        showWindow();
+        showWindow("notification clicked");
         report("click");
+    });
+    n.on("failed", (_e, error) => {
+        console.warn("[notify] not shown:", error);
+        forgetNotification(id);
+        report("failed", String(error || "refused"));
     });
     n.on("close", (details) => {
         // A Windows toast that timed out has only moved into Action Center:
@@ -1284,6 +1697,7 @@ ipcMain.on("window:set-capture-protection", (_e, enabled) => {
         applyCaptureProtection(win);
 });
 app.on("browser-window-created", (_e, win) => {
+    syncPageFullscreen(win);
     if (captureProtection) applyCaptureProtection(win);
 });
 
@@ -1339,6 +1753,7 @@ ipcMain.on("updates:quit-and-install", () => {
     // start already under way) neither leaves a marker that reads as a failed
     // install next launch nor leaves the window set to quit on close.
     let started = false;
+    recordRestartWindow();
     try {
         started = autoUpdater.install(silent, true);
     } catch (err) {
@@ -1347,6 +1762,7 @@ ipcMain.on("updates:quit-and-install", () => {
     if (!started) {
         updaterLog.warn(`installer for ${version} did not start`);
         if (version) updateGuard.cancelInstall();
+        restartWindowState.clear();
         isQuitting = wasQuitting;
         sendUpdateStatus({
             phase: "error",
@@ -1378,7 +1794,11 @@ ipcMain.handle("proxy:set", (_e, prefs) => proxyManager.set(prefs));
 ipcMain.handle("proxy:call-targets", (_e, hosts) =>
     proxyManager.addCallTargets(hosts),
 );
+ipcMain.handle("proxy:account", (_e, name) =>
+    proxyManager.setAccount(String(name ?? "")),
+);
 ipcMain.handle("proxy:route", (_e, url) => proxyManager.route(url));
+registerAccountRequests(ipcMain, net, proxyManager.accountSession);
 
 // --- Native vault (vault.cjs) -----------------------------------------------
 
@@ -1403,6 +1823,11 @@ app.on("will-quit", () => vault?.close());
 const autostart = createAutostart({ app, inFlatpak: IN_FLATPAK });
 ipcMain.handle("autostart:info", () => autostart.info());
 ipcMain.handle("autostart:set", (_e, enabled) => autostart.set(enabled));
+ipcMain.handle("autostart:set-start-minimized", (_e, on) =>
+    autostart.setStartMinimized(on),
+);
+// Read once: a later window (macOS re-activate) is the user asking for it.
+let startHiddenAtLogin = null;
 
 // --- Rich presence (Settings > General) -----------------------------------
 
@@ -1614,28 +2039,39 @@ ipcMain.on("call:set-active", (e, active, opts) => {
 app.on("will-quit", () => callPriority.restore());
 
 // Right-click "Copy image": main copies the image as shown at once, then the
-// page sends the original's PNG (a tile shows a smaller copy), which replaces
-// it. Only the latest copy's answer counts, and only for a short while, so a
-// slow download can't overwrite something copied since.
+// page sends the original (a tile shows a smaller copy) as PNG, plus its own
+// bytes when it is a JPEG, which replaces it. Only the latest copy's answer
+// counts, and only for a short while, so a slow download can't overwrite
+// something copied since.
+const clipboardFiles = clipboardFilesSupported()
+    ? createClipboardFiles(path.join(app.getPath("userData"), "copied-images"))
+    : null;
+const imageClipboard = { clipboard, ClipboardItem, files: clipboardFiles };
+app.on("will-quit", () => clipboardFiles?.close());
 let copyImageSeq = 0;
 let copyImagePending = null; // { id, at }
 const COPY_IMAGE_WINDOW_MS = 30_000;
-ipcMain.on("context-menu:copy-image-data", (e, id, png) => {
+ipcMain.on("context-menu:copy-image-data", async (e, id, png, jpeg, name) => {
     if (!mainWindow || e.sender !== mainWindow.webContents) return;
     const pending = copyImagePending;
     if (!pending || pending.id !== id) return;
     copyImagePending = null;
     if (Date.now() - pending.at > COPY_IMAGE_WINDOW_MS) return;
-    // Something else copied since (text, another image): leave it.
-    if (clipboard.readImage().isEmpty()) return;
-    let buf;
-    if (png instanceof ArrayBuffer) buf = Buffer.from(png);
-    else if (ArrayBuffer.isView(png))
-        buf = Buffer.from(png.buffer, png.byteOffset, png.byteLength);
-    else return;
-    const img = nativeImage.createFromBuffer(buf);
-    if (img.isEmpty()) return;
-    clipboard.writeImage(img);
+    try {
+        // Something else copied since (text, files): leave it.
+        if (!(await clipboard.has("image/png"))) return;
+        await writeClipboardImage(imageClipboard, { png, jpeg, name });
+    } catch (err) {
+        console.error("Failed to copy full-size image", err);
+    }
+});
+
+// "Copy image" in Zam's own menu, which has the original's bytes at hand.
+ipcMain.handle("context-menu:write-image", async (e, png, jpeg, name) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents)
+        throw new Error("not the main window");
+    if (!(await writeClipboardImage(imageClipboard, { png, jpeg, name })))
+        throw new Error("not a PNG");
 });
 
 // Message actions the renderer offers for the next right-click (see the
@@ -1705,6 +2141,21 @@ function readGpuPrefs() {
     }
 }
 
+// Settings > Debug > GPU experiments (gpuDebug.cjs).
+const gpuDebug = createGpuDebug({
+    dir: app.getPath("userData"),
+    platform: process.platform,
+    flatpak: IN_FLATPAK,
+    env: process.env,
+    home: os.homedir(),
+    readPrefs: readGpuPrefs,
+    writePrefs: writeGpuPrefs,
+});
+ipcMain.handle("gpu:debug-get", () => gpuDebug.get());
+ipcMain.handle("gpu:debug-set", (_e, options) => gpuDebug.set(options));
+ipcMain.handle("gpu:debug-log", () => gpuDebug.readLog());
+ipcMain.handle("gpu:debug-log-clear", () => gpuDebug.clearLog());
+
 const hardwareAccelerationAtLaunch =
     readGpuPrefs().hardwareAcceleration !== false;
 // Set by the crash-loop guard below: this one run goes without the GPU.
@@ -1746,6 +2197,7 @@ ipcMain.handle("gpu:info", async () => {
     const cl = app.commandLine;
     const switches = {};
     for (const name of [
+        ...gpuDebug.switches.map(([name]) => name),
         "enable-features",
         "disable-features",
         "use-gl",
@@ -1774,6 +2226,7 @@ ipcMain.handle("gpu:info", async () => {
         "ZAM_VK_FIXUP",
         "ZAM_NVENC",
         "FLATPAK_ID",
+        ...Object.keys(gpuDebug.env),
     ]) {
         if (process.env[name]) env[name] = process.env[name];
     }
@@ -1834,6 +2287,10 @@ const gameGpuPause = createGameGpuPause({
     pausedAtLaunch: () => gamePausedAtLaunch,
     hardwareAccelerationOn: () => hardwareAccelerationAtLaunch,
     callActive: () => callActive,
+    crashers: () => {
+        const ids = readGpuPrefs().gameGpuCrashers;
+        return Array.isArray(ids) ? ids : [];
+    },
     writePrefs: writeGpuPrefs,
     relaunch: () => relaunchApp(),
     log: (msg) => mainLog.info("gameGpuPause", msg),
@@ -1842,8 +2299,12 @@ gameGpuPause.start();
 app.on("will-quit", () => gameGpuPause.stop());
 
 ipcMain.handle("gpu:set-game-auto", (_e, enabled) => {
-    // Turning it off while paused ends the pause on the next launch.
-    writeGpuPrefs({ gameGpuAuto: enabled ? true : undefined });
+    // Turning it off while paused ends the pause on the next launch, and
+    // forgets the games that crashed the GPU.
+    writeGpuPrefs({
+        gameGpuAuto: enabled ? true : undefined,
+        ...(enabled ? {} : { gameGpuCrashers: undefined }),
+    });
 });
 
 // Settings > Debug: Chromium's memory by process and allocator, plus each
@@ -1998,6 +2459,32 @@ ipcMain.handle("gpu:set-h264-profile-fix", (_e, enabled) => {
     writeGpuPrefs({ h264ProfileFix: enabled ? undefined : false });
 });
 
+// Looked up once, when first asked for: it takes Windows a second or two.
+let npuLookup = null;
+const npuName = () => (npuLookup ??= findNpu());
+// The launch flag only goes by the saved choice, so check that the NPU is
+// still there before using it.
+const webnnActive = async () => webnnAtLaunch && !!(await npuName());
+ipcMain.handle("gpu:webnn-active", webnnActive);
+ipcMain.handle("gpu:webnn-info", async () => {
+    const npu = await npuName();
+    return {
+        npu,
+        enabled: !!npu && readGpuPrefs().webnn === true,
+        activeAtLaunch: await webnnActive(),
+    };
+});
+ipcMain.handle("gpu:set-webnn", async (_e, enabled) => {
+    if (enabled && !(await npuName())) throw new Error("no NPU");
+    writeGpuPrefs({ webnn: enabled ? true : undefined });
+});
+
+// Freeze or free animated images (src/lib/gameQuiet.ts). Chromium applies it
+// as an image loads, so the page sets the ones already up again.
+ipcMain.handle("gpu:set-images-animated", (e, animated) => {
+    e.sender.setImageAnimationPolicy(animated ? "animate" : "noAnimation");
+});
+
 ipcMain.handle("gpu:set-skia-graphite", (_e, enabled) => {
     writeGpuPrefs({
         skiaGraphite: enabled ? true : undefined,
@@ -2044,6 +2531,7 @@ async function detectNvidiaVideo() {
     if (active?.vendorId !== 0x10de) return;
     writeGpuPrefs({ nvidiaDetected: true });
     console.log("NVIDIA GPU detected; restarting for hardware video decode");
+    recordRestartWindow();
     app.relaunch({ execPath: "/app/bin/zam", args: process.argv.slice(1) });
     isQuitting = true;
     app.quit();
@@ -2190,6 +2678,58 @@ async function trimRendererIfIdle() {
             RENDERER_TRIM_CALL_MS,
         );
         rendererTrimTimer.unref?.();
+    }
+}
+
+// The same collection for a window in sight that nobody is using
+// (idleCollect.cjs says when).
+const IDLE_COLLECT_CHECK_MS = 60_000;
+let unfocusedSince = Date.now();
+let idleCollectFloor = null;
+let idleCollecting = false;
+
+function idleInSightNow() {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const focused = mainWindow.isFocused();
+    return idleInSight({
+        outOfSight: windowOutOfSight(),
+        callActive,
+        videoPlaying,
+        systemIdleMs: powerMonitor.getSystemIdleTime() * 1000,
+        unfocusedMs: focused ? null : Date.now() - unfocusedSince,
+    });
+}
+
+async function collectIfIdleInSight() {
+    if (idleCollecting || !idleInSightNow()) return;
+    const dbg = mainWindow.webContents.debugger;
+    // Someone else's session (trimRendererIfIdle, a debugging tool): next time.
+    if (dbg.isAttached()) return;
+    idleCollecting = true;
+    let attachedHere = false;
+    try {
+        dbg.attach("1.3");
+        attachedHere = true;
+        const before = heapBytes(await dbg.sendCommand("Runtime.getHeapUsage"));
+        // A reload starts a smaller heap than the last one was left with.
+        if (idleCollectFloor !== null && before < idleCollectFloor) {
+            idleCollectFloor = before;
+        }
+        if (!worthCollecting(before, idleCollectFloor)) return;
+        if (!idleInSightNow()) return;
+        await dbg.sendCommand("HeapProfiler.collectGarbage");
+        idleCollectFloor = heapBytes(
+            await dbg.sendCommand("Runtime.getHeapUsage"),
+        );
+    } catch (err) {
+        console.error("idle collection failed:", err);
+    } finally {
+        idleCollecting = false;
+        if (attachedHere) {
+            try {
+                dbg.detach();
+            } catch {}
+        }
     }
 }
 
@@ -2349,6 +2889,7 @@ function startMemoryGuard() {
     if (memoryGuardTimer) return;
     memoryGuardTimer = setInterval(runMemoryGuard, MEMORY_GUARD_INTERVAL_MS);
     memoryGuardTimer.unref?.();
+    setInterval(collectIfIdleInSight, IDLE_COLLECT_CHECK_MS).unref?.();
 }
 
 app.on("will-quit", () => {
@@ -2377,6 +2918,7 @@ app.on("child-process-gone", (_e, details) => {
 let gpuCrashes = 0;
 app.on("child-process-gone", (_e, details) => {
     if (!nvidiaVulkanVideo || details.type !== "GPU") return;
+    if (gpuDebug.keepAfterCrash) return;
     if (details.reason === "clean-exit" || details.reason === "killed") return;
     if (isRepaintExit()) return;
     if (!videoPlaying && Date.now() - videoStoppedAt > 5000) return;
@@ -2387,9 +2929,10 @@ app.on("child-process-gone", (_e, details) => {
 // A game holding the video memory: restart without the GPU while it runs
 // (opt-in, Settings > Debug). The game state is fed from rich presence.
 app.on("child-process-gone", (_e, details) => {
-    if (details.type !== "GPU") return;
-    if (details.reason === "clean-exit" || details.reason === "killed") return;
-    if (isRepaintExit()) return;
+    if (details.type !== "GPU" || isQuitting) return;
+    // "killed" counts: our own kills are repaints, and the rest are the
+    // system taking it down, which is what running out of memory looks like.
+    if (details.reason === "clean-exit" || isRepaintExit()) return;
     gameGpuPause.onGpuExit();
 });
 
@@ -2495,6 +3038,8 @@ app.on("child-process-gone", (_e, details) => {
 });
 
 function relaunchApp() {
+    recordRestartWindow();
+    gpuDebug.confirm();
     // In Flatpak, start over through the launcher so zypak and the libva
     // setup in zam.sh apply again; process.execPath is the bare Electron.
     app.relaunch(
@@ -2582,6 +3127,33 @@ app.on("web-contents-created", (_e, contents) => {
 });
 let nextShareRequestId = 1;
 
+// While the picker is open, the applications with audio are looked up again: an
+// app only has a stream while it plays, so one started (or resumed) after the
+// picker opened would otherwise be missing from the list.
+const SHARE_APPS_REFRESH_MS = 2000;
+function shareAppList(apps) {
+    return apps.map((a) => ({ id: a.id, name: a.name, active: a.active }));
+}
+function refreshShareApps(requestId, backend) {
+    setTimeout(async () => {
+        if (!pendingShareRequests.has(requestId)) return;
+        try {
+            const apps = await backend.listApps();
+            const pending = pendingShareRequests.get(requestId);
+            if (!pending || !mainWindow || mainWindow.isDestroyed()) return;
+            // Kept, not replaced: a pick may name an app that just went quiet.
+            for (const a of apps) pending.appTargets.set(a.id, a.target);
+            mainWindow.webContents.send("screenshare:audio-apps", {
+                requestId,
+                apps: shareAppList(apps),
+            });
+        } catch (err) {
+            console.error("share audio app refresh failed:", err);
+        }
+        refreshShareApps(requestId, backend);
+    }, SHARE_APPS_REFRESH_MS);
+}
+
 // Granting nothing makes getDisplayMedia() reject with NotAllowedError, which
 // the renderer already treats as "the user dismissed the picker" (no toast).
 function denyShareRequest(pending) {
@@ -2596,10 +3168,11 @@ function denyShareRequest(pending) {
 }
 
 // What "system" means here: Zam's own capture that leaves Zam out, else
-// Electron's loopback (Windows only; asking for it elsewhere would fail the
-// whole request), else nothing.
+// Electron's loopback (Windows and macOS; asking for it elsewhere would fail
+// the whole request), else nothing.
 function systemAudioMode(backend) {
     if (backend) return "exclude-self";
+    if (process.platform === "darwin") return macSystemAudio(os.release());
     return process.platform === "win32" ? "loopback" : null;
 }
 
@@ -2696,7 +3269,40 @@ function startGrantedShareAudio(pending, plan, backend, requestId) {
         });
 }
 
+// Apple's picker (macOS 15+), which needs no screen recording permission.
+// Electron's useSystemPicker answers with this same source but never with
+// audio, so it is granted by hand: "window:-4:<n>" is Chromium's id for "ask
+// the system picker" (kMacOsNativePickerId, Electron lib/browser/api/
+// session.ts), with a new number for each share.
+let nextMacPickerId = -1;
+function grantMacPicker(request, callback) {
+    const streams = {
+        video: { id: `window:-4:${nextMacPickerId--}`, name: "" },
+    };
+    // Apple's picker doesn't mention audio, so only Zam's own shares carry
+    // it (there it's a setting), never a widget's.
+    const own =
+        displayRequesterOrigin(
+            request.frame ? request.frame.origin : request.securityOrigin,
+            appOrigins(),
+        ) === null;
+    if (request.audioRequested && own && systemAudioMode(null))
+        streams.audio = "loopback";
+    callback(streams);
+}
+
 function setupDisplayMediaHandler() {
+    if (process.platform === "darwin" && macHasSystemPicker(os.release())) {
+        session.defaultSession.setDisplayMediaRequestHandler((request, cb) => {
+            try {
+                grantMacPicker(request, cb);
+            } catch (err) {
+                console.error("screen-share grant failed:", err);
+                cb({});
+            }
+        });
+        return;
+    }
     session.defaultSession.setDisplayMediaRequestHandler(
         async (request, callback) => {
             let sources = [];
@@ -2732,11 +3338,7 @@ function setupDisplayMediaHandler() {
                 ? {
                       system: systemAudioMode(backend),
                       windowApp: !!backend && backend.name === "wasapi",
-                      apps: apps.map((a) => ({
-                          id: a.id,
-                          name: a.name,
-                          active: a.active,
-                      })),
+                      apps: shareAppList(apps),
                   }
                 : null;
             if (!sources.length || !mainWindow || mainWindow.isDestroyed()) {
@@ -2794,6 +3396,7 @@ function setupDisplayMediaHandler() {
                             : s.thumbnail.toDataURL(),
                     })),
                 });
+                if (backend) refreshShareApps(requestId, backend);
             } catch (err) {
                 console.error("screen-share picker dispatch failed:", err);
                 const pending = pendingShareRequests.get(requestId);
@@ -2803,9 +3406,6 @@ function setupDisplayMediaHandler() {
                 }
             }
         },
-        // macOS only (and Experimental there): when the OS picker is available
-        // Electron uses it and never calls our handler.
-        { useSystemPicker: true },
     );
 }
 
@@ -2903,12 +3503,28 @@ const RENDERER_RELOAD_LIMIT = 3;
 const RENDERER_RELOAD_WINDOW_MS = 60_000;
 const rendererReloadTimes = [];
 
-async function createWindow() {
-    const url = await startServer();
+// Started once and kept: a push-started Zam that becomes the full app already
+// has it running.
+let appServer = null;
+async function appUrl() {
+    appServer ??= startServer();
+    const url = await appServer;
     appServerOrigin = new URL(url).origin;
+    return url;
+}
+
+async function createWindow() {
+    const url = await appUrl();
     const savedState = loadWindowState();
+    let openAs = restartWindowState.take();
+    // "Start minimised to tray": a login launch stays in the tray.
+    if (startHiddenAtLogin === null) {
+        startHiddenAtLogin = autostart.startHidden(process.argv);
+        if (startHiddenAtLogin && openAs === "shown") openAs = "hidden";
+    }
 
     mainWindow = new BrowserWindow({
+        show: openAs === "shown",
         width: savedState.width,
         height: savedState.height,
         ...(savedState.x !== undefined
@@ -2937,7 +3553,31 @@ async function createWindow() {
     });
     proxyManager.applyIpPolicy();
 
-    if (savedState.maximized) mainWindow.maximize();
+    // maximize() shows a hidden window, so a window restarted out of sight is
+    // maximised once it comes back instead.
+    if (savedState.maximized) {
+        if (openAs === "shown") mainWindow.maximize();
+        else {
+            const maximizeOnReturn = () => {
+                if (!mainWindow || mainWindow.isDestroyed()) return;
+                mainWindow.off("show", maximizeOnReturn);
+                mainWindow.off("restore", maximizeOnReturn);
+                mainWindow.maximize();
+            };
+            mainWindow.on("show", maximizeOnReturn);
+            mainWindow.on("restore", maximizeOnReturn);
+        }
+    }
+    // Restarted from the tray: stays there (the tray icon brings it back).
+    // Restarted minimised: a taskbar button, not a window over the user's.
+    // Windows and macOS minimise a never-shown window straight to the taskbar
+    // or Dock; Linux window managers may ignore that for an unmapped window.
+    // Restarted while another app was in use: on screen again without the focus.
+    if (openAs === "inactive") mainWindow.showInactive();
+    if (openAs === "minimized") {
+        if (process.platform === "linux") mainWindow.showInactive();
+        mainWindow.minimize();
+    }
 
     // Save on every size/position change (debounced: resize and move fire
     // continuously while dragging), and once more on close below.
@@ -2981,6 +3621,9 @@ async function createWindow() {
     // focus or show was still queued); those must not touch it.
     const liveWindow = () =>
         mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+    mainWindow.on("blur", () => {
+        unfocusedSince = Date.now();
+    });
     mainWindow.on("focus", () => {
         const win = liveWindow();
         if (!win) return;
@@ -3038,7 +3681,8 @@ async function createWindow() {
         mainLog.info("renderer responsive again"),
     );
 
-    mainWindow.loadURL(url);
+    mainWindow.loadURL(url + startHash);
+    startHash = "";
 
     const appOrigin = new URL(url).origin;
 
@@ -3046,19 +3690,28 @@ async function createWindow() {
     // One exception: the call's floating video (src/lib/stores/callPip.svelte.ts),
     // a blank popup the page fills itself. Chromium's own picture-in-picture
     // window prints the page origin on it, our loopback address and port.
-    // Only the app's own page may open a widget window. A widget's frame has
+    // Only the app's own page may open these windows. A widget's frame has
     // no referrer (referrerpolicy="no-referrer"), so a widget cannot open an
     // always-on-top window of its own through this name.
     const fromAppPage = (referrer) => {
         try {
-            return new URL(referrer?.url ?? "").origin === appOrigin;
+            const page = new URL(referrer?.url ?? "");
+            // The bundle widget runner is served from the app's origin too.
+            return (
+                page.origin === appOrigin &&
+                page.pathname !== "/widget-runner.html"
+            );
         } catch {
             return false;
         }
     };
     mainWindow.webContents.setWindowOpenHandler(
         ({ url, frameName, referrer }) => {
-            if (url === "about:blank" && frameName === CALL_PIP_FRAME) {
+            if (
+                url === "about:blank" &&
+                frameName === CALL_PIP_FRAME &&
+                fromAppPage(referrer)
+            ) {
                 const size = pendingCallPipSize ?? { width: 480, height: 270 };
                 pendingCallPipSize = null;
                 return {
@@ -3090,7 +3743,11 @@ async function createWindow() {
                 };
             }
             // The call's pop-out: a normal framed, resizable window the page fills.
-            if (url === "about:blank" && frameName === CALL_POPOUT_FRAME) {
+            if (
+                url === "about:blank" &&
+                frameName === CALL_POPOUT_FRAME &&
+                fromAppPage(referrer)
+            ) {
                 return {
                     action: "allow",
                     overrideBrowserWindowOptions: {
@@ -3187,6 +3844,7 @@ async function createWindow() {
             callPopoutWindows.add(win);
             win.on("closed", () => callPopoutWindows.delete(win));
             win.removeMenu();
+            win.webContents.on("will-navigate", (e) => e.preventDefault());
             win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
             return;
         }
@@ -3487,7 +4145,7 @@ function createTray() {
     tray.setToolTip("Zam");
     tray.setContextMenu(
         Menu.buildFromTemplate([
-            { label: "Show", click: showWindow },
+            { label: "Show", click: () => showWindow("tray menu") },
             // Reachable when the window itself is drawn too badly to use.
             { label: "Repaint", click: repaintGpu },
             { type: "separator" },
@@ -3500,7 +4158,7 @@ function createTray() {
             },
         ]),
     );
-    tray.on("click", showWindow);
+    tray.on("click", () => showWindow("tray icon"));
 }
 
 // Single-instance: focus the existing window instead of launching a second copy.
@@ -3520,6 +4178,9 @@ const features = [
 // decode on Wayland doesn't work yet, so Wayland decodes in software. Outside
 // Flatpak the host's driver may be older, so leave it off. Electron runs on
 // Wayland in a Wayland session (Electron 38+ default) unless told otherwise.
+for (const [name, value] of gpuDebug.switches) {
+    app.commandLine.appendSwitch(name, value);
+}
 const ozone =
     app.commandLine.getSwitchValue("ozone-platform") ||
     app.commandLine.getSwitchValue("ozone-platform-hint");
@@ -3615,6 +4276,11 @@ if (nvidiaEncode) {
         app.commandLine.appendSwitch("disable-accelerated-video-decode");
     }
 }
+// WebNN, for FastEnhancer on an NPU (src/lib/audio/fastenhancerNnEngine.ts).
+// Chromium still has it behind a flag. It can only be turned on with an NPU
+// (webnn.cjs); without one it runs on the CPU, slower than our own engine.
+const webnnAtLaunch = webnnReachesNpus() && readGpuPrefs().webnn === true;
+if (webnnAtLaunch) features.push("WebMachineLearningNeuralNetwork");
 // Skia's Graphite backend (Dawn: D3D11/D3D12/Metal/Vulkan) instead of Ganesh,
 // for debugging rendering. Needs hardware acceleration; off by default.
 // If it breaks the window the settings can't be reached to turn it off, so a
@@ -3662,9 +4328,10 @@ if (skiaGraphiteAtLaunch) {
         });
     });
 }
+features.push(...gpuDebug.enable);
 app.commandLine.appendSwitch(
     "enable-features",
-    features.filter(Boolean).join(","),
+    features.filter((f) => f && !gpuDebug.disable.includes(f)).join(","),
 );
 // A window hidden for 5 minutes gets its chained timers cut to one wake-up a
 // minute, which delays sync (and so incoming call rings) while Zam sits in the
@@ -3674,6 +4341,7 @@ app.commandLine.appendSwitch(
     [
         app.commandLine.getSwitchValue("disable-features"),
         "IntensiveWakeUpThrottling",
+        ...gpuDebug.disable,
     ]
         .filter(Boolean)
         .join(","),
@@ -3695,6 +4363,7 @@ app.commandLine.appendSwitch(
 // profile, so wait for it instead of handing over and quitting.
 const AFTER_UPDATE_WAIT_MS = 30 * 1000;
 const AFTER_UPDATE_RETRY_MS = 250;
+const TOAST_START_WAIT_MS = 15 * 1000;
 
 //
 // Zam opened again while the silent Windows installer it handed over to is
@@ -3737,11 +4406,59 @@ if (QUIT_FOR_UPDATE) {
         };
         retry();
     });
+} else if (
+    process.platform === "win32" &&
+    process.argv.includes(TOAST_START_FLAG)
+) {
+    // Windows started this one for a click or reply on a notification, which it
+    // delivers in a moment. Only then ask for the lock: a Zam that already runs
+    // may not have been ready for it, and gets it passed on that way.
+    app.whenReady().then(() => {
+        app.setAppUserModelId(APP_USER_MODEL_ID);
+        let decided = false;
+        const decide = () => {
+            if (decided) return;
+            decided = true;
+            if (app.requestSingleInstanceLock({ activations })) startApp();
+            else app.quit();
+        };
+        listenForActivations(decide);
+        setTimeout(decide, TOAST_START_WAIT_MS);
+    });
 } else if (app.requestSingleInstanceLock()) startApp();
-else app.quit();
+else {
+    // zam.sh marked this start as unconfirmed, but it never was one.
+    gpuDebug.confirm();
+    app.quit();
+}
+
+let proxyReady = Promise.resolve();
+
+/** The window, the tray and everything that runs beside them. A push-started
+ *  process gets here when the user opens Zam or clicks a notification. */
+function startFullApp(hash = "") {
+    pushWake?.stop();
+    pushWake = null;
+    startHash = hash;
+    takeActivations();
+    void proxyReady.then(() => createWindow());
+    createTray();
+    setupAutoUpdater();
+    startMemoryGuard();
+    detectNvidiaVideo();
+    void forgetStaleEncodeCrash();
+    autostart.refresh();
+    void desktopPush.start();
+}
 
 function startApp() {
-    app.on("second-instance", (_e, argv) => {
+    gpuDebug.started();
+    app.on("second-instance", (_e, argv, _cwd, extra) => {
+        if (argv.includes(TOAST_START_FLAG)) {
+            if (Array.isArray(extra?.activations))
+                extra.activations.forEach(activated);
+            return;
+        }
         if (argv.includes(QUIT_FOR_UPDATE_FLAG)) {
             isQuitting = true;
             appAudio.stop();
@@ -3749,15 +4466,24 @@ function startApp() {
             app.quit();
             return;
         }
+        // A push raced our own start. This Zam is running, so it syncs.
+        if (argv.includes(PUSH_WAKE_FLAG)) return;
+        // Opened while only here for a push.
+        if (pushWake) {
+            startFullApp();
+            return;
+        }
         // The update we just started, up and waiting for this process to quit.
         if (argv.includes(AFTER_UPDATE_FLAG)) flatpakShell?.newVersionStarted();
-        else showWindow();
+        else showWindow("Zam was started again");
     });
 
     app.whenReady().then(() => {
         // Required on Windows for native (Web Notification API) notifications
         // to display and be attributed to the app.
         app.setAppUserModelId(APP_USER_MODEL_ID);
+        // A picture copied just before a crash.
+        clipboardFiles?.wipe();
         // Before any window loads: widgets and embeds are third-party frames
         // and must not inherit Electron's grant-everything default.
         installPermissionHandlers(session.defaultSession, {
@@ -3769,21 +4495,26 @@ function startApp() {
         // Before the server starts: it serves whichever UI this picks.
         setupBundleUpdater();
         // The proxy first, so the page's first requests already use it.
-        proxyManager.apply().finally(() => createWindow());
-        createTray();
-        setupAutoUpdater();
-        startMemoryGuard();
-        detectNvidiaVideo();
-        void forgetStaleEncodeCrash();
-        autostart.refresh();
+        proxyReady = proxyManager.apply().catch(() => {});
+        // A reply needs no window.
+        const forReply = activations.some(({ text }) => text !== null);
+        if (PUSH_WAKE || forReply) void proxyReady.then(startPushWake);
+        else startFullApp();
     });
 
     app.on("activate", () => {
+        if (pushWake) {
+            startFullApp();
+            return;
+        }
         if (BrowserWindow.getAllWindows().length === 0) createWindow();
-        else showWindow();
+        else showWindow("app activated");
     });
 
     app.on("before-quit", () => {
+        // What asked for it, for "Zam closed itself" reports. No such line
+        // before the next start means a crash.
+        mainLog.info("quit", new Error("asked for by").stack);
         isQuitting = true;
         globalHotkeys.stop();
     });

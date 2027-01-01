@@ -5,6 +5,11 @@ import {
 } from "./inactiveAccountNotifier";
 import type { StoredAccount } from "$lib/utils/accounts";
 
+const refreshMock = vi.hoisted(() => vi.fn());
+vi.mock("$lib/inactiveAccountTokens", () => ({
+    refreshInactiveAccount: refreshMock,
+}));
+
 const alice: StoredAccount = {
     userId: "@alice:hs",
     accessToken: "tokA",
@@ -16,6 +21,7 @@ const bob: StoredAccount = {
     accessToken: "tokB",
     deviceId: "DEVB",
     homeserverUrl: "https://hs.example",
+    pushTag: "bobs-push-tag-000",
 };
 
 const note = (id: string, ts: number) => ({
@@ -33,6 +39,8 @@ const note = (id: string, ts: number) => ({
 
 let serverNotifications: unknown[] = [];
 let status = 200;
+let events: Record<string, unknown> = {};
+let sendPush: (message: string) => void = () => {};
 const requests: { url: string; token: string }[] = [];
 
 function json(body: unknown, code = 200) {
@@ -46,6 +54,7 @@ beforeEach(() => {
     vi.useFakeTimers();
     serverNotifications = [];
     status = 200;
+    events = {};
     requests.length = 0;
     vi.stubGlobal(
         "fetch",
@@ -58,6 +67,12 @@ beforeEach(() => {
                 return status === 200
                     ? json({ notifications: serverNotifications })
                     : json({ errcode: "M_UNKNOWN_TOKEN" }, status);
+            const eventId = /\/event\/([^/]+)$/.exec(url)?.[1];
+            if (eventId) {
+                const event = events[decodeURIComponent(eventId)];
+                if (event === "offline") throw new TypeError("network");
+                return event ? json(event) : json({}, 404);
+            }
             if (url.includes("/state/m.room.name/"))
                 return json({ name: "Bob's room" });
             if (url.includes("/state/m.room.member/"))
@@ -77,9 +92,23 @@ function start(posted: AccountNotice[]) {
         accounts: () => [alice, bob],
         activeUserId: () => alice.userId,
         post: (n) => posted.push(n),
+        onPush: (cb) => {
+            sendPush = cb;
+            return () => (sendPush = () => {});
+        },
         intervalMs: 30_000,
     });
 }
+
+const push = (eventId: string, tag = "bobs-push-tag-000", more = {}) =>
+    JSON.stringify({
+        notification: {
+            event_id: eventId,
+            room_id: "!room:hs",
+            devices: [{ data: { default_payload: { zam_tag: tag } } }],
+            ...more,
+        },
+    });
 
 describe("inactive account notifier", () => {
     it("polls only the inactive account, with its own token", async () => {
@@ -142,6 +171,75 @@ describe("inactive account notifier", () => {
         stop();
     });
 
+    it("shows a push at once, and the poll does not repeat it", async () => {
+        const posted: AccountNotice[] = [];
+        const stop = start(posted);
+        await vi.advanceTimersByTimeAsync(1);
+        events.$p = { ...note("$p", 1).event, origin_server_ts: Date.now() };
+        sendPush(push("$p"));
+        sendPush(push("$p"));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(posted).toEqual([
+            {
+                userId: "@bob:hs",
+                roomId: "!room:hs",
+                eventId: "$p",
+                title: "Bob's room",
+                sender: "Carol",
+                body: "text of $p",
+                loud: true,
+            },
+        ]);
+        serverNotifications = [note("$p", 200)];
+        await vi.advanceTimersByTimeAsync(35_000);
+        expect(posted).toHaveLength(1);
+        stop();
+    });
+
+    it("shows a push it cannot read, without the text", async () => {
+        const posted: AccountNotice[] = [];
+        const stop = start(posted);
+        await vi.advanceTimersByTimeAsync(1);
+        events.$p = "offline";
+        sendPush(push("$p", undefined, { prio: "low" }));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(posted.map((n) => [n.eventId, n.body, n.loud])).toEqual([
+            ["$p", "", false],
+        ]);
+        stop();
+    });
+
+    it("leaves out pushes for the open account, old ones and its own", async () => {
+        const posted: AccountNotice[] = [];
+        const stop = start(posted);
+        await vi.advanceTimersByTimeAsync(1);
+        events.$old = {
+            ...note("$old", 1).event,
+            origin_server_ts: Date.now() - 3_600_000,
+        };
+        events.$own = { ...note("$own", 1).event, sender: "@bob:hs" };
+        events.$a = note("$a", 1).event;
+        sendPush(push("$old"));
+        sendPush(push("$own"));
+        sendPush(push("$a", "@alice:hs"));
+        sendPush(push("$a", "nobody-here-000000"));
+        sendPush("not json");
+        await vi.advanceTimersByTimeAsync(1);
+        expect(posted).toEqual([]);
+        stop();
+    });
+
+    it("asks the server's list when the event itself is refused", async () => {
+        const posted: AccountNotice[] = [];
+        const stop = start(posted);
+        await vi.advanceTimersByTimeAsync(1);
+        serverNotifications = [note("$invite", 200)];
+        sendPush(push("$invite"));
+        await vi.advanceTimersByTimeAsync(10);
+        expect(posted.map((n) => n.eventId)).toEqual(["$invite"]);
+        stop();
+    });
+
     it("stops polling an account whose token is refused", async () => {
         status = 401;
         const stop = start([]);
@@ -181,5 +279,64 @@ describe("inactive account notifier", () => {
         const after = requests.length;
         await vi.advanceTimersByTimeAsync(120_000);
         expect(requests.length).toBe(after);
+    });
+
+    it("refreshes an expired OAuth token and misses nothing", async () => {
+        const posted: AccountNotice[] = [];
+        let oauthBob: StoredAccount = {
+            ...bob,
+            refreshToken: "r1",
+            oauth: { clientId: "c", issuer: "https://auth.example" },
+        };
+        refreshMock.mockImplementation(async () => {
+            status = 200;
+            oauthBob = { ...oauthBob, accessToken: "tokB2" };
+            return { accessToken: "tokB2" };
+        });
+        serverNotifications = [note("$old", 100)];
+        const stop = startInactiveAccountNotifier({
+            accounts: () => [alice, oauthBob],
+            activeUserId: () => alice.userId,
+            post: (n) => posted.push(n),
+            intervalMs: 30_000,
+        });
+        await vi.advanceTimersByTimeAsync(1);
+        // The token expires, and a message arrives before the next poll.
+        status = 401;
+        serverNotifications = [note("$new", 200), note("$old", 100)];
+        await vi.advanceTimersByTimeAsync(35_000);
+        expect(refreshMock).toHaveBeenCalledWith("@bob:hs", "tokB");
+        expect(posted.map((n) => n.eventId)).toEqual(["$new"]);
+
+        // A refresh elsewhere between two polls keeps the cursor as well.
+        oauthBob = { ...oauthBob, accessToken: "tokB3" };
+        serverNotifications = [note("$newer", 300), ...serverNotifications];
+        await vi.advanceTimersByTimeAsync(35_000);
+        expect(posted.map((n) => n.eventId)).toEqual(["$new", "$newer"]);
+        stop();
+    });
+
+    it("says what a pushed reply answers", async () => {
+        const posted: AccountNotice[] = [];
+        const stop = start(posted);
+        await vi.advanceTimersByTimeAsync(1);
+        events.$parent = {
+            type: "m.room.message",
+            sender: "@bob:hs",
+            content: { msgtype: "m.text", body: "a question" },
+        };
+        events.$reply = {
+            ...note("$reply", 1).event,
+            origin_server_ts: Date.now(),
+            content: {
+                msgtype: "m.text",
+                body: "an answer",
+                "m.relates_to": { "m.in_reply_to": { event_id: "$parent" } },
+            },
+        };
+        sendPush(push("$reply"));
+        await vi.advanceTimersByTimeAsync(1);
+        expect(posted[0].quote).toEqual({ sender: null, text: "a question" });
+        stop();
     });
 });

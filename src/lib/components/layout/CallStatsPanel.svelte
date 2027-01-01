@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import { X } from "lucide-svelte";
@@ -628,10 +630,10 @@
 {/snippet}
 
 {#snippet stream(s: RtpStreamSummary)}
-    <div class="min-w-0 rounded bg-zam-backgroundSecondary px-3 py-2">
+    <div class="min-w-0 rounded-lg bg-zam-backgroundSecondary px-3 py-2">
         <h4 class="flex flex-wrap items-baseline gap-x-2 mb-1">
             <span class="font-medium text-zam-textPrimary"
-                >{streamTitle(s)}</span
+                >{@html renderPlainTextWithTwemoji(streamTitle(s))}</span
             >
             <span class="text-xs text-zam-textMuted">
                 {s.direction === "send"
@@ -713,9 +715,9 @@
 {#snippet video(v: VideoView)}
     {@const tr = v.track}
     {@const s = v.stream}
-    <div class="min-w-0 rounded bg-zam-backgroundSecondary px-3 py-2">
+    <div class="min-w-0 rounded-lg bg-zam-backgroundSecondary px-3 py-2">
         <h4 class="font-medium text-zam-textPrimary mb-1">
-            {videoTitle(v)}
+            {@html renderPlainTextWithTwemoji(videoTitle(v))}
         </h4>
         <p class="text-xs mb-1 {TONE_CLASS[v.tone]}">
             {videoStatusLabel(v.status)}
@@ -805,13 +807,13 @@
             <button
                 onclick={() => void copyJson()}
                 disabled={!connections?.length}
-                class="ms-auto px-2.5 py-1 rounded text-sm bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                class="ms-auto px-2.5 py-1 rounded text-sm bg-zam-backgroundSecondary text-zam-textPrimary hover:bg-hover disabled:opacity-50"
             >
                 {t("callStats.copyJson")}
             </button>
             <button
                 onclick={onClose}
-                class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                class="icon-button p-1.5"
                 title={t("common.closeDialog")}
                 aria-label={t("common.closeDialog")}
             >
@@ -859,21 +861,21 @@
                 {/if}
             </div>
             {#if connections === null}
-                <p class="text-zam-textMuted">{t("callStats.loading")}</p>
+                <LoadingMessage message={t("callStats.loading")} />
             {:else if connections.length === 0}
                 <p class="text-zam-textMuted">{t("callStats.notInCall")}</p>
             {:else}
                 {#if serverSwitchedTcp}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
                     >
                         {t("callStats.serverSwitchedTcp")}
                     </p>
                 {:else if anyTcp}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
                     >
                         {t("callStats.tcpWarning")}
                     </p>
@@ -881,7 +883,7 @@
                 {#if cpuLimited}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-danger/15 text-zam-textPrimary"
                     >
                         {t("callStats.cpuLimitHint")}
                     </p>
@@ -889,7 +891,7 @@
                 {#if softwareEncode}
                     <p
                         role="status"
-                        class="rounded px-3 py-2 bg-zam-warning/15 text-zam-textPrimary"
+                        class="rounded-lg px-3 py-2 bg-zam-warning/15 text-zam-textPrimary"
                     >
                         {t("callStats.softwareEncodeHint")}
                     </p>
@@ -1015,7 +1017,9 @@
                                                 <td
                                                     class="py-1 pe-2 font-sans text-zam-textPrimary truncate max-w-[12rem]"
                                                     title={p.identity}
-                                                    >{p.name}</td
+                                                    >{@html renderPlainTextWithTwemoji(
+                                                        p.name,
+                                                    )}</td
                                                 >
                                                 <td
                                                     class="py-1 pe-2 font-sans {TONE_CLASS[

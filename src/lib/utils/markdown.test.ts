@@ -228,6 +228,21 @@ describe("parseMarkdown — block formatting", () => {
         );
     });
 
+    it("keeps the typed numbers when blank lines split an ordered list", () => {
+        const { formattedBody } = parseMarkdown("1. a\n\n\n2. b\n\n3. c\n4. d");
+        expect(formattedBody.match(/<ol.*?<\/ol>/g)).toEqual([
+            "<ol><li>a</li></ol>",
+            '<ol start="2"><li>b</li></ol>',
+            '<ol start="3"><li>c</li><li>d</li></ol>',
+        ]);
+    });
+
+    it("leaves a number too large for a list start as typed", () => {
+        expect(parseMarkdown("99999999999. a").formattedBody).toBe(
+            "99999999999. a",
+        );
+    });
+
     it("renders -# subtext as <small>", () => {
         const result = parseMarkdown("-# muted helper text");
         expect(result.formattedBody).toBe("<small>muted helper text</small>");
@@ -356,6 +371,20 @@ describe("parseMarkdown — edge cases and combinations", () => {
         expect(result.formattedBody).toContain("<ul><li>list item</li></ul>");
         expect(result.formattedBody).toContain("<pre><code>code</code></pre>");
         expect(result.formattedBody).toContain("More text");
+    });
+
+    it("adds no line breaks for blank lines around a list", () => {
+        const result = parseMarkdown("Before\n\n- one\n- two\n\nAfter");
+
+        expect(result.formattedBody).toBe(
+            "Before<br>\n<ul><li>one</li><li>two</li></ul><br>\nAfter",
+        );
+    });
+
+    it("keeps blank lines between plain paragraphs", () => {
+        const result = parseMarkdown("one\n\ntwo");
+
+        expect(result.formattedBody).toBe("one<br>\n<br>\ntwo");
     });
 
     it("returns hasFormatting=false for plain text", () => {

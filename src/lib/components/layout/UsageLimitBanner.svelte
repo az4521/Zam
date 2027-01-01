@@ -86,7 +86,7 @@
         <button
             onclick={dismissUsageLimitBanner}
             aria-label={t("usageLimits.dismiss")}
-            class="flex-shrink-0 text-zam-textMuted hover:text-zam-textPrimary"
+            class="icon-button flex-shrink-0 p-1 -m-1"
         >
             <svg
                 class="h-4 w-4"

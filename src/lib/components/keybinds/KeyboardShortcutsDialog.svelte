@@ -52,14 +52,13 @@
         <button
             type="button"
             onclick={onCustomize}
-            class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white"
-            >{t("keybinds.customize")}</button
+            class="button button-primary">{t("keybinds.customize")}</button
         >
         <button
             type="button"
             onclick={onClose}
             aria-label={t("common.closeDialog")}
-            class="p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover"
+            class="icon-button p-1.5"
         >
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"
                 ><path

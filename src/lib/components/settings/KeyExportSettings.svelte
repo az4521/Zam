@@ -16,11 +16,6 @@
     } from "$lib/utils/keyBackup";
     import { saveObjectUrl, revokeLater } from "$lib/utils/saveFile";
 
-    const inputClass =
-        "w-full rounded bg-zam-backgroundSecondary px-3 py-2 text-sm text-zam-textPrimary outline-none focus:ring-2 focus:ring-zam-accent";
-    const buttonClass =
-        "px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50";
-
     // ── Export ──
     let exportPass = $state("");
     let exportConfirm = $state("");
@@ -107,43 +102,43 @@
     }
 </script>
 
-<section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-4">
-    <div>
-        <p class="text-sm font-medium text-zam-textPrimary">
+<section class="space-y-4">
+    <div class="space-y-1">
+        <h3 class="section-heading">
             {t("keyExportSettings.exportOrImportRoomKeys")}
-        </p>
-        <p class="text-xs text-zam-textMuted mt-1">
+        </h3>
+        <p class="text-xs text-zam-textMuted">
             {t("keyExportSettings.aKeyFileLetsAnotherApp")}
         </p>
     </div>
 
     <form
-        class="space-y-2"
+        class="px-3 md:px-3.5 space-y-2"
         onsubmit={(e) => {
             e.preventDefault();
             doExport();
         }}
     >
-        <p
-            class="text-xs font-bold uppercase text-zam-textSecondary tracking-wide"
-        >
+        <p class="text-sm font-medium text-zam-textPrimary">
             {t("keyExportSettings.export")}
         </p>
         <input
+            enterkeyhint="next"
             type="password"
             bind:value={exportPass}
             autocomplete="new-password"
             placeholder={t("keyExportSettings.passphrase")}
             aria-label={t("keyExportSettings.passphrase")}
-            class={inputClass}
+            class="field w-full"
         />
         <input
+            enterkeyhint="done"
             type="password"
             bind:value={exportConfirm}
             autocomplete="new-password"
             placeholder={t("keyExportSettings.confirmPassphrase")}
             aria-label={t("keyExportSettings.confirmPassphrase")}
-            class={inputClass}
+            class="field w-full"
         />
         {#if mismatch}
             <p class="text-xs text-zam-danger">
@@ -153,7 +148,7 @@
         <button
             type="submit"
             disabled={exporting || !exportPass || exportPass !== exportConfirm}
-            class={buttonClass}
+            class="button button-primary"
         >
             {exporting
                 ? t("keyExportSettings.exporting")
@@ -172,15 +167,13 @@
     </form>
 
     <form
-        class="space-y-2"
+        class="px-3 md:px-3.5 space-y-2"
         onsubmit={(e) => {
             e.preventDefault();
             doImport();
         }}
     >
-        <p
-            class="text-xs font-bold uppercase text-zam-textSecondary tracking-wide"
-        >
+        <p class="text-sm font-medium text-zam-textPrimary">
             {t("keyExportSettings.import")}
         </p>
         <input
@@ -195,23 +188,24 @@
             class="block w-full text-sm text-zam-textMuted file:me-3 file:rounded file:border-0 file:bg-zam-messageHover file:px-3 file:py-1.5 file:text-sm file:text-zam-textPrimary"
         />
         <input
+            enterkeyhint="done"
             type="password"
             bind:value={importPass}
             autocomplete="off"
             placeholder={t("keyExportSettings.passphrase")}
             aria-label={t("keyExportSettings.passphrase")}
-            class={inputClass}
+            class="field w-full"
         />
         <button
             type="submit"
             disabled={importing || !importFile || !importPass}
-            class={buttonClass}
+            class="button button-primary"
         >
             {importing ? progressView.label : t("keyExportSettings.importKeys")}
         </button>
         {#if importing && progressView.percent !== null}
             <div
-                class="h-1.5 w-full rounded bg-zam-backgroundSecondary overflow-hidden"
+                class="h-1.5 w-full rounded bg-zam-backgroundTertiary overflow-hidden"
             >
                 <div
                     class="h-full bg-zam-accent transition-[width]"

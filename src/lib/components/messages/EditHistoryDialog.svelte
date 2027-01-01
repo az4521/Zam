@@ -1,5 +1,6 @@
 <script lang="ts">
     import { deferForToken } from "$lib/stores/mediaAuth.svelte";
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { fetchEditHistory } from "$lib/matrix/client";
     import { mxcToHttp } from "$lib/matrix/media";
@@ -74,7 +75,7 @@
             <button
                 type="button"
                 onclick={closeModal}
-                class="p-1.5 rounded text-zam-textMuted hover:bg-zam-messageHover hover:text-zam-textPrimary"
+                class="icon-button p-1.5"
                 aria-label={t("common.close")}
                 title={t("common.close")}><X size={20} /></button
             >
@@ -82,9 +83,7 @@
 
         <div class="min-h-0 flex-1 overflow-y-auto p-4">
             {#if load.status === "loading"}
-                <p role="status" class="text-sm text-zam-textMuted">
-                    {t("editHistory.loading")}
-                </p>
+                <LoadingMessage message={t("editHistory.loading")} />
             {:else if load.status === "error"}
                 <p role="alert" class="text-sm text-zam-textMuted">
                     {t("editHistory.loadFailed")}
@@ -97,7 +96,7 @@
                 <ol class="space-y-3">
                     {#each newestFirst as version, i (version.eventId)}
                         <li
-                            class="rounded-md border border-zam-divider bg-zam-backgroundTertiary p-3"
+                            class="rounded-lg border border-zam-divider bg-zam-backgroundTertiary p-3"
                         >
                             <div class="mb-2 flex flex-wrap items-center gap-2">
                                 <time

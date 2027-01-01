@@ -17,8 +17,10 @@ import { copyThemeFontToOwnServer } from "$lib/matrix/themeFont";
 import type { SharedPreset } from "./themeShare";
 import { sanitizeThemeColors } from "./themePalette";
 import { isBuiltinPreset } from "./themePreset";
+import { sanitizeThemeCss } from "./themeCss";
 import { pickThemePresetName, type PresetNameChoice } from "./themePresetName";
 import type { ThemeFont } from "./themeFont";
+import type { ThemePresetSource } from "./themePreset";
 
 export interface ActivatedPreset {
     /** The custom preset name now active. */
@@ -33,20 +35,25 @@ export interface ActivatedPreset {
  * Save a shared theme as a custom preset (never overwriting one) and make it
  * active. Reuses an identical existing preset instead of duplicating it, and
  * then copies nothing: a reused preset already has its font on this server.
+ * The CSS is sanitised here and again when the preset is applied.
  * When a new preset is saved and the code carries a font, the font is copied
  * to the user's own homeserver first (a failed copy keeps the original mxc).
- * Throws if the save is refused.
+ * `options.source` marks the preset as installed from a repo theme (see
+ * pickThemePresetName for how it affects reuse). Throws if the save is refused.
  */
 export async function activateSharedPreset(
     preset: SharedPreset,
+    options: { source?: ThemePresetSource } = {},
 ): Promise<ActivatedPreset> {
     const base = preset.name || t("themeColorEditor.imported");
     const colors = sanitizeThemeColors(preset.colors);
     const prevActive = settingsState.activePreset;
+    const css = sanitizeThemeCss(preset.css);
+    const source = options.source;
     const pick = (font: ThemeFont | undefined): PresetNameChoice =>
         pickThemePresetName(
             base,
-            { base: preset.base, colors, font },
+            { base: preset.base, colors, font, css, source },
             settingsState.themePresets,
             isBuiltinPreset,
         );
@@ -59,7 +66,14 @@ export async function activateSharedPreset(
         // The copy takes time: the name may have been taken meanwhile.
         choice = pick(font ?? preset.font);
         if (!choice.reuse) {
-            saveCustomPreset(choice.name, preset.base, colors, font ?? null);
+            saveCustomPreset(
+                choice.name,
+                preset.base,
+                colors,
+                font ?? null,
+                css || null,
+                { source: source ?? null },
+            );
         }
     }
     setActivePreset(choice.name);

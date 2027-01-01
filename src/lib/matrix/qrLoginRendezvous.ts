@@ -34,6 +34,12 @@ import { QrLoginError } from "$lib/matrix/qrLoginError";
 
 const UNSTABLE_FEATURE = "org.matrix.msc4108";
 const VERSIONS_TIMEOUT_MS = 8000;
+// The existing device may be suspended while the approval page is open (a
+// phone app sent to the background only resumes when the user returns to it).
+// Once the provider has issued the tokens the new session is valid, so stop
+// waiting for the encryption keys after a bounded time and sign in unverified
+// instead of hanging forever.
+const SECRETS_WAIT_MS = 30_000;
 
 const AUTH_METADATA_PATHS = [
     "/_matrix/client/v1/auth_metadata",
@@ -92,6 +98,29 @@ export function checkCodeMatches(expected: string, typed: string): boolean {
     return expected.length > 0 && typed.trim() === expected;
 }
 
+/**
+ * Wait for an answer, but not forever. Resolves to undefined after `timeoutMs`
+ * and calls `onTimeout` (to stop the underlying receive loop) so the caller
+ * can continue without the answer.
+ */
+export async function waitForSecrets<T>(
+    answer: Promise<{ secrets?: T }>,
+    timeoutMs: number,
+    onTimeout: () => Promise<void>,
+): Promise<{ secrets?: T } | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), timeoutMs);
+    });
+    try {
+        const result = await Promise.race([answer, timeout]);
+        if (result === undefined) await onTimeout().catch(() => {});
+        return result;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 function randomDeviceId(): string {
     const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const bytes = new Uint8Array(10);
@@ -144,6 +173,8 @@ export interface RendezvousSignInOptions {
      * the grant's code, which the approval page may ask for (MAS does).
      */
     onWaitingForApproval: (userCode?: string) => void;
+    /** Approved; waiting for the other device to send this account's keys. */
+    onWaitingForSecrets: () => void;
 }
 
 export interface RendezvousSignInResult {
@@ -164,8 +195,14 @@ async function finishNewDeviceLogin(
     gate: ReturnType<typeof failureGate>,
     opts: Pick<
         RendezvousSignInOptions,
-        "baseUrl" | "metadata" | "slidingSync" | "onWaitingForApproval"
+        | "baseUrl"
+        | "metadata"
+        | "slidingSync"
+        | "signal"
+        | "onWaitingForApproval"
+        | "onWaitingForSecrets"
     >,
+    stopWaitingForSecrets: () => Promise<void>,
 ): Promise<RendezvousSignInResult> {
     const clientId = await ensureClientId(
         opts.baseUrl,
@@ -174,6 +211,7 @@ async function finishNewDeviceLogin(
         { deviceGrant: true },
     );
     const deviceId = randomDeviceId();
+    console.info("[qr-login] requesting a device authorization grant");
     const { userCode } = await gate.guard(
         flow.deviceAuthorizationGrant({
             metadata: opts.metadata,
@@ -188,6 +226,7 @@ async function finishNewDeviceLogin(
         flow.completeLoginOnNewDevice({ clientId }),
     );
     if (!tokens) throw new QrLoginError(t("qrLogin.failed"));
+    console.info("[qr-login] approved; tokens issued by the provider");
     const session = await finishOAuthTokens({
         baseUrl: opts.baseUrl,
         issuer: opts.metadata.issuer,
@@ -198,15 +237,38 @@ async function finishNewDeviceLogin(
         slidingSync: opts.slidingSync,
     });
 
+    if (opts.signal.aborted)
+        throw new QrLoginError(t("qrLogin.cancelled"), "cancelled");
+    opts.onWaitingForSecrets();
+    console.info(
+        "[qr-login] waiting for encryption keys from the other device",
+    );
     let secretsImported = false;
     try {
-        const { secrets } = await gate.guard(flow.shareSecrets());
-        const crypto = getClient()?.getCrypto();
-        if (secrets && crypto?.importSecretsBundle) {
-            await crypto.importSecretsBundle(secrets);
-            secretsImported = true;
+        const result = await waitForSecrets(
+            gate.guard(flow.shareSecrets()),
+            SECRETS_WAIT_MS,
+            stopWaitingForSecrets,
+        );
+        if (opts.signal.aborted)
+            throw new QrLoginError(t("qrLogin.cancelled"), "cancelled");
+        if (!result) {
+            console.warn(
+                "[qr-login] other device sent no encryption keys in time; signing in without them",
+            );
+        } else if (result.secrets) {
+            const crypto = getClient()?.getCrypto();
+            if (crypto?.importSecretsBundle) {
+                await crypto.importSecretsBundle(result.secrets);
+                secretsImported = true;
+                console.info(
+                    "[qr-login] imported encryption keys from the other device",
+                );
+            }
         }
     } catch (err) {
+        if (opts.signal.aborted)
+            throw new QrLoginError(t("qrLogin.cancelled"), "cancelled");
         // Signed in but unverified; the usual verification still works.
         console.warn("[qr-login] could not import secrets", err);
     }
@@ -217,8 +279,11 @@ async function finishNewDeviceLogin(
 export async function signInWithRendezvous(
     opts: RendezvousSignInOptions,
 ): Promise<RendezvousSignInResult> {
-    const { signInByGeneratingQR, MSC4108FailureReason } =
-        await import("matrix-js-sdk/lib/rendezvous");
+    const {
+        signInByGeneratingQR,
+        MSC4108FailureReason,
+        ClientRendezvousFailureReason,
+    } = await import("matrix-js-sdk/lib/rendezvous");
     const gate = failureGate();
     const tempClient = createClient({ baseUrl: opts.baseUrl });
     let flow: Awaited<ReturnType<typeof signInByGeneratingQR>> | undefined;
@@ -232,8 +297,12 @@ export async function signInWithRendezvous(
         );
         if (!flow.code) throw new QrLoginError(t("qrLogin.failed"));
         opts.onCode(new Uint8ClampedArray(flow.code));
+        console.info("[qr-login] rendezvous code ready; waiting for a scan");
 
         const { serverName } = await gate.guard(flow.negotiateProtocols());
+        console.info(
+            "[qr-login] secure channel established and protocols negotiated",
+        );
         opts.onScanned();
 
         // The scanning device decides which account this is. If it is on a
@@ -254,8 +323,12 @@ export async function signInWithRendezvous(
             await flow.cancel(MSC4108FailureReason.UserCancelled);
             throw new QrLoginError(t("qrLogin.codeMismatch"), "cancelled");
         }
+        console.info("[qr-login] check code confirmed");
 
-        return await finishNewDeviceLogin(flow, gate, opts);
+        const activeFlow = flow;
+        return await finishNewDeviceLogin(activeFlow, gate, opts, () =>
+            activeFlow.cancel(ClientRendezvousFailureReason.Unknown),
+        );
     } catch (err) {
         if (opts.signal.aborted)
             throw new QrLoginError(t("qrLogin.cancelled"), "cancelled");
@@ -379,7 +452,12 @@ export async function linkDeviceByRendezvousScan(
 
 export interface RendezvousScanSignInOptions extends Pick<
     RendezvousSignInOptions,
-    "baseUrl" | "metadata" | "slidingSync" | "signal" | "onWaitingForApproval"
+    | "baseUrl"
+    | "metadata"
+    | "slidingSync"
+    | "signal"
+    | "onWaitingForApproval"
+    | "onWaitingForSecrets"
 > {
     /** Bytes decoded from the signed-in device's QR code. */
     bytes: Uint8ClampedArray;
@@ -396,6 +474,7 @@ export async function signInByScanningRendezvous(
 ): Promise<RendezvousSignInResult> {
     const [
         {
+            ClientRendezvousFailureReason,
             MSC4108FailureReason,
             MSC4108RendezvousSession,
             MSC4108SecureChannel,
@@ -456,9 +535,15 @@ export async function signInByScanningRendezvous(
 
     try {
         await gate.guard(flow.negotiateProtocols());
+        console.info(
+            "[qr-login] secure channel established with the shown code",
+        );
         if (!flow.checkCode) throw new QrLoginError(t("qrLogin.failed"));
         opts.onCheckCode(flow.checkCode);
-        return await finishNewDeviceLogin(flow, gate, opts);
+        const activeFlow = flow;
+        return await finishNewDeviceLogin(activeFlow, gate, opts, () =>
+            activeFlow.cancel(ClientRendezvousFailureReason.Unknown),
+        );
     } catch (err) {
         if (opts.signal.aborted)
             throw new QrLoginError(t("qrLogin.cancelled"), "cancelled");

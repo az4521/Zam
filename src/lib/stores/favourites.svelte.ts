@@ -72,6 +72,9 @@ class FavouritesState {
     /** The key is not on this device, so changes are refused and the list may
      *  be the last one this device read. The picker shows a hint. */
     locked = $state(false);
+    /** A read has finished at least once: until then `gifs` is empty because
+     *  nothing has been read, not because nothing is starred. */
+    loaded = $state(false);
 }
 
 export const favouritesState = new FavouritesState();
@@ -139,15 +142,27 @@ async function refresh(): Promise<void> {
     }
     if (generation !== refreshGeneration || !ownedClient(owner)) return;
 
-    if (read.kind === "locked") {
-        favouritesState.gifs = gifsOf(read.cached);
-        favouritesState.locked = true;
-        return;
+    // Every kind of read is listed, so a new one cannot slip past. `loaded`
+    // is set only by a list that was really read: an absent or locked read
+    // must never let pruning treat the list as empty.
+    switch (read.kind) {
+        case "value":
+            favouritesState.gifs = gifsOf(read.value);
+            favouritesState.locked = false;
+            favouritesState.loaded = true;
+            return;
+        case "locked":
+            // Shows what this device last read, and changes nothing.
+            favouritesState.gifs = gifsOf(read.cached);
+            favouritesState.locked = true;
+            favouritesState.loaded = false;
+            return;
+        case "absent":
+            favouritesState.gifs = [];
+            favouritesState.locked = false;
+            favouritesState.loaded = false;
+            return;
     }
-    favouritesState.gifs = read.kind === "value" ? gifsOf(read.value) : [];
-    // Only an encrypted list this device cannot read counts as locked. A plain
-    // list is always readable here.
-    favouritesState.locked = false;
 }
 
 function enqueue(

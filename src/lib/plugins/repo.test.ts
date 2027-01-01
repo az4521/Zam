@@ -8,6 +8,7 @@ import {
     pinnedFileUrl,
     commitShaApiUrl,
     repoKey,
+    formatRepoRef,
     type RepoRef,
 } from "./repo";
 
@@ -230,7 +231,6 @@ describe("parseIndex", () => {
                 description: "A foo plugin",
                 author: "Alice",
                 path: "plugins/foo",
-                category: "plugin",
             },
             {
                 id: "bar",
@@ -239,31 +239,129 @@ describe("parseIndex", () => {
                 description: "A bar plugin",
                 author: "Bob",
                 path: "plugins/bar",
-                category: "plugin",
             },
         ]);
     });
 
-    it("marks category theme and treats missing or unknown category as plugin", () => {
-        const base = {
-            name: "N",
+    it("has no category: a theme-category plugin entry is an ordinary plugin", () => {
+        const out = parseRepoIndex({
+            schema: 1,
+            plugins: [
+                {
+                    id: "t",
+                    name: "N",
+                    version: "1.0.0",
+                    description: "d",
+                    author: "a",
+                    path: "t",
+                    category: "theme",
+                },
+            ],
+        });
+        expect(out.plugins).toEqual([
+            {
+                id: "t",
+                name: "N",
+                version: "1.0.0",
+                description: "d",
+                author: "a",
+                path: "t",
+            },
+        ]);
+    });
+
+    describe("themes", () => {
+        const sha = "b".repeat(64);
+        const good = {
+            id: "com.zam.midnight",
+            name: "Midnight",
             version: "1.0.0",
             description: "d",
             author: "a",
+            path: "themes/com.zam.midnight/theme.json",
+            sha256: sha,
+            size: 323,
+            base: "dark",
+            colors: { accent: "#7C8CFF", background: "nope", bogus: "#000000" },
         };
-        const out = parseIndex({
-            schema: 1,
-            plugins: [
-                { ...base, id: "t", path: "t", category: "theme" },
-                { ...base, id: "p", path: "p" },
-                { ...base, id: "u", path: "u", category: "weird" },
-            ],
+        const withIndex = (themes: unknown) =>
+            parseRepoIndex({ schema: 1, plugins: [], themes });
+
+        it("parses a valid theme and sanitises its colours", () => {
+            const out = withIndex([good]).themes;
+            expect(out).toEqual([
+                {
+                    id: "com.zam.midnight",
+                    name: "Midnight",
+                    version: "1.0.0",
+                    description: "d",
+                    author: "a",
+                    path: "themes/com.zam.midnight/theme.json",
+                    sha256: sha,
+                    size: 323,
+                    base: "dark",
+                    colors: { accent: "#7c8cff" },
+                },
+            ]);
         });
-        expect(out.map((e) => [e.id, e.category])).toEqual([
-            ["t", "theme"],
-            ["p", "plugin"],
-            ["u", "plugin"],
-        ]);
+
+        it("returns [] when the field is missing", () => {
+            expect(parseRepoIndex({ schema: 1, plugins: [] }).themes).toEqual(
+                [],
+            );
+        });
+
+        it("refuses a themes field that is not an array", () => {
+            expect(() =>
+                parseRepoIndex({ schema: 1, plugins: [], themes: {} }),
+            ).toThrow("Index 'themes' must be an array");
+        });
+
+        it("drops entries with a bad base, path, size, hash or version", () => {
+            const bad = [
+                { ...good, id: "a", path: "themes/a/theme.json", base: "blue" },
+                { ...good, id: "b", path: "other/b/theme.json" },
+                { ...good, id: "c", path: "themes/c/theme.json", size: 0 },
+                { ...good, id: "d", path: "themes/d/theme.json", size: 65537 },
+                { ...good, id: "e", path: "themes/e/theme.json", size: 1.5 },
+                {
+                    ...good,
+                    id: "f",
+                    path: "themes/f/theme.json",
+                    sha256: "XYZ",
+                },
+                {
+                    ...good,
+                    id: "g",
+                    path: "themes/g/theme.json",
+                    sha256: sha.toUpperCase(),
+                },
+                {
+                    ...good,
+                    id: "h",
+                    path: "themes/h/theme.json",
+                    version: "1.0",
+                },
+                {
+                    ...good,
+                    id: "i",
+                    path: "themes/i/theme.json",
+                    base: undefined,
+                },
+                { ...good, id: "j", path: "themes/j/theme.json", name: "" },
+                null,
+                "theme",
+            ];
+            expect(withIndex([...bad, good]).themes.map((t) => t.id)).toEqual([
+                "com.zam.midnight",
+            ]);
+        });
+
+        it("keeps a theme whose colours are all invalid (it has no overrides)", () => {
+            const out = withIndex([{ ...good, colors: "x" }]).themes;
+            expect(out).toHaveLength(1);
+            expect(out[0].colors).toEqual({});
+        });
     });
 
     it("parses widgets, returning [] when the field is missing", () => {
@@ -857,5 +955,111 @@ describe("parseIndex widget icons", () => {
             ],
         }).widgets;
         expect(out.map((w) => w.id)).toEqual(["clock", "other"]);
+    });
+});
+
+describe("repos on a Forgejo or Gitea server", () => {
+    const sha = "b".repeat(40);
+    const forge: RepoRef = {
+        host: "git.example.com",
+        owner: "owner",
+        repo: "themes",
+        branch: "main",
+    };
+
+    it("reads an https URL on another server", () => {
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes"),
+        ).toEqual(forge);
+    });
+
+    it("lowercases the host and keeps a port", () => {
+        expect(
+            normalizeRepoRef("https://Git.Example.com:3000/owner/themes"),
+        ).toEqual({ ...forge, host: "git.example.com:3000" });
+    });
+
+    it("reads .git, a trailing slash, a query and @branch", () => {
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes.git"),
+        ).toEqual(forge);
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes/?tab=x"),
+        ).toEqual(forge);
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes@dev"),
+        ).toEqual({ ...forge, branch: "dev" });
+    });
+
+    it("reads Forgejo's /src/branch/<branch> URL", () => {
+        expect(
+            normalizeRepoRef(
+                "https://git.example.com/owner/themes/src/branch/feature/x",
+            ),
+        ).toEqual({ ...forge, branch: "feature/x" });
+    });
+
+    it("requires https", () => {
+        expect(() =>
+            normalizeRepoRef("http://git.example.com/owner/themes"),
+        ).toThrow();
+    });
+
+    it("rejects a bad host or extra path segments", () => {
+        expect(() =>
+            normalizeRepoRef("https://user@git.example.com/owner/themes"),
+        ).toThrow();
+        expect(() => normalizeRepoRef("https:///owner/themes")).toThrow();
+        expect(() =>
+            normalizeRepoRef("https://git.example.com/sub/owner/themes"),
+        ).toThrow();
+    });
+
+    it("still treats github.com URLs as GitHub", () => {
+        const ref = normalizeRepoRef("https://github.com/owner/repo");
+        expect(ref.host).toBeUndefined();
+    });
+
+    it("builds raw-file API URLs at the branch and at a commit", () => {
+        expect(rawUrl(forge, "index.json")).toBe(
+            "https://git.example.com/api/v1/repos/owner/themes/raw/index.json?ref=main",
+        );
+        expect(pinnedFileUrl(forge, sha, "themes/dusk", "theme.json")).toBe(
+            `https://git.example.com/api/v1/repos/owner/themes/raw/themes/dusk/theme.json?ref=${sha}`,
+        );
+    });
+
+    it("builds the branch API URL", () => {
+        expect(commitShaApiUrl({ ...forge, branch: "feature/x" })).toBe(
+            "https://git.example.com/api/v1/repos/owner/themes/branches/feature%2Fx",
+        );
+    });
+
+    it("keys by server, and the key reads back to the same ref", () => {
+        const key = repoKey({ ...forge, owner: "Owner", repo: "Themes" });
+        expect(key).toBe("https://git.example.com/owner/themes@main");
+        expect(repoKey(key)).toBe(key);
+        expect(repoKey(forge)).not.toBe(
+            repoKey({ owner: "owner", repo: "themes", branch: "main" }),
+        );
+    });
+
+    it("formats refs for saving, and reads them back", () => {
+        expect(formatRepoRef(forge)).toBe(
+            "https://git.example.com/owner/themes",
+        );
+        expect(formatRepoRef({ ...forge, branch: "dev" })).toBe(
+            "https://git.example.com/owner/themes@dev",
+        );
+        expect(formatRepoRef({ owner: "o", repo: "r", branch: "main" })).toBe(
+            "o/r",
+        );
+        for (const r of [
+            forge,
+            { ...forge, branch: "dev" },
+            { owner: "o", repo: "r", branch: "x" },
+        ]) {
+            expect(normalizeRepoRef(formatRepoRef(r))).toEqual(r);
+        }
     });
 });

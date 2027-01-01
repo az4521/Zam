@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+	Served from Pages at /altstore/ by the release `altstore` job (and
+	pages-redeploy.yml), with __SOURCE_URL__ filled in. GitHub strips
+	altstore:// and sidestore:// links from release notes, so the release
+	download table links here and this page hands off to the app.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            http-equiv="refresh"
+            content="0; url=altstore://source?url=__SOURCE_URL__"
+        />
+        <title>Add Zam to AltStore</title>
+        <style>
+            body {
+                font-family: -apple-system, system-ui, sans-serif;
+                background: #1e1f22;
+                color: #dbdee1;
+                max-width: 32rem;
+                margin: 3rem auto;
+                padding: 0 1.25rem;
+                line-height: 1.5;
+            }
+            a.button {
+                display: block;
+                margin: 0.75rem 0;
+                padding: 0.8rem 1rem;
+                border-radius: 0.5rem;
+                background: #5865f2;
+                color: #fff;
+                text-align: center;
+                text-decoration: none;
+                font-weight: 600;
+            }
+            a.button.alt {
+                background: #4e5058;
+            }
+            code {
+                word-break: break-all;
+                font-size: 0.85em;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Add Zam to AltStore</h1>
+        <p>If AltStore did not open, tap your store below.</p>
+        <a class="button" href="altstore://source?url=__SOURCE_URL__"
+            >Add to AltStore</a
+        >
+        <a class="button alt" href="sidestore://source?url=__SOURCE_URL__"
+            >Add to SideStore</a
+        >
+        <p>Or add this source URL by hand:</p>
+        <p><code>__SOURCE_URL__</code></p>
+    </body>
+</html>

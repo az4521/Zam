@@ -20,7 +20,7 @@ describe("nameFromFileName (image)", () => {
     });
 
     it("keeps the characters the grammar allows", () => {
-        expect(nameFromFileName("image", "a.b+c-d_e.webp")).toBe("a.b+c-d_e");
+        expect(nameFromFileName("image", "a.b+c-d_e.webp")).toBe("a_b_c-d_e");
     });
 
     it("trims leading and trailing underscores and dots", () => {
@@ -80,7 +80,7 @@ describe("packNameProblem", () => {
     });
 
     it("accepts a valid image shortcode", () => {
-        expect(packNameProblem("image", ":wave.v2:", [])).toBeNull();
+        expect(packNameProblem("image", ":wave-v2:", [])).toBeNull();
     });
 
     it("reports a name already in the pack", () => {

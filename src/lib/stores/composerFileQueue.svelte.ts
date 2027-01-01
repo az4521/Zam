@@ -12,8 +12,17 @@
 // through here, so a preview URL can't be leaked by a caller that forgets.
 
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
-import { imageMimeHint } from "$lib/utils/attachmentMime";
+import { imageMimeHint, isSvg, previewBlobOf } from "$lib/utils/attachmentMime";
+import {
+    attachmentStill,
+    THUMBNAIL_MIN_SOURCE_BYTES,
+} from "$lib/utils/imageThumbnail";
+import type { ImageEdit } from "$lib/utils/imageEdit";
 import { preUploads } from "./preUploads.svelte";
+
+/** A crop/rotate/flip applied to a photo. `source` is the untouched original, so
+ *  editing again starts from it rather than from the edited copy. */
+export type QueuedEdit = { source: File; state: ImageEdit };
 
 export type QueuedFile = {
     /** Stable identity so a batch send can commit items one at a time. */
@@ -22,6 +31,11 @@ export type QueuedFile = {
     name: string;
     /** Object URL for image and video previews, null otherwise. */
     previewUrl: string | null;
+    /** A small picture of the file for the attachment strip. Showing the whole
+     *  photo there stalls phones. */
+    thumbnailUrl?: string;
+    /** `thumbnailUrl` is still being made. */
+    thumbnailPending?: boolean;
     /** Sent as a direct file offer (matrix/fileTransfer) instead of uploaded. */
     direct: boolean;
     /** Media already on the server (a starred GIF): sent by reference, not
@@ -30,6 +44,8 @@ export type QueuedFile = {
     /** Play as a looping, muted GIF (fi.mau.gif). Applied at send time, so it
      *  never changes the upload: a pre-upload stays valid when it changes. */
     gif?: boolean;
+    /** Set when the photo was cropped, rotated or flipped in EditImageDialog. */
+    edit?: QueuedEdit;
 };
 
 const queueState = $state<{ queues: Record<string, QueuedFile[]> }>({
@@ -45,8 +61,41 @@ Object.freeze(EMPTY);
 
 let nextId = 0;
 
-/** A preview URL for `addQueuedFile`, which then owns revoking it. */
+// Bumped each time an item's file is replaced. A preview started for the old
+// file compares it after its await and drops its result, so it can neither
+// write onto the new file nor make a URL nobody will revoke.
+const replacements = new Map<string, number>();
+
+function revisionOf(id: string): number {
+    return replacements.get(id) ?? 0;
+}
+
+function isCurrent(roomId: string, id: string, revision: number): boolean {
+    return (
+        !!queueState.queues[roomId]?.some((q) => q.id === id) &&
+        revisionOf(id) === revision
+    );
+}
+
+/** Whether a small picture is worth making for this file. */
+function wantsThumbnail(file: File, previewUrl: string | null): boolean {
+    return (
+        !!previewUrl &&
+        !file.type.startsWith("video/") &&
+        file.size >= THUMBNAIL_MIN_SOURCE_BYTES
+    );
+}
+
+function startPreviews(roomId: string, item: QueuedFile): void {
+    if (item.thumbnailPending) void addThumbnail(roomId, item);
+    if (!item.previewUrl && isSvg(item.file.type, item.file.name))
+        void addSvgPreview(roomId, item);
+}
+
+/** A preview URL for `addQueuedFile`, which then owns revoking it. Null for an
+ *  SVG: addQueuedFile makes that one itself, as it has to be cleaned first. */
 export function previewUrlFor(file: File): string | null {
+    if (isSvg(file.type, file.name)) return null;
     return /^(image|video)\//.test(file.type) ||
         imageMimeHint(file.type, file.name) !== undefined
         ? URL.createObjectURL(file)
@@ -65,12 +114,15 @@ export function addQueuedFile(
     direct = false,
     reuse?: ReusableMedia,
     gif?: boolean,
+    thumbnailUrl?: string,
 ): QueuedFile {
     const item: QueuedFile = {
         id: `q${++nextId}`,
         file,
         name,
         previewUrl,
+        thumbnailUrl,
+        thumbnailPending: !thumbnailUrl && wantsThumbnail(file, previewUrl),
         direct,
         reuse,
         gif,
@@ -81,7 +133,81 @@ export function addQueuedFile(
         ...queueState.queues,
         [roomId]: [...(queueState.queues[roomId] ?? []), item],
     };
+    startPreviews(roomId, item);
     return item;
+}
+
+/** Swap the file behind a queued item, keeping its id and position. The old
+ *  preview URLs are revoked, and the upload is restarted by the caller. Returns
+ *  null when the item is no longer queued. */
+export function replaceQueuedFile(
+    roomId: string,
+    id: string,
+    file: File,
+    edit?: QueuedEdit,
+): QueuedFile | null {
+    const queue = queueState.queues[roomId];
+    const old = queue?.find((q) => q.id === id);
+    if (!queue || !old) return null;
+    // The upload reads the old File: a pre-upload of it is stale.
+    preUploads.discard(id);
+    replacements.set(id, revisionOf(id) + 1);
+    const previewUrl = previewUrlFor(file);
+    const item: QueuedFile = {
+        id,
+        file,
+        name: file.name,
+        previewUrl,
+        thumbnailPending: wantsThumbnail(file, previewUrl),
+        direct: old.direct,
+        gif: old.gif,
+        edit,
+    };
+    queueState.queues = {
+        ...queueState.queues,
+        [roomId]: queue.map((q) => (q.id === id ? item : q)),
+    };
+    revokeUrls(old);
+    startPreviews(roomId, item);
+    return item;
+}
+
+async function addSvgPreview(
+    roomId: string,
+    { id, file }: QueuedFile,
+): Promise<void> {
+    const revision = revisionOf(id);
+    const blob = await previewBlobOf(file).catch(() => null);
+    if (!blob || !isSvg(blob.type)) return;
+    if (!isCurrent(roomId, id, revision)) return;
+    const previewUrl = URL.createObjectURL(blob);
+    const queue = queueState.queues[roomId] ?? [];
+    queueState.queues = {
+        ...queueState.queues,
+        [roomId]: queue.map((q) => (q.id === id ? { ...q, previewUrl } : q)),
+    };
+}
+
+async function addThumbnail(
+    roomId: string,
+    { id, file }: QueuedFile,
+): Promise<void> {
+    const revision = revisionOf(id);
+    const still = await attachmentStill(file);
+    if (!isCurrent(roomId, id, revision)) return;
+    const queue = queueState.queues[roomId] ?? [];
+    const thumbnailUrl = still ? URL.createObjectURL(still) : undefined;
+    queueState.queues = {
+        ...queueState.queues,
+        [roomId]: queue.map((q) =>
+            q.id === id ? { ...q, thumbnailUrl, thumbnailPending: false } : q,
+        ),
+    };
+}
+
+function revokeUrls({ previewUrl, thumbnailUrl }: QueuedFile): void {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
 }
 
 export function removeQueuedFile(roomId: string, id: string): void {
@@ -90,7 +216,7 @@ export function removeQueuedFile(roomId: string, id: string): void {
     const item = queue.find((q) => q.id === id);
     if (!item) return;
     preUploads.discard(id);
-    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    revokeUrls(item);
     const next = queue.filter((q) => q.id !== id);
     const queues = { ...queueState.queues };
     if (next.length > 0) queues[roomId] = next;
@@ -190,7 +316,7 @@ export function clearFileQueue(roomId: string): void {
     if (!queue) return;
     for (const item of queue) {
         preUploads.discard(item.id);
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        revokeUrls(item);
     }
     const queues = { ...queueState.queues };
     delete queues[roomId];

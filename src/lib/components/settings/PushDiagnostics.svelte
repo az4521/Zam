@@ -5,7 +5,7 @@
     import {
         pushDebug,
         verifyPushGateways,
-        PUSH_GATEWAY_NOTIFY_URL,
+        activePushGatewayUrl,
     } from "$lib/push";
     import { isIos } from "$lib/utils/mobileNative";
     import { IOS_PUSH_PWA_URL } from "$lib/utils/iosSideloadPush";
@@ -23,12 +23,10 @@
 </script>
 
 <section data-setting-anchor="debug-push">
-    <p
-        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-    >
+    <p class="section-heading mb-2">
         {t("pushDiagnostics.pushGateway")}
     </p>
-    <div class="py-2 border-b border-zam-divider">
+    <div class="setting-row setting-row-tall">
         <p class="text-sm text-zam-textPrimary">
             {t("pushDiagnostics.notificationRelay")}
         </p>
@@ -40,7 +38,7 @@
                 ? pushDebug.upGateway
                 : isIos() && pushDebug.provider === "pwa"
                   ? IOS_PUSH_PWA_URL
-                  : PUSH_GATEWAY_NOTIFY_URL}
+                  : activePushGatewayUrl()}
         </p>
         {#if gatewayStatus?.status === "mismatch"}
             <p class="text-xs text-zam-danger mt-1">

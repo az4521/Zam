@@ -1,12 +1,19 @@
 <script module>
+    import {
+        hiddenSender,
+        initSoftIgnore,
+    } from "$lib/stores/softIgnore.svelte";
+    import { watchKeyboard } from "$lib/stores/keyboard.svelte";
     let handledLaunchDeepLink: string | null = null;
 </script>
 
 <script lang="ts">
     import { policyErrorText } from "$lib/utils/policyRejection";
     import { localeInfo, t } from "$lib/i18n";
+    import { fitAboveKeyboard } from "$lib/actions/fitAboveKeyboard";
     import { onMount, untrack } from "svelte";
     import { motionOK } from "$lib/utils/motionPreference";
+    import { startGameQuiet } from "$lib/gameQuiet";
     import { isSilentZamEvent } from "$lib/utils/silentZamEvents";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -40,6 +47,9 @@
     const loadCreatePollDialog = lazy(
         () => import("$lib/components/messages/CreatePollDialog.svelte"),
     );
+    const loadCreatePackImageDialog = lazy(
+        () => import("$lib/components/layout/CreatePackImageDialog.svelte"),
+    );
     const loadGameInviteDialog = lazy(
         () => import("$lib/components/messages/GameInviteDialog.svelte"),
     );
@@ -70,11 +80,20 @@
     const loadCallView = lazy(
         () => import("$lib/components/layout/CallView.svelte"),
     );
+    const loadMessageSearchPanel = lazy(
+        () => import("$lib/components/layout/MessageSearchPanel.svelte"),
+    );
     const loadInboxPanel = lazy(
         () => import("$lib/components/layout/InboxPanel.svelte"),
     );
     const loadSpaceLandingPanel = lazy(
         () => import("./SpaceLandingPanel.svelte"),
+    );
+    const loadRoomlessNotifications = lazy(
+        () => import("./RoomlessNotifications.svelte"),
+    );
+    const loadHomeLandingPanel = lazy(
+        () => import("./HomeLandingPanel.svelte"),
     );
     const loadQuickSwitcher = lazy(
         () => import("$lib/components/layout/QuickSwitcher.svelte"),
@@ -158,12 +177,17 @@
         closeModal,
         closeSidebar,
         closeSubPage,
+        closeSheet,
         closeThreadPanel,
+        trackViewport,
         openAppSettingsTab,
         openSidebar,
+        closeGlobalSearch,
     } from "$lib/stores/interface.svelte";
+    import { messageSelection } from "$lib/stores/messageSelection.svelte";
     import { inviteDialogState } from "$lib/stores/inviteDialog.svelte";
     import { pollDialogState } from "$lib/stores/pollDialog.svelte";
+    import { packImageCreatorState } from "$lib/stores/packImageCreator.svelte";
     import { gameInviteDialogState } from "$lib/stores/gameInviteDialog.svelte";
     import { locationDialogState } from "$lib/stores/locationDialog.svelte";
     import {
@@ -186,6 +210,10 @@
     } from "$lib/utils/pendingNotificationRoute";
     import { switchToAccount } from "$lib/stores/accountSwitch";
     import { syncServiceWorkerAccounts } from "$lib/swAccounts";
+    import {
+        settleTokenRefreshes,
+        startInactiveAccountRefresher,
+    } from "$lib/inactiveAccountTokens";
     import {
         startInactiveAccountNotifier,
         type AccountNotice,
@@ -288,6 +316,9 @@
     import {
         getRoomClassification,
         getRoomsInSpace,
+        isRoomListLoading,
+        onSpaceListingsChanged,
+        warmSpaceListings,
         getSpaceLayout,
         getPinnedRooms,
         getSpaceChildSignature,
@@ -300,6 +331,8 @@
         getRoomDisplayName,
         getThreadName,
         getMemberName,
+        fetchSingleEvent,
+        findEventById,
         getDMPartnerId,
         logout,
         onRoomUpdate,
@@ -325,6 +358,7 @@
         isInitialSyncComplete,
         clearServiceWorkerAuth,
         fetchOwnProfile,
+        watchOwnServerProfile,
         mxcToHttp,
         onThreadReplyEvent,
         onDecryptedTimelineEvent,
@@ -338,6 +372,7 @@
         updateServiceWorkerNotificationPrivacy,
         updateServiceWorkerRingEnabled,
         clearServiceWorkerNotifications,
+        closeReadServiceWorkerNotifications,
         ensureCallNotifyPushRule,
         ensureThreadNamePushRule,
         ensureStickerAttachmentPushRule,
@@ -395,6 +430,9 @@
         isUndecryptedEvent,
         previewForEvent,
     } from "$lib/utils/encryptionState";
+    import { displayContent } from "$lib/utils/displayContent";
+    import { quotedText, replyTargetId } from "$lib/utils/replyQuote";
+    import { quoteLabels } from "$lib/utils/quoteLabels";
     import { notificationBody } from "$lib/utils/notificationPrivacy";
     import { isHiddenHistoryPlaceholder } from "$lib/utils/hiddenHistory";
     import { whenHiddenEditArrives } from "$lib/utils/hiddenHistoryWait";
@@ -411,6 +449,12 @@
     import { decideDrawerSnap, MAX_SNAP_MS } from "$lib/utils/drawerSnap";
     import { SwipeVelocity } from "$lib/utils/swipeVelocity";
     import {
+        blurEditableFocus,
+        createDrawerFrame,
+        DRAG_SLOP_PX,
+        type DrawerFrame,
+    } from "$lib/utils/drawerFrame";
+    import {
         notificationsToClose,
         appendPostedEventId,
         type PostedNotificationEntry,
@@ -418,6 +462,11 @@
     import { consumeNativeDeclines } from "$lib/declinedInvites";
     import { decideNotificationRoute } from "$lib/utils/notificationRouting";
     import { parseDeepLinkHash } from "$lib/utils/deepLinkHash";
+    import {
+        onDesktopPushMessage,
+        onDesktopPushOpen,
+        onDesktopPushReply,
+    } from "$lib/desktopPush";
     import { shouldShowWhatsNew } from "$lib/utils/changelog";
     import {
         registerNotificationSurface,
@@ -454,7 +503,11 @@
     import type { NativeNotificationTap } from "$lib/utils/nativeNotificationTap";
     import { Capacitor } from "@capacitor/core";
     import { App } from "@capacitor/app";
-    import { parseZamDeepLinkUrl } from "$lib/utils/iosSideloadPush";
+    import {
+        parseZamDeepLinkUrl,
+        resolveZamDeepLink,
+    } from "$lib/utils/iosSideloadPush";
+    import { getPwaPushTags, refreshPwaPushTags } from "$lib/iosSideloadPush";
     import { isSlidingSyncEnabled } from "$lib/matrix/slidingSyncPref";
 
     // Room shown in the RoomSettings modal (covers both room and space settings).
@@ -537,46 +590,102 @@
     // left; only panel *contents* follow the UI direction.
     const DIR = 1;
     const uiDir = localeInfo().dir;
+    const DRAWER_EASE = "cubic-bezier(0.2, 0, 0, 1)";
+    // Rest position. Written when a drag is recognised and when it settles,
+    // never per move: during a drag the DOM is driven by `drawerFrame` directly.
     let drawerTranslate = $state(-initialDrawerWidth);
+    // Set while a drag is recognised; drives `data-drawer-motion`.
     let isDragging = $state(false);
+    // "dragging" while the finger moves it, "settling" while it animates, and
+    // absent at rest. Plugins hold media still on this attribute.
+    let drawerMotion: "dragging" | "settling" | null = $state(null);
+    // Inert while closed (A11Y-02). Opening turns it off at once; closing turns
+    // it on only when the slide has finished, so a tap during the settle cannot
+    // fall through to the backdrop and close a drawer that is opening.
+    let leftInert = $state(true);
     let dragStartX = 0;
     let dragBaseTranslate = 0;
+    let dragSlopDx = 0;
+    // Whether the current drag began with the drawer open. Decides the snap-back
+    // target; the position it continues from is read when the drag is recognised.
+    let dragStartOpen = false;
 
-    // Duration of the current settle animation. A drag release computes a
-    // momentum-scaled value; every programmatic change falls back to the default.
-    let snapDurationMs = $state(MAX_SNAP_MS);
-    // One-shot: the drag-release path sets this so the sync effect below does not
-    // clobber the momentum-scaled duration when it re-runs from the same change.
-    let keepSnapDuration = false;
+    let drawerEl: HTMLElement | undefined = $state();
+    let drawerBackdropEl: HTMLElement | undefined = $state();
+    let drawerShadowEl: HTMLElement | undefined = $state();
+    let drawerFrame: DrawerFrame | null = null;
+
     // Velocity sampling for flick detection (px/ms; + = opening).
     // Windowed, not last-sample: see swipeVelocity.ts.
     const dragVelocity = new SwipeVelocity();
 
-    // Keep translate in sync when state changes programmatically (hamburger, etc.)
+    // The frame owns the DOM writes for the elements it is bound to; it is
+    // rebuilt if the mobile drawer is unmounted and mounted again.
     $effect(() => {
-        const open = interfaceState.leftOpen;
-        if (!isDragging) {
-            drawerTranslate = open ? 0 : -drawerWidth;
-            if (keepSnapDuration) keepSnapDuration = false;
-            else snapDurationMs = MAX_SNAP_MS;
-        }
+        const drawer = drawerEl;
+        const backdrop = drawerBackdropEl;
+        const shadow = drawerShadowEl;
+        if (!drawer || !backdrop || !shadow) return;
+        const frame = untrack(() =>
+            createDrawerFrame({
+                drawer,
+                backdrop,
+                shadow,
+                width: () => drawerWidth,
+                initial: untrack(() => drawerTranslate),
+            }),
+        );
+        drawerFrame = frame;
+        return () => {
+            frame.destroy();
+            if (drawerFrame === frame) drawerFrame = null;
+        };
     });
 
-    const backdropOpacity = $derived(
-        interfaceState.isMobile && drawerWidth > 0
-            ? ((drawerTranslate + drawerWidth) / drawerWidth) * 0.5
-            : 0,
-    );
+    /**
+     * Animate the drawer to `target` (0 open, -width closed). Opening makes it
+     * interactive at once; closing blocks it only after the slide ends.
+     */
+    function settleLeft(target: number, durationMs: number) {
+        if (target === 0) leftInert = false;
+        drawerTranslate = target;
+        drawerMotion = "settling";
+        if (!drawerFrame) {
+            drawerMotion = null;
+            leftInert = isOffCanvasClosed(target, -drawerWidth);
+            return;
+        }
+        drawerFrame.settle(target, {
+            durationMs: motionOK() ? durationMs : 0,
+            easing: DRAWER_EASE,
+            onDone: () => {
+                drawerMotion = null;
+                leftInert = isOffCanvasClosed(target, -drawerWidth);
+            },
+        });
+    }
 
-    // The mobile drawer stays mounted when closed — it is only translated off
-    // screen — so without this a hardware keyboard tabs straight into invisible
-    // controls (audit A11Y-02). `inert` also removes the subtree from the
-    // accessibility tree; `aria-hidden` is belt-and-braces for webviews that
-    // predate `inert`. Same notion as the box-shadow gate below it
-    // (`drawerTranslate <= -drawerWidth`), expressed once.
-    const leftDrawerClosed = $derived(
-        isOffCanvasClosed(drawerTranslate, -drawerWidth),
-    );
+    // Keep translate in sync when state changes programmatically (hamburger, etc.).
+    // A release has already settled the drawer, so this is a no-op for it.
+    $effect(() => {
+        const open = interfaceState.leftOpen;
+        untrack(() => {
+            if (isDragging) return;
+            settleLeft(open ? 0 : -drawerWidth, MAX_SNAP_MS);
+        });
+    });
+
+    // A width change at rest (text scale, or the first measurement differing from
+    // the seed) re-parks a closed drawer at once: no animation, and it stays inert.
+    $effect(() => {
+        const width = drawerWidth;
+        untrack(() => {
+            if (isDragging || interfaceState.leftOpen) return;
+            settleLeft(-width, 0);
+        });
+    });
+
+    const leftBackdropRest = $derived(drawerTranslate === 0 ? 0.5 : 0);
 
     let dragPending = false; // touch down, direction not yet determined
     let dragStartY = 0;
@@ -592,7 +701,7 @@
             cleanupDocListeners();
             if (isDragging) {
                 isDragging = false;
-                drawerTranslate = dragBaseTranslate;
+                settleLeft(dragStartOpen ? 0 : -drawerWidth, MAX_SNAP_MS);
             }
             return;
         }
@@ -604,7 +713,8 @@
         dragVelocity.add(e.timeStamp, touch.clientX);
 
         if (dragPending) {
-            if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+            if (Math.abs(dx) < DRAG_SLOP_PX && Math.abs(dy) < DRAG_SLOP_PX)
+                return;
             if (Math.abs(dy) > Math.abs(dx)) {
                 // Primarily vertical — cancel
                 dragPending = false;
@@ -627,14 +737,22 @@
             }
             dragPending = false;
             isDragging = true;
-            (document.activeElement as HTMLElement)?.blur();
+            drawerMotion = "dragging";
+            // The slop is already past the finger. A settle still running is frozen
+            // where it is, and the drag continues from that place.
+            dragSlopDx = dx > 0 ? DRAG_SLOP_PX : -DRAG_SLOP_PX;
+            if (openingGesture) leftInert = false;
+            dragBaseTranslate = drawerFrame?.beginDrag() ?? dragBaseTranslate;
+            blurEditableFocus();
         }
 
         if (isDragging) {
             e.preventDefault();
-            drawerTranslate = Math.min(
-                0,
-                Math.max(-drawerWidth, dragBaseTranslate + dx),
+            drawerFrame?.move(
+                Math.min(
+                    0,
+                    Math.max(-drawerWidth, dragBaseTranslate + dx - dragSlopDx),
+                ),
             );
         }
     }
@@ -644,15 +762,15 @@
         cleanupDocListeners();
         if (!isDragging) return;
         isDragging = false;
+        // The release decision uses the finger's final position, even if its
+        // frame has not run yet.
         const { open, durationMs } = decideDrawerSnap(
-            drawerTranslate,
+            drawerFrame?.latest ?? drawerTranslate,
             drawerWidth,
             dragVelocity.velocity(e.timeStamp) * DIR,
         );
-        snapDurationMs = durationMs;
-        keepSnapDuration = true; // survive the sync effect's re-run
         interfaceState.leftOpen = open;
-        drawerTranslate = open ? 0 : -drawerWidth;
+        settleLeft(open ? 0 : -drawerWidth, durationMs);
     }
 
     function cleanupDocListeners() {
@@ -679,7 +797,8 @@
         // A pause before release drops the velocity to zero, which correctly
         // cancels a flick.
         dragVelocity.reset(e.timeStamp, dragStartX);
-        dragBaseTranslate = interfaceState.leftOpen ? 0 : -drawerWidth;
+        dragStartOpen = interfaceState.leftOpen;
+        dragBaseTranslate = dragStartOpen ? 0 : -drawerWidth;
         dragPending = true;
         document.addEventListener("touchmove", drawerDragMove, {
             passive: false,
@@ -694,6 +813,7 @@
     // driven by the interfaceState slots; no component manages its own
     // Escape/back shortcuts.
     function dismissTopmost(): boolean {
+        if (closeSheet()) return true;
         // A sub-page (mobile settings drill-down) sits INSIDE the modal, so it
         // must pop first — one back press returns to the category list rather
         // than throwing the user out of Settings entirely.
@@ -707,6 +827,16 @@
         }
         if (interfaceState.sidebar) {
             closeSidebar();
+            return true;
+        }
+        if (interfaceState.globalSearchOpen) {
+            closeGlobalSearch();
+            return true;
+        }
+        // Multi-select mode in a room sits under anything opened on top of it,
+        // so it is the last thing dismissed.
+        if (messageSelection.active) {
+            messageSelection.clear();
             return true;
         }
         return false;
@@ -913,6 +1043,40 @@
     // read by notifyIncomingCall(), which an $effect calls.
     let notificationsShutDown = false;
 
+    /**
+     * Say in the log why a message raised no notification: "I never get any"
+     * reports had nothing to go on. A run of the same reason is one line, and
+     * it names no room or person, since logs get shared.
+     */
+    let lastNotShown = "";
+    function notShown(reason: string) {
+        if (reason === lastNotShown) return;
+        lastNotShown = reason;
+        console.info("[notifications] not shown:", reason);
+    }
+    /** Flash the taskbar and allow the pop-up, each as its own setting says.
+     *  False when there is no pop-up to show. */
+    function alertAllowed(loud: boolean): boolean {
+        const held = settingsState.streamerMode
+            ? "streamer mode"
+            : !settingsState.deviceNotifications
+              ? "off on this device"
+              : null;
+        if (held) {
+            notShown(held);
+            return false;
+        }
+        // Taskbar flash / dock bounce needs no notification permission.
+        if (shouldAlertDesktop(settingsState.taskbarFlashMode, loud))
+            flashTaskbar();
+        if (!shouldAlertDesktop(settingsState.desktopAlertMode, loud)) {
+            notShown(`pop-ups set to ${settingsState.desktopAlertMode}`);
+            return false;
+        }
+        lastNotShown = "";
+        return true;
+    }
+
     /** Snapshot for the pure rule — the Map itself never leaves this file. */
     function postedEntries(): PostedNotificationEntry[] {
         return [...postedRoomNotifications.entries()].map(
@@ -987,6 +1151,7 @@
         userId: string,
         roomId: string,
         eventId?: string | null,
+        joinCall = false,
     ) {
         if (!accountsState.registry.accounts.some((a) => a.userId === userId)) {
             // Say so rather than leave the tap looking ignored.
@@ -1001,6 +1166,7 @@
             userId,
             roomId,
             ...(eventId ? { eventId } : {}),
+            ...(joinCall ? { joinCall: true } : {}),
         });
         void switchToAccount(userId);
     }
@@ -1009,27 +1175,78 @@
     // browser and in Electron (which maps it to a native notification) with no
     // push service. Suppressed when the user is already viewing that room in a
     // focused window.
+    /** The message `event` replies to: null when it is no reply, undefined
+     *  when it is not loaded. */
+    function loadedReplyTarget(event: MatrixEvent, room: Room) {
+        const id = replyTargetId(event.getWireContent());
+        return id ? (findEventById(room, id) ?? undefined) : null;
+    }
+
+    const REPLY_TARGET_WAIT_MS = 2000;
+    async function fetchReplyTarget(
+        event: MatrixEvent,
+        room: Room,
+    ): Promise<MatrixEvent | null> {
+        const id = replyTargetId(event.getWireContent());
+        if (!id) return null;
+        const fetched = fetchSingleEvent(room.roomId, id)
+            .then(async (target) => {
+                await target?.getDecryptionPromise();
+                return target;
+            })
+            .catch(() => null);
+        return Promise.race([
+            fetched,
+            new Promise<null>((resolve) =>
+                setTimeout(resolve, REPLY_TARGET_WAIT_MS, null),
+            ),
+        ]);
+    }
+
     function showDesktopNotification(
         event: MatrixEvent,
         room: Room,
         body: string,
         loud: boolean,
+        replyTarget = loadedReplyTarget(event, room),
     ) {
         // This session's notifications have already been taken down; posting
         // another one now would strand it above the next account's session.
         if (notificationsShutDown) return;
         // Streamer mode: not even "<sender> in <room>" may pop over a stream.
-        if (settingsState.streamerMode || !settingsState.deviceNotifications)
-            return;
-        if (!shouldAlertDesktop(settingsState.desktopAlertMode, loud)) return;
         if (
             document.hasFocus() &&
             !roomsState.showInbox &&
             roomsState.activeRoomId === room.roomId
         )
+            return notShown("its room is open and focused");
+        if (!alertAllowed(loud)) return;
+        if (replyTarget === undefined && !notificationBodyHidden()) {
+            // Not in the loaded timeline. Everything above is asked again then.
+            void fetchReplyTarget(event, room).then((target) => {
+                if (!event.isRedacted())
+                    showDesktopNotification(event, room, body, loud, target);
+            });
             return;
-        // Taskbar flash / dock bounce needs no notification permission.
-        flashTaskbar();
+        }
+        const quotedSender = replyTarget?.getSender();
+        const quote =
+            replyTarget &&
+            quotedSender &&
+            !replyTarget.isRedacted() &&
+            !hiddenSender(quotedSender)
+                ? {
+                      sender:
+                          quotedSender === auth.userId
+                              ? null
+                              : getMemberName(room, quotedSender),
+                      text: quotedText(
+                          replyTarget.getType(),
+                          displayContent(replyTarget),
+                          quoteLabels(),
+                      ),
+                  }
+                : null;
         const sender = getMemberName(room, event.getSender() ?? "");
         const eventId = event.getId();
         // The account this popup belongs to, captured at POST time: the click
@@ -1050,6 +1267,7 @@
             sender,
             body,
             hideBody: notificationBodyHidden(),
+            quote,
             // A custom event (a widget's update) without text says so.
             ...(isCustomNotifyType(event.getType())
                 ? { emptySuffix: customEventSuffix() }
@@ -1137,6 +1355,9 @@
     // (native push covers every account) and not in a browser with web push
     // (the service worker does, and both would double up).
     let stopAccountPoller: (() => void) | null = null;
+    // Their OAuth tokens expire within minutes; every platform's pushes and
+    // the poller need them alive while this page is open.
+    let stopAccountRefresher: (() => void) | null = null;
     async function startAccountPollerIfNeeded() {
         if (stopAccountPoller || Capacitor.isNativePlatform()) return;
         if (!window.desktop?.notify) {
@@ -1151,6 +1372,7 @@
             accounts: () => accountsState.registry.accounts,
             activeUserId: () => auth.userId,
             post: postAccountNotification,
+            onPush: onDesktopPushMessage,
         });
     }
 
@@ -1162,15 +1384,12 @@
      */
     function postAccountNotification(notice: AccountNotice) {
         if (notificationsShutDown) return;
-        if (settingsState.streamerMode || !settingsState.deviceNotifications)
-            return;
-        if (!shouldAlertDesktop(settingsState.desktopAlertMode, notice.loud))
-            return;
-        flashTaskbar();
+        if (!alertAllowed(notice.loud)) return;
         const text = notificationBody({
             sender: notice.sender,
             body: notice.body,
             hideBody: notificationBodyHidden(),
+            quote: notice.quote,
             ...(notice.custom ? { emptySuffix: customEventSuffix() } : {}),
         });
         try {
@@ -1270,7 +1489,7 @@
                         room.hasUserReadEvent(userId, eventId),
                 })
             )
-                return;
+                return notShown("already read");
             // Catch-up backlog (a long time away, then the app opened) still
             // gets its inbox rows, but no ping and no popup per old message.
             emitNotificationNow(
@@ -1292,7 +1511,8 @@
     ) {
         // Do Not Disturb: no popup, sound or inbox ping on this device either
         // (the master push rule only silences the server's pushes).
-        if (settingsState.doNotDisturb) return;
+        if (settingsState.doNotDisturb) return notShown("Do Not Disturb");
+        if (hiddenSender(event.getSender())) return;
         // A hidden-history placeholder ("_") shows its real text only once the
         // edit carrying it arrives: wait up to 3 s, then fall back to the
         // generic "sent a message" body. Never the "_".
@@ -1384,8 +1604,9 @@
         });
 
         // Any notifying event also pops a desktop notification.
-        if (live && !quietForOtherDevice)
-            showDesktopNotification(event, room, body, loud);
+        if (!live) notShown("arrived while starting, or an old message");
+        else if (quietForOtherDevice) notShown("another device is in use");
+        else showDesktopNotification(event, room, body, loud);
     }
 
     // Incoming DM calls get their own notification and suppression rule: the
@@ -1836,6 +2057,7 @@
     type RoomBucket =
         | "spaces"
         | "orphanRooms"
+        | "groupRooms"
         | "directRooms"
         | "invitedRooms"
         | "knockedRooms"
@@ -1890,6 +2112,7 @@
         }
         publishBucket("spaces", spaces);
         publishBucket("orphanRooms", classification.orphanRooms);
+        publishBucket("groupRooms", classification.groupRooms);
         publishBucket("directRooms", classification.directRooms);
         publishBucket("invitedRooms", classification.invitedRooms);
         // A notification's deep link can name an invite before sync has
@@ -1983,7 +2206,10 @@
         // auto-update preference at boot, so the ~10s launch update-check
         // honours a previously-set OFF before it fires. No-op off Electron.
         if (isDesktopUpdater()) {
-            desktopSetAutoDownload(settingsState.autoUpdateEnabled);
+            desktopSetAutoDownload(
+                settingsState.autoUpdateEnabled,
+                settingsState.autoUpdateOnMetered,
+            );
             // This page loaded, so a web bundle that was just applied is good.
             desktopBundleReady();
         }
@@ -2004,6 +2230,7 @@
         // Rich presence from local apps (MSC4544, arRPC): off unless the user
         // turned it on in Settings > General. No-op off Electron.
         const stopRichPresence = startRichPresence();
+        const stopGameQuiet = startGameQuiet();
 
         // App-wide update watch: mirror the desktop launch-check status into the
         // in-app banner, and run the Android launch check + download here
@@ -2037,6 +2264,7 @@
         // still be read; kept current by the registry from here on.
         syncNativeAccounts(accountsState.registry.accounts).catch(() => {});
         syncServiceWorkerAccounts(accountsState.registry.accounts);
+        stopAccountRefresher ??= startInactiveAccountRefresher();
         void startAccountPollerIfNeeded();
         if (auth.homeserverUrl && auth.accessToken && auth.userId) {
             syncNativeSession({
@@ -2153,10 +2381,10 @@
                 );
                 if (decision.action === "navigate")
                     acceptIncomingCall(decision.roomId);
-                // Another account's call: switch to it and open the room. The
-                // call has to be joined from there; it may be over by then.
+                // Another account's call: switch to it, then join if the
+                // switch was quick (the pending route drops a stale join).
                 else if (decision.reason === "other-account" && userId)
-                    switchAccountForNotification(userId, roomId, eventId);
+                    switchAccountForNotification(userId, roomId, eventId, true);
             } else {
                 // A plain tap opens the room AND jumps to the notified message.
                 routeNotificationTap(roomId, userId, eventId);
@@ -2532,6 +2760,34 @@
             userId?: string,
         ) => quickMarkReadFromNotification(roomId, userId);
 
+        // Desktop: taps on notifications a push-started Zam showed before it
+        // became the full app.
+        const stopDesktopPushOpen = onDesktopPushOpen((hash) => {
+            const link = parseDeepLinkHash(hash);
+            if (link)
+                openRoomFromNotification(
+                    link.roomId,
+                    link.userId ?? "",
+                    false,
+                    link.eventId,
+                );
+        });
+        const stopDesktopPushReply = onDesktopPushReply((r) => {
+            if (r.unsent)
+                void openUnsentReplyFromNotification(
+                    r.roomId,
+                    r.userId,
+                    r.text,
+                    r.eventId,
+                );
+            else
+                void quickReplyFromNotification(
+                    r.roomId,
+                    r.userId,
+                    r.text,
+                    r.eventId,
+                );
+        });
         // Web push notification taps (service worker) deep-link via postMessage.
         const onSwMessage = (e: MessageEvent) => {
             if (e.data?.type === "OPEN_ROOM" && e.data.roomId) {
@@ -2586,23 +2842,18 @@
             clearDeliveredNativeNotifications,
         );
 
-        const mq = window.matchMedia("(max-width: 767px)");
-        const pq = window.matchMedia("(pointer: coarse)");
-        const hq = window.matchMedia("(hover: none)");
-        interfaceState.isMobile = mq.matches;
-        interfaceState.isTouchscreen = hq.matches || pq.matches;
-        const onMqChange = (e: MediaQueryListEvent) => {
-            interfaceState.isMobile = e.matches;
-            if (!e.matches) interfaceState.leftOpen = false;
-        };
-        const onPqHqChange = () => {
-            interfaceState.isTouchscreen = hq.matches || pq.matches;
-        };
-        mq.addEventListener("change", onMqChange);
-        pq.addEventListener("change", onPqHqChange);
-        hq.addEventListener("change", onPqHqChange);
+        const stopWatchingKeyboard = watchKeyboard();
+
+        const stopTrackingViewport = trackViewport();
 
         const unsubRooms = onRoomUpdate(() => scheduleRefreshRooms());
+        const unsubListings = onSpaceListingsChanged(scheduleRefreshRooms);
+        // Well after boot: it only moves rooms between Home and their space.
+        let listingWarmTimer = setTimeout(function warm() {
+            if (isRoomListLoading())
+                listingWarmTimer = setTimeout(warm, 15_000);
+            else void warmSpaceListings();
+        }, 15_000);
         // Room updates that resolved between the first refreshRooms() and
         // this subscription (e.g. state seeding right after PREPARED) would
         // otherwise never re-derive the lists — catch up once.
@@ -2700,9 +2951,6 @@
                             !!eventId && notifiedEventIds.has(eventId),
                         isLiveAppend: meta.isLiveAppend,
                         isOwnEvent: event.getSender() === getOwnUserId(),
-                        // From the wrapper, not getEventThreadRootId: for an
-                        // encrypted event the relation may live only in the
-                        // wire content, which that helper does not read.
                         threadRootId: meta.threadRootId,
                         pushNotify: !!actions?.notify,
                         isThreadParticipant: meta.threadRootId
@@ -2828,14 +3076,15 @@
                 return;
             emitNotification(event, room, !!(actions?.tweaks as any)?.sound);
         });
-        // Android: the tray notifications are native, so take down the ones for
-        // rooms with nothing unread left (read here, or on another device).
-        // Debounced: receipts arrive in bursts.
-        let nativeSweepTimer: ReturnType<typeof setTimeout> | null = null;
-        const scheduleNativeNotificationSweep = () => {
-            if (nativeSweepTimer) clearTimeout(nativeSweepTimer);
-            nativeSweepTimer = setTimeout(() => {
-                nativeSweepTimer = null;
+        // Notifications of pushes are not in postedRoomNotifications, so take
+        // down the ones for rooms with nothing unread left (read here, or on
+        // another device): the native ones in the Android tray, and the service
+        // worker's in a browser. Debounced: receipts arrive in bursts.
+        let pushSweepTimer: ReturnType<typeof setTimeout> | null = null;
+        const schedulePushNotificationSweep = () => {
+            if (pushSweepTimer) clearTimeout(pushSweepTimer);
+            pushSweepTimer = setTimeout(() => {
+                pushSweepTimer = null;
                 const client = getClient();
                 if (!client) return;
                 const read = client
@@ -2843,6 +3092,7 @@
                     .filter((r) => r.getUnreadNotificationCount() === 0)
                     .map((r) => r.roomId);
                 void dismissNativeRoomNotifications(client.getUserId(), read);
+                closeReadServiceWorkerNotifications();
             }, 400);
         };
         // Whether a receipt event's content includes `userId` under `m.read`
@@ -2948,7 +3198,7 @@
                         }),
                     );
                 }
-                scheduleNativeNotificationSweep();
+                schedulePushNotificationSweep();
             },
         );
         // Fires once the server confirms a read receipt (or it already is
@@ -2958,6 +3208,9 @@
             const userId = getOwnUserId();
             const room = getRoom(roomId);
             if (userId && room) clearReadNotifications(room, userId);
+            // The receipt event can come before the server knows about it, and
+            // the service worker asks the server.
+            schedulePushNotificationSweep();
         });
         reloadLastLocationFromStorage();
         reloadNotificationsFromStorage();
@@ -3047,7 +3300,9 @@
         // A notification tapped for this account while another was active:
         // the switch reloaded into this account, so open the room now.
         const pendingRoute = takePendingRoute(localStorage, auth.userId);
-        if (pendingRoute) {
+        if (pendingRoute?.joinCall) {
+            acceptIncomingCall(pendingRoute.roomId);
+        } else if (pendingRoute) {
             markRoomLaunchedUnread(pendingRoute.roomId);
             navigateToRoom(pendingRoute.roomId, pendingRoute.eventId);
         }
@@ -3116,6 +3371,7 @@
                 // offline boot — cached values stay
             }
         })();
+        const unsubOwnProfile = watchOwnServerProfile();
         const unsubPrivateData = initPrivateAccountData();
         const unsubFavourites = initFavourites();
         const unsubRecentEmoji = initRecentEmoji();
@@ -3127,6 +3383,7 @@
         const unsubIgnored = initIgnoredUsers();
         // Hidden invites follow the block (stores/inviteBlocking.svelte.ts).
         const unsubInviteBlocking = initInviteBlocking(() => refreshRooms());
+        const unsubSoftIgnore = initSoftIgnore(() => refreshRooms());
         const unsubServerNotices = watchServerNotices();
         const unsubPresence = initPresence();
         const unsubVoice = initVoiceCall();
@@ -3214,17 +3471,33 @@
             const handleZamDeepLink = (rawUrl: string) => {
                 const parsed = parseZamDeepLinkUrl(rawUrl);
                 if (!parsed) return;
-                const resolvedUserId =
-                    parsed.userId ??
-                    (parsed.pushTag
-                        ? accountsState.registry.accounts.find(
-                              (a) => a.pushTag === parsed.pushTag,
-                          )?.userId
-                        : undefined);
+                // A tapped Bark / ntfy / push-PWA notification is the user
+                // opening the app: count it as input, so the read-receipt gate
+                // (idle after 3 min without input) marks the room read and the
+                // relay then clears the provider's notification.
+                noteUserInput();
+                const { userId: resolvedUserId, joinCall } = resolveZamDeepLink(
+                    parsed,
+                    accountsState.registry.accounts.map((a) => ({
+                        userId: a.userId,
+                        pushTag: a.pushTag,
+                        pwaPushTags: getPwaPushTags(a.userId),
+                    })),
+                );
+                // Perhaps a push PWA set up since the last check: this tap only
+                // opens the room, the next one can join.
+                if (parsed.joinCall && !joinCall && parsed.pushTag)
+                    void refreshPwaPushTags(getClient());
+                if (!resolvedUserId && parsed.pushTag) {
+                    console.warn(
+                        "[push] deep link pushTag not found in account registry:",
+                        parsed.pushTag,
+                    );
+                }
                 openRoomFromNotification(
                     parsed.roomId,
                     resolvedUserId,
-                    parsed.joinCall,
+                    joinCall,
                     parsed.eventId,
                 );
             };
@@ -3299,6 +3572,7 @@
             unsubMarkedUnread();
             unsubReadConfirmed();
             unsubFavourites();
+            unsubOwnProfile();
             unsubPrivateData();
             unsubRecentEmoji();
             unsubCustomization();
@@ -3306,6 +3580,7 @@
             unsubInitialsShift();
             unsubIgnored();
             unsubInviteBlocking();
+            unsubSoftIgnore();
             unsubServerNotices();
             unsubPresence();
             unsubVoice();
@@ -3327,10 +3602,12 @@
             unsubMentionGroups();
             unsubThreadSummaries();
             unsubUpdateWatch();
+            stopDesktopPushOpen();
+            stopDesktopPushReply();
             stopRichPresence();
-            mq.removeEventListener("change", onMqChange);
-            pq.removeEventListener("change", onPqHqChange);
-            hq.removeEventListener("change", onPqHqChange);
+            stopGameQuiet();
+            stopWatchingKeyboard();
+            stopTrackingViewport();
             window.removeEventListener("focus", onWindowFocus);
             for (const type of inputEvents)
                 window.removeEventListener(type, onUserInput);
@@ -3345,10 +3622,14 @@
                 onVisibleSettleDeclines,
             );
             delete (window as any).__matrixKeyboardContent;
+            stopAccountRefresher?.();
+            stopAccountRefresher = null;
             stopAccountPoller?.();
             stopAccountPoller = null;
             unsubNativeAnswer();
             unsubNativeTap();
+            unsubListings();
+            clearTimeout(listingWarmTimer);
             if ("serviceWorker" in navigator) {
                 navigator.serviceWorker.removeEventListener(
                     "message",
@@ -3410,8 +3691,14 @@
             logout(),
             new Promise((resolve) => setTimeout(resolve, 4000)),
         ]);
-        // Clear local session and leave.
-        clearSession();
+        // Clear local session and leave. Leaving stops writes still running, so
+        // they get a moment to finish.
+        await Promise.race([
+            clearSession(),
+            new Promise((resolve) => setTimeout(resolve, 2000)),
+        ]);
+        // Another account's token refresh must not be cut off by the reload.
+        await settleTokenRefreshes({ maxMs: 5000, leave: true });
         window.location.replace("/");
     }
 
@@ -3438,6 +3725,14 @@
     // A string, so the effect below only re-runs for a different room: it read
     // `activeRoom` itself, whose object changes when sync swaps the saved
     // stand-in for the live room, and that replayed the fade as a flash.
+    // No room on screen: the main area shows search, the inbox, a new DM or an
+    // overview. MessageArea renders the notifications panel otherwise.
+    const roomlessView = $derived(
+        interfaceState.globalSearchOpen ||
+            roomsState.showInbox ||
+            !!roomsState.draftDm ||
+            !activeRoom,
+    );
     const activeRoomIdForFade = $derived(activeRoom?.roomId);
     $effect(() => {
         const rid = activeRoomIdForFade;
@@ -3450,6 +3745,23 @@
                 easing: "ease-out",
             });
         });
+    });
+    // The bars of the screen lie over the page (viewport-fit=cover), so each pane
+    // keeps its content clear of them. The room does so itself, because its
+    // drawers cover the whole height; a composer also pads its own bottom edge.
+    const mainEdges = $derived.by(() => {
+        const coveredBySearchOrInbox =
+            interfaceState.globalSearchOpen || roomsState.showInbox;
+        if (coveredBySearchOrInbox) return "pt-safe pb-safe";
+        if (roomsState.draftDm) return "pt-safe";
+        const showsTimeline =
+            activeRoom &&
+            interfaceState.callViewRoomId !== activeRoom.roomId &&
+            !(
+                callPopoutState.open &&
+                callPopoutState.roomId === activeRoom.roomId
+            );
+        return showsTimeline ? "" : "pt-safe pb-safe";
     });
     const notificationCount = $derived.by(() => {
         return getNotificationCount();
@@ -3501,9 +3813,11 @@
     <div
         dir="ltr"
         data-zam-region="app"
+        data-floating-composer={settingsState.floatingComposer || undefined}
         class="flex overflow-hidden bg-zam-background animate-fade-in"
-        style="position: fixed; inset: 0;"
+        style="position: fixed; inset: 0; padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);"
         ontouchstart={drawerDragStart}
+        use:fitAboveKeyboard
     >
         <!-- Sync-state indicator: an unobtrusive, non-blocking floating pill (see
              ReconnectPill) instead of a full-width bar that overlaid the header
@@ -3555,29 +3869,28 @@
         {:else}
             <!-- Mobile: animated drawer + backdrop -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- Backdrop and edge shadow are written per frame by drawerFrame.ts; the
+                 style: directives only set their rest value at a settle boundary. -->
             <div
-                class="fixed inset-0 z-30"
-                style="background: rgba(0,0,0,{backdropOpacity}); pointer-events: {backdropOpacity >
-                0.01
-                    ? 'auto'
-                    : 'none'};"
+                bind:this={drawerBackdropEl}
+                class="fixed inset-0 z-30 bg-black will-change-[opacity]"
+                style:opacity={leftBackdropRest}
+                style:pointer-events={isDragging || drawerTranslate === 0
+                    ? "auto"
+                    : "none"}
                 ontouchstart={drawerDragStart}
                 onclick={() => {
                     if (!isDragging) interfaceState.leftOpen = false;
                 }}
             ></div>
             <div
+                bind:this={drawerEl}
                 bind:offsetWidth={drawerWidth}
-                class="fixed inset-y-0 left-0 z-40 flex flex-col w-[19.5rem]"
-                style="transform: translateX({drawerTranslate *
-                    DIR}px); {isDragging
-                    ? ''
-                    : `transition: transform ${snapDurationMs}ms cubic-bezier(0.2, 0, 0, 1);`} {drawerTranslate <=
-                -drawerWidth
-                    ? ''
-                    : 'box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);'}"
-                inert={leftDrawerClosed}
-                aria-hidden={leftDrawerClosed ? "true" : undefined}
+                class="fixed inset-y-0 left-0 z-40 flex flex-col w-[19.5rem] will-change-transform"
+                style:transform="translateX({drawerTranslate * DIR}px)"
+                data-drawer-motion={drawerMotion ?? undefined}
+                inert={leftInert}
+                aria-hidden={leftInert ? "true" : undefined}
             >
                 <div class="flex flex-1 min-h-0 overflow-hidden">
                     <SpaceSidebar onOpenSpaceSettings={openRoomSettings} />
@@ -3597,14 +3910,32 @@
                         }}
                     />
                 </div>
+                <!-- Edge shadow, outside the drawer box and in its layer. It is
+                     invisible at rest and faded in by the frame writes, so the
+                     moving drawer itself never repaints for it. -->
+                <div
+                    bind:this={drawerShadowEl}
+                    class="pointer-events-none absolute inset-y-0 left-full w-6 will-change-[opacity]"
+                    style="background: linear-gradient(to right, rgba(0,0,0,0.45), rgba(0,0,0,0));"
+                ></div>
             </div>
         {/if}
 
         <main
             dir={uiDir}
-            class="flex flex-1 min-w-0 overflow-hidden bg-zam-background"
+            class="flex flex-1 min-w-0 overflow-hidden bg-zam-background {mainEdges} {roomlessView
+                ? 'relative'
+                : ''}"
         >
-            {#if roomsState.showInbox}
+            {#if interfaceState.globalSearchOpen}
+                {#await loadMessageSearchPanel() then { default: MessageSearchPanel }}
+                    <MessageSearchPanel
+                        spaceId={interfaceState.globalSearchSpaceId}
+                        onClose={closeGlobalSearch}
+                        onMenuOpen={() => (interfaceState.leftOpen = true)}
+                    />
+                {/await}
+            {:else if roomsState.showInbox}
                 {#await loadInboxPanel() then { default: InboxPanel }}
                     <InboxPanel
                         isMobile={interfaceState.isMobile}
@@ -3641,6 +3972,7 @@
                             room={activeRoom}
                             isMobile={interfaceState.isMobile}
                             onMenuOpen={() => (interfaceState.leftOpen = true)}
+                            onOpenRoomSettings={openRoomSettings}
                         />
                     {/if}
                 </div>
@@ -3649,59 +3981,26 @@
                     <SpaceLandingPanel
                         isMobile={interfaceState.isMobile}
                         onMenuOpen={() => (interfaceState.leftOpen = true)}
+                        onOpenSettings={openRoomSettings}
                     />
                 {/await}
             {:else}
-                <div
-                    class="flex-1 flex flex-col items-center justify-center text-center p-8"
-                >
-                    <div
-                        class="w-24 h-24 rounded-full bg-zam-backgroundSecondary flex items-center justify-center mb-6"
-                    >
-                        <span class="text-5xl font-bold text-zam-textMuted"
-                            >#</span
-                        >
-                    </div>
-                    <!-- Only a spaceless account is genuinely empty. With
-                         spaces joined, Home being empty just means every room
-                         lives in one — saying "no rooms yet" would be a lie. -->
-                    {#if settingsState.splitHomeDms && roomsState.homeSection === "dms"}
-                        <!-- The split DMs section is open, so the copy is about DMs. -->
-                        <h2
-                            class="text-2xl font-bold text-zam-textPrimary mb-2"
-                        >
-                            {t("appShell.noDmOpen")}
-                        </h2>
-                        <p class="text-zam-textMuted max-w-sm">
-                            {t("appShell.noDmOpenDesc")}
-                        </p>
-                    {:else if roomsState.spaces.length === 0}
-                        <h2
-                            class="text-2xl font-bold text-zam-textPrimary mb-2"
-                        >
-                            {t("appShell.noRoomsYet")}
-                        </h2>
-                        <p class="text-zam-textMuted max-w-sm">
-                            {t("appShell.createARoomOrStartA")}
-                        </p>
-                    {:else}
-                        <h2
-                            class="text-2xl font-bold text-zam-textPrimary mb-2"
-                        >
-                            {t("appShell.nothingInHome")}
-                        </h2>
-                        <p class="text-zam-textMuted max-w-sm">
-                            {t("appShell.allOfYourRoomsLiveIn")}
-                        </p>
-                    {/if}
-                    {#if interfaceState.isMobile}
-                        <button
-                            onclick={() => (interfaceState.leftOpen = true)}
-                            class="mt-6 px-5 py-2.5 bg-zam-accent hover:bg-zam-accentHover text-white rounded-lg text-sm font-semibold transition-colors"
-                            >{t("appShell.openRoomList")}</button
-                        >
-                    {/if}
-                </div>
+                <!-- Home with no room selected: Zam mark, context copy and
+                     big actions. Context copy and the mobile menu live in the
+                     panel. The lazy fallback is empty so nothing flashes. -->
+                {#await loadHomeLandingPanel() then { default: HomeLandingPanel }}
+                    <HomeLandingPanel
+                        isMobile={interfaceState.isMobile}
+                        onMenuOpen={() => (interfaceState.leftOpen = true)}
+                        onQuickAction={(mode) =>
+                            shortcutActions?.openMode(mode)}
+                    />
+                {/await}
+            {/if}
+            {#if roomlessView && interfaceState.sidebar === "notifications"}
+                {#await loadRoomlessNotifications() then { default: RoomlessNotifications }}
+                    <RoomlessNotifications />
+                {/await}
             {/if}
         </main>
 
@@ -3743,6 +4042,19 @@
     {/await}
 {/if}
 
+{#if interfaceState.modal === "create-pack-image" && packImageCreatorState.request}
+    {#await loadCreatePackImageDialog() then { default: CreatePackImageDialog }}
+        {#key packImageCreatorState.request}
+            <CreatePackImageDialog
+                kind={packImageCreatorState.request.kind}
+                roomId={packImageCreatorState.request.roomId}
+                onDone={packImageCreatorState.request.onDone}
+                onClose={closeModal}
+            />
+        {/key}
+    {/await}
+{/if}
+
 {#if interfaceState.modal === "game-invite" && gameInviteDialogState.roomId}
     {#await loadGameInviteDialog() then { default: GameInviteDialog }}
         <GameInviteDialog />
@@ -3779,7 +4091,9 @@
 {/if}
 
 {#if incomingCallsState.ringing.length > 0 || verificationState.incoming.length > 0}
-    <div class="fixed top-4 right-4 z-50 flex flex-col gap-2">
+    <div
+        class="fixed top-[calc(1rem_+_env(safe-area-inset-top,0px))] right-4 z-50 flex flex-col gap-2"
+    >
         {#each incomingCallsState.ringing as roomId (roomId)}
             <IncomingCallCard
                 {roomId}

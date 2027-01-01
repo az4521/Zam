@@ -1,4 +1,5 @@
 <script lang="ts">
+    import LoadingMessage from "$lib/components/ui/LoadingMessage.svelte";
     import { t } from "$lib/i18n";
     import { onDestroy, onMount } from "svelte";
     import {
@@ -189,13 +190,14 @@
                     >{t("widgets.addDialog.url")}</span
                 >
                 <input
+                    enterkeyhint="next"
                     bind:this={urlEl}
                     bind:value={url}
                     type="text"
                     inputmode="url"
                     autocomplete="off"
                     placeholder="https://"
-                    class="rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none focus:ring-2 focus:ring-zam-accent"
+                    class="field"
                 />
             </label>
             <label class="flex flex-col gap-1.5">
@@ -203,10 +205,11 @@
                     >{t("widgets.addDialog.name")}</span
                 >
                 <input
+                    enterkeyhint="done"
                     bind:value={name}
                     type="text"
                     autocomplete="off"
-                    class="rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary outline-none focus:ring-2 focus:ring-zam-accent"
+                    class="field"
                 />
             </label>
             <div class="flex flex-col gap-1.5">
@@ -214,7 +217,7 @@
                     type="button"
                     disabled={saving}
                     onclick={() => fileEl?.click()}
-                    class="rounded bg-zam-backgroundTertiary px-4 py-2 text-sm font-medium text-zam-textPrimary hover:bg-zam-messageHover disabled:opacity-50"
+                    class="button button-secondary"
                 >
                     {t("widgets.bundle.upload")}
                 </button>
@@ -234,9 +237,10 @@
                     {t("widgets.repos.title")}
                 </h3>
                 {#if repoLoading}
-                    <p class="text-xs text-zam-textMuted">
-                        {t("widgets.repos.loading")}
-                    </p>
+                    <LoadingMessage
+                        size="xs"
+                        message={t("widgets.repos.loading")}
+                    />
                 {:else}
                     {#each repoGroups as group (group.ref)}
                         {#if group.error}
@@ -276,7 +280,7 @@
                                                 repoAdding !== null}
                                             onclick={() =>
                                                 addFromRepo(group.ref, widget)}
-                                            class="rounded bg-zam-accent px-3 py-1 text-xs font-medium text-white hover:bg-zam-accentHover disabled:opacity-50"
+                                            class="button button-small button-primary"
                                         >
                                             {repoAdding ===
                                             `${group.ref}|${widget.id}`
@@ -305,7 +309,7 @@
                 <button
                     type="submit"
                     disabled={saving}
-                    class="rounded bg-zam-accent px-4 py-2 text-sm font-medium text-white hover:bg-zam-accentHover disabled:opacity-50"
+                    class="button button-primary"
                 >
                     {saving ? t("common.saving") : t("widgets.addDialog.add")}
                 </button>

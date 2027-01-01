@@ -5,6 +5,7 @@
  * per-device enabled set to localStorage["zam_plugins"].
  */
 import { t } from "$lib/i18n";
+import { originalRelation } from "$lib/utils/eventRelation";
 import {
     createPluginLoader,
     type LoadablePlugin,
@@ -70,6 +71,13 @@ import {
     type LocalFolderRef,
 } from "./localHandles";
 import { readAndroidFolder } from "./androidFolder";
+import {
+    HOSTED_PLUGINS_PATH,
+    keepsHostedPlugin,
+    scanHostedPlugins,
+    type HostedPlugin,
+} from "./hostedPlugins";
+import { readsRuntimeConfig } from "$lib/runtimeConfig";
 import { removePluginNative } from "./pluginNative";
 import { APP_VERSION } from "$lib/update";
 import { hostBridge } from "./hostBridge";
@@ -104,9 +112,11 @@ import {
     onSyncReconnected,
     setPluginTimelineTypes,
 } from "../matrix/client";
+import { setOutgoingFileTransform } from "../matrix/media";
 import type { MatrixEvent, Room } from "matrix-js-sdk";
 import type { PluginEventMap, PluginEventName } from "./types";
 import { rendererEventTypes } from "./pluginRenderers";
+import { applyFileTransforms } from "./outgoingTransforms";
 import { belongsToMainTimeline } from "../utils/threadModel";
 import { isPollStartEventType } from "../utils/pollContent";
 import { isFileOfferEventType } from "../utils/fileTransfer";
@@ -234,6 +244,30 @@ function localLoadable(manifest: Manifest): LoadablePlugin {
             return blobImport(cached.code);
         },
     };
+}
+
+/** `code` is given for what was just fetched, so it runs even when the device
+ *  can't store it (private mode). */
+function hostedLoadable(manifest: Manifest, code?: string): LoadablePlugin {
+    return {
+        manifest,
+        source: "hosted",
+        async load() {
+            const source = code ?? (await getCachedBundle(manifest.id))?.code;
+            // The scan that follows boot downloads it again and starts it.
+            if (!source) throw new Error("not on this device yet");
+            return blobImport(source);
+        },
+    };
+}
+
+function hostedBase(): string {
+    return window.location.origin + HOSTED_PLUGINS_PATH;
+}
+
+/** Folder of a hosted plugin on the server; undefined for one from a zip. */
+function hostedUrl(location: string): string | undefined {
+    return location.endsWith("/") ? hostedBase() + location : undefined;
 }
 
 function repoLoadable(manifest: Manifest, repoRef: string): LoadablePlugin {
@@ -374,7 +408,7 @@ function isPluginMessage(event: MatrixEvent, timelineTypes: Set<string>) {
     if (event.getContent()?.["m.relates_to"]?.rel_type === "m.replace")
         return false;
     return belongsToMainTimeline({
-        relatesTo: event.getOriginalContent()?.["m.relates_to"],
+        relatesTo: originalRelation(event),
         eventId: event.getId() ?? "",
     });
 }
@@ -502,6 +536,19 @@ export function initPlugins(): () => void {
         return types;
     });
 
+    setOutgoingFileTransform({
+        run: (file, ctx) =>
+            applyFileTransforms(
+                file,
+                pluginRegistry.outgoingFileTransforms.map((e) => e.value),
+                ctx,
+            ),
+        key: () =>
+            pluginRegistry.outgoingFileTransforms
+                .map((e) => e.entryId)
+                .join(","),
+    });
+
     // Fan client events out to plugin events.on(...) handlers (no-ops safely if
     // the client is not ready yet; the on* helpers guard internally).
     const disposeEventBus = initEventBus();
@@ -546,6 +593,21 @@ export function initPlugins(): () => void {
             if (entry.enabled) toBoot.push(l);
             continue;
         }
+        if (entry.source === "hosted" && entry.manifest && entry.location) {
+            // Only the web build has a server of its own to install from.
+            if (!readsRuntimeConfig()) continue;
+            setInstalledPlugin({
+                manifest: entry.manifest,
+                source: "hosted",
+                enabled: entry.enabled,
+                error: null,
+                hostedUrl: hostedUrl(entry.location),
+            });
+            const l = hostedLoadable(entry.manifest);
+            loadables.set(id, l);
+            if (entry.enabled) toBoot.push(l);
+            continue;
+        }
         if (entry.source !== "repo" || !entry.manifest || !entry.repoRef)
             continue;
         // (Plugins whose id collides with a built-in id are skipped above:
@@ -565,17 +627,122 @@ export function initPlugins(): () => void {
     }
 
     // 3) Boot-load enabled plugins (built-ins first, each error-isolated).
-    void loader.bootLoad(toBoot);
+    //    Then bring the server's own plugins up to date.
+    let stopped = false;
+    void loader
+        .bootLoad(toBoot)
+        .then(() => syncHostedPlugins(() => stopped))
+        .catch((e) => console.warn("[plugins] hosted plugins:", e));
     const stopRepoWatch = startLocalRepoWatch();
 
     // Disposer: unsubscribe the event bus + disable every loaded plugin.
     return () => {
+        stopped = true;
         stopRepoWatch();
         disposeEventBus();
         for (const id of [...loadables.keys()]) {
             if (loader.isLoaded(id)) void loader.disable(id);
         }
     };
+}
+
+/** Install, update and remove the plugins the server's owner put in its plugins
+ *  folder (SELF_HOSTING.md). They are on by default; a user's choice to turn one
+ *  off is kept, also while the server doesn't have it. A copy the user installed
+ *  from a repo or a folder wins over the server's. */
+async function syncHostedPlugins(stopped: () => boolean): Promise<void> {
+    if (stopped() || !readsRuntimeConfig()) return;
+
+    // Zips whose every plugin is still stored here need no second read.
+    const knownStamps: Record<string, string> = {};
+    const incomplete = new Set<string>();
+    for (const [id, e] of Object.entries(readState().plugins)) {
+        if (e.source !== "hosted" || !e.manifest || !e.location) continue;
+        if (e.stamp && (await getCachedBundle(id))?.code)
+            knownStamps[e.location] = e.stamp;
+        else incomplete.add(e.location);
+    }
+    for (const location of incomplete) delete knownStamps[location];
+
+    const scan = await scanHostedPlugins({
+        base: hostedBase(),
+        appVersion: APP_VERSION,
+        knownStamps,
+    });
+    if (!scan || stopped()) return;
+    for (const { location, error } of scan.errors)
+        console.warn(`[plugins] ${HOSTED_PLUGINS_PATH}${location}: ${error}`);
+
+    // The user's own copy wins. Its zip is read again next time, so the
+    // server's takes over once the user removes theirs.
+    const taken = scan.plugins.filter((p) => {
+        const existing = installedPlugins[p.manifest.id];
+        return existing && existing.source !== "hosted";
+    });
+    const reread = new Set(taken.map((p) => p.location));
+    for (const p of scan.plugins) {
+        if (stopped()) return;
+        if (taken.includes(p)) continue;
+        if (reread.has(p.location)) delete p.stamp;
+        try {
+            await installHostedPlugin(p);
+        } catch (e) {
+            console.warn(`[plugin ${p.manifest.id}] install failed`, e);
+        }
+    }
+
+    const found = new Set(scan.plugins.map((p) => p.manifest.id));
+    for (const [id, e] of Object.entries(readState().plugins)) {
+        if (stopped()) return;
+        if (e.source !== "hosted" || !e.manifest || found.has(id)) continue;
+        if (e.location && keepsHostedPlugin(scan, e.location)) continue;
+        const enabled = readState().plugins[id]?.enabled ?? true;
+        await uninstallRepoPlugin(id);
+        const state = readState();
+        state.plugins[id] = { enabled, source: "hosted" };
+        writeState(state);
+    }
+}
+
+async function installHostedPlugin(p: HostedPlugin): Promise<void> {
+    const { manifest, code, location, stamp } = p;
+    const id = manifest.id;
+    const cached = await getCachedBundle(id);
+    const before = readState().plugins[id];
+    const changed =
+        !installedPlugins[id] ||
+        cached?.code !== code ||
+        before?.location !== location ||
+        JSON.stringify(before.manifest) !== JSON.stringify(manifest);
+    if (changed) {
+        if (p.assets) await putLocalPluginFiles(id, p.assets);
+        else await deletePluginFiles(id);
+        await putCachedBundle({
+            pluginId: id,
+            version: manifest.version,
+            code,
+            cachedAt: Date.now(),
+        });
+    }
+
+    const state = readState();
+    const enabled = state.plugins[id]?.enabled ?? true;
+    state.plugins[id] = { enabled, source: "hosted", manifest, location };
+    if (stamp) state.plugins[id].stamp = stamp;
+    writeState(state);
+    if (!changed) return;
+
+    setInstalledPlugin({
+        manifest,
+        source: "hosted",
+        enabled,
+        error: null,
+        hostedUrl: hostedUrl(location),
+    });
+    const l = hostedLoadable(manifest, code);
+    loadables.set(id, l);
+    if (loader.isLoaded(id)) await loader.disable(id);
+    if (enabled) await loader.enable(l);
 }
 
 export async function enablePlugin(pluginId: string): Promise<boolean> {
@@ -628,7 +795,10 @@ export async function installRepoPlugin(
         const builtinIds = BUILTIN_PLUGINS.map((p) => p.manifest.id);
         const installed: Record<
             string,
-            { source: "builtin" | "repo" | "local"; repoRef?: typeof ref }
+            {
+                source: "builtin" | "repo" | "local" | "hosted";
+                repoRef?: typeof ref;
+            }
         > = {};
         for (const [id, record] of Object.entries(installedPlugins)) {
             let recordRef: ReturnType<typeof normalizeRepoRef> | undefined;
@@ -998,7 +1168,7 @@ export async function reloadLocalPlugin(
     return loadLocalPlugin(files, { handle, expectedId: pluginId });
 }
 
-/** Uninstall a repo or local plugin: disable it, drop its loadable + cached
+/** Uninstall a repo, local or hosted plugin: disable it, drop its loadable + cached
  *  bundle, remove its installed record, and delete its persisted entry. */
 export async function uninstallRepoPlugin(pluginId: string): Promise<void> {
     if (loader.isLoaded(pluginId)) await loader.disable(pluginId);
@@ -1028,8 +1198,9 @@ function localSnapshot(): LocalSyncSnapshot {
     const state = readState();
     const plugins: LocalSyncSnapshot["plugins"] = {};
     for (const [id, record] of Object.entries(installedPlugins)) {
-        // A folder on this device can't be installed from elsewhere.
-        if (record.source === "local") continue;
+        // A folder on this device can't be installed from elsewhere, and the
+        // server's own plugins come from the server.
+        if (record.source === "local" || record.source === "hosted") continue;
         const persisted = state.plugins[id];
         const schema = record.manifest.settings;
         const settings = schema ? readPluginSettings(id, schema) : undefined;

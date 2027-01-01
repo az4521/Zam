@@ -63,7 +63,7 @@
             <button
                 onclick={checkAgain}
                 disabled={checking}
-                class="flex-shrink-0 rounded bg-zam-accent px-3 py-1 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                class="button button-primary flex-shrink-0"
             >
                 {t("storageBanner.checkAgain")}
             </button>
@@ -71,7 +71,7 @@
             <button
                 onclick={() => (lowDismissed = true)}
                 aria-label={t("storageBanner.dismissLowStorageWarning")}
-                class="flex-shrink-0 text-zam-textMuted hover:text-zam-textPrimary"
+                class="icon-button flex-shrink-0 p-1 -m-1"
             >
                 <svg
                     class="h-4 w-4"

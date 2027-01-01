@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
             (
                 roomId: string,
                 content: Record<string, unknown>,
+                hideHistory?: boolean,
+                txnId?: string,
             ) => Promise<string>
         >(),
     onSyncReconnected: vi.fn((_cb: () => void) => () => {}),
@@ -36,7 +38,11 @@ import {
     OUTBOX_MAX_ATTEMPTS,
 } from "./outbox.svelte";
 
+import { auth } from "./auth.svelte";
+
 const ROOM = "!room1:server";
+const ALICE = "@alice:server";
+const BOB = "@bob:server";
 
 /** A promise whose settlement the test controls — used for ordering/single-flight. */
 function deferred<T = unknown>() {
@@ -56,6 +62,8 @@ beforeEach(() => {
     h.onSyncReconnected.mockImplementation((_cb: () => void) => () => {});
     h.isRoomReadyToSend.mockReturnValue(true);
     resetOutbox();
+    localStorage.clear();
+    auth.userId = null;
 });
 
 describe("outbox store", () => {
@@ -304,5 +312,81 @@ describe("outbox store", () => {
         await vi.waitFor(() =>
             expect(h.sendOutboxMessage).toHaveBeenCalledTimes(1),
         );
+    });
+
+    describe("saved for the account", () => {
+        beforeEach(() => {
+            auth.userId = ALICE;
+            h.isRoomReadyToSend.mockReturnValue(false);
+        });
+
+        it("sends a queued message after a reload, with the same id", async () => {
+            initOutbox()();
+            queueMessage(ROOM, { body: "one" });
+            queueMessage(ROOM, { body: "two" });
+            const ids = getOutboxItems(ROOM).map((i) => i.id);
+
+            resetOutbox(); // the page is gone
+            h.isRoomReadyToSend.mockReturnValue(true);
+            initOutbox()();
+            await vi.waitFor(() => expect(getOutboxItems(ROOM)).toEqual([]));
+            expect(
+                h.sendOutboxMessage.mock.calls.map(([, c, , txn]) => [
+                    c.body,
+                    txn,
+                ]),
+            ).toEqual([
+                ["one", ids[0]],
+                ["two", ids[1]],
+            ]);
+            expect(localStorage.length).toBe(0);
+        });
+
+        it("leaves a failed message for the user to retry", async () => {
+            h.isRoomReadyToSend.mockReturnValue(true);
+            h.sendOutboxMessage.mockRejectedValue({ httpStatus: 403 });
+            queueMessage(ROOM, { body: "no" });
+            flushOutbox();
+            await vi.waitFor(() =>
+                expect(getOutboxItems(ROOM)[0].status).toBe("failed"),
+            );
+
+            resetOutbox();
+            h.sendOutboxMessage.mockClear();
+            initOutbox()();
+            expect(getOutboxItems(ROOM)[0].status).toBe("failed");
+            expect(h.sendOutboxMessage).not.toHaveBeenCalled();
+        });
+
+        it("keeps one account's messages out of the next one's", () => {
+            initOutbox()();
+            queueMessage(ROOM, { body: "alice's" });
+            auth.userId = BOB;
+            initOutbox()();
+            expect(getOutboxItems(ROOM)).toEqual([]);
+            auth.userId = ALICE;
+            initOutbox()();
+            expect(getOutboxItems(ROOM).map((i) => i.content.body)).toEqual([
+                "alice's",
+            ]);
+        });
+
+        it("forgets a message sent as the account changed", async () => {
+            h.isRoomReadyToSend.mockReturnValue(true);
+            const send = deferred<string>();
+            h.sendOutboxMessage.mockReturnValue(send.promise);
+            queueMessage(ROOM, { body: "late" });
+            flushOutbox();
+            auth.userId = BOB;
+            initOutbox()();
+            send.resolve("$late");
+            await vi.waitFor(() => expect(localStorage.length).toBe(0));
+        });
+
+        it("ignores a damaged record", () => {
+            localStorage.setItem(`zam_outbox:${ALICE}`, '[{"id":1},null]');
+            initOutbox()();
+            expect(getOutboxItems(ROOM)).toEqual([]);
+        });
     });
 });

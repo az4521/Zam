@@ -142,3 +142,11 @@ from ungive/mediaremote-adapter (v0.7.7), which is BSD-3-Clause licensed:
     CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
     OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
     OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## AndroidSVG (SVG pictures in Android notifications)
+
+The Android app includes AndroidSVG 1.4 (com.caverock:androidsvg-aar),
+Copyright Paul LeBeau, Cave Rock Software Ltd., licensed under the Apache
+License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+Source: https://github.com/BigBadaboom/androidsvg

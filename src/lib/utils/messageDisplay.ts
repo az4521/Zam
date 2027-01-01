@@ -133,17 +133,18 @@ export function migrateLegacyInterfaceScale(
 
 /**
  * Picks the stored interface scale: the new key wins when present, otherwise
- * the legacy px key is migrated (absent in both -> default 100).
+ * the legacy px key is migrated (absent in both -> `fallback`, or 100).
  */
 export function resolveStoredInterfaceScale(
     raw: string | null | undefined,
     legacyPx: string | null | undefined,
+    fallback?: number,
 ): number {
     if (raw != null && raw.trim() !== "") return resolveInterfaceScale(raw);
     if (legacyPx != null && legacyPx.trim() !== "") {
         return migrateLegacyInterfaceScale(legacyPx);
     }
-    return INTERFACE_SCALE_DEFAULT;
+    return resolveInterfaceScale(fallback);
 }
 
 /**

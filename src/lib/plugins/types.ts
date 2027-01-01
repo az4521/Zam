@@ -230,6 +230,33 @@ export interface RoomActionItem {
     onSelect(ctx: { roomId: string; isSpace: boolean }): void | Promise<void>;
 }
 
+/** A colour for a mention badge: "accent" (brand), "success", "warning" or
+ *  "muted". */
+export type MentionBadgeColor = "accent" | "success" | "warning" | "muted";
+
+/** What a mention badge's `match()` is given for one timeline event. */
+export interface MentionBadgeEvent {
+    /** The decrypted content. */
+    content: unknown;
+    sender: string;
+    /** Origin server timestamp, ms. */
+    ts: number;
+    /** The event type, e.g. "m.room.message". */
+    type: string;
+}
+
+/** A second counter beside the red mention badge. Zam counts the unread,
+ *  loaded events that mention you and that `match` accepts; those leave the
+ *  red count and show on this badge (`label` as the tooltip). An event counts
+ *  for the first badge that matches it. A throwing `match` counts as no
+ *  match. Needs the "messages:read" capability. */
+export interface MentionBadgeSpec {
+    id?: string;
+    label: string;
+    color: MentionBadgeColor;
+    match(event: MentionBadgeEvent): boolean;
+}
+
 /** Renders timeline events Zam has no view of its own for: a custom event
  *  type (`eventType`, e.g. "com.example.superreact"), or a custom `msgtype`
  *  of `m.room.message`. Zam's own types can't be taken over. */
@@ -303,6 +330,20 @@ export type OutgoingContentTransform = (
     ctx: { roomId: string },
 ) => Record<string, unknown>;
 
+export interface OutgoingFileContext {
+    roomId: string;
+    /** Aborted when the user removes the attachment or cancels the send. Stop
+     *  working then; whatever the transform returns is dropped. */
+    signal: AbortSignal;
+    /** Moves the attachment's progress bar. `fraction` is 0 to 1. */
+    onProgress(fraction: number): void;
+}
+
+export type OutgoingFileTransform = (
+    file: File,
+    ctx: OutgoingFileContext,
+) => File | Promise<File>;
+
 export type DoubleTapHandler = (ctx: {
     roomId: string;
     eventId: string;
@@ -318,6 +359,13 @@ export type SwipeHandler = (ctx: {
     canEdit: boolean;
     threshold: SwipeThreshold;
 }) => void;
+
+export interface SwipeOptions {
+    /** Share of the screen width (0-100) a leftward swipe must reach to count as
+     *  the far (edit) threshold. Read at each gesture start; core falls back to
+     *  its default when no plugin supplies one. */
+    editDistancePercent?: () => number;
+}
 
 export type PluginEventName =
     | "message"
@@ -792,6 +840,12 @@ export interface PluginCallTransportFactory {
     create(ctx: PluginCallTransportContext): PluginCallTransport;
 }
 
+/** What zam.network.fetch takes of the browser's RequestInit. */
+export type PluginFetchInit = Pick<
+    RequestInit,
+    "method" | "headers" | "body" | "cache" | "redirect" | "signal"
+>;
+
 /** A TCP connection (zam.network.connectTcp). */
 export interface PluginTcpSocket {
     readonly remoteHost: string;
@@ -888,6 +942,16 @@ export interface PluginRingtoneCallback extends PluginRingtoneBase {
 export type PluginRingtone = PluginRingtoneAudio | PluginRingtoneCallback;
 
 /** The `zam` object a plugin's `onload` receives (spec §6). */
+/** An OpenID token as the homeserver returns it (`zam.matrix.getOpenIdToken`). */
+export interface PluginOpenIdToken {
+    access_token: string;
+    token_type: string;
+    /** The homeserver to check the token with. */
+    matrix_server_name: string;
+    /** Seconds until it expires. */
+    expires_in: number;
+}
+
 export interface ZamPluginApi {
     app: { version: string };
     plugin: { id: string; manifest: Manifest };
@@ -909,14 +973,30 @@ export interface ZamPluginApi {
     messages: {
         transformOutgoing(fn: OutgoingTextTransform): Disposable;
         transformOutgoingContent(fn: OutgoingContentTransform): Disposable;
+        /** Replace an attachment before it is uploaded, e.g. with a smaller
+         *  copy. Return the same file to leave it alone; it is also kept when
+         *  the transform throws or returns anything but a File. Runs as soon
+         *  as the file is attached (on send for shares, in a chat with no room
+         *  yet, or with pre-uploads off), before Zam's upload size check,
+         *  metadata removal and encryption. The result can be reused if the
+         *  upload is retried. Files sent directly to someone's device are not
+         *  passed. */
+        transformOutgoingFile(fn: OutgoingFileTransform): Disposable;
         /** Rewrite the URL a link preview is requested for, e.g. to route a
          *  site the homeserver cannot reach through a mirror. */
         transformPreviewUrl(fn: PreviewUrlTransform): Disposable;
+        /** Give status links (`/<user>/status/<id>`) on more hosts the tweet
+         *  card x.com links get, e.g. other embed mirrors or Nitter instances.
+         *  Takes hostnames ("mirror.example", "www." is ignored) or URLs;
+         *  entries that are neither are skipped. The tweet still comes from
+         *  FxTwitter; the added host is not contacted for the card. To
+         *  change the list, dispose and add again. */
+        addTweetHosts(hosts: string[]): Disposable;
         onDoubleTap(handler: DoubleTapHandler): Disposable;
         /** Fired when a message row is swiped left past a threshold (item 6).
          *  short = reply intent, far = edit intent (gated on canEdit: your own
          *  editable text message). Detection stays core; the action is the plugin's. */
-        onSwipe(handler: SwipeHandler): Disposable;
+        onSwipe(handler: SwipeHandler, options?: SwipeOptions): Disposable;
         addAction(action: MessageActionItem): Disposable;
         decorate(fn: MessageDecorator): Disposable;
         /** Text under a voice message (`m.audio`) with the sender's waveform,
@@ -949,6 +1029,10 @@ export interface ZamPluginApi {
     rooms: {
         /** An entry in a room's context menu. */
         addAction(action: RoomActionItem): Disposable;
+        /** A counter beside the red mention badge in the room list and space
+         *  bar, for the mentions `match` accepts. Needs the "messages:read"
+         *  capability. */
+        addMentionBadge(spec: MentionBadgeSpec): Disposable;
     };
 
     /** The member list and profile cards. */
@@ -1175,9 +1259,29 @@ export interface ZamPluginApi {
         getProfile(
             userId: string,
         ): Promise<{ displayName: string | null; avatarUrl: string | null }>;
+        /** A user's whole extended profile (every field, custom ones too) from
+         *  Zam's cache, or null when none is loaded yet. The cache is kept on
+         *  disk and shared with the app, so this is right at once for most
+         *  people after a restart or an account switch. It also loads a
+         *  missing profile, or refreshes an old one, in the background:
+         *  `onProfileChange` says when that brings something new. Fields are
+         *  whatever the user wrote, so check them before use. */
+        getCachedProfile(userId: string): Record<string, unknown> | null;
+        /** Called with the user ID when a profile arrives in Zam's cache or
+         *  changes there. Also fires for profiles you did not ask for. */
+        onProfileChange(handler: (userId: string) => void): Disposable;
         /** A user's online status as Zam last heard it, or null when the
          *  server sends none. */
         getPresence(userId: string): PluginPresenceState | null;
+        /**
+         * A new short-lived OpenID token, which proves the user's Matrix ID to
+         * a server: that server passes it to the homeserver's
+         * `/_matrix/federation/v1/openid/userinfo`. It is not the access token
+         * and cannot act on the account, but whoever holds it can pass as the
+         * user to other services that accept these tokens, so send it only to
+         * a server the user agreed to. Needs the "openid" capability.
+         */
+        getOpenIdToken(): Promise<PluginOpenIdToken>;
     };
 
     storage: {
@@ -1315,7 +1419,8 @@ export interface ZamPluginApi {
         registerTransport(factory: PluginCallTransportFactory): Disposable;
     };
 
-    /** Raw sockets, in the desktop and Android apps. Needs the "sockets"
+    /** Raw sockets and HTTP requests. The sockets work in the desktop and
+     *  mobile apps. They need the "sockets"
      *  capability, and the manifest's `sockets` must list every endpoint
      *  ("tcp:127.0.0.1:7656", "udp:*:*"; `*` matches any host or port): a
      *  connection or datagram anywhere else throws. Sockets close when the
@@ -1329,6 +1434,18 @@ export interface ZamPluginApi {
             localHost?: string;
             localPort?: number;
         }): Promise<PluginUdpSocket>;
+        /** Whether `fetch` below gets past CORS here (the desktop app). */
+        fetchAvailable(): boolean;
+        /** Like the browser's fetch, but on the desktop made by Zam itself:
+         *  CORS does not apply, and the user's proxy and Chromium's HTTP
+         *  cache do. Elsewhere it is the browser's fetch, so the server has
+         *  to allow the request. Never sends the user's cookies. Needs the
+         *  "fetch" capability, and the manifest's `fetch` must list every
+         *  site, those it redirects to included ("https://example.org",
+         *  "https://*.example.org", "https://*"; IP addresses and localhost
+         *  only by name): anything else rejects. The body streams; read it to
+         *  the end or cancel it. Aborted when the plugin unloads. */
+        fetch(url: string | URL, init?: PluginFetchInit): Promise<Response>;
     };
 
     /** Zam's MIDI synth: the sound bank behind MIDI messages in the

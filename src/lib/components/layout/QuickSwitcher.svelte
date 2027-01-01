@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     // Ctrl+K: jump to any room, DM or space by name, as in Discord. With
     // nothing typed it lists the rooms visited this session, then unread ones.
@@ -9,7 +10,7 @@
         getRoom,
         getRoomDisplayName,
         getRoomAvatar,
-        getRoomUnreadInfo,
+        getShownUnreadInfo,
         findSpaceForRoom,
         getDirectRoomIds,
     } from "$lib/matrix/client";
@@ -57,7 +58,7 @@
             const spaceRoom = spaceId ? getRoom(spaceId) : null;
             const info = space
                 ? { unread: false, highlight: 0 }
-                : getRoomUnreadInfo(room);
+                : getShownUnreadInfo(room);
             return {
                 room,
                 name: getRoomDisplayName(room),
@@ -148,6 +149,7 @@
             {t("quickSwitcher.title")}
         </h2>
         <input
+            enterkeyhint="go"
             bind:this={inputEl}
             bind:value={query}
             type="text"
@@ -159,7 +161,7 @@
                 : undefined}
             aria-label={t("quickSwitcher.placeholder")}
             placeholder={t("quickSwitcher.placeholder")}
-            class="w-full px-3 py-2.5 rounded bg-zam-backgroundTertiary text-zam-textPrimary text-base placeholder-zam-textMuted outline-none focus:ring-2 focus:ring-zam-accent"
+            class="field w-full"
         />
         {#if !query.trim() && results.length > 0}
             <p
@@ -180,7 +182,7 @@
                     role="option"
                     aria-selected={i === selected}
                     data-index={i}
-                    class="flex items-center gap-3 px-2 py-1.5 mx-1 rounded cursor-pointer {i ===
+                    class="flex items-center gap-3 px-2 py-1.5 mx-1 rounded {i ===
                     selected
                         ? 'bg-zam-messageHover'
                         : ''}"
@@ -200,7 +202,8 @@
                             ? 'text-zam-textPrimary font-semibold'
                             : 'text-zam-textSecondary'} {e.dm
                             ? 'streamer-hide'
-                            : ''}">{e.name}</span
+                            : ''}"
+                        >{@html renderPlainTextWithTwemoji(e.name)}</span
                     >
                     {#if e.mention}
                         <span
@@ -210,9 +213,11 @@
                     {/if}
                     <span
                         class="text-xs text-zam-textMuted truncate max-w-[40%]"
-                        >{e.space
-                            ? t("quickSwitcher.space")
-                            : (e.where ?? t("quickSwitcher.home"))}</span
+                        >{@html renderPlainTextWithTwemoji(
+                            e.space
+                                ? t("quickSwitcher.space")
+                                : (e.where ?? t("quickSwitcher.home")),
+                        )}</span
                     >
                 </li>
             {:else}

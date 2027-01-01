@@ -60,6 +60,22 @@ describe("renderPlainTextWithTwemoji", () => {
         expect(out).toContain("&gt;");
     });
 
+    it("draws a joined (ZWJ) emoji in a display name as one image", () => {
+        for (const emoji of ["🏳️‍⚧️", "🏳️‍🌈", "👩‍❤️‍💋‍👨", "🐦‍🔥", "🧑🏽‍💻"]) {
+            const template = document.createElement("template");
+            template.innerHTML = renderPlainTextWithTwemoji(`alice ${emoji}`);
+            const imgs = template.content.querySelectorAll("img");
+            expect(imgs.length).toBe(1);
+            expect(imgs[0].alt).toBe(emoji);
+            expect(template.content.textContent).toBe("alice ");
+        }
+    });
+
+    it("still draws flags, keycaps and lone skin tones", () => {
+        for (const emoji of ["🇯🇵", "1️⃣", "🏽"])
+            expect(renderPlainTextWithTwemoji(emoji)).toContain("<img");
+    });
+
     it("handles an empty string", () => {
         expect(renderPlainTextWithTwemoji("")).toBe("");
     });

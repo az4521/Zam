@@ -9,10 +9,16 @@ export const PENDING_ROUTE_KEY = "zam:pendingNotificationRoute";
  *  a cold Android start can take minutes before the app reads it. */
 export const PENDING_ROUTE_TTL_MS = 10 * 60 * 1000;
 
+/** A call answered from a notification is only joined after the switch if
+ *  the switch was this quick; past that the call has most likely ended. */
+export const PENDING_CALL_TTL_MS = 2 * 60 * 1000;
+
 export interface PendingNotificationRoute {
     userId: string;
     roomId: string;
     eventId?: string;
+    /** Join the room's call once there (a call notification's answer). */
+    joinCall?: boolean;
 }
 
 interface StorageLike {
@@ -58,6 +64,9 @@ function parsePendingRouteRecord(
             roomId: v.roomId,
             ...(typeof v.eventId === "string" && v.eventId
                 ? { eventId: v.eventId }
+                : {}),
+            ...(v.joinCall === true && now - v.ts <= PENDING_CALL_TTL_MS
+                ? { joinCall: true }
                 : {}),
         };
     } catch {

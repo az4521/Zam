@@ -56,6 +56,7 @@ const entitlements = new Set();
 for (const f of [
     "App/App.entitlements",
     "ShareExtension/ShareExtension.entitlements",
+    "ScreenShareExtension/ScreenShareExtension.entitlements",
 ]) {
     for (const k of entitlementKeys(readFileSync(join(ios, f), "utf8")))
         entitlements.add(k);

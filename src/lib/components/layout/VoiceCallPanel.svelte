@@ -440,7 +440,7 @@
             </button>
             <button
                 onclick={() => (statsOpen = true)}
-                class="p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover flex-shrink-0"
+                class="icon-button p-1 flex-shrink-0"
                 title={t("voiceCallPanel.connectionStats")}
                 aria-label={t("voiceCallPanel.connectionStats")}
             >
@@ -452,7 +452,7 @@
         {#if !callViewShowing}
             <button
                 onclick={openCallView}
-                class="mt-1.5 w-full flex items-center justify-center gap-1.5 px-2 py-1 rounded bg-zam-backgroundTertiary hover:bg-zam-messageHover text-xs font-medium text-zam-textPrimary"
+                class="mt-1.5 w-full flex items-center justify-center gap-1.5 px-2 py-1 rounded bg-zam-backgroundTertiary hover:bg-hover text-xs font-medium text-zam-textPrimary"
             >
                 <Maximize2 size={14} />
                 {voiceCallState.videoTiles.some((t) => !t.isLocal)
@@ -476,7 +476,7 @@
                 >
                 <button
                     onclick={openShareQuality}
-                    class="shrink-0 p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary"
+                    class="icon-button shrink-0 p-0.5"
                     title={t("voiceCallPanel.shareQuality")}
                     aria-label={t("voiceCallPanel.shareQuality")}
                 >
@@ -485,7 +485,7 @@
                 {#if voiceCallState.ownShareAudio}
                     <button
                         onclick={() => toggleShareAudioMute()}
-                        class="shrink-0 p-0.5 rounded text-zam-textMuted hover:text-zam-textPrimary"
+                        class="icon-button shrink-0 p-0.5"
                         title={voiceCallState.shareAudioMuted
                             ? t("callView.unmuteShareAudio")
                             : t("callView.muteShareAudio")}
@@ -515,14 +515,14 @@
                         {#if soundboardRoom}
                             <SoundboardButton
                                 room={soundboardRoom}
-                                buttonClass="{controlPad} rounded hover:bg-zam-messageHover"
+                                buttonClass="{controlPad} rounded hover:bg-hover"
                                 idleClass={IDLE_CLASS}
                             />
                         {/if}
                     {:else}
                         <button
                             onclick={def.run}
-                            class="{controlPad} rounded hover:bg-zam-messageHover {def.active
+                            class="{controlPad} rounded hover:bg-hover {def.active
                                 ? def.activeClass
                                 : IDLE_CLASS}"
                             title={def.label}
@@ -544,7 +544,7 @@
             {#if overflowDefs.length > 0}
                 <button
                     onclick={toggleMore}
-                    class="{controlPad} rounded hover:bg-zam-messageHover {moreOpen
+                    class="{controlPad} rounded hover:bg-hover {moreOpen
                         ? 'text-zam-accent'
                         : IDLE_CLASS}"
                     title={t("voiceCallPanel.moreControls")}
@@ -557,7 +557,7 @@
             {/if}
             <button
                 onclick={leaveCall}
-                class="ms-auto {controlPad} rounded hover:bg-zam-messageHover text-zam-danger"
+                class="ms-auto {controlPad} rounded hover:bg-hover text-zam-danger"
                 title={t("voiceCallPanel.disconnect")}
                 aria-label={t("voiceCallPanel.disconnect")}
             >

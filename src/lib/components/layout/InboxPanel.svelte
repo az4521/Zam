@@ -1,6 +1,9 @@
 <script lang="ts">
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
+    import { softIgnoreConfig } from "$lib/stores/softIgnore.svelte";
     import { t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import {
         getRoomAvatar,
         getRoomDisplayName,
@@ -9,7 +12,8 @@
         rejectInvite,
         cancelKnock,
         getInviteSender,
-        getBlockedInviteCount,
+        getMemberName,
+        getUnwantedInviteCount,
     } from "$lib/matrix/client";
     import { roomsState, setActiveRoom } from "$lib/stores/rooms.svelte";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
@@ -18,6 +22,7 @@
         setShowAnyway,
     } from "$lib/stores/inviteBlocking.svelte";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
+    import { getInvitePreview } from "$lib/stores/invitePreviews.svelte";
     import { shouldShowInviteAvatars } from "$lib/stores/mediaPreview.svelte";
 
     interface Props {
@@ -29,13 +34,13 @@
 
     let busyIds = $state(new Set<string>());
 
-    // Invites the block hides right now; the note shows while blocked.
-    const blockedCount = $derived.by(() => {
+    // Invites hidden unless shown anyway: all while blocked, otherwise those
+    // from ignored users. The note shows while there are any.
+    const unwantedCount = $derived.by(() => {
         void roomsState.roomsTick;
         void inviteBlockingState.blocked;
-        if (!inviteBlockingState.blocked || inviteBlockingState.showAnyway)
-            return 0;
-        return getBlockedInviteCount();
+        void softIgnoreConfig();
+        return getUnwantedInviteCount();
     });
 
     async function accept(roomId: string) {
@@ -74,6 +79,12 @@
             busyIds = new Set([...busyIds].filter((id) => id !== roomId));
         }
     }
+
+    const declineClass = $derived(
+        isMobile
+            ? "button button-secondary h-8"
+            : "h-8 px-3 rounded text-sm font-semibold text-zam-textMuted hover:bg-hover border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50 flex items-center gap-1.5",
+    );
 </script>
 
 <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -83,30 +94,40 @@
         {#if isMobile}
             <button
                 onclick={onMenuOpen}
-                class="p-1.5 -ms-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                class="icon-button relative p-1.5 -ms-1 flex-shrink-0"
                 title={t("common.openRoomList")}
             >
                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
                 </svg>
+                <MenuAttentionDot />
             </button>
         {/if}
         <h2 class="font-semibold text-zam-textPrimary">
             {t("inboxPanel.inbox")}
         </h2>
+        <RoomlessTools />
     </div>
 
     <div class="flex-1 overflow-y-auto p-4">
-        {#if inviteBlockingState.blocked && (blockedCount > 0 || inviteBlockingState.showAnyway)}
+        {#if unwantedCount > 0 || (inviteBlockingState.blocked && inviteBlockingState.showAnyway)}
             <div
                 class="max-w-lg mx-auto mb-3 flex items-center gap-3 p-3 rounded-lg bg-zam-backgroundSecondary border border-zam-divider"
             >
                 <p class="flex-1 text-sm text-zam-textMuted">
-                    {inviteBlockingState.showAnyway
-                        ? t("inviteBlocking.showingAnyway")
-                        : t("inviteBlocking.hiddenNote", {
-                              count: blockedCount,
-                          })}
+                    {#if inviteBlockingState.blocked}
+                        {inviteBlockingState.showAnyway
+                            ? t("inviteBlocking.showingAnyway")
+                            : t("inviteBlocking.hiddenNote", {
+                                  count: unwantedCount,
+                              })}
+                    {:else}
+                        {inviteBlockingState.showAnyway
+                            ? t("ignoredUsers.invitesShown")
+                            : t("ignoredUsers.invitesHidden", {
+                                  count: unwantedCount,
+                              })}
+                    {/if}
                 </p>
                 <button
                     type="button"
@@ -158,15 +179,18 @@
                     {@const busy = busyIds.has(room.roomId)}
                     {@const sender = getInviteSender(room)}
                     {@const topic = getRoomTopic(room)}
+                    {@const preview = getInvitePreview(room.roomId, sender)}
                     <div
-                        class="flex items-center gap-4 p-4 rounded-lg bg-zam-backgroundSecondary border border-zam-divider"
+                        class="flex rounded-lg bg-zam-backgroundSecondary border border-zam-divider {isMobile
+                            ? 'flex-wrap gap-2.5 p-3 items-center'
+                            : 'items-center gap-4 p-4'}"
                     >
                         <Avatar
                             src={shouldShowInviteAvatars()
                                 ? getRoomAvatar(room)
                                 : null}
                             name={getRoomDisplayName(room)}
-                            size={48}
+                            size={isMobile ? 40 : 48}
                         />
                         <div class="flex-1 min-w-0">
                             <p
@@ -176,30 +200,64 @@
                                     getRoomDisplayName(room),
                                 )}
                             </p>
-                            {#if sender}
-                                <p class="text-xs text-zam-textMuted">
-                                    {t("inboxPanel.invitedBy", { sender })}
+                            {#if isMobile}
+                                <p class="text-xs text-zam-textMuted truncate">
+                                    {@html renderPlainTextWithTwemoji(
+                                        [
+                                            sender &&
+                                                t("inboxPanel.invitedYou", {
+                                                    sender: getMemberName(
+                                                        room,
+                                                        sender,
+                                                    ),
+                                                }),
+                                            topic,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · "),
+                                    )}
                                 </p>
+                            {:else}
+                                {#if sender}
+                                    <p class="text-xs text-zam-textMuted">
+                                        {@html renderPlainTextWithTwemoji(
+                                            t("inboxPanel.invitedBy", {
+                                                sender,
+                                            }),
+                                        )}
+                                    </p>
+                                {/if}
+                                {#if topic}
+                                    <p
+                                        class="text-sm text-zam-textMuted mt-0.5 line-clamp-2"
+                                    >
+                                        {topic}
+                                    </p>
+                                {/if}
                             {/if}
-                            {#if topic}
+                            {#if preview}
                                 <p
-                                    class="text-sm text-zam-textMuted mt-0.5 line-clamp-2"
+                                    class="text-sm text-zam-textSecondary mt-0.5 break-words line-clamp-3"
                                 >
-                                    {topic}
+                                    {@html renderPlainTextWithTwemoji(preview)}
                                 </p>
                             {/if}
                         </div>
-                        <div class="flex gap-2 flex-shrink-0">
+                        <div
+                            class="flex gap-2 {isMobile
+                                ? 'w-full [&>button]:flex-1'
+                                : 'flex-shrink-0'}"
+                        >
                             <button
                                 onclick={() => reject(room.roomId)}
                                 disabled={busy}
-                                class="px-3 py-1.5 rounded text-sm font-semibold text-zam-textMuted hover:text-white hover:bg-zam-danger border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50"
+                                class={declineClass}
                                 >{t("inboxPanel.ignore")}</button
                             >
                             <button
                                 onclick={() => accept(room.roomId)}
                                 disabled={busy}
-                                class="px-3 py-1.5 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                                class="button button-primary h-8"
                             >
                                 {#if busy}
                                     <div
@@ -225,12 +283,14 @@
                     {#each roomsState.knockedRooms as room (room.roomId)}
                         {@const busy = busyIds.has(room.roomId)}
                         <div
-                            class="flex items-center gap-4 p-4 rounded-lg bg-zam-backgroundSecondary border border-zam-divider"
+                            class="flex rounded-lg bg-zam-backgroundSecondary border border-zam-divider {isMobile
+                                ? 'flex-wrap gap-2.5 p-3 items-center'
+                                : 'items-center gap-4 p-4'}"
                         >
                             <Avatar
                                 src={getRoomAvatar(room)}
                                 name={getRoomDisplayName(room)}
-                                size={48}
+                                size={isMobile ? 40 : 48}
                             />
                             <div class="flex-1 min-w-0">
                                 <p
@@ -244,11 +304,15 @@
                                     {t("inboxPanel.youAskedToJoinWaitingFor")}
                                 </p>
                             </div>
-                            <div class="flex gap-2 flex-shrink-0">
+                            <div
+                                class="flex gap-2 {isMobile
+                                    ? 'w-full [&>button]:flex-1'
+                                    : 'flex-shrink-0'}"
+                            >
                                 <button
                                     onclick={() => cancelRequest(room.roomId)}
                                     disabled={busy}
-                                    class="px-3 py-1.5 rounded text-sm font-semibold text-zam-textMuted hover:text-white hover:bg-zam-danger border border-zam-divider hover:border-zam-danger transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                                    class={declineClass}
                                 >
                                     {#if busy}
                                         <div

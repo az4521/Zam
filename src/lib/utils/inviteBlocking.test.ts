@@ -26,6 +26,14 @@ describe("inviteBlockingSupport", () => {
         ).toBe("stable");
     });
 
+    it("is stable on a server with spec v1.18, whatever its flags", () => {
+        expect(inviteBlockingSupport({}, ["v1.17", "v1.18"])).toBe("stable");
+        expect(
+            inviteBlockingSupport({ "org.matrix.msc4380": true }, ["v1.20"]),
+        ).toBe("stable");
+        expect(inviteBlockingSupport({}, ["v1.17"])).toBe("none");
+    });
+
     it("reads the unstable flag as unstable", () => {
         expect(inviteBlockingSupport({ "org.matrix.msc4380": true })).toBe(
             "unstable",

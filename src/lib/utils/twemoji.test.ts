@@ -229,6 +229,18 @@ describe("isEmojiOnly — ReDoS regression and accepted set", () => {
     });
 });
 
+describe("symbols that are no emoji", () => {
+    it("stay text, as Twemoji has no picture of them", () => {
+        const text = 'Shed" ★★★ ★☆☆ \u{1F0A1}';
+        const el = document.createElement("div");
+        el.innerHTML = renderHtml(text, "tw");
+        expect(el.querySelector("img")).toBeNull();
+        expect(el.textContent).toBe(text);
+        expect(renderEmoji("★", "tw")).toBe("★");
+        expect(renderEmoji("⭐", "tw")).toContain("2b50.svg");
+    });
+});
+
 describe("renderEmoji — cache is bounded", () => {
     it("evicts the oldest entry once the cache is full", () => {
         const spy = vi.spyOn(twemoji, "parse");

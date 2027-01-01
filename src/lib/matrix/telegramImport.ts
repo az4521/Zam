@@ -14,11 +14,14 @@
 import { captureClient, ownedClientOrThrow } from "$lib/matrix/runtime";
 import { addUserSticker, type PackImageMeta } from "$lib/matrix/client";
 import { uploadContent } from "$lib/matrix/media";
-import { encodeApng, type ApngFrame } from "$lib/utils/apng";
-import { muxAnimatedWebp, type AwebpFrame } from "$lib/utils/awebp";
+import {
+    convertVideo,
+    encodeCanvasFrames,
+    type CanvasFrame,
+    type ConvertedAnimation,
+} from "$lib/utils/animationEncode";
 import { stickerShortcode } from "$lib/utils/telegramSticker";
 import { shortcodeNameFor } from "$lib/data/emojiShortcodes";
-import { planVideoFrames } from "$lib/utils/videoFrames";
 import {
     buildBotApiUrl,
     buildProxyUrl,
@@ -34,9 +37,6 @@ const MAX_FRAMES = 60;
 /** Ceiling on decompressed .tgs JSON, guards against a gzip bomb. */
 const MAX_TGS_JSON_BYTES = 32 * 1024 * 1024;
 const LOAD_TIMEOUT_MS = 15_000;
-/** Video sticker decoding: metadata once, then one seek per sampled frame. */
-const VIDEO_METADATA_TIMEOUT_MS = 10_000;
-const VIDEO_SEEK_TIMEOUT_MS = 5_000;
 const DEFAULT_CONCURRENCY = 3;
 /** One Bot API call or file download, body included. */
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -314,105 +314,6 @@ function waitForLoad(player: DotLottie, signal?: AbortSignal): Promise<void> {
     });
 }
 
-export interface ConvertedAnimation {
-    bytes: Uint8Array;
-    /** "image/webp" normally; "image/png" (APNG) when WebP encoding is missing. */
-    mimetype: "image/webp" | "image/png";
-    width: number;
-    height: number;
-}
-
-const WEBP_QUALITY = 0.7;
-
-function canvasToBlob(
-    canvas: HTMLCanvasElement,
-    type: string,
-    quality?: number,
-): Promise<Blob | null> {
-    return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
-}
-
-/** One frame to encode: how long it shows, and how to paint it on the canvas. */
-interface CanvasFrame {
-    delayMs: number;
-    /** Paints the frame. The canvas is already cleared to transparent. */
-    draw(): void | Promise<void>;
-}
-
-/**
- * Shared encoder for every animated source. Each frame is cleared, painted
- * with `draw`, and read back from the canvas. The result is an animated WebP
- * when the browser can encode WebP. Otherwise it is an APNG. Because a frame
- * may need to be painted twice (once per encoder), `draw` must be repeatable.
- */
-async function encodeCanvasFrames(
-    canvas: HTMLCanvasElement,
-    ctx: CanvasRenderingContext2D,
-    frames: CanvasFrame[],
-    signal?: AbortSignal,
-): Promise<ConvertedAnimation> {
-    const { width, height } = canvas;
-    const webpFrames = await renderWebpFrames(canvas, ctx, frames, signal);
-    if (webpFrames) {
-        try {
-            return {
-                bytes: muxAnimatedWebp(webpFrames, width, height),
-                mimetype: "image/webp",
-                width,
-                height,
-            };
-        } catch {
-            // A WebP the muxer cannot read is treated like no WebP support.
-        }
-    }
-
-    const apngFrames: ApngFrame[] = [];
-    for (const frame of frames) {
-        if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-        ctx.clearRect(0, 0, width, height);
-        await frame.draw();
-        apngFrames.push({
-            width,
-            height,
-            delayMs: frame.delayMs,
-            rgba: ctx.getImageData(0, 0, width, height).data,
-        });
-    }
-    return {
-        bytes: await encodeApng(apngFrames),
-        mimetype: "image/png",
-        width,
-        height,
-    };
-}
-
-/**
- * Renders the frames as still WebP files. Returns null as soon as the browser
- * hands back anything other than WebP (Safari falls back to PNG), so the
- * caller can take the APNG path instead.
- */
-async function renderWebpFrames(
-    canvas: HTMLCanvasElement,
-    ctx: CanvasRenderingContext2D,
-    frames: CanvasFrame[],
-    signal?: AbortSignal,
-): Promise<AwebpFrame[] | null> {
-    const out: AwebpFrame[] = [];
-    for (const frame of frames) {
-        if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-        // Clear first so transparent pixels stay transparent in every frame.
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        await frame.draw();
-        const blob = await canvasToBlob(canvas, "image/webp", WEBP_QUALITY);
-        if (!blob || blob.type !== "image/webp") return null;
-        out.push({
-            webp: new Uint8Array(await blob.arrayBuffer()),
-            delayMs: frame.delayMs,
-        });
-    }
-    return out;
-}
-
 /**
  * Converts a .tgs sticker (gzipped Lottie JSON) into an animated WebP, or
  * into an APNG when the browser cannot encode WebP. Frames are subsampled so
@@ -466,135 +367,6 @@ export async function convertTgs(
     }
 }
 
-/**
- * Resolves on the first `event` from the element. Rejects on a media error,
- * on timeout, or on abort. Every listener and the timer are removed on each
- * exit path.
- */
-function waitForVideoEvent(
-    video: HTMLVideoElement,
-    event: "loadedmetadata" | "seeked",
-    timeoutMs: number,
-    what: string,
-    signal?: AbortSignal,
-): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-        if (signal?.aborted) {
-            reject(new DOMException("aborted", "AbortError"));
-            return;
-        }
-        const cleanup = () => {
-            clearTimeout(timer);
-            signal?.removeEventListener("abort", onAbort);
-            video.removeEventListener(event, onOk);
-            video.removeEventListener("error", onError);
-        };
-        const onOk = () => {
-            cleanup();
-            resolve();
-        };
-        const onError = () => {
-            cleanup();
-            reject(new Error("video sticker could not be decoded"));
-        };
-        const onAbort = () => {
-            cleanup();
-            reject(new DOMException("aborted", "AbortError"));
-        };
-        const timer = setTimeout(() => {
-            cleanup();
-            reject(new Error(`${what} timed out`));
-        }, timeoutMs);
-        signal?.addEventListener("abort", onAbort, { once: true });
-        video.addEventListener(event, onOk);
-        video.addEventListener("error", onError);
-    });
-}
-
-/** Seeks the video to `time` and waits until that frame can be drawn. */
-function seekVideo(
-    video: HTMLVideoElement,
-    time: number,
-    signal?: AbortSignal,
-): Promise<void> {
-    // Already at this instant with a frame ready: no seeked event will come.
-    if (
-        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
-        Math.abs(video.currentTime - time) < 1e-3
-    ) {
-        return Promise.resolve();
-    }
-    const seeked = waitForVideoEvent(
-        video,
-        "seeked",
-        VIDEO_SEEK_TIMEOUT_MS,
-        "video seek",
-        signal,
-    );
-    video.currentTime = time;
-    return seeked;
-}
-
-/**
- * Converts a .webm video sticker (VP9 with alpha) into an animated WebP, or
- * into an APNG when the browser cannot encode WebP. The clip is decoded by a
- * detached <video> element (never attached to the DOM) and sampled at fixed
- * times, so the output has at most MAX_FRAMES frames and fits MAX_SIDE. A clip
- * the browser cannot decode throws, and the caller counts it as a failure.
- */
-export async function convertWebm(
-    bytes: Uint8Array,
-    signal?: AbortSignal,
-): Promise<ConvertedAnimation> {
-    const url = URL.createObjectURL(
-        new Blob([bytes as BlobPart], { type: "video/webm" }),
-    );
-    const video = document.createElement("video");
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "auto";
-    try {
-        const loaded = waitForVideoEvent(
-            video,
-            "loadedmetadata",
-            VIDEO_METADATA_TIMEOUT_MS,
-            "video metadata",
-            signal,
-        );
-        video.src = url;
-        await loaded;
-        if (video.error || video.videoWidth === 0 || video.videoHeight === 0) {
-            throw new Error("video sticker could not be decoded");
-        }
-        const plan = planVideoFrames({
-            srcWidth: video.videoWidth,
-            srcHeight: video.videoHeight,
-            duration: video.duration,
-            maxSide: MAX_SIDE,
-            maxFrames: MAX_FRAMES,
-        });
-        const canvas = document.createElement("canvas");
-        canvas.width = plan.width;
-        canvas.height = plan.height;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) throw new Error("2D canvas is unavailable");
-
-        const frames: CanvasFrame[] = plan.times.map((time) => ({
-            delayMs: plan.delayMs,
-            async draw() {
-                await seekVideo(video, time, signal);
-                ctx.drawImage(video, 0, 0, plan.width, plan.height);
-            },
-        }));
-        return await encodeCanvasFrames(canvas, ctx, frames, signal);
-    } finally {
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-        URL.revokeObjectURL(url);
-    }
-}
-
 export interface TelegramImportProgress {
     done: number;
     total: number;
@@ -642,7 +414,10 @@ async function prepareSticker(
         // Video (.webm) and Lottie (.tgs) stickers both become an image that
         // Matrix clients can show as a sticker. A WebM is never uploaded as-is.
         const converted = sticker.is_video
-            ? await convertWebm(bytes, signal)
+            ? await convertVideo(
+                  new Blob([bytes as BlobPart], { type: "video/webm" }),
+                  { maxSide: MAX_SIDE, maxFrames: MAX_FRAMES, signal },
+              )
             : await convertTgs(bytes, signal);
         const ext = converted.mimetype === "image/webp" ? "webp" : "png";
         file = new File([converted.bytes as BlobPart], `${shortcode}.${ext}`, {

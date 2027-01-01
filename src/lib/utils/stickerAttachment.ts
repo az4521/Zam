@@ -8,6 +8,7 @@
  */
 
 import { parseMxc } from "./mxcUri";
+import { normaliseAngleDelta } from "./stickerGesture";
 
 export const STICKER_ATTACHMENT_EVENT_TYPE =
     "moe.crafty.matrix.sticker_attachment";
@@ -22,7 +23,6 @@ export const COMPACT_CONTAINER_BREAKPOINT = 420;
 
 export const MIN_STICKER_SCALE = 0.5;
 export const MAX_STICKER_SCALE = 16;
-export const MAX_STICKER_ROTATION = 45;
 export const MAX_OVERHANG_X = 160;
 export const MAX_OVERHANG_Y = 24;
 export const MAX_STICKERS_PER_MESSAGE = 20;
@@ -90,6 +90,11 @@ function roundTo(value: number, decimals: number): number {
     return Object.is(rounded, -0) ? 0 : rounded;
 }
 
+/** Whole degrees in (-180, 180], so turning past a half circle carries on. */
+export function wrapStickerRotation(deg: number): number {
+    return normaliseAngleDelta(Math.round(deg)) || 0;
+}
+
 function normalizePlacement(raw: StickerPlacement): StickerPlacement {
     return {
         x: roundTo(clamp(raw.x, 0, 1), 4),
@@ -100,14 +105,7 @@ function normalizePlacement(raw: StickerPlacement): StickerPlacement {
             clamp(raw.scale, MIN_STICKER_SCALE, MAX_STICKER_SCALE),
             2,
         ),
-        rotation:
-            Math.round(
-                clamp(
-                    raw.rotation,
-                    -MAX_STICKER_ROTATION,
-                    MAX_STICKER_ROTATION,
-                ),
-            ) || 0,
+        rotation: wrapStickerRotation(raw.rotation),
         align: raw.align === "end" ? "end" : "start",
     };
 }

@@ -107,6 +107,28 @@ function processInline(raw: string): { html: string; changed: boolean } {
     };
 }
 
+const BLOCK_HTML = /^<(?:pre|h[1-3]|ul|ol)\b/;
+
+/**
+ * Block elements bring their own spacing, so blank lines next to one would
+ * show up as a second gap.
+ */
+function dropBlankLinesAroundBlocks(parts: string[]): string[] {
+    const isBlock = (part: string | undefined) =>
+        part !== undefined && BLOCK_HTML.test(part);
+    const isBesideBlock = (index: number, step: 1 | -1) => {
+        let neighbour = index + step;
+        while (parts[neighbour] === "") neighbour += step;
+        return isBlock(parts[neighbour]);
+    };
+
+    return parts.filter(
+        (part, index) =>
+            part !== "" ||
+            (!isBesideBlock(index, -1) && !isBesideBlock(index, 1)),
+    );
+}
+
 export function parseMarkdown(input: string): {
     formattedBody: string;
     hasFormatting: boolean;
@@ -211,15 +233,21 @@ export function parseMarkdown(input: string): {
         }
 
         // Ordered list (lines starting with "N. ")
-        if (!blockEscaped && /^\d+\.\s/.test(line)) {
+        if (!blockEscaped && /^\d{1,9}\.\s/.test(line)) {
+            // Blank lines or text between items split them into separate lists,
+            // so each one carries the number it was typed with. Longer
+            // numbers than nine digits stay plain text: browsers ignore them as
+            // a start value and would show 1.
+            const start = parseInt(line, 10);
+            const startAttr = start !== 1 ? ` start="${start}"` : "";
             const items: string[] = [];
-            while (i < lines.length && /^\d+\.\s/.test(lines[i])) {
+            while (i < lines.length && /^\d{1,9}\.\s/.test(lines[i])) {
                 const content = lines[i].replace(/^\d+\.\s+/, "");
                 const { html } = processInline(content);
                 items.push(`<li>${html}</li>`);
                 i++;
             }
-            parts.push(`<ol>${items.join("")}</ol>`);
+            parts.push(`<ol${startAttr}>${items.join("")}</ol>`);
             hasFormatting = true;
             continue;
         }
@@ -231,5 +259,8 @@ export function parseMarkdown(input: string): {
         i++;
     }
 
-    return { formattedBody: parts.join("<br>\n"), hasFormatting };
+    return {
+        formattedBody: dropBlankLinesAroundBlocks(parts).join("<br>\n"),
+        hasFormatting,
+    };
 }

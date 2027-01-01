@@ -23,8 +23,10 @@ import { stripLocationMetadata } from "$lib/utils/stripMetadata";
 import type { ReusableMedia } from "$lib/matrix/favouriteFile";
 import { withRandomFileName } from "$lib/utils/randomFileName";
 import { gifToGifv } from "$lib/utils/gifToGifv";
-import { isMidiAttachment, midiSendMimetype } from "$lib/utils/midi";
+import { isMidiAttachment } from "$lib/utils/midi";
+import { audioSendMimetype, isMatroskaAudio } from "$lib/utils/matroskaAudio";
 import { createImageThumbnail } from "$lib/utils/imageThumbnail";
+import { runOffThread } from "$lib/utils/uploadPrep";
 import { buildGalleryContent, toGalleryItem } from "$lib/utils/gallery";
 import { isRoomEncrypted, isRoomEncryptedForSend } from "$lib/matrix/crypto";
 import { withMessageRelation } from "$lib/utils/threadContent";
@@ -40,9 +42,15 @@ import {
 } from "$lib/utils/encryptAttachment";
 import {
     imageMimeHint,
+    isTextOrJsonMime,
     safeAttachmentMimeType,
     safeMediaBlob,
 } from "$lib/utils/attachmentMime";
+import { saveBlob, savesInBlocks, withExtension } from "$lib/utils/saveFile";
+import { saveChunksNatively } from "$lib/utils/nativeFileSink";
+import { showToast } from "$lib/stores/toasts.svelte";
+import { splitProgress } from "$lib/utils/splitProgress";
+import { untilAborted } from "$lib/utils/queuedFileSend";
 import { exceedsUploadLimit, FileTooLargeError } from "$lib/utils/uploadLimits";
 import {
     classifyMediaFailure,
@@ -74,8 +82,7 @@ import { runMediaRequest, runStandInRequest } from "./mediaLane";
 import type { PriorityRequestInit } from "$lib/utils/requestLanes";
 import {
     JPEG_EOI,
-    chooseThumbnailPrefix,
-    prefixThumbnailBytes,
+    prefixThumbnail,
     splitThumbnailPrefix,
     thumbnailPrefixFields,
 } from "$lib/utils/thumbnailPrefix";
@@ -308,23 +315,6 @@ function isJpegUpload(upload: File, original: File): boolean {
 }
 
 /**
- * The leading scans of a JPEG upload to send as its thumbnail, with the EOI
- * marker appended (see prefixThumbnailBytes), and the shared prefix length; or
- * null when no prefix qualifies.
- */
-async function prefixThumbnailFor(
-    upload: File,
-): Promise<{ length: number; bytes: Uint8Array<ArrayBuffer> } | null> {
-    const bytes = new Uint8Array(await upload.arrayBuffer());
-    const found = chooseThumbnailPrefix(bytes, "image/jpeg");
-    if (!found) return null;
-    return {
-        length: found.length,
-        bytes: prefixThumbnailBytes(bytes.subarray(0, found.length)),
-    };
-}
-
-/**
  * Upload one file (and its thumbnail) and build its media event content,
  * without sending anything. The content is what sendFile posts; sendGallery
  * takes it apart into gallery items. `caption` is applied as sendFile applies
@@ -345,6 +335,53 @@ export async function prepareFileContent(
     return mediaEventContent(p.msgtype, p.name, p.uploadResult, info, caption);
 }
 
+interface FileTransform {
+    run(
+        file: File,
+        ctx: {
+            roomId: string;
+            signal: AbortSignal;
+            onProgress: (fraction: number) => void;
+        },
+    ): Promise<File>;
+    /** Names the transforms registered right now: changes when one is added
+     *  or removed. */
+    key(): string;
+}
+
+let outgoingFileTransform: FileTransform | null = null;
+
+/** What the transforms made of a file, so an upload that fails afterwards
+ *  (a dropped connection, a pre-upload Send cannot use) does not repeat work
+ *  that can take minutes. */
+const transformedFiles = new WeakMap<File, { key: string; result: File }>();
+
+async function transformFile(
+    transform: FileTransform,
+    roomId: string,
+    file: File,
+    signal: AbortSignal,
+    onProgress: (fraction: number) => void,
+): Promise<File> {
+    const key = `${transform.key()} ${roomId}`;
+    const known = transformedFiles.get(file);
+    if (known?.key === key) return known.result;
+    // Not every transform watches the signal: a cancel must not wait for it.
+    const result = await untilAborted(
+        transform.run(file, { roomId, signal, onProgress }),
+        signal,
+    );
+    // An unchanged file may be a transform that failed: let it try again.
+    if (result !== file) transformedFiles.set(file, { key, result });
+    return result;
+}
+
+/** Set by pluginBoot: runs the plugins' file transforms (transformOutgoingFile)
+ *  over every attachment before it is uploaded. */
+export function setOutgoingFileTransform(fn: FileTransform | null): void {
+    outgoingFileTransform = fn;
+}
+
 /**
  * The upload half of prepareFileContent: everything that goes to the media repo
  * (the file, its thumbnails), with the event fields that depend on them, but
@@ -361,6 +398,22 @@ export async function prepareMediaUpload(
     forceFaststart = false,
 ): Promise<PreparedMedia> {
     const owner = captureClient();
+    const attached = file;
+    let onUploadProgress = onProgress;
+    let reusedTransform = false;
+    if (outgoingFileTransform) {
+        const progress = splitProgress(file.size, onProgress);
+        onUploadProgress = progress.onUpload;
+        const known = transformedFiles.get(attached)?.result;
+        file = await transformFile(
+            outgoingFileTransform,
+            roomId,
+            attached,
+            signal ?? new AbortController().signal,
+            progress.onPrepare,
+        );
+        reusedTransform = file === known;
+    }
     // An animated GIF sent as a GIF video (setting) becomes a WebM first, so
     // everything below treats it as the video it now is (msgtype m.video).
     const original = file;
@@ -378,6 +431,9 @@ export async function prepareMediaUpload(
     // file's limit, and the rejection below would surface in its UI.
     ownedClientOrThrow(owner);
     if (exceedsUploadLimit(file.size, maxUploadSize)) {
+        // Send has now failed on the kept result too: the next try runs the
+        // transforms again, as the plugin's settings may have changed.
+        if (reusedTransform) transformedFiles.delete(attached);
         throw new FileTooLargeError(
             file.name,
             file.size,
@@ -387,9 +443,12 @@ export async function prepareMediaUpload(
     const inferredImageMime = imageMimeHint(file.type, file.name);
     const isImage =
         file.type.startsWith("image/") || inferredImageMime !== undefined;
-    const isVideo = file.type.startsWith("video/");
-    // A .mid the browser typed as nothing (or octet-stream) still goes as audio.
+    // A .mid or .mka the browser typed as nothing (or octet-stream) still goes
+    // as audio, and so does a .mka it took for a video.
+    const isMka = isMatroskaAudio(file.type, file.name);
+    const isVideo = file.type.startsWith("video/") && !isMka;
     const isAudio =
+        isMka ||
         file.type.startsWith("audio/") ||
         isMidiAttachment(file.type, file.name);
     const msgtype = isImage
@@ -414,7 +473,11 @@ export async function prepareMediaUpload(
     // file type (utils/stripMetadata); the steps below then work on the clean
     // copy.
     const source = settingsState.stripMetadata
-        ? await stripLocationMetadata(file)
+        ? await runOffThread(
+              "stripLocationMetadata",
+              file,
+              stripLocationMetadata,
+          )
         : file;
     const processed =
         isVideo && (settingsState.faststartVideos || forceFaststart)
@@ -434,12 +497,12 @@ export async function prepareMediaUpload(
         name: toUpload.name,
         type: uploadType,
         msgtype,
-        onProgress,
+        onProgress: onUploadProgress,
         signal,
     });
 
     const info: Record<string, unknown> = {
-        mimetype: midiSendMimetype(
+        mimetype: audioSendMimetype(
             uploadType || toUpload.type || file.type,
             file.name,
         ),
@@ -462,7 +525,11 @@ export async function prepareMediaUpload(
         // (utils/thumbnailPrefix).
         const prefix =
             thumb && isJpegUpload(toUpload, file)
-                ? await prefixThumbnailFor(toUpload)
+                ? await runOffThread(
+                      "prefixThumbnail",
+                      toUpload,
+                      prefixThumbnail,
+                  )
                 : null;
         if (thumb && prefix) {
             ownedClientOrThrow(owner);
@@ -576,7 +643,7 @@ export async function sendFile(
     // content here at send time. A GIF video is always faststarted: a fresh
     // upload is made with it forced when the faststart setting is off.
     playAsGif?: boolean,
-): Promise<void> {
+): Promise<string> {
     // Captured synchronously, before prepareMediaUpload's own capture, so both
     // name the same client generation.
     const owner = captureClient();
@@ -605,7 +672,7 @@ export async function sendFile(
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    await postMediaEvent(owner, roomId, outgoing, signal);
+    return postMediaEvent(owner, roomId, outgoing, signal);
 }
 
 /**
@@ -633,7 +700,7 @@ export async function sendGallery(
     prepared?: (PreparedMedia | null | undefined)[],
     // Cancels the send, as for sendFile.
     signal?: AbortSignal,
-): Promise<void> {
+): Promise<string> {
     const owner = captureClient();
     const contents = await Promise.all(
         files.map((file, index) => {
@@ -665,14 +732,14 @@ export async function sendGallery(
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    await postMediaEvent(owner, roomId, outgoing, signal);
+    return postMediaEvent(owner, roomId, outgoing, signal);
 }
 
 /**
  * Send a file whose media is already on the server (a favourite starred from an
  * earlier message) by pointing a new `m.image` (or, for a video, `m.video`)
  * event at it, with no upload.
- * Resolves false, having sent nothing, when that can't be done safely: the
+ * Resolves with the event id, or false, having sent nothing, when that can't be done safely: the
  * key of encrypted media sits in the event itself, so it may only go into an
  * encrypted room. The caller then uploads the bytes instead.
  */
@@ -688,7 +755,7 @@ export async function sendExistingMedia(
     beforeSend?: () => Promise<void>,
     signal?: AbortSignal,
     playAsGif?: boolean,
-): Promise<boolean> {
+): Promise<string | false> {
     const owner = captureClient();
     const attached: UploadedAttachment | null = media.file
         ? { file: media.file }
@@ -722,8 +789,7 @@ export async function sendExistingMedia(
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    await postMediaEvent(owner, roomId, outgoing, signal);
-    return true;
+    return postMediaEvent(owner, roomId, outgoing, signal);
 }
 
 /**
@@ -790,14 +856,15 @@ export function leftFailedEcho(err: unknown): boolean {
  * before the post, or while its local echo is queued or encrypting (the echo
  * is cancelled, which removes it). Once the request is on the wire the server
  * may still take it; the caller stops waiting either way, and the echo then
- * settles as sent, or as failed with its own Retry/Delete.
+ * settles as sent, or as failed with its own Retry/Delete. Resolves with the
+ * event id.
  */
 async function postMediaEvent(
     owner: ClientOwnership<MatrixClient>,
     roomId: string,
     content: Record<string, unknown>,
     signal?: AbortSignal,
-): Promise<void> {
+): Promise<string> {
     throwIfAborted(signal);
     const client = ownedClientOrThrow(owner);
     // Our own txn id names the local echo (`~roomId:txnId`, as the SDK builds
@@ -820,11 +887,8 @@ async function postMediaEvent(
             failedEchoErrors.add(err);
         throw err;
     });
-    if (!signal) {
-        await sent;
-        return;
-    }
-    await new Promise<void>((resolve, reject) => {
+    if (!signal) return sent;
+    return new Promise<string>((resolve, reject) => {
         const onAbort = () => {
             const pending = echo();
             if (pending && RECALLABLE_ECHO.has(pending.status ?? "")) {
@@ -838,9 +902,9 @@ async function postMediaEvent(
         };
         signal.addEventListener("abort", onAbort, { once: true });
         sent.then(
-            () => {
+            (eventId) => {
                 signal.removeEventListener("abort", onAbort);
-                resolve();
+                resolve(eventId);
             },
             (err) => {
                 signal.removeEventListener("abort", onAbort);
@@ -878,7 +942,7 @@ export interface PreparedMedia {
 /** The settings that change what gets uploaded. A pre-upload made under other
  *  settings is not the file that Send would post, so it is never claimed. */
 function uploadSettingsKey(): string {
-    return [
+    const switches = [
         settingsState.stripMetadata,
         settingsState.faststartVideos,
         settingsState.progressiveJpegs,
@@ -887,6 +951,7 @@ function uploadSettingsKey(): string {
     ]
         .map((on) => (on ? "1" : "0"))
         .join("");
+    return `${switches} ${outgoingFileTransform?.key() ?? ""}`;
 }
 
 async function preUploadFingerprint(
@@ -1239,6 +1304,76 @@ export async function fetchRawDecryptedAttachment(
     };
 }
 
+/** The server answered a download with an error body instead of the file. */
+export class NotMediaError extends Error {}
+
+/**
+ * Download an attachment and save it to disk exactly as it was sent, decrypted
+ * if need be. `source` is the homeserver's HTTP URL, or an EncryptedFile.
+ *
+ * In the Android app the bytes go to disk as they arrive, because holding a
+ * large file in the WebView kills the app. An encrypted file is written before
+ * its hash has been checked, but only becomes visible in Downloads after; on a
+ * mismatch it is deleted.
+ */
+export async function saveAttachment(
+    source: string | (EncryptedFileInfo & { url: string }),
+    name: string,
+    opts: { quiet?: boolean; mime?: string; refuseText?: boolean } = {},
+): Promise<void> {
+    const file = typeof source === "string" ? null : source;
+    const check = (mime: string) => {
+        if (opts.refuseText && !file && isTextOrJsonMime(mime))
+            throw new NotMediaError(`Refusing to save a ${mime} body`);
+    };
+    if (!savesInBlocks(opts.mime)) {
+        const { blob, mimetype } = file
+            ? await fetchRawDecryptedAttachment(file, opts.mime)
+            : await fetchRawAttachment(source as string);
+        check(mimetype);
+        await saveBlob(blob, name, {
+            quiet: opts.quiet,
+            mime: mimetype || opts.mime,
+        });
+        return;
+    }
+    const httpUrl = file ? mxcToHttp(file.url) : (source as string);
+    if (!httpUrl)
+        throw new Error(t("media.encryptedAttachmentHasAnInvalidUrl"));
+    // Stops the download when the disk side fails.
+    const abort = new AbortController();
+    try {
+        await runMediaRequest(async () => {
+            let mime = opts.mime ?? "";
+            let size = 0;
+            const reader = await openAuthedReader(httpUrl, {
+                decrypt: file ?? undefined,
+                signal: abort.signal,
+                onResponse: async (resp) => {
+                    if (!resp.ok) return reportMediaLimit(resp, httpUrl);
+                    size = expectedBodySize(resp) ?? 0;
+                    // An encrypted file's own type is not what is stored.
+                    if (!file) mime = resp.headers.get("content-type") || mime;
+                },
+            });
+            check(mime);
+            await saveChunksNatively(
+                async () => {
+                    const r = await reader.read();
+                    return r.done ? null : r.value;
+                },
+                withExtension(name, mime),
+                mime || "application/octet-stream",
+                size,
+            );
+        });
+    } catch (err) {
+        abort.abort();
+        throw err;
+    }
+    showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
+}
+
 /**
  * Fetch an encrypted file (`file`, an EncryptedFile) from the homeserver,
  * refusing anything over `maxBytes`, verify and decrypt it, and return the
@@ -1504,7 +1639,11 @@ export async function uploadContent(file: File): Promise<string> {
     if (!matrixClient) throw new Error(t("media.notLoggedIn"));
     // Avatars, banners and emote images are photos too.
     const upload = settingsState.stripMetadata
-        ? await stripLocationMetadata(file)
+        ? await runOffThread(
+              "stripLocationMetadata",
+              file,
+              stripLocationMetadata,
+          )
         : file;
     const { content_uri } = await watchedUpload(matrixClient, upload, {
         name: upload.name,

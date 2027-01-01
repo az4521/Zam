@@ -82,6 +82,12 @@ final class LinkPageFetcher: NSObject, URLSessionDataDelegate {
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.timeoutIntervalForRequest = 5
         config.timeoutIntervalForResource = LinkPageFetcher.deadlineSeconds
+        do {
+            try ZamProxy.apply(to: config)
+        } catch {
+            finish(nil)
+            return
+        }
 
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1

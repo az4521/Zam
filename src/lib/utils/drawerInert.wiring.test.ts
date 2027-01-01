@@ -139,7 +139,7 @@ function closedCalls(src: string): string[] {
  * right-hand drawers that are both 280px wide with near-identical markup, so
  * swapping their bindings is the likeliest copy-paste error here — and it is a
  * lockout, not a cosmetic slip (with the member list open, `showRightPanel` is
- * false, so `rightPanelClosed` is true, so the member drawer would be inert
+ * false, so `pinnedInert` is true, so the member drawer would be inert
  * while open). A whole-file assertion passes happily through that swap.
  *
  * `landmark` — the element's `transform: translateX(<var>px)` — only IDENTIFIES
@@ -205,7 +205,7 @@ function drawerOpeningTag(
  * and that blindness is load-bearing here: the plan's own out-of-scope list
  * names "the app content behind an OPEN mobile drawer is not inert" as future
  * work, and implementing it means adding an `inert` to a non-drawer element in
- * exactly these two files. Get its polarity backwards — `inert={!leftDrawerClosed}`
+ * exactly these two files. Get its polarity backwards — `inert={!leftInert}`
  * on `<main>` — and the whole app is inert whenever the drawer is closed, i.e.
  * essentially always. A presence-only test waves that through.
  *
@@ -240,11 +240,7 @@ function ariaHiddenBindings(src: string): string[] {
 }
 
 /** Every drawer derived in the codebase, so each block can exclude the others. */
-const DRAWER_DERIVEDS = [
-    "leftDrawerClosed",
-    "rightPanelClosed",
-    "memberDrawerClosed",
-];
+const DRAWER_DERIVEDS = ["leftInert", "pinnedInert", "memberInert"];
 
 const appShell = () => readComponent("AppShell.svelte");
 const messageArea = () => readComponent("MessageArea.svelte");
@@ -252,19 +248,19 @@ const messageArea = () => readComponent("MessageArea.svelte");
 const leftDrawerTag = () =>
     drawerOpeningTag(
         appShell(),
-        "transform: translateX({drawerTranslate * DIR}px)",
+        'style:transform="translateX({drawerTranslate * DIR}px)"',
         "<SpaceSidebar",
     );
 const rightPanelTag = () =>
     drawerOpeningTag(
         messageArea(),
-        "transform: translateX({pinnedTranslate * DIR}px)",
-        "{#if showNotificationsPanel}",
+        'style:transform="translateX({pinnedTranslate * DIR}px)"',
+        '{#if displayedRightPanel === "notifications"}',
     );
 const memberDrawerTag = () =>
     drawerOpeningTag(
         messageArea(),
-        "transform: translateX({memberTranslate * DIR}px)",
+        'style:transform="translateX({memberTranslate * DIR}px)"',
         "<MemberList",
     );
 
@@ -284,8 +280,11 @@ describe("drawer inert wiring — polarity", () => {
     // The left drawer opens at 0 and closes at -drawerWidth, so the closed
     // offset it is compared against MUST carry the minus sign.
     it("pairs the left drawer with a NEGATIVE closed offset, and nothing else", () => {
+        // The settle callback and the no-frame fallback both compute closed-ness
+        // from the settle target, so both calls must carry the minus sign.
         expect(closedCalls(appShell())).toEqual([
-            "drawerTranslate, -drawerWidth",
+            "target, -drawerWidth",
+            "target, -drawerWidth",
         ]);
     });
 
@@ -300,8 +299,10 @@ describe("drawer inert wiring — polarity", () => {
     // Both right-hand drawers open at 0 and close at +WIDTH — no minus sign.
     it("pairs both right-hand drawers with POSITIVE closed offsets, and nothing else", () => {
         expect(closedCalls(messageArea())).toEqual([
-            "memberTranslate, MEMBER_WIDTH",
-            "pinnedTranslate, PINNED_WIDTH",
+            "target, MEMBER_WIDTH",
+            "target, MEMBER_WIDTH",
+            "target, PINNED_WIDTH",
+            "target, PINNED_WIDTH",
         ]);
     });
 
@@ -315,18 +316,19 @@ describe("drawer inert wiring — polarity", () => {
         );
     });
 
-    // Link 1 of 2: derived NAME ↔ correctly-signed call. Without this someone
-    // could keep the names and re-sign the call underneath them.
-    it("declares each derived from its own correctly-signed call", () => {
+    // Link 1 of 2: inert STATE ↔ correctly-signed call. The inert flags are set
+    // when a settle ends, from the settle target. Without this someone could keep
+    // the names and re-sign the call underneath them.
+    it("sets each inert flag from its own correctly-signed call", () => {
         expect(normalize(appShell())).toContain(
-            "const leftDrawerClosed = $derived( isOffCanvasClosed(drawerTranslate, -drawerWidth), );",
+            "leftInert = isOffCanvasClosed(target, -drawerWidth);",
         );
         const area = normalize(messageArea());
         expect(area).toContain(
-            "const rightPanelClosed = $derived( isOffCanvasClosed(pinnedTranslate, PINNED_WIDTH), );",
+            "pinnedInert = isOffCanvasClosed(target, PINNED_WIDTH);",
         );
         expect(area).toContain(
-            "const memberDrawerClosed = $derived( isOffCanvasClosed(memberTranslate, MEMBER_WIDTH), );",
+            "memberInert = isOffCanvasClosed(target, MEMBER_WIDTH);",
         );
     });
 
@@ -340,22 +342,22 @@ describe("drawer inert wiring — polarity", () => {
     // AppShell has only one drawer today — a second one added later is exactly
     // how this gap would reopen.
     it("puts each drawer's inert and aria-hidden on its own element", () => {
-        expectBoundTo(leftDrawerTag(), "leftDrawerClosed");
-        expectBoundTo(rightPanelTag(), "rightPanelClosed");
-        expectBoundTo(memberDrawerTag(), "memberDrawerClosed");
+        expectBoundTo(leftDrawerTag(), "leftInert");
+        expectBoundTo(rightPanelTag(), "pinnedInert");
+        expectBoundTo(memberDrawerTag(), "memberInert");
     });
 
     // Link 3: nothing ELSE in these files is inert. The two tests above pin the
     // three drawers, but they say nothing about a fourth element — and the next
     // planned change in this area (inerting the app behind an OPEN drawer) adds
-    // exactly that. An inverted one, e.g. `inert={!leftDrawerClosed}` on
+    // exactly that. An inverted one, e.g. `inert={!leftInert}` on
     // `<main>`, locks the keyboard out of the entire app whenever the drawer is
     // closed. See inertBindings() for why this is asserted as a complete set.
     it("has no inert bindings beyond the three drawers", () => {
-        expect(inertBindings(appShell())).toEqual(["inert={leftDrawerClosed}"]);
+        expect(inertBindings(appShell())).toEqual(["inert={leftInert}"]);
         expect(inertBindings(messageArea())).toEqual([
-            "inert={memberDrawerClosed}",
-            "inert={rightPanelClosed}",
+            "inert={memberInert}",
+            "inert={pinnedInert}",
         ]);
     });
 
@@ -368,40 +370,34 @@ describe("drawer inert wiring — polarity", () => {
             // screen reader announces. Unlike the drawer bindings below it must
             // NOT become conditional; if it ever does, that is a bug.
             'aria-hidden="true"',
-            'aria-hidden={leftDrawerClosed ? "true" : undefined}',
+            'aria-hidden={leftInert ? "true" : undefined}',
         ]);
         expect(ariaHiddenBindings(messageArea())).toEqual([
-            'aria-hidden={memberDrawerClosed ? "true" : undefined}',
-            'aria-hidden={rightPanelClosed ? "true" : undefined}',
+            'aria-hidden={memberInert ? "true" : undefined}',
+            'aria-hidden={pinnedInert ? "true" : undefined}',
         ]);
     });
 });
 
-describe("drawer inert wiring — agreement with the box-shadow gates", () => {
-    // Each drawer ALREADY computed "fully closed" inline to drop its
-    // box-shadow, and those expressions were deliberately left in place rather
-    // than refactored into the new deriveds. That only stays safe while the two
-    // notions of "closed" agree; if someone later changes one comparison and
-    // not the other, the drawer's shadow and its keyboard reachability start
-    // disagreeing about when it is off screen. These assertions are what makes
-    // leaving the duplication defensible.
-    // The `{… ? '' : 'box-shadow:` tail anchors these to the real style
-    // expression. Asserting the bare comparison is not enough — see
-    // stripComments() above for how that let a mutation slip through.
-    it("keeps the left drawer's inline gate identical to the predicate's branch", () => {
-        expect(normalize(appShell())).toContain(
-            "{drawerTranslate <= -drawerWidth ? '' : 'box-shadow:",
-        );
+describe("drawer motion — no box-shadow on the moving element", () => {
+    // A box-shadow that toggles on the drawer repaints it on every move, so the
+    // edge shadow is a static-positioned strip inside the drawer's layer whose
+    // opacity the frame writes. Assert the drawers carry no shadow of their own,
+    // and that each one moves through a style: directive, not a style attribute
+    // that Svelte would rewrite (and so overwrite the per-frame writes).
+    it("has no box-shadow in either file", () => {
+        expect(stripComments(appShell())).not.toContain("box-shadow");
+        expect(stripComments(messageArea())).not.toContain("box-shadow");
     });
 
-    it("keeps both right-hand inline gates identical to the predicate's branch", () => {
-        const src = normalize(messageArea());
-        expect(src).toContain(
-            "{pinnedTranslate >= PINNED_WIDTH ? '' : 'box-shadow:",
-        );
-        expect(src).toContain(
-            "{memberTranslate >= MEMBER_WIDTH ? '' : 'box-shadow:",
-        );
+    it("moves each drawer with a style:transform directive and no style attribute", () => {
+        for (const tag of [
+            leftDrawerTag(),
+            rightPanelTag(),
+            memberDrawerTag(),
+        ]) {
+            expect(tag).not.toMatch(/(?<![:\w-])style=/);
+        }
     });
 });
 
@@ -434,9 +430,9 @@ describe("drawer inert wiring — closed-offset constants", () => {
         expect(appShell()).toContain("19.5 *");
     });
 
-    it("still parks the drawers at 280 (the media panel may widen PINNED_WIDTH)", () => {
+    it("still parks the panel drawer at 320 and the member list at 280 (the media panel and narrow screens change PINNED_WIDTH)", () => {
         const src = messageArea();
-        expect(src).toContain("const PINNED_WIDTH_DEFAULT = 280;");
+        expect(src).toContain("const PINNED_WIDTH_DEFAULT = 320;");
         expect(src).toContain(
             "let PINNED_WIDTH = $state(PINNED_WIDTH_DEFAULT);",
         );

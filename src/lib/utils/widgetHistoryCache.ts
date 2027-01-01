@@ -151,6 +151,18 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
     }
 
     /**
+     * Visits every item of every entry `owner` made whose key starts with
+     * `keyPrefix`, without changing recency. Used to keep cached events in
+     * step with redactions and other in-place updates.
+     */
+    forEachItem(keyPrefix: string, owner: O, fn: (item: T) => void): void {
+        for (const [key, slot] of this.slots) {
+            if (slot.owner !== owner || !key.startsWith(keyPrefix)) continue;
+            for (const item of slot.entry.events) fn(item);
+        }
+    }
+
+    /**
      * The held event `id` of the first entry whose key starts with
      * `keyPrefix` and that `owner` made. Undefined when none holds it.
      */

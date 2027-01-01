@@ -195,6 +195,24 @@
         untrack(() => burst());
     });
 
+    // The widget whose box is full screen; its frame then shows the way out.
+    let fullscreenId = $state<string | null>(null);
+    $effect(() => {
+        const update = () => {
+            const el = document.fullscreenElement;
+            fullscreenId =
+                el instanceof HTMLElement
+                    ? (el.dataset.callWidgetBox ?? null)
+                    : null;
+        };
+        update();
+        document.addEventListener("fullscreenchange", update);
+        return () => document.removeEventListener("fullscreenchange", update);
+    });
+    function exitFullscreen(): void {
+        void document.exitFullscreen().catch(() => {});
+    }
+
     function toggleFullscreen(e: MouseEvent): void {
         e.stopPropagation();
         const box = (e.currentTarget as HTMLElement).closest<HTMLElement>(
@@ -228,18 +246,27 @@
                 : 'border-transparent'}"
             style="visibility: hidden;"
         >
-            <WidgetFrame {room} widget={w} />
+            <WidgetFrame
+                {room}
+                widget={w}
+                exitFullscreen={fullscreenId === w.id ? exitFullscreen : null}
+            />
             {#if inStrip}
                 <!-- Filmstrip: the frame is not interactive, so a click here
                      brings the widget to the stage. -->
                 <button
                     type="button"
-                    class="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+                    class="absolute inset-0 z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
                     aria-label={t("callView.focusWidget", { widget: w.name })}
                     onclick={() => focusTile(key)}
                 ></button>
             {/if}
-            <div class="absolute top-1 end-1 z-20 flex items-center gap-1">
+            <div
+                class="absolute top-1 end-1 z-20 flex items-center gap-1 {fullscreenId ===
+                w.id
+                    ? 'hidden'
+                    : ''}"
+            >
                 <button
                     type="button"
                     class="{CHROME_BTN} {focused ? 'text-zam-accent' : ''}"
@@ -278,10 +305,12 @@
                     <X size={16} />
                 </button>
             </div>
-            <span
-                class="absolute bottom-2 start-2 z-10 max-w-[calc(100%-1rem)] truncate px-1.5 py-0.5 rounded bg-black/60 text-xs text-white pointer-events-none"
-                >{w.name}</span
-            >
+            {#if fullscreenId !== w.id}
+                <span
+                    class="absolute bottom-2 start-2 z-10 max-w-[calc(100%-1rem)] truncate px-1.5 py-0.5 rounded bg-black/60 text-xs text-white pointer-events-none"
+                    >{w.name}</span
+                >
+            {/if}
         </div>
     {/each}
 </div>

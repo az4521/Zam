@@ -4,6 +4,8 @@ this is Zam, a Matrix client for desktop, web, and mobile (APK and PWA)
 
 it's pretty good
 
+the website is https://zam.crafty.moe/, with downloads for every platform
+
 feel free to try it out :) a copy is hosted at https://matrix.crafty.moe/ which you can install as a progressive webapp (the recommended way to install this client on iOS)
 
 you can find other packaged versions on the [releases page](https://github.com/az4521/Zam/releases/latest), and there's a Flatpak repo at https://az4521.github.io/Zam/
@@ -107,13 +109,13 @@ other clients still work with ZDMB, they just see plain rooms.
 
 run `npm run build` and copy the files in `build/` into a web directory. it's all static — there is no backend to serve. point your SPA fallback at `index.html` (e.g. nginx `try_files $uri $uri/ /index.html;`).
 
-to host it on your own domain (docker image, `config.json` for the default homeserver, your own push gateway and more, no rebuild needed), see [SELF_HOSTING.md](SELF_HOSTING.md).
+to host it on your own domain (docker image, `config.json` for the default homeserver, your own push gateway, plugins installed for everyone from a folder, and more, no rebuild needed), see [SELF_HOSTING.md](SELF_HOSTING.md).
 
 there are four _optional_ services the client talks to. none of them are needed to chat, but each one is a feature you don't get without it — and some of them have live defaults baked into the build, so read this before deploying a fork:
 
 | service                                                                      | what it powers                             | default in this repo                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Sygnal](https://github.com/matrix-org/sygnal) push gateway                  | Android FCM push, and browser/PWA web push | **falls back to `https://sygnal.crafty.moe`** (`src/lib/push.ts`, `src/lib/webPush.ts`). web push also falls back to a **public VAPID key** committed in `src/lib/webPush.ts`. so a fork you deploy unchanged will register pushers pointing at _this project's_ gateway |
+| [Zygnal](https://github.com/az4521/Zygnal) push gateway (our Sygnal fork)    | Android FCM push, and browser/PWA web push | **falls back to `https://sygnal.crafty.moe`** (`src/lib/push.ts`, `src/lib/webPush.ts`). web push also falls back to a **public VAPID key** committed in `src/lib/webPush.ts`. so a fork you deploy unchanged will register pushers pointing at _this project's_ gateway |
 | LiveKit SFU + [lk-jwt-service](https://github.com/element-hq/lk-jwt-service) | voice/video calls                          | none. the SFU is discovered from an existing call member's advertised service url, or the homeserver's `.well-known` (`org.matrix.msc4143.rtc_foci`); with neither, joining a call fails with "No LiveKit focus available for this call"                                 |
 | identity server                                                              | invite-by-email                            | none, and nothing in the app configures one                                                                                                                                                                                                                              |
 | Telegram sticker proxy (nginx)                                               | importing Telegram sticker packs           | **falls back to the project's own proxy** (`src/lib/utils/telegramProxy.ts`). a fork deployed unchanged will not have its key, so the proxy refuses it and the importer asks the user for their own bot token instead                                                    |
@@ -133,3 +135,9 @@ the default homeserver url for the login page when viewed as a webapp. currently
 ### INSTALLED_APP_DEFAULT_HOMESERVER
 
 the default homeserver url for the login page when installed as a pwa, electron app, or apk. currently set to https://matrix.org
+
+---
+
+## license
+
+Zam is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). see [LICENSE](LICENSE). third-party software and models that ship inside it are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

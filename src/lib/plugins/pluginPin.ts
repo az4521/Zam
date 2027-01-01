@@ -14,7 +14,7 @@ export interface CheckInstallIdParams {
     builtinIds: string[];
     installed: Record<
         string,
-        { source: "builtin" | "repo" | "local"; repoRef?: RepoRef }
+        { source: "builtin" | "repo" | "local" | "hosted"; repoRef?: RepoRef }
     >;
 }
 
@@ -45,8 +45,8 @@ export function checkInstallId(params: CheckInstallIdParams): string | null {
         if (existing.source === "builtin") {
             return t("pluginPin.cannotInstallPluginWithIdIt", { manifestId });
         }
-        // A plugin loaded from a local folder has no repo to match
-        if (existing.source === "local") {
+        // A plugin from a local folder or from the server has no repo to match
+        if (existing.source === "local" || existing.source === "hosted") {
             return t("pluginPin.pluginIsAlreadyInstalledFromA", { manifestId });
         }
         // Check if it's from a different repo

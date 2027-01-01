@@ -109,7 +109,7 @@
     {@const span = bounds(entry)}
     {@const art =
         entry.kind === "activity" ? entry.largeIconUrl : entry.coverUrl}
-    <div class="mt-2 flex gap-2 rounded bg-zam-backgroundTertiary p-2">
+    <div class="mt-2 flex gap-2 rounded-lg bg-zam-backgroundTertiary p-2">
         {#if art}
             <div class="relative h-12 w-12 flex-shrink-0">
                 <img
@@ -186,7 +186,7 @@
                     {#each entry.buttons as button (button.label + button.url)}
                         <button
                             type="button"
-                            class="rounded bg-zam-backgroundSecondary px-2 py-0.5 text-zam-textPrimary hover:bg-zam-backgroundSecondaryAlt"
+                            class="rounded bg-zam-backgroundSecondary px-2 py-0.5 text-zam-textPrimary hover:bg-hover"
                             onclick={() => onButton(entry, button)}
                         >
                             {button.label}
@@ -220,7 +220,7 @@
             {t("richPresenceCard.openLinkBody", { name: pending.appName })}
         </p>
         <p
-            class="my-2 max-h-32 overflow-y-auto break-all rounded bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
+            class="my-2 max-h-32 overflow-y-auto break-all rounded-lg bg-zam-backgroundTertiary p-2 text-xs text-zam-textPrimary"
         >
             {pending.url}
         </p>

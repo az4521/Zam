@@ -1,9 +1,15 @@
 import { untrack } from "svelte";
 import { getActiveAccount } from "$lib/stores/accounts.svelte";
-import { jxlFallbackUrl, maybeDecodeJxl } from "$lib/utils/jxl";
+import { accountFetch, accountsAreIsolated } from "$lib/accountFetch";
+import { withUsableToken } from "$lib/inactiveAccountTokens";
+import { hasNativeJxl, jxlFallbackUrl, maybeDecodeJxl } from "$lib/utils/jxl";
 import { heifFallbackUrl, maybeDecodeHeif } from "$lib/utils/heif";
 import { logSync } from "$lib/matrix/syncLog";
-import { safeMediaBlob } from "$lib/utils/attachmentMime";
+import {
+    MAX_VIDEO_IMAGE_BYTES,
+    maybeDecodeVideoImage,
+} from "$lib/utils/videoImage";
+import { isSvgMimeType, safeMediaBlob } from "$lib/utils/attachmentMime";
 import { downscaleImage } from "$lib/utils/tileImage";
 import { BlobUrlCache } from "$lib/utils/blobUrlCache";
 import { fetchLaneBlob } from "$lib/matrix/mediaLane";
@@ -187,8 +193,10 @@ export interface MediaFailure {
     retryAfterMs?: number;
 }
 
+// `original`: `raw` is the original file, fetched because its thumbnail failed.
 type FetchedMediaBlob =
-    { ok: true; raw: Blob } | ({ ok: false } & MediaFailure);
+    | { ok: true; raw: Blob; original?: boolean }
+    | ({ ok: false } & MediaFailure);
 
 /**
  * How long a 429 or 503 asked us to wait: the Retry-After header, else a
@@ -230,12 +238,13 @@ async function failedFetch(res: Response): Promise<FetchedMediaBlob> {
 async function fetchAuthedOrDownloadFallback(
     src: string,
     token: string,
+    fetchFn?: typeof fetch,
 ): Promise<FetchedMediaBlob> {
     const headers = { Authorization: `Bearer ${token}` };
     let res: Response;
     let raw: Blob | null;
     try {
-        ({ res, raw } = await fetchLaneBlob(src, headers));
+        ({ res, raw } = await fetchLaneBlob(src, headers, undefined, fetchFn));
     } catch {
         // Offline, or the connection dropped while the body was arriving.
         return { ok: false, transient: true };
@@ -251,7 +260,12 @@ async function fetchAuthedOrDownloadFallback(
         if (fallback) {
             let second: { res: Response; raw: Blob | null };
             try {
-                second = await fetchLaneBlob(fallback, headers);
+                second = await fetchLaneBlob(
+                    fallback,
+                    headers,
+                    undefined,
+                    fetchFn,
+                );
             } catch {
                 return { ok: false, transient: true };
             }
@@ -264,10 +278,15 @@ async function fetchAuthedOrDownloadFallback(
                     .split(";")[0]
                     .trim()
                     .toLowerCase();
-                if (ct.startsWith("video/") || ct.startsWith("audio/")) {
+                // A small video may be an emoji or sticker (utils/videoImage).
+                if (
+                    ct.startsWith("audio/") ||
+                    (ct.startsWith("video/") &&
+                        second.raw.size > MAX_VIDEO_IMAGE_BYTES)
+                ) {
                     return { ok: false, transient: false };
                 }
-                return { ok: true, raw: second.raw };
+                return { ok: true, raw: second.raw, original: true };
             }
             return failedFetch(second.res);
         }
@@ -277,31 +296,69 @@ async function fetchAuthedOrDownloadFallback(
 
 async function maybeDecodeFallbackImage(blob: Blob): Promise<Blob> {
     return (
-        (await maybeDecodeJxl(blob)) ?? (await maybeDecodeHeif(blob)) ?? blob
+        (await maybeDecodeJxl(blob)) ??
+        (await maybeDecodeHeif(blob)) ??
+        (await shrinkSlot(() => maybeDecodeVideoImage(blob))) ??
+        blob
     );
+}
+
+/** An object URL an `<img>` can show for a fetched file, or a permanent
+ *  failure when it turns out to be a video that isn't an emoji or sticker. */
+async function fetchedImageResult(
+    fetched: { raw: Blob; original?: boolean },
+    mimetype = fetched.raw.type,
+): Promise<MediaBlobResult> {
+    const image = await maybeDecodeFallbackImage(
+        await safeMediaBlob(fetched.raw, mimetype),
+    );
+    if (fetched.original && image.type.startsWith("video/"))
+        return { url: null, transient: false };
+    return { url: URL.createObjectURL(image) };
+}
+
+/** As fallbackDecodedUrl, for a short video. */
+async function videoFallbackUrl(
+    src: string,
+    init?: RequestInit,
+): Promise<string | null> {
+    try {
+        const res = await fetch(src, init);
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        const image = await shrinkSlot(() => maybeDecodeVideoImage(blob));
+        return image ? URL.createObjectURL(image) : null;
+    } catch {
+        return null;
+    }
 }
 
 /**
  * Re-fetch a local or plain image URL that `<img>` failed to decode and
- * transcode it if it is JXL or HEIF/HEIC. The caller owns the returned URL.
+ * transcode it if it is JXL, HEIF/HEIC or a short video. The caller owns the
+ * returned URL.
  */
 export async function fallbackDecodedUrl(
     src: string,
     init?: RequestInit,
 ): Promise<string | null> {
     return (
-        (await jxlFallbackUrl(src, init)) ?? (await heifFallbackUrl(src, init))
+        (await jxlFallbackUrl(src, init)) ??
+        (await heifFallbackUrl(src, init)) ??
+        (await videoFallbackUrl(src, init))
     );
 }
 
 /**
  * Fetch authed media with the token → object URL, or why it isn't available.
  * JXL and HEIF/HEIC bytes are transcoded where the engine can't decode them,
- * since that is also why such an `<img>` errors in the first place.
+ * since that is also why such an `<img>` errors in the first place. So are
+ * short videos, unless the URL is for a `<video>` or `<audio>` (`player`).
  */
 export async function authedMediaBlobResult(
     src: string,
     mimeHint?: string,
+    player = false,
 ): Promise<MediaBlobResult> {
     const c = mediaCreds();
     if (!c || !isAuthedMediaUrl(src)) return { url: null, transient: false };
@@ -317,13 +374,12 @@ export async function authedMediaBlobResult(
         // Servers often send SVG as octet-stream; the event's declared type
         // then decides, still through the same sanitizer.
         const untyped = !raw.type || raw.type === "application/octet-stream";
-        const blob = await safeMediaBlob(
-            raw,
-            untyped && mimeHint ? mimeHint : raw.type,
-        );
-        return {
-            url: URL.createObjectURL(await maybeDecodeFallbackImage(blob)),
-        };
+        const mimetype = untyped && mimeHint ? mimeHint : raw.type;
+        if (player) {
+            const blob = await safeMediaBlob(raw, mimetype);
+            return { url: URL.createObjectURL(blob) };
+        }
+        return await fetchedImageResult(fetched, mimetype);
     } catch {
         return { url: null, transient: false };
     }
@@ -367,12 +423,13 @@ export function rewriteAuthedMediaOrigin(
  * Fetch an inactive signed-in account's avatar with its own token against its
  * homeserver, falling back to the active account's homeserver + token if the
  * inactive account's token is missing/expired (e.g. an unrefreshed OAuth
- * session) or fails. Returns failure details so callers can retry transient
+ * session) or fails. Not with separate Tor circuits per account: asking as the
+ * active account would tie the two together. Returns failure details so callers can retry transient
  * errors.
  */
 export async function accountMediaBlobResult(
     src: string,
-    account: { accessToken: string; homeserverUrl: string },
+    account: { userId: string; accessToken: string; homeserverUrl: string },
 ): Promise<MediaBlobResult> {
     let accountOrigin: string;
     try {
@@ -393,12 +450,13 @@ export async function accountMediaBlobResult(
         const primary = await fetchAuthedOrDownloadFallback(
             validForAccount,
             account.accessToken,
+            accountFetch(account.userId),
         );
         if (primary.ok) fetched = primary;
         else lastFailure = primary;
     }
 
-    if (!fetched) {
+    if (!fetched && !(await accountsAreIsolated())) {
         const active = mediaCreds();
         if (active) {
             const rewritten = rewriteAuthedMediaOrigin(
@@ -427,10 +485,7 @@ export async function accountMediaBlobResult(
     }
 
     try {
-        const blob = await safeMediaBlob(fetched.raw);
-        return {
-            url: URL.createObjectURL(await maybeDecodeFallbackImage(blob)),
-        };
+        return await fetchedImageResult(fetched);
     } catch {
         return { url: null, transient: false };
     }
@@ -442,7 +497,7 @@ export async function accountMediaBlobResult(
  */
 export async function accountMediaBlobUrl(
     src: string,
-    account: { accessToken: string; homeserverUrl: string },
+    account: { userId: string; accessToken: string; homeserverUrl: string },
 ): Promise<string | null> {
     return (await accountMediaBlobResult(src, account)).url;
 }
@@ -669,6 +724,14 @@ function logHeal(): void {
 const avatarBlobsCache = new SessionBlobUrlCache(400);
 export const avatarBlobs: BlobUrlCache = avatarBlobsCache;
 
+/**
+ * SVG attachments, cleaned (safeMediaBlob). Cleaning a large one blocks the
+ * page, and a new URL makes the browser parse it again as well, so a timeline
+ * row that scrolls back into view reuses the last one. Few are kept, as an SVG
+ * with an animation in it can be many MB.
+ */
+const svgBlobsCache = new SessionBlobUrlCache(12);
+
 /** Inactive-account switcher avatars, keyed by `${userId} ${src}`. */
 const accountAvatarBlobsCache = new SessionBlobUrlCache(64);
 const accountAvatarKey = (src: string, userId: string) => `${userId} ${src}`;
@@ -708,7 +771,10 @@ export function cachedAccountMediaBlobUrl(
         return Promise.resolve(null);
     return accountAvatarBlobsCache
         .get(accountAvatarKey(src, account.userId), async () => {
-            const got = await accountMediaBlobResult(src, account);
+            const got = await accountMediaBlobResult(
+                src,
+                await withUsableToken(account),
+            );
             if (got.url !== null) return got.url;
             throw got;
         })
@@ -763,7 +829,10 @@ export function createAccountMediaRetry(
         waiting = null;
         accountAvatarBlobsCache
             .get(key, async () => {
-                const got = await accountMediaBlobResult(s, account);
+                const got = await accountMediaBlobResult(
+                    s,
+                    await withUsableToken(account),
+                );
                 if (got.url !== null) return got.url;
                 throw got;
             })
@@ -956,8 +1025,9 @@ export function createMediaRetry(
     // Where blobs are kept for reuse. With it, authed media always goes through
     // the token fetch, and a URL fetched before is shown on the first frame
     // (no placeholder), e.g. an avatar whose row is rebuilt when the saved room
-    // is swapped for the live one. Without it each instance owns its blob.
-    shared?: BlobUrlCache,
+    // is swapped for the live one. Without it each instance owns its blob,
+    // except that SVGs are always shared (svgBlobsCache).
+    sharedBlobs?: BlobUrlCache,
 ): MediaRetry {
     let effective = $state<string | null | undefined>(undefined);
     let failed = $state(false);
@@ -965,6 +1035,10 @@ export function createMediaRetry(
     let blobUrl: string | null = null;
     // The hold on a shared blob while this instance shows it.
     let releaseShared: (() => void) | null = null;
+    /** Where the current src's blob is shared, if anywhere. */
+    const sharedCache = (): BlobUrlCache | undefined =>
+        sharedBlobs ??
+        (isSvgMimeType(getMimeHint?.()) ? svgBlobsCache : undefined);
     let tried = false;
     // Bumped when the src changes or the component goes away, so a fetch or
     // timer started for an older state does nothing when it lands.
@@ -990,6 +1064,7 @@ export function createMediaRetry(
         pending = true;
         waitingSrc = null;
         const hint = getMimeHint?.();
+        const shared = sharedCache();
         // A failure rejects inside the cache so it is not remembered: the next
         // attempt fetches again.
         const result: Promise<MediaBlobResult> = shared
@@ -1062,6 +1137,10 @@ export function createMediaRetry(
             failed = false;
             pending = false;
             tried = false;
+            const shared = sharedCache();
+            // An SVG always goes this way: it is cleaned there, and pictures
+            // inside it that this browser can't show are converted. An <img>
+            // would leave those blank without any error (see safeMediaBlob).
             if (s && shared && isAuthedMediaUrl(s)) {
                 const hit = shared.peek(s);
                 if (hit) {
@@ -1207,6 +1286,7 @@ const healCache = new SessionBlobUrlCache(200, isHealUrlInUse);
 onSessionTeardown(() => {
     shrunk.clear();
     avatarBlobsCache.clear();
+    svgBlobsCache.clear();
     accountAvatarBlobsCache.clear();
     frames.clear();
     healCache.clear();
@@ -1217,10 +1297,18 @@ onSessionTeardown(() => {
 // Set inside the cache loader, which can only throw.
 const healFailures = new Map<string, MediaFailure>();
 
-async function healedBlobResult(src: string): Promise<MediaBlobResult> {
+/** Cache key of a healed URL. A short video is turned into an image for an
+ *  `<img>` but not for a player, so the two are kept apart. */
+const healKey = (src: string, player: boolean) =>
+    player ? `player ${src}` : src;
+
+async function healedBlobResult(
+    src: string,
+    player = false,
+): Promise<MediaBlobResult> {
     healFailures.delete(src);
     const url = await healCache
-        .get(src, async () => {
+        .get(healKey(src, player), async () => {
             if (isLocalUrl(src)) {
                 const local = await fallbackDecodedUrl(src);
                 if (!local) {
@@ -1229,7 +1317,7 @@ async function healedBlobResult(src: string): Promise<MediaBlobResult> {
                 }
                 return local;
             }
-            const res = await authedMediaBlobResult(src);
+            const res = await authedMediaBlobResult(src, undefined, player);
             if (res.url !== null) return res.url;
             const { url: _url, ...failure } = res;
             healFailures.set(src, failure);
@@ -1257,6 +1345,7 @@ let healerInstalled = false;
 export function installMediaHealer(): void {
     if (healerInstalled || typeof document === "undefined") return;
     healerInstalled = true;
+    void hasNativeJxl();
     document.addEventListener(
         "error",
         (e) => {
@@ -1369,6 +1458,11 @@ function guardedAttr(el: Element, name: string): string | null {
     return null;
 }
 
+/** Whether the attribute is a player's own media, not an image. */
+function isPlayerSrc(el: Element, attr: string): boolean {
+    return attr === "src" && el instanceof HTMLMediaElement;
+}
+
 /** Whether the element must not request this URL itself. */
 function needsTokenFetch(value: unknown): value is string {
     if (typeof value !== "string" || !value) return false;
@@ -1412,7 +1506,7 @@ function guardAssign(el: Element, attr: string, value: unknown): boolean {
     const map = state ?? new Map<string, GuardEntry>();
     if (!state) guardState.set(el, map);
     if (el instanceof HTMLImageElement) el.dataset.mediaHealed = url;
-    const ready = healCache.peek(url);
+    const ready = healCache.peek(healKey(url, isPlayerSrc(el, attr)));
     if (ready) {
         map.set(attr, { url, raw: ready, pending: false });
         setRaw(el, attr, ready);
@@ -1451,7 +1545,7 @@ function fetchForGuard(el: Element, attr: string, entry: GuardEntry): void {
         stopOnline?.();
         stopOnline = null;
         if (!stillWanted()) return;
-        healedBlobResult(entry.url).then((res) => {
+        healedBlobResult(entry.url, isPlayerSrc(el, attr)).then((res) => {
             if (!stillWanted()) return;
             if (res.url !== null) {
                 settle(res.url);

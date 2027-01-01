@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { toastDock } from "$lib/actions/toastDock.svelte";
+    import MenuAttentionDot from "$lib/components/layout/MenuAttentionDot.svelte";
     import { t } from "$lib/i18n";
     import { tick, untrack } from "svelte";
     import { Lock, X } from "lucide-svelte";
@@ -10,6 +12,7 @@
         retryRoomFollowUp,
     } from "$lib/matrix/client";
     import { isRoomEncrypted } from "$lib/matrix/crypto";
+    import { sendInvitePreview } from "$lib/matrix/invitePreview";
     import {
         roomsState,
         setActiveRoom,
@@ -24,6 +27,7 @@
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import Avatar from "$lib/components/ui/Avatar.svelte";
+    import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
     import MessageInput from "$lib/components/messages/MessageInput.svelte";
 
     interface Props {
@@ -150,8 +154,16 @@
         return entry.promise;
     }
 
-    function handleRoomSent(roomId: string) {
+    function handleRoomSent(
+        roomId: string,
+        text?: string,
+        eventId?: Promise<string | undefined>,
+    ) {
         sending = false;
+        // They can't read the room until they accept the invite, so their Zam
+        // gets the text to show on it.
+        if (text && eventId)
+            void sendInvitePreview(roomId, userId, text, eventId);
         if (roomsState.draftDm?.userId === userId) setActiveRoom(roomId);
     }
 
@@ -184,7 +196,7 @@
 >
     {#if dragOver}
         <div
-            class="absolute inset-2 z-30 rounded-xl border-2 border-dashed border-zam-accent bg-zam-backgroundPrimary/80 pointer-events-none"
+            class="absolute inset-2 z-30 rounded-lg border-2 border-dashed border-zam-accent bg-zam-backgroundPrimary/80 pointer-events-none"
         ></div>
     {/if}
 
@@ -194,13 +206,14 @@
         {#if isMobile}
             <button
                 onclick={onMenuOpen}
-                class="p-1.5 -ms-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+                class="icon-button relative p-1.5 -ms-1 flex-shrink-0"
                 title={t("common.openRoomList")}
                 aria-label={t("common.openRoomList")}
             >
                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
                 </svg>
+                <MenuAttentionDot />
             </button>
         {/if}
         <Avatar src={profile.avatarUrl} {name} id={userId} size={24} />
@@ -216,9 +229,10 @@
                 <Lock size={16} />
             </span>
         {/if}
+        <RoomlessTools />
         <button
             onclick={closeDraftDm}
-            class="ms-auto p-1.5 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors flex-shrink-0"
+            class="icon-button p-1.5 flex-shrink-0"
             title={t("draftDm.discard")}
             aria-label={t("draftDm.discard")}
         >
@@ -241,15 +255,17 @@
                 <p class="text-zam-textMuted text-sm break-all">{userId}</p>
             {/if}
             <p class="mt-3 text-zam-textSecondary">
-                {t("draftDm.intro", { name })}
+                {@html renderPlainTextWithTwemoji(t("draftDm.intro", { name }))}
             </p>
             <p class="mt-1 text-sm text-zam-textMuted">
-                {t("draftDm.lazyNote", { name })}
+                {@html renderPlainTextWithTwemoji(
+                    t("draftDm.lazyNote", { name }),
+                )}
             </p>
         </div>
     </div>
 
-    <div class="flex-shrink-0">
+    <div use:toastDock class="flex-shrink-0">
         {#if error}
             <p role="alert" class="px-4 mb-1 text-sm text-zam-danger">
                 {error}

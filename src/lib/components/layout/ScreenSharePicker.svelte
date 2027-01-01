@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import { ChevronDown, ChevronRight } from "lucide-svelte";
     // Electron-only. The main process arbitrates getDisplayMedia() and pushes
@@ -12,6 +13,7 @@
     import {
         onScreenShareRequest,
         onScreenShareCancel,
+        onScreenShareAudioApps,
         respondToScreenShare,
     } from "$lib/desktopScreenShare";
     import {
@@ -20,7 +22,8 @@
         shareAudioOptions,
         defaultShareAudioChoice,
         type DisplaySource,
-        type ShareAudioOption,
+        withShareApps,
+        type ShareAudioOffer,
     } from "$lib/utils/displaySources";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { syncNativeShareConfig } from "$lib/matrix/livekitCall";
@@ -35,7 +38,8 @@
     let requestId = $state<number | null>(null);
     let sources = $state<DisplaySource[]>([]);
     // The share's audio, chosen before clicking a source (a click shares).
-    let audioOptions = $state<ShareAudioOption[]>([]);
+    let audioOffer = $state<ShareAudioOffer | null>(null);
+    const audioOptions = $derived(shareAudioOptions(audioOffer));
     let audioChoice = $state("none");
 
     const groups = $derived(groupDisplaySources(sources));
@@ -47,7 +51,7 @@
         const unsubRequest = onScreenShareRequest((req) => {
             requestId = req.requestId;
             sources = shapeDisplaySources(req.sources);
-            audioOptions = shareAudioOptions(req.audio);
+            audioOffer = req.audio ?? null;
             audioChoice = defaultShareAudioChoice(
                 audioOptions,
                 settingsState.shareSystemAudio,
@@ -56,7 +60,12 @@
         const unsubCancel = onScreenShareCancel((id) => {
             if (requestId === id) close();
         });
+        const unsubApps = onScreenShareAudioApps((update) => {
+            if (requestId !== update.requestId || !audioOffer) return;
+            audioOffer = withShareApps(audioOffer, update.apps, audioChoice);
+        });
         return () => {
+            unsubApps();
             unsubRequest();
             unsubCancel();
         };
@@ -65,7 +74,7 @@
     function close() {
         requestId = null;
         sources = [];
-        audioOptions = [];
+        audioOffer = null;
     }
 
     function pick(source: DisplaySource) {
@@ -176,7 +185,7 @@
                         onclick={() => (showQuality = !showQuality)}
                         aria-expanded={showQuality}
                         aria-controls="screenshare-picker-quality"
-                        class="me-auto rounded px-3 py-2 text-sm text-zam-textSecondary hover:text-zam-textPrimary hover:bg-zam-messageHover"
+                        class="me-auto rounded px-3 py-2 text-sm text-zam-textSecondary hover:text-zam-textPrimary hover:bg-hover"
                         >{#if showQuality}<ChevronDown
                                 size={12}
                                 class="inline-block align-[-2px]"
@@ -193,9 +202,10 @@
                             class="flex min-w-0 max-w-full items-center gap-2 text-sm text-zam-textSecondary"
                         >
                             {t("screenSharePicker.audio")}
-                            <select
+                            <Select
+                                label={t("screenSharePicker.audio")}
+                                class="min-w-0 max-w-[20rem]"
                                 bind:value={audioChoice}
-                                class="min-w-0 max-w-[20rem] rounded bg-zam-backgroundTertiary px-3 py-2 text-sm text-zam-textPrimary focus:outline-none focus:ring-2 focus:ring-zam-accent"
                             >
                                 {#each generalAudio as option (option.value)}
                                     <option value={option.value}
@@ -213,7 +223,7 @@
                                         {/each}
                                     </optgroup>
                                 {/if}
-                            </select>
+                            </Select>
                         </label>
                     {/if}
                     <button

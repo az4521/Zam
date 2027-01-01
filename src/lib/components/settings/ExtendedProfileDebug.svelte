@@ -53,9 +53,7 @@
 </script>
 
 <section>
-    <p
-        class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-    >
+    <p class="section-heading mb-2">
         {t("extendedProfileDebug.extendedProfile")}
     </p>
     <div class="flex gap-2 mb-2">
@@ -63,16 +61,13 @@
             type="button"
             onclick={load}
             disabled={loading}
-            class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+            class="button button-primary"
             >{loading
                 ? t("common.loading")
                 : t("extendedProfileDebug.fetchFromServer")}</button
         >
         {#if profile}
-            <button
-                type="button"
-                onclick={copy}
-                class="px-3 py-1.5 bg-zam-backgroundTertiary text-zam-textPrimary rounded text-sm"
+            <button type="button" onclick={copy} class="button button-secondary"
                 >{t("common.copy")}</button
             >
         {/if}
@@ -84,7 +79,7 @@
         </p>
     {:else if profile}
         <pre
-            class="text-xs font-mono text-zam-textSecondary bg-zam-backgroundTertiary rounded p-3 overflow-auto max-h-96 whitespace-pre-wrap break-all">{profileJson}</pre>
+            class="text-xs font-mono text-zam-textSecondary bg-zam-backgroundTertiary rounded-lg p-3 overflow-auto max-h-96 whitespace-pre-wrap break-all">{profileJson}</pre>
         <p class="mt-2 text-xs text-zam-textMuted">
             {t("extendedProfileDebug.presenceGetPresenceStraightFromThe", {
                 value: presence

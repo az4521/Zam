@@ -191,7 +191,7 @@
         "px-2.5 py-1 rounded text-xs font-medium border transition-colors";
     const chipOn = "bg-zam-accent text-white border-zam-accent";
     const chipOff =
-        "bg-zam-backgroundTertiary text-zam-textMuted border-transparent hover:bg-zam-messageHover";
+        "bg-zam-backgroundTertiary text-zam-textMuted border-transparent hover:bg-hover";
 </script>
 
 <div class="space-y-3">
@@ -325,11 +325,12 @@
                     {t("screenShareQualityChips.uploadOverride")}
                 </label>
                 <input
+                    enterkeyhint="done"
                     id="upload-speed-override"
                     type="text"
                     inputmode="decimal"
                     autocomplete="off"
-                    class="w-24 px-2 py-1 rounded text-xs bg-zam-backgroundTertiary text-zam-textPrimary border border-transparent focus:border-zam-accent outline-none text-end"
+                    class="field w-24"
                     placeholder={t(
                         "screenShareQualityChips.uploadOverrideAuto",
                     )}

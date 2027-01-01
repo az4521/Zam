@@ -1,5 +1,9 @@
 import type { Room } from "matrix-js-sdk";
-import { getRoom, getRoomsInSpace, getSpaceChildIds } from "$lib/matrix/client";
+import {
+    getJoinedSubspaceIds,
+    getRoom,
+    getRoomsUnderSpace,
+} from "$lib/matrix/client";
 import { auth } from "./auth.svelte";
 import { readScoped, writeScoped } from "$lib/utils/scopedStorage";
 import { isLoudNotificationRead } from "$lib/utils/loudNotifications";
@@ -170,13 +174,11 @@ export function hasLoudInSpace(
     void notificationsState.tick;
     if (visited.has(spaceId)) return false;
     visited.add(spaceId);
-    for (const r of getRoomsInSpace(spaceId)) {
+    for (const r of getRoomsUnderSpace(spaceId)) {
         if (hasLoudInRoom(r.roomId)) return true;
     }
-    for (const childId of getSpaceChildIds(spaceId)) {
-        const child = getRoom(childId);
-        if (child?.isSpaceRoom() && hasLoudInSpace(childId, visited))
-            return true;
+    for (const childId of getJoinedSubspaceIds(spaceId)) {
+        if (hasLoudInSpace(childId, visited)) return true;
     }
     return false;
 }

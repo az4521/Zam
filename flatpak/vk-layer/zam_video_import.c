@@ -10,7 +10,10 @@
 // NVIDIA under X11). ZAM_VK_FIXUP=1 clears image usage bits the driver reports
 // as unsupported for the image's DRM modifier: Chromium asks for
 // COLOR_ATTACHMENT on every imported image, which NVIDIA's linear NV12 can't
-// be, and only samples video. ZAM_VK_DEBUG=1 logs the import calls and their
+// be, and only samples video. ZAM_VK_P010_AS_NV12=1 goes with the VA-API driver's
+// NVD_10BIT=relabel: frames that hold NV12 but are labelled P010 (Chromium wants
+// 10-bit video to be P010) become NV12 again here, in the image, its views and
+// the YCbCr conversion Skia samples it with. ZAM_VK_DEBUG=1 logs the import calls and their
 // results to stderr with a "[zam-vk]" prefix.
 
 #include <errno.h>
@@ -48,6 +51,18 @@ static bool fixup_enabled(void) {
     return v && *v && strcmp(v, "0") != 0;
 }
 
+static bool relabel_enabled(void) {
+    const char *v = getenv("ZAM_VK_P010_AS_NV12");
+    return v && *v && strcmp(v, "0") != 0;
+}
+
+// The format to hand the driver in place of `format`.
+static VkFormat real_format(VkFormat format) {
+    return format == VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16 && relabel_enabled()
+               ? VK_FORMAT_G8_B8R8_2PLANE_420_UNORM
+               : format;
+}
+
 // --- dispatch bookkeeping ---------------------------------------------------
 // Keyed by the loader's dispatch table pointer, the first word of every
 // dispatchable handle, so children (physical devices, queues) map to their
@@ -74,6 +89,8 @@ typedef struct DeviceData {
     PFN_vkGetDeviceProcAddr gdpa;
     PFN_vkDestroyDevice DestroyDevice;
     PFN_vkCreateImage CreateImage;
+    PFN_vkCreateImageView CreateImageView;
+    PFN_vkCreateSamplerYcbcrConversion CreateSamplerYcbcrConversion;
     PFN_vkAllocateMemory AllocateMemory;
     PFN_vkBindImageMemory BindImageMemory;
     PFN_vkBindImageMemory2 BindImageMemory2;
@@ -242,6 +259,10 @@ static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateImage(VkDevice device,
     if (!explicit_mod) return dev->CreateImage(device, ci, alloc, image);
 
     // An imported dma-buf: the case Chromium's video path hits.
+    VkImageCreateInfo fixed = *ci;
+    fixed.format = real_format(ci->format);
+    if (fixed.format != ci->format) logf_("relabelled P010 image as NV12");
+    ci = &fixed;
     char usage[128];
     usage_str(ci->usage, usage, sizeof(usage));
     logf_("vkCreateImage import: format=%d %ux%u usage=%s flags=0x%x modifier=0x%016llx "
@@ -268,7 +289,6 @@ static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateImage(VkDevice device,
     }
     log_image_format_support(dev, ci, explicit_mod->drmFormatModifier);
 
-    VkImageCreateInfo fixed = *ci;
     if (fixup_enabled() && known) {
         VkImageUsageFlags dropped = 0;
         for (size_t i = 0; i < sizeof(kUsageFeatures) / sizeof(kUsageFeatures[0]); i++) {
@@ -289,6 +309,30 @@ static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateImage(VkDevice device,
 
     VkResult r = dev->CreateImage(device, &fixed, alloc, image);
     logf_("  -> vkCreateImage %d", r);
+    return r;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateImageView(VkDevice device,
+                                                          const VkImageViewCreateInfo *ci,
+                                                          const VkAllocationCallbacks *alloc,
+                                                          VkImageView *view) {
+    DeviceData *dev = find_device(device);
+    VkImageViewCreateInfo fixed = *ci;
+    fixed.format = real_format(ci->format);
+    VkResult r = dev->CreateImageView(device, &fixed, alloc, view);
+    if (r != VK_SUCCESS) logf_("vkCreateImageView failed: %d (format %d)", r, fixed.format);
+    return r;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateSamplerYcbcrConversion(
+    VkDevice device, const VkSamplerYcbcrConversionCreateInfo *ci,
+    const VkAllocationCallbacks *alloc, VkSamplerYcbcrConversion *conversion) {
+    DeviceData *dev = find_device(device);
+    VkSamplerYcbcrConversionCreateInfo fixed = *ci;
+    fixed.format = real_format(ci->format);
+    VkResult r = dev->CreateSamplerYcbcrConversion(device, &fixed, alloc, conversion);
+    logf_("vkCreateSamplerYcbcrConversion: format=%d model=%d range=%d filter=%d -> %d",
+          fixed.format, ci->ycbcrModel, ci->ycbcrRange, ci->chromaFilter, r);
     return r;
 }
 
@@ -451,6 +495,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateDevice(VkPhysicalDevice physical
 #define LOAD(fn) dev->fn = (PFN_vk##fn)gdpa(*device, "vk" #fn)
     LOAD(DestroyDevice);
     LOAD(CreateImage);
+    LOAD(CreateImageView);
+    LOAD(CreateSamplerYcbcrConversion);
     LOAD(AllocateMemory);
     LOAD(BindImageMemory);
     LOAD(BindImageMemory2);
@@ -458,6 +504,9 @@ static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateDevice(VkPhysicalDevice physical
 #undef LOAD
     if (!dev->BindImageMemory2)
         dev->BindImageMemory2 = (PFN_vkBindImageMemory2)gdpa(*device, "vkBindImageMemory2KHR");
+    if (!dev->CreateSamplerYcbcrConversion)
+        dev->CreateSamplerYcbcrConversion = (PFN_vkCreateSamplerYcbcrConversion)gdpa(
+            *device, "vkCreateSamplerYcbcrConversionKHR");
     pthread_mutex_lock(&lock);
     dev->next = devices;
     devices = dev;
@@ -469,6 +518,16 @@ static VKAPI_ATTR VkResult VKAPI_CALL zam_CreateDevice(VkPhysicalDevice physical
             strstr(ext, "ycbcr"))
             logf_("device extension: %s", ext);
     }
+    // Says in the log what the driver can import before any video plays.
+    if (debug_enabled()) {
+        VkFormatFeatureFlags features;
+        uint32_t planes;
+        logf_("NV12 is format %d, P010 is format %d", VK_FORMAT_G8_B8R8_2PLANE_420_UNORM,
+              VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16);
+        modifier_features(dev, VK_FORMAT_G8_B8R8_2PLANE_420_UNORM, 0, &features, &planes);
+        modifier_features(dev, VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16, 0,
+                          &features, &planes);
+    }
     return VK_SUCCESS;
 }
 
@@ -478,11 +537,15 @@ static PFN_vkVoidFunction device_hook(const char *name) {
     HOOK(GetDeviceProcAddr);
     HOOK(DestroyDevice);
     HOOK(CreateImage);
+    HOOK(CreateImageView);
     HOOK(AllocateMemory);
     HOOK(BindImageMemory);
     HOOK(BindImageMemory2);
     HOOK(GetImageMemoryRequirements);
     if (!strcmp(name, "vkBindImageMemory2KHR")) return (PFN_vkVoidFunction)zam_BindImageMemory2;
+    HOOK(CreateSamplerYcbcrConversion);
+    if (!strcmp(name, "vkCreateSamplerYcbcrConversionKHR"))
+        return (PFN_vkVoidFunction)zam_CreateSamplerYcbcrConversion;
 #undef HOOK
     return NULL;
 }

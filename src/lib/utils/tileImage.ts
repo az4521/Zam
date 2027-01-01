@@ -15,13 +15,27 @@
  * a small copy (mediaAuth's shrunkMediaUrl); animated ones are re-encoded
  * frame by frame as a smaller animated WebP (utils/gifToWebp).
  */
+import { settingsState } from "$lib/stores/settings.svelte";
 import { shrinkAnimatedImage } from "./gifToWebp";
 import { isHeifBytes, maybeDecodeHeif } from "./heif";
 import { isJxlBytes } from "./jxl";
+import { createRequestLimiter } from "./requestLanes";
 
 /** Tile bounds (CSS max-w-lg / max-h-96) at 2× for high-DPI screens. */
 export const TILE_MAX_W = 1024;
 export const TILE_MAX_H = 768;
+
+// A decoded phone photo takes about 50 MB (a 48 MP one about 190 MB), and a
+// room of encrypted photos asks for all its tiles at once. iOS kills the page
+// for that, and again after the reload, as the same room opens. There, and
+// where the debug setting is on, only one is held in memory at a time, as when
+// sending (imageThumbnail.ts).
+const stillDecodes = createRequestLimiter(() =>
+    settingsState.lowMemoryDecoding ? 1 : Infinity,
+);
+// A decode that never finishes must not hold up every tile after it: past this
+// the next one starts. The slow one still gives its result when it is done.
+const STILL_DECODE_SLOT_MS = 20_000;
 
 // How much of the file isAnimatedImage may look at: PNG metadata chunks
 // (iCCP, eXIf) can sit before the first frame.
@@ -129,25 +143,29 @@ function canvasToBlob(
  * A copy of `blob` sized to the timeline tile, or null when the original
  * should be shown as is. See downscaleImage.
  */
-export function createTileImage(blob: Blob): Promise<Blob | null> {
-    return downscaleImage(blob, TILE_MAX_W, TILE_MAX_H);
+export function createTileImage(
+    blob: Blob,
+    signal?: AbortSignal,
+): Promise<Blob | null> {
+    return downscaleImage(blob, TILE_MAX_W, TILE_MAX_H, "contain", signal);
 }
 
 /**
  * A copy of `blob` no bigger than `maxW`×`maxH` needs (see fitSize), or null
  * when the original should be shown as is: it is already that small, is an
  * animation that can't be re-encoded here, is SVG, or the browser can't decode
- * it. Animations come back as animated WebP. Never throws.
+ * it. Animations come back as animated WebP. Null too when `signal` aborts
+ * before the decode starts. Never throws.
  */
 export async function downscaleImage(
     blob: Blob,
     maxW: number,
     maxH: number,
     fit: "contain" | "cover" = "contain",
+    signal?: AbortSignal,
 ): Promise<Blob | null> {
     if (blob.type === "image/svg+xml") return null;
     if (typeof createImageBitmap !== "function") return null;
-    let bitmap: ImageBitmap | null = null;
     try {
         const head = new Uint8Array(
             await blob.slice(0, SNIFF_BYTES).arrayBuffer(),
@@ -160,6 +178,32 @@ export async function downscaleImage(
             );
             if (small !== "still") return small;
         }
+        let copy: Promise<Blob | null> = Promise.resolve(null);
+        await stillDecodes.run(async () => {
+            copy = downscaleStill(blob, head, maxW, maxH, fit);
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const slotOver = new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, STILL_DECODE_SLOT_MS);
+            });
+            await Promise.race([copy, slotOver]);
+            clearTimeout(timer);
+        }, signal);
+        return await copy;
+    } catch {
+        return null;
+    }
+}
+
+/** downscaleImage for a picture that doesn't animate; `head` is its start. */
+async function downscaleStill(
+    blob: Blob,
+    head: Uint8Array,
+    maxW: number,
+    maxH: number,
+    fit: "contain" | "cover",
+): Promise<Blob | null> {
+    let bitmap: ImageBitmap | null = null;
+    try {
         let sourceBlob = blob;
         let wasHeifDecoded = false;
         try {

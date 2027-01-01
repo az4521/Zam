@@ -49,8 +49,13 @@ export interface WidgetSurfaceClaim {
     ): void;
     /** A still of the surface while it is shown or parked, or null. */
     capture(): Promise<string | null>;
-    /** The widget's room or state was re-delivered. */
-    update(room: Room, widget: RoomWidget): void;
+    /** The widget's room or state was re-delivered, or the slot went in or out
+     *  of full screen (exitFullscreen leaves it, null when not in it). */
+    update(
+        room: Room,
+        widget: RoomWidget,
+        exitFullscreen: (() => void) | null,
+    ): void;
     release(): void;
 }
 
@@ -64,6 +69,7 @@ interface ClaimEntry {
 class SurfaceProps {
     room = $state.raw<Room>() as Room;
     widget = $state.raw<RoomWidget>() as RoomWidget;
+    exitFullscreen = $state.raw<(() => void) | null>(null);
     constructor(room: Room, widget: RoomWidget) {
         this.room = room;
         this.widget = widget;
@@ -95,7 +101,10 @@ export function widgetSurfaceSupported(): boolean {
     return !!bridge();
 }
 
-/** The app's Escape walk (AppShell) and full screen live in the main window.
+/** Escape while the widget's own iframe has the keyboard never gets here;
+ *  electron/widgetSurfaces.cjs catches it to leave full screen.
+ *
+ *  The app's Escape walk (AppShell) and full screen live in the main window.
  *  Escape pressed in a surface reaches them only for what concerns the
  *  surface: its own widget dialogs, and the panel's full screen. */
 function forwardEscape(ev: KeyboardEvent): void {
@@ -244,8 +253,9 @@ export function claimWidgetSurface(
                 return null;
             }
         },
-        update(r, w) {
+        update(r, w, exitFullscreen) {
             if (released || surface.closed) return;
+            if (isActive()) surface.props.exitFullscreen = exitFullscreen;
             if (surface.props.room !== r) surface.props.room = r;
             if (surface.props.widget !== w) surface.props.widget = w;
         },
@@ -256,6 +266,7 @@ export function claimWidgetSurface(
             const i = surface.claims.indexOf(entry);
             if (i >= 0) surface.claims.splice(i, 1);
             if (surface.closed) return;
+            if (wasActive) surface.props.exitFullscreen = null;
             const next = surface.claims[surface.claims.length - 1];
             if (next) {
                 if (wasActive) next.onActive();

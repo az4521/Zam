@@ -3,24 +3,31 @@
 import Foundation
 
 enum AppGroup {
-    /// Default App Group id. AltStore/SideStore re-sign the app under the
-    /// installer's team and rewrite group ids; they publish the rewritten ids
-    /// in Info.plist under ALTAppGroups, so prefer that when present.
+    /// Default App Group id, used when the bundles name none.
     static let defaultId = "group.moe.crafty.matrix"
 
+    /// AltStore/SideStore re-sign the app under the installer's team and
+    /// rewrite group ids; they publish the rewritten ids in Info.plist under
+    /// ALTAppGroups, so that wins. Otherwise ZamAppGroup, which the app's
+    /// Info.plist fills in from the ZAM_APP_GROUP build setting
+    /// (ios/Zam.xcconfig, or ios/Local.xcconfig for your own team).
     static let id: String = {
-        if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
-           let first = groups.first {
-            return first
-        }
         // In an extension Bundle.main is the .appex; the app bundle sits two
         // levels up (App.app/PlugIns/X.appex).
         let appURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        if appURL.pathExtension == "app",
-           let app = Bundle(url: appURL),
-           let groups = app.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
-           let first = groups.first {
-            return first
+        let app = appURL.pathExtension == "app" ? Bundle(url: appURL) : nil
+        let bundles = [Bundle.main, app].compactMap { $0 }
+        for bundle in bundles {
+            if let groups = bundle.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
+               let first = groups.first {
+                return first
+            }
+        }
+        for bundle in bundles {
+            if let group = bundle.object(forInfoDictionaryKey: "ZamAppGroup") as? String,
+               !group.isEmpty {
+                return group
+            }
         }
         return defaultId
     }()

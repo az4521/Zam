@@ -26,6 +26,38 @@ describe("buildFormattedBody", () => {
         expect(r.mentionedUserIds).toEqual([]);
     });
 
+    it("sends custom emoji whose name has a dash", () => {
+        const customEmojis = [{ shortcode: "my-cat", mxcUrl: "mxc://hs/cat" }];
+        const { html } = buildFormattedBody("hi :my-cat:", {
+            ...empty,
+            customEmojis,
+        });
+        expect(html).toContain('src="mxc://hs/cat" alt="my-cat"');
+        expect(emoticonsFromHtml(html)).toEqual(customEmojis);
+    });
+
+    it("sends a custom emoji right after an unfinished name", () => {
+        const { html } = buildFormattedBody(":sm:cat:", {
+            ...empty,
+            customEmojis: [{ shortcode: "cat", mxcUrl: "mxc://hs/cat" }],
+        });
+        expect(html).toMatch(/^:sm<img [^>]*alt="cat"[^>]*>$/);
+    });
+
+    it("sends the emoji the message box shows when two share a colon", () => {
+        const { html } = buildFormattedBody(":cat:cat: :sm:cat/pack:", {
+            ...empty,
+            customEmojis: [
+                { shortcode: "cat", mxcUrl: "mxc://hs/cat" },
+                { shortcode: "sm", mxcUrl: "mxc://hs/sm" },
+                { shortcode: "cat", token: "cat/pack", mxcUrl: "mxc://hs/c2" },
+            ],
+        });
+        expect(html?.replace(/<img [^>]*src="([^"]*)"[^>]*>/g, "[$1]")).toBe(
+            ":cat[mxc://hs/cat] :sm[mxc://hs/c2]",
+        );
+    });
+
     it("substitutes a mention token present in the text", () => {
         const r = buildFormattedBody("hi @alice", {
             mentions: new Map([["@alice", "@alice:hs"]]),
@@ -175,6 +207,41 @@ describe("emoticonsFromHtml", () => {
         ).toEqual([
             { shortcode: "blob", mxcUrl: "mxc://hs/a" },
             { shortcode: "cat", mxcUrl: "mxc://hs/b" },
+        ]);
+    });
+
+    it("sends the description as alt and the shortcode as title", () => {
+        const emote = {
+            shortcode: "cat-wave",
+            mxcUrl: "mxc://h/x",
+            body: 'a "cat": $& :dog: @alice #1',
+        };
+        const dog = { shortcode: "dog", mxcUrl: "mxc://h/d" };
+        const { html } = buildFormattedBody(":cat-wave: :dog: @alice", {
+            mentions: new Map([["@alice", "@alice:hs"]]),
+            customEmojis: [emote, dog],
+        });
+        expect(html?.match(/<img/g)).toHaveLength(2);
+        expect(html?.match(/<a /g)).toHaveLength(1);
+        expect(html).toContain('title="cat-wave" height="32"');
+        expect(emoticonsFromHtml(html)).toEqual([emote, dog]);
+    });
+
+    it("tells emotes with the same shortcode apart by pack", () => {
+        const { html } = buildFormattedBody(":cat_a: :cat_a/my_pack:", {
+            mentions: new Map(),
+            customEmojis: [
+                { shortcode: "cat_a", mxcUrl: "mxc://h/1" },
+                {
+                    shortcode: "cat_a",
+                    mxcUrl: "mxc://h/2",
+                    token: "cat_a/my_pack",
+                },
+            ],
+        });
+        expect(emoticonsFromHtml(html)).toEqual([
+            { shortcode: "cat_a", mxcUrl: "mxc://h/1" },
+            { shortcode: "cat_a", mxcUrl: "mxc://h/2" },
         ]);
     });
 

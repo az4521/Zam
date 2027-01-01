@@ -1,0 +1,405 @@
+Choose what 10-bit video decodes to (NVD_10BIT), and make 8-bit NV12 work in
+Chromium, for nvidia-vaapi-driver v0.0.18 (applied after sync-resolve.patch).
+
+Upstream decodes 10-bit 4:2:0 video (HEVC Main 10, VP9 profile 2, AV1) into P010
+surfaces. Under X11 Chromium shows a decoded frame only if NVIDIA's GBM library
+says it supports the frame's format and NVIDIA's Vulkan driver then imports it
+as a pitch-linear image. That is known to work for NV12 only, and Chromium has
+no software HEVC decoder to fall back to, so a 10-bit HEVC video ended in
+"Playback failed" (reported 2026-12-30, GTX 1650, 4K HDR HEVC in MP4).
+
+NVD_10BIT:
+  nv12     NVDEC writes 8-bit NV12 itself and it is exported as that, the same
+           way 8-bit video goes. Costs the lowest two bits: slight banding is
+           possible. The default with NVD_LINEAR, if cuvidGetDecoderCaps lists
+           that output for every 10-bit codec the GPU decodes.
+  p010     P010, as upstream. The default without NVD_LINEAR.
+  relabel  NV12 in a buffer with P010's pitch and size, exported as P010. For
+           our Vulkan layer with ZAM_VK_P010_AS_NV12=1. Needs NVD_LINEAR.
+  off      10-bit video isn't offered.
+
+nv12 needs more than the format. Chromium's frame pool expects P010 for a 10-bit
+stream, finds NV12, and so never reuses a frame: every picture gets a new
+surface, and the old ones aren't destroyed before the video ends. Upstream runs
+out of NVDEC picture indices at the 33rd, and out of video memory if it didn't.
+These "one-shot" surfaces therefore hand on their picture index once no picture
+refers to them, and give up their memory a few pictures after they were decoded
+(the client holds it through the dma-buf). Objects are looked up by binary
+search, as a film leaves a surface object behind for every frame.
+
+diff -ruN --text a/src/av1.c b/src/av1.c
+--- a/src/av1.c
++++ b/src/av1.c
+@@ -357,6 +357,11 @@
+         // pass CurrPicIdx=-1 (decode failure) or make the grained output alias
+         // the reference frame. In those cases decode normally into the render
+         // target instead.
++        // A one-shot surface is new every time, so it has no index yet.
++        if (display != NULL && display != ctx->renderTarget && display->oneShot &&
++            display->pictureIdx < 0 && nvAssignPictureIndex(ctx, display, buf->current_display_picture)) {
++            display->lastUse = display->decodeSerial = atomic_load(&ctx->drv->useSerial);
++        }
+         if (display != NULL && display != ctx->renderTarget && display->pictureIdx >= 0) {
+             ctx->displayTarget = display;
+             picParams->CurrPicIdx = display->pictureIdx;
+diff -ruN --text a/src/direct/direct-export-buf.c b/src/direct/direct-export-buf.c
+--- a/src/direct/direct-export-buf.c
++++ b/src/direct/direct-export-buf.c
+@@ -520,7 +520,10 @@
+     // Pass unifyBlockHeight=true: all planes are packed into one shared buffer under a
+     // single DRM modifier, so they must agree on one (largest) block height.
+     backingImage->totalSize = calculate_unified_image_layout(&drv->driverContext, driverImages, surface->width, surface->height,
+-                                                             fmtInfo->bppc, fmtInfo->numPlanes, fmtInfo->plane, true,
++                                                             // NV12 passed off as P010 gets P010's
++                                                             // pitch and size: importers check them.
++                                                             surface->labelP010 ? 2 : fmtInfo->bppc,
++                                                             fmtInfo->numPlanes, fmtInfo->plane, true,
+                                                              nvdLinearForced());
+     LOG_DEBUG("Allocating single BackingImage: %p %ux%u = %u bytes", backingImage, surface->width, surface->height, backingImage->totalSize);
+ 
+@@ -1019,7 +1022,7 @@
+ 
+ static bool direct_fillExportDescriptor(NVDriver *drv, NVSurface *surface, VADRMPRIMESurfaceDescriptor *desc) {
+     const BackingImage *img = surface->backingImage;
+-    const NVFormatInfo *fmtInfo = &formatsInfo[img->format];
++    const NVFormatInfo *fmtInfo = &formatsInfo[surface->labelP010 ? NV_FORMAT_P010 : img->format];
+ 
+     nvBackingImageStoreSurfaceColorMetadata(surface->backingImage, surface);
+ 
+diff -ruN --text a/src/vabackend.c b/src/vabackend.c
+--- a/src/vabackend.c
++++ b/src/vabackend.c
+@@ -496,12 +496,24 @@
+     Object ret = NULL;
+     if (id != VA_INVALID_ID) {
+         pthread_mutex_lock(&drv->objectCreationMutex);
+-        ARRAY_FOR_EACH(Object, o, &drv->objects)
+-            if (o->id == id && o->type == type) {
+-                ret = o;
++        // Ids only grow and objects are appended, so the list is sorted by id.
++        // One-shot surfaces pile up in it by the thousand during a film.
++        uint32_t lo = 0, hi = drv->objects.size;
++        while (lo < hi) {
++            const uint32_t mid = lo + (hi - lo) / 2;
++            Object o = (Object) drv->objects.buf[mid];
++            if (o->id == id) {
++                if (o->type == type) {
++                    ret = o;
++                }
+                 break;
+             }
+-        END_FOR_EACH
++            if (o->id < id) {
++                lo = mid + 1;
++            } else {
++                hi = mid;
++            }
++        }
+         pthread_mutex_unlock(&drv->objectCreationMutex);
+     }
+     return ret;
+@@ -606,14 +618,77 @@
+ int pictureIdxFromSurfaceId(NVDriver *drv, VASurfaceID surfId) {
+     NVSurface *surf = nvSurfaceFromSurfaceId(drv, surfId);
+     if (surf != NULL) {
++        surf->lastUse = atomic_load(&drv->useSerial);
+         return surf->pictureIdx;
+     }
+     return -1;
+ }
+ 
+-static void setSurfaceResolving(NVSurface *surface, bool resolving);
+ static void waitSurfaceResolved(NVSurface *surface);
+ 
++// Gives `surface` a decoder picture index. NVDEC has at most 32 and upstream
++// never takes one back, which works while the client reuses its surfaces.
++// Chromium doesn't reuse one-shot surfaces (see NV_TEN_BIT_NV12), so once the
++// indices run out the least recently used one-shot surface gives up its own.
++// The codecs mark every reference of each picture as used, and a stream has at
++// most 16, so that surface is never still a reference.
++bool nvAssignPictureIndex(NVContext *nvCtx, NVSurface *surface, VASurfaceID id) {
++    int idx = -1;
++    if (nvCtx->currentPictureId < nvCtx->surfaceCount) {
++        idx = nvCtx->currentPictureId++;
++    } else if (surface->oneShot) {
++        uint64_t oldest = UINT64_MAX;
++        for (int i = 0; i < nvCtx->surfaceCount; i++) {
++            NVSurface *s = nvSurfaceFromSurfaceId(nvCtx->drv, nvCtx->pictureSurfaces[i]);
++            if (s == NULL || s->pictureIdx != i || s->context != nvCtx) {
++                idx = i;
++                break;
++            }
++            if (s->oneShot && s->lastUse < oldest) {
++                oldest = s->lastUse;
++                idx = i;
++            }
++        }
++        if (idx != -1) {
++            NVSurface *s = nvSurfaceFromSurfaceId(nvCtx->drv, nvCtx->pictureSurfaces[idx]);
++            if (s != NULL && s->pictureIdx == idx && s->context == nvCtx) {
++                waitSurfaceResolved(s);
++                s->pictureIdx = -1;
++            }
++        }
++    }
++    if (idx == -1) {
++        LOG("No decoder picture index left for surface %u", id);
++        return false;
++    }
++    surface->pictureIdx = idx;
++    surface->context = nvCtx;
++    nvCtx->pictureSurfaces[idx] = id;
++    return true;
++}
++
++// Lets go of the video memory of one-shot surfaces decoded a few pictures ago.
++// The client keeps the memory alive through the dma-buf it was given, and NVDEC
++// has its own copy of reference pictures. Without this every frame of the video
++// would stay in video memory.
++#define ONE_SHOT_KEEP_PICTURES 4
++static void releaseOneShotImages(NVContext *nvCtx) {
++    NVDriver *drv = nvCtx->drv;
++    const uint64_t now = atomic_load(&drv->useSerial);
++    for (int i = 0; i < nvCtx->currentPictureId; i++) {
++        NVSurface *s = nvSurfaceFromSurfaceId(drv, nvCtx->pictureSurfaces[i]);
++        if (s == NULL || !s->oneShot || !s->exported || s->backingImage == NULL ||
++            s->pictureIdx != i || s->context != nvCtx || s->decodeSerial == 0 ||
++            now - s->decodeSerial < ONE_SHOT_KEEP_PICTURES) {
++            continue;
++        }
++        waitSurfaceResolved(s);
++        drv->backend->detachBackingImageFromSurface(drv, s);
++    }
++}
++
++static void setSurfaceResolving(NVSurface *surface, bool resolving);
++
+ static cudaVideoCodec vaToCuCodec(VAProfile profile) {
+     for (const NVCodec *c = __start_nvd_codecs; c < __stop_nvd_codecs; c++) {
+         cudaVideoCodec cvc = c->computeCudaCodec(profile);
+@@ -644,6 +719,53 @@
+     return (videoDecodeCaps.bIsSupported == 1);
+ }
+ 
++// Whether NVDEC can write 10-bit `codec` out as 8-bit NV12. A codec the GPU
++// can't decode at 10 bits doesn't count against it.
++static bool decodesTenBitToNv12(cudaVideoCodec codec) {
++    CUVIDDECODECAPS caps = {
++        .eCodecType      = codec,
++        .eChromaFormat   = cudaVideoChromaFormat_420,
++        .nBitDepthMinus8 = 2
++    };
++    CHECK_CUDA_RESULT_RETURN(cv->cuvidGetDecoderCaps(&caps), false);
++    if (caps.bIsSupported != 1) {
++        return true;
++    }
++    LOG("10-bit codec %d: output format mask 0x%x", codec, caps.nOutputFormatMask);
++    return (caps.nOutputFormatMask & (1 << cudaVideoSurfaceFormat_NV12)) != 0;
++}
++
++// Must be called with the CUDA context current.
++static NVTenBitMode chooseTenBitMode(void) {
++    static const char *const names[] = {"P010", "NV12", "NV12 labelled P010", "nothing (off)"};
++    const char *v = getenv("NVD_10BIT");
++    NVTenBitMode mode = nvdLinearForced() ? NV_TEN_BIT_NV12 : NV_TEN_BIT_P010;
++    if (v != NULL && strcmp(v, "p010") == 0) {
++        mode = NV_TEN_BIT_P010;
++    } else if (v != NULL && strcmp(v, "nv12") == 0) {
++        mode = NV_TEN_BIT_NV12;
++    } else if (v != NULL && strcmp(v, "relabel") == 0 && nvdLinearForced()) {
++        mode = NV_TEN_BIT_RELABELED;
++    } else if (v != NULL && strcmp(v, "off") == 0) {
++        mode = NV_TEN_BIT_OFF;
++    } else if (v != NULL && v[0]) {
++        LOG("Ignoring NVD_10BIT=%s", v);
++    }
++    if ((mode == NV_TEN_BIT_NV12 || mode == NV_TEN_BIT_RELABELED) &&
++        !(decodesTenBitToNv12(cudaVideoCodec_HEVC) &&
++          decodesTenBitToNv12(cudaVideoCodec_VP9) &&
++          decodesTenBitToNv12(cudaVideoCodec_AV1))) {
++        LOG("NVDEC doesn't write 10-bit video as NV12 here");
++        mode = NV_TEN_BIT_P010;
++    }
++    LOG("10-bit video decodes to %s", names[mode]);
++    return mode;
++}
++
++static bool tenBitToNv12(const NVDriver *drv) {
++    return drv->tenBitMode == NV_TEN_BIT_NV12 || drv->tenBitMode == NV_TEN_BIT_RELABELED;
++}
++
+ static void* resolveSurfaces(void *param) {
+     NVContext *ctx = (NVContext*) param;
+     NVDriver *drv = ctx->drv;
+@@ -734,6 +856,8 @@
+     NVDriver *drv = (NVDriver*) ctx->pDriverData;
+     CHECK_CUDA_RESULT_RETURN(cu->cuCtxPushCurrent(drv->cudaContext), VA_STATUS_ERROR_OPERATION_FAILED);
+ 
++    drv->tenBitMode = chooseTenBitMode();
++
+     int profiles = 0;
+     if (doesGPUSupportCodec(cudaVideoCodec_MPEG2, 8, cudaVideoChromaFormat_420, NULL, NULL)) {
+         profile_list[profiles++] = VAProfileMPEG2Simple;
+@@ -776,7 +900,7 @@
+         profile_list[profiles++] = VAProfileAV1Profile0;
+     }
+ 
+-    if (drv->supports16BitSurface) {
++    if (drv->supports16BitSurface && drv->tenBitMode != NV_TEN_BIT_OFF) {
+         if (doesGPUSupportCodec(cudaVideoCodec_HEVC, 10, cudaVideoChromaFormat_420, NULL, NULL)) {
+             profile_list[profiles++] = VAProfileHEVCMain10;
+         }
+@@ -928,7 +1052,7 @@
+                 break;
+             }
+ 
+-            if (!drv->supports16BitSurface) {
++            if (!drv->supports16BitSurface || drv->tenBitMode == NV_TEN_BIT_OFF) {
+                 attrib_list[i].value &= ~(VA_RT_FORMAT_YUV420_10 | VA_RT_FORMAT_YUV420_12 | VA_RT_FORMAT_YUV444_10 | VA_RT_FORMAT_YUV444_12);
+             }
+             if (!drv->supports444Surface) {
+@@ -1046,6 +1170,11 @@
+         default:
+             break;
+         }
++        // Match the surfaces nvCreateSurfaces2 makes. bitDepth stays 10: that is
++        // what the stream is, only NVDEC's output is 8-bit.
++        if (tenBitToNv12(drv) && cfg->bitDepth == 10 && cfg->surfaceFormat == cudaVideoSurfaceFormat_P016) {
++            cfg->surfaceFormat = cudaVideoSurfaceFormat_NV12;
++        }
+     }
+ 
+     if (drv->supports444Surface) {
+@@ -1590,6 +1719,7 @@
+     cudaVideoSurfaceFormat nvFormat;
+     cudaVideoChromaFormat chromaFormat;
+     int bitdepth;
++    bool tenBitNv12 = false;
+ 
+     switch (format)
+     {
+@@ -1599,7 +1729,9 @@
+         bitdepth = 8;
+         break;
+     case VA_RT_FORMAT_YUV420_10:
+-        nvFormat = cudaVideoSurfaceFormat_P016;
++        // An imported surface keeps the layout its owner gave it.
++        tenBitNv12 = tenBitToNv12(drv) && !importSurface;
++        nvFormat = tenBitNv12 ? cudaVideoSurfaceFormat_NV12 : cudaVideoSurfaceFormat_P016;
+         chromaFormat = cudaVideoChromaFormat_420;
+         bitdepth = 10;
+         break;
+@@ -1662,6 +1794,8 @@
+         suf->bitDepth = bitdepth;
+         suf->context = NULL;
+         suf->chromaFormat = chromaFormat;
++        suf->oneShot = tenBitNv12 && drv->tenBitMode == NV_TEN_BIT_NV12;
++        suf->labelP010 = tenBitNv12 && drv->tenBitMode == NV_TEN_BIT_RELABELED;
+         pthread_mutex_init(&suf->mutex, NULL);
+         pthread_cond_init(&suf->cond, NULL);
+ 
+@@ -2939,13 +3073,20 @@
+         return decoderStatus;
+     }
+ 
++    const uint64_t serial = atomic_fetch_add(&drv->useSerial, 1) + 1;
++    if (surface->oneShot && surface->decodeSerial != 0) {
++        LOG("One-shot surface %u decoded into again: the client reuses its surfaces", render_target);
++    }
++    CHECK_CUDA_RESULT_RETURN(cu->cuCtxPushCurrent(drv->cudaContext), VA_STATUS_ERROR_OPERATION_FAILED);
++    releaseOneShotImages(nvCtx);
++    CHECK_CUDA_RESULT_RETURN(cu->cuCtxPopCurrent(NULL), VA_STATUS_ERROR_OPERATION_FAILED);
++
+     //if this surface hasn't been used before, give it a new picture index
+-    if (surface->pictureIdx == -1) {
+-        if (nvCtx->currentPictureId == nvCtx->surfaceCount) {
+-            return VA_STATUS_ERROR_MAX_NUM_EXCEEDED;
+-        }
+-        surface->pictureIdx = nvCtx->currentPictureId++;
++    if (surface->pictureIdx == -1 && !nvAssignPictureIndex(nvCtx, surface, render_target)) {
++        return VA_STATUS_ERROR_MAX_NUM_EXCEEDED;
+     }
++    surface->lastUse = serial;
++    surface->decodeSerial = serial;
+ 
+     setSurfaceResolving(surface, true);
+ 
+@@ -3887,6 +4028,7 @@
+     VADRMPRIMESurfaceDescriptor *ptr = (VADRMPRIMESurfaceDescriptor*) descriptor;
+ 
+     drv->backend->fillExportDescriptor(drv, surface, ptr);
++    surface->exported = true;
+ 
+     // LOG("Exporting with w:%d h:%d o:%d p:%d m:%" PRIx64 " o:%d p:%d m:%" PRIx64, ptr->width, ptr->height, ptr->layers[0].offset[0],
+     //                                                             ptr->layers[0].pitch[0], ptr->objects[0].drm_format_modifier,
+diff -ruN --text a/src/vabackend.h b/src/vabackend.h
+--- a/src/vabackend.h
++++ b/src/vabackend.h
+@@ -78,8 +78,26 @@
+     pthread_mutex_t         mutex;
+     pthread_cond_t          cond;
+     bool                    decodeFailed;
++    // See NVTenBitMode. A one-shot surface is decoded into once; labelP010 says
++    // it holds NV12 but is exported as P010.
++    bool                    oneShot;
++    bool                    labelP010;
++    bool                    exported;
++    uint64_t                lastUse;
++    uint64_t                decodeSerial;
+ } NVSurface;
+ 
++// What 10-bit 4:2:0 video decodes to (NVD_10BIT).
++typedef enum
++{
++    NV_TEN_BIT_P010,      // "p010": P010, as upstream
++    NV_TEN_BIT_NV12,      // "nv12": 8-bit NV12, exported as that
++    NV_TEN_BIT_RELABELED, // "relabel": 8-bit NV12 in a P010-sized buffer, exported as P010
++    NV_TEN_BIT_OFF        // "off": 10-bit video isn't offered
++} NVTenBitMode;
++
++#define MAX_DECODE_SURFACES 32
++
+ typedef enum
+ {
+     NV_FORMAT_NONE,
+@@ -194,6 +212,8 @@
+     bool                    useCorrectNV12Format;
+     bool                    supports16BitSurface;
+     bool                    supports444Surface;
++    NVTenBitMode            tenBitMode;
++    atomic_uint_fast64_t    useSerial;
+     int                     cudaGpuId;
+     int                     drmFd;
+     pthread_mutex_t         exportMutex;
+@@ -266,6 +286,8 @@
+     cudaVideoChromaFormat decoderChromaFormat;
+     int                 decoderBitDepth;
+     int                 currentPictureId;
++    // The surface that holds each picture index.
++    VAGenericID         pictureSurfaces[MAX_DECODE_SURFACES];
+     pthread_t           resolveThread;
+     bool                resolveThreadStarted;
+     pthread_mutex_t     resolveMutex;
+@@ -324,6 +346,7 @@
+ 
+ void appendBuffer(AppendableBuffer *ab, const void *buf, uint64_t size);
+ int pictureIdxFromSurfaceId(NVDriver *ctx, VASurfaceID surf);
++bool nvAssignPictureIndex(NVContext *nvCtx, NVSurface *surface, VASurfaceID id);
+ NVSurface* nvSurfaceFromSurfaceId(NVDriver *drv, VASurfaceID surf);
+ const char *nvColorStandardName(VAProcColorStandardType colorStandard);
+ VAProcColorStandardType nvColorStandardFromMatrixCoefficients(uint8_t matrixCoefficients);
+diff -ruN --text a/src/vp9.c b/src/vp9.c
+--- a/src/vp9.c
++++ b/src/vp9.c
+@@ -14,6 +14,11 @@
+     picParams->CodecSpecific.vp9.width = buf->frame_width;
+     picParams->CodecSpecific.vp9.height = buf->frame_height;
+ 
++    // Mark all eight references as used, not just the three this frame reads.
++    for (int i = 0; i < 8; i++) {
++        pictureIdxFromSurfaceId(ctx->drv, buf->reference_frames[i]);
++    }
++
+     picParams->CodecSpecific.vp9.LastRefIdx = pictureIdxFromSurfaceId(ctx->drv, buf->reference_frames[buf->pic_fields.bits.last_ref_frame]);
+     picParams->CodecSpecific.vp9.GoldenRefIdx = pictureIdxFromSurfaceId(ctx->drv, buf->reference_frames[buf->pic_fields.bits.golden_ref_frame]);
+     picParams->CodecSpecific.vp9.AltRefIdx = pictureIdxFromSurfaceId(ctx->drv, buf->reference_frames[buf->pic_fields.bits.alt_ref_frame]);

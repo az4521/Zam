@@ -1,11 +1,12 @@
 {
     "name": "zam",
-    "version": "1.69.4",
+    "version": "1.70.13",
+    "license": "GPL-3.0-only",
     "private": true,
     "main": "electron/main.cjs",
     "scripts": {
         "dev": "vite dev",
-        "build": "node scripts/check-no-emdash.mjs && node scripts/check-active-session-sync.mjs && vite build && node scripts/pack-twemoji.mjs && node scripts/build-push-decrypt.mjs && node scripts/sw-precache.mjs",
+        "build": "node scripts/check-no-emdash.mjs && node scripts/check-active-session-sync.mjs && vite build && node scripts/pack-twemoji.mjs && node scripts/build-push-decrypt.mjs && node scripts/sw-precache.mjs && node scripts/preload-page.mjs",
         "preview": "vite preview",
         "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
         "check:active-session": "node scripts/check-active-session-sync.mjs",
@@ -18,11 +19,13 @@
         "format": "prettier --write .",
         "electron": "electron .",
         "electron:dev": "npm run build && electron .",
-        "electron:build": "npm run build && npm run build:app-audio && npm run build:share-capture && npm run build:media-session && npm run build:mediaremote && node scripts/gen-shell-hash.mjs && electron-builder",
+        "electron:build": "npm run build && npm run build:app-audio && npm run build:share-capture && npm run build:media-session && npm run build:push-wake && npm run build:mediaremote && node scripts/gen-shell-hash.mjs && electron-builder",
         "build:app-audio": "node scripts/build-app-audio.mjs",
         "build:share-capture": "node scripts/build-share-capture.mjs",
         "build:media-session": "node scripts/build-media-session.mjs",
-        "test:electron": "node --test electron/nativeShare.test.cjs electron/discordFavourites.test.cjs electron/discordAttachments.test.cjs electron/encodeCrash.test.cjs electron/gpuMemoryGuard.test.cjs electron/callPriority.test.cjs electron/gitRefs.test.cjs electron/permissions.test.cjs",
+        "build:push-wake": "node scripts/build-push-wake.mjs",
+        "test:electron": "node --test electron/nativeShare.test.cjs electron/discordFavourites.test.cjs electron/discordAttachments.test.cjs electron/encodeCrash.test.cjs electron/gpuDebug.test.cjs electron/gpuMemoryGuard.test.cjs electron/idleCollect.test.cjs electron/callPriority.test.cjs electron/gitRefs.test.cjs electron/permissions.test.cjs electron/clipboardImage.test.cjs electron/clipboardFile.test.cjs electron/restartWindowState.test.cjs electron/desktopPush.test.cjs electron/webPushCrypto.test.cjs electron/windowsPush.test.cjs electron/pushWake.test.cjs electron/wakeToast.test.cjs electron/proxyRelay.test.cjs electron/webnn.test.cjs electron/fullscreenSync.test.cjs",
+        "build:mac-on-linux": "node scripts/build-mac-on-linux.mjs",
         "build:mediaremote": "node scripts/build-mediaremote-adapter.mjs",
         "test": "vitest run",
         "test:watch": "vitest",
@@ -70,6 +73,14 @@
                 {
                     "from": "native/media-session/build/zam-media.exe",
                     "to": "zam-media.exe"
+                },
+                {
+                    "from": "native/push-wake/build/zam-push.exe",
+                    "to": "zam-push.exe"
+                },
+                {
+                    "from": "native/push-wake/build/Microsoft.Internal.FrameworkUdk.dll",
+                    "to": "Microsoft.Internal.FrameworkUdk.dll"
                 }
             ]
         },
@@ -92,6 +103,9 @@
                 "dmg"
             ],
             "icon": "static/favicon.png",
+            "extendInfo": {
+                "NSAudioCaptureUsageDescription": "Zam shares your computer's sound when you share your screen in a call."
+            },
             "extraResources": [
                 {
                     "from": "native/mediaremote-adapter/MediaRemoteAdapter.framework",
@@ -165,9 +179,12 @@
         "@capacitor/push-notifications": "^8.0.3",
         "@homebridge/dbus-native": "^0.7.9",
         "@lottiefiles/dotlottie-web": "0.82.1",
+        "@wasm-audio-decoders/ogg-vorbis": "^0.1.20",
         "electron-updater": "^6.3.9",
+        "fflate": "^0.8.4",
         "hls.js": "1.7.4",
         "matrix-widget-api": "^1.20.0",
+        "opus-decoder": "^0.7.12",
         "uiohook-napi": "^1.5.5",
         "ws": "8.22.1"
     },

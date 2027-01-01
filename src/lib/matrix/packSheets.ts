@@ -126,6 +126,19 @@ async function openCache(): Promise<Cache | null> {
     }
 }
 
+/** Forget the sheets of an account that leaves this device. Never throws. */
+export async function deletePackSheets(userId: string): Promise<void> {
+    const cache = await openCache();
+    if (!cache) return;
+    const own = `${HOST}${encodeURIComponent(userId)}/`;
+    try {
+        for (const request of await cache.keys())
+            if (request.url.startsWith(own)) await cache.delete(request);
+    } catch {
+        // Storage blocked: nothing was kept either.
+    }
+}
+
 async function readIndex(
     cache: Cache,
     userId: string,

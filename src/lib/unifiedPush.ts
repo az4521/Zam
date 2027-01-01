@@ -2,11 +2,13 @@
 // UnifiedPushService.java): FCM-free push on Android through a distributor
 // app the user picks (ntfy, NextPush, Sunup, ...). push.ts decides whether this
 // or FCM is used and registers the Matrix pusher; this module only talks to
-// native. Every export is safe to call off Android: it no-ops or reports
+// native. Each account registers for itself and gets its own endpoint, so a
+// homeserver can't match two accounts by it. Every export is safe to call off Android: it no-ops or reports
 // "unavailable".
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
+import type { PushAddress, RelayTestResult } from "$lib/utils/pushRoute";
 
 export interface UnifiedPushDistributor {
     packageName: string;
@@ -20,36 +22,52 @@ export interface UnifiedPushStatus {
     savedDistributor: string | null;
     /** Same, but only once the distributor has acknowledged a registration. */
     ackDistributor: string | null;
-    /** Latest endpoint the distributor gave us (persisted natively). */
+    /** Latest endpoint the distributor gave the account asked about
+     *  (persisted natively). */
     endpoint: string | null;
     /** The Matrix push gateway paired with `endpoint`. */
     gateway: string | null;
+    /** The addresses of all accounts. Missing from an older app. */
+    accounts?: PushAddress[];
     /** This build has a Firebase config and the device has Play services. */
     fcmAvailable: boolean;
+    /** The distributor to name for Web Push through Google: this app itself.
+     *  Null without Play services, missing from an older app. */
+    fcmDistributor?: string | null;
 }
 
-export interface UnifiedPushEndpoint {
-    endpoint: string;
-    gateway: string;
+export interface UnifiedPushEndpoint extends Omit<PushAddress, "userId"> {
+    /** Whose. Missing from an app older than per-account registrations. */
+    userId?: string;
 }
 
 interface UnifiedPushPlugin {
-    getStatus(): Promise<UnifiedPushStatus>;
-    register(options: { distributor?: string }): Promise<{
+    getStatus(options: { userId?: string }): Promise<UnifiedPushStatus>;
+    register(options: {
         distributor: string;
-    }>;
-    unregister(): Promise<void>;
+        userId: string;
+        accounts: string[];
+        vapids: Record<string, string | null>;
+    }): Promise<{ distributor: string }>;
+    /** One account's registration, or every one. */
+    unregister(options: { userId?: string }): Promise<void>;
+    testPush(options: {
+        userId: string;
+        url: string;
+        nonce: string;
+        body: object;
+    }): Promise<{ result: RelayTestResult | "unsent" }>;
     addListener(
         eventName: "endpoint",
         listenerFunc: (e: UnifiedPushEndpoint) => void,
     ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "unregistered",
-        listenerFunc: () => void,
+        listenerFunc: (e?: { userId?: string }) => void,
     ): Promise<PluginListenerHandle>;
     addListener(
         eventName: "registrationFailed",
-        listenerFunc: (e: { reason: string }) => void,
+        listenerFunc: (e: { reason: string; userId?: string }) => void,
     ): Promise<PluginListenerHandle>;
 }
 
@@ -71,47 +89,85 @@ const EMPTY_STATUS: UnifiedPushStatus = {
     fcmAvailable: false,
 };
 
-export async function getUnifiedPushStatus(): Promise<UnifiedPushStatus> {
+let lastStatus: UnifiedPushStatus | null = null;
+
+/** The status as last read since the app started, for a page to show at once. */
+export function lastUnifiedPushStatus(): UnifiedPushStatus | null {
+    return lastStatus;
+}
+
+export async function getUnifiedPushStatus(
+    userId?: string,
+): Promise<UnifiedPushStatus> {
     if (!unifiedPushSupported()) return EMPTY_STATUS;
     try {
-        const s = await UnifiedPush.getStatus();
-        return { ...EMPTY_STATUS, ...s, distributors: s.distributors ?? [] };
+        const s = await UnifiedPush.getStatus(userId ? { userId } : {});
+        lastStatus = {
+            ...EMPTY_STATUS,
+            ...s,
+            distributors: s.distributors ?? [],
+        };
+        return lastStatus;
     } catch {
         return EMPTY_STATUS;
     }
 }
 
-/** Ask the distributor for an endpoint. It arrives via onUnifiedPushEvent. */
+/** Ask the distributor for an endpoint for each of `accounts`, all that are
+ *  signed in, `userId` being the open one; others' registrations are dropped.
+ *  They arrive via onUnifiedPushEvents. `vapids` has the server key to register
+ *  each one for; one that is not in it keeps what it has. */
 export async function registerUnifiedPush(
-    distributor?: string,
-): Promise<string> {
-    const { distributor: used } = await UnifiedPush.register(
-        distributor ? { distributor } : {},
-    );
-    return used;
+    distributor: string,
+    userId: string,
+    accounts: string[],
+    vapids: Record<string, string | null> = {},
+): Promise<void> {
+    await UnifiedPush.register({ distributor, userId, accounts, vapids });
 }
 
-export async function unregisterUnifiedPush(): Promise<void> {
+/** Drop `userId`'s registration, or without one all of them. */
+export async function unregisterUnifiedPush(userId?: string): Promise<void> {
     if (!unifiedPushSupported()) return;
-    await UnifiedPush.unregister().catch(() => {});
+    await UnifiedPush.unregister(userId ? { userId } : {}).catch(() => {});
+}
+
+/** Send this device a push with `body`, which has `nonce` in it, through the
+ *  relay at `url`. "unsent": the relay could not be asked. Takes up to a minute. */
+export async function testRelayPush(options: {
+    userId: string;
+    url: string;
+    nonce: string;
+    body: object;
+}): Promise<RelayTestResult | "unsent"> {
+    return (await UnifiedPush.testPush(options)).result;
 }
 
 export interface UnifiedPushHandlers {
     onEndpoint: (e: UnifiedPushEndpoint) => void;
+    /** Another signed-in account's address came or changed. */
+    onOtherEndpoint: (e: UnifiedPushEndpoint) => void;
     onUnregistered: () => void;
     onFailed: (reason: string) => void;
 }
 
-/** Subscribe to native endpoint changes; returns an unsubscribe function. */
+/** Subscribe to `userId`'s native endpoint changes; returns an unsubscribe function. */
 export async function onUnifiedPushEvents(
+    userId: string,
     handlers: UnifiedPushHandlers,
 ): Promise<() => Promise<void>> {
+    const ours = (e?: { userId?: string }) => !e?.userId || e.userId === userId;
     const handles = await Promise.all([
-        UnifiedPush.addListener("endpoint", handlers.onEndpoint),
-        UnifiedPush.addListener("unregistered", handlers.onUnregistered),
-        UnifiedPush.addListener("registrationFailed", (e) =>
-            handlers.onFailed(e.reason),
-        ),
+        UnifiedPush.addListener("endpoint", (e) => {
+            if (ours(e)) handlers.onEndpoint(e);
+            else handlers.onOtherEndpoint(e);
+        }),
+        UnifiedPush.addListener("unregistered", (e) => {
+            if (ours(e)) handlers.onUnregistered();
+        }),
+        UnifiedPush.addListener("registrationFailed", (e) => {
+            if (ours(e)) handlers.onFailed(e.reason);
+        }),
     ]);
     return async () => {
         await Promise.all(handles.map((h) => h.remove()));

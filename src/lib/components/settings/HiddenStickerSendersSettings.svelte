@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { t } from "$lib/i18n";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import {
@@ -41,11 +42,9 @@
             {t("hiddenStickerSendersSettings.noneHidden")}
         </p>
     {:else}
-        <div class="space-y-1">
+        <div>
             {#each senders as sender (sender.userId)}
-                <div
-                    class="flex items-center gap-3 p-2 rounded bg-zam-backgroundTertiary"
-                >
+                <div class="setting-row">
                     <Avatar
                         src={getKnownUserAvatarUrl(sender.userId)}
                         name={sender.label}
@@ -54,7 +53,7 @@
                     />
                     <div class="flex-1 min-w-0">
                         <p class="text-sm text-zam-textPrimary truncate">
-                            {sender.label}
+                            {@html renderPlainTextWithTwemoji(sender.label)}
                         </p>
                         {#if sender.label !== sender.userId}
                             <p
@@ -66,7 +65,7 @@
                     </div>
                     <button
                         onclick={() => unhideStickerSender(sender.userId)}
-                        class="px-2.5 py-1 rounded text-xs font-semibold bg-zam-backgroundSecondary hover:bg-zam-messageHover text-zam-textPrimary transition-colors"
+                        class="button button-small button-secondary"
                         >{t("hiddenStickerSendersSettings.unhide")}</button
                     >
                 </div>

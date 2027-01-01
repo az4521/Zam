@@ -94,4 +94,15 @@ describe("notificationBody", () => {
             }),
         ).toBe("Alice sent a message");
     });
+
+    it("puts a quote under the message, and none when text is hidden", () => {
+        const quote = { sender: "Bob", text: "hi?" };
+        const opts = { sender: "Alice", body: "hello", quote };
+        expect(notificationBody({ ...opts, hideBody: false })).toBe(
+            "Alice: hello\n↩ Bob: hi?",
+        );
+        expect(notificationBody({ ...opts, hideBody: true })).toBe(
+            "Alice sent a message",
+        );
+    });
 });

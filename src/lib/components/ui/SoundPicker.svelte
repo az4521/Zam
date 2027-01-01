@@ -31,8 +31,8 @@
 
 <div
     class="{interfaceState.isTouchscreen
-        ? 'w-full rounded-t-xl'
-        : 'w-80 rounded-xl'} relative bg-zam-backgroundSecondary border border-zam-divider shadow-2xl flex flex-col"
+        ? 'w-full rounded-t-2xl'
+        : 'w-80 rounded-lg'} relative bg-zam-backgroundSecondary border border-zam-divider shadow-2xl flex flex-col"
     style={interfaceState.isTouchscreen
         ? "height: 50vh; height: 50dvh;"
         : "max-height: min(28rem, 60vh);"}

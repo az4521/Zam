@@ -1,4 +1,8 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
+    import { CircleAlert } from "lucide-svelte";
+    import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
     import { t } from "$lib/i18n";
     import KeyRestoreProgress from "$lib/components/settings/KeyRestoreProgress.svelte";
     import { Check } from "lucide-svelte";
@@ -22,7 +26,11 @@
         type AccountApprovalPrompt,
     } from "$lib/matrix/crypto";
     import { securityState } from "$lib/stores/security.svelte";
-    import { isOAuthSession } from "$lib/stores/auth.svelte";
+    import { auth, isOAuthSession } from "$lib/stores/auth.svelte";
+    import {
+        readPageSnapshot,
+        writePageSnapshot,
+    } from "$lib/utils/pageSnapshot";
     import {
         verificationStatusState,
         refreshVerificationStatus,
@@ -59,10 +67,22 @@
     //        → done.
     type Step = "idle" | "password" | "working" | "show" | "done";
 
+    // The last good reading on this device. It is on screen until the first read
+    // lands, so the page keeps its layout; its buttons stay disabled meanwhile.
+    interface SecuritySnapshot {
+        status: SecurityStatus;
+        backup: BackupStatus;
+        offline: DehydrationStatus | null;
+    }
+    const lastReading = readPageSnapshot<SecuritySnapshot>(
+        "security",
+        auth.userId,
+    );
+
     // Read outcomes are tracked separately from the payload so a transient
     // failure can't masquerade as "nothing is set up": on a failed read we keep
     // the last good payload on screen and mark it stale (audit CRYPTO-02).
-    let status = $state<SecurityStatus | null>(null);
+    let status = $state<SecurityStatus | null>(lastReading?.status ?? null);
     let statusRead = $state<SecurityRead | null>(null);
     let backupRead = $state<SecurityRead | null>(null);
     let step = $state<Step>("idle");
@@ -141,7 +161,7 @@
     //   idle → entry (paste key) → working (restoring, with progress) → done.
     type UnlockStep = "idle" | "entry" | "working" | "done";
 
-    let backup = $state<BackupStatus | null>(null);
+    let backup = $state<BackupStatus | null>(lastReading?.backup ?? null);
     let unlockStep = $state<UnlockStep>("idle");
     let unlockKey = $state("");
     let unlockError = $state("");
@@ -219,7 +239,12 @@
     // stale. They are NOT rendered from a failed read's all-false placeholder:
     // "Not set up" over working keys is the bug (audit CRYPTO-02).
     const showRows = $derived(panel.authoritative || panel.stale);
-    const canSetUp = $derived(panel.allowDestructive && !recoveryDone);
+    // The sections below the rows: from a fresh reading, or from the last one
+    // while the first read is on its way.
+    const showSections = $derived(
+        panel.authoritative || (panel.state === "loading" && status !== null),
+    );
+    const canSetUp = $derived(showSections && !recoveryDone);
 
     // Recovery is set up on the account (a 4S default key exists), so this
     // session can be unlocked with the recovery key.
@@ -231,7 +256,7 @@
     // exists but this session isn't trusted yet, or a backup exists that this
     // session isn't connected to. Not shown on the session that just set up.
     const needsUnlock = $derived(
-        panel.authoritative &&
+        showSections &&
             recoverySetUp &&
             (!(status?.thisDeviceVerified ?? false) ||
                 ((backup?.exists ?? false) && !(backup?.active ?? false))),
@@ -266,11 +291,13 @@
 
     // MSC3814 dehydrated device on the server ("offline messages"). Null until
     // read, and kept on a failed read rather than flipping the row.
-    let offline = $state<DehydrationStatus | null>(null);
+    let offline = $state<DehydrationStatus | null>(
+        lastReading?.offline ?? null,
+    );
     type UnlockPurpose = "verify" | "offline";
     let unlockPurpose = $state<UnlockPurpose>("verify");
     const showOffline = $derived(
-        panel.authoritative &&
+        showSections &&
             recoverySetUp &&
             (offline === "on" || offline === "off"),
     );
@@ -298,6 +325,14 @@
         // rendered over working keys, with Reset recovery offered underneath.
         if (nextStatus.read === "ok") status = nextStatus;
         if (nextBackup.read === "ok") backup = nextBackup;
+
+        if (nextStatus.read === "ok" && nextBackup.read === "ok") {
+            writePageSnapshot<SecuritySnapshot>("security", auth.userId, {
+                status: nextStatus,
+                backup: nextBackup,
+                offline,
+            });
+        }
     }
 
     // Initial load + refresh whenever crypto state changes (securityTick bumps
@@ -558,12 +593,20 @@
         unlockResult = null;
         unlockStep = "idle";
     }
+
+    type StatusTone = "attention" | "active" | "off";
+
+    const verificationTone = $derived.by((): StatusTone => {
+        const tone = verificationStatusState.view?.tone;
+        if (tone === "verified") return "active";
+        return tone === "warning" ? "attention" : "off";
+    });
 </script>
 
 {#snippet approvalPrompt()}
     {#if approval}
         <div
-            class="space-y-2 rounded border border-zam-divider p-3"
+            class="space-y-2 rounded-lg border border-zam-divider p-3"
             role="group"
             aria-label={t("securitySettings.approveOnAccountPage")}
         >
@@ -587,18 +630,17 @@
                     target="_blank"
                     data-in-app
                     rel="noopener noreferrer"
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm"
+                    class="button button-primary"
                     >{t("securitySettings.openAccountPage")}</a
                 >
                 <button
                     onclick={() => answerApproval(true)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                    class="button button-secondary"
                     >{t("securitySettings.iVeApprovedIt")}</button
                 >
                 <button
                     onclick={() => answerApproval(false)}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
-                    >{t("common.cancel")}</button
+                    class="button button-secondary">{t("common.cancel")}</button
                 >
             </div>
         </div>
@@ -646,6 +688,7 @@
             </p>
             {#if effectiveUnlockMode === "key"}
                 <input
+                    enterkeyhint="done"
                     type="text"
                     bind:value={unlockKey}
                     placeholder={t("securitySettings.recoveryKey2")}
@@ -654,29 +697,28 @@
                     spellcheck="false"
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full bg-zam-backgroundDark text-zam-textPrimary font-mono text-sm rounded px-3 py-1.5 outline-none"
+                    class="field w-full font-mono"
                 />
             {:else}
                 <input
+                    enterkeyhint="done"
                     type="password"
                     bind:value={unlockPassphrase}
                     placeholder={t("securitySettings.recoveryPassphrase")}
                     autocomplete="current-password"
                     onkeydown={(e) =>
                         e.key === "Enter" && unlockReady && runUnlock()}
-                    class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none"
+                    class="field w-full"
                 />
             {/if}
             <div class="flex gap-2">
                 <button
                     onclick={runUnlock}
                     disabled={!unlockReady}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                    class="button button-primary"
                     >{t("securitySettings.continue")}</button
                 >
-                <button
-                    onclick={cancelUnlock}
-                    class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                <button onclick={cancelUnlock} class="button button-secondary"
                     >{t("common.cancel")}</button
                 >
             </div>
@@ -687,7 +729,7 @@
                 {t("keyBackup.preparing")}
             </p>
             <div
-                class="h-1.5 w-full rounded bg-zam-backgroundDark overflow-hidden"
+                class="h-1.5 w-full rounded bg-zam-backgroundTertiary overflow-hidden"
             >
                 <div
                     class="h-full bg-zam-accent transition-all"
@@ -698,159 +740,201 @@
     {/if}
 {/snippet}
 
+{#snippet statusChip(state: StatusTone, text: string)}
+    <span
+        class="chip chip-column {state === 'attention'
+            ? 'text-zam-warning'
+            : state === 'active'
+              ? 'text-zam-online'
+              : 'text-zam-textMuted'}"
+    >
+        {#if state === "attention"}
+            <CircleAlert size={12} />
+        {:else if state === "active"}
+            <Check size={12} strokeWidth={3} />
+        {/if}
+        {text}
+    </span>
+{/snippet}
+
+<!-- `ok` is undefined until there is a reading. -->
 {#snippet statusRow(
     label: string,
-    ok: boolean,
+    ok: boolean | undefined,
     okText: string,
     offText: string,
+    details?: Snippet,
 )}
-    <div class="flex items-center justify-between gap-3 py-1.5">
-        <span class="text-sm text-zam-textPrimary">{label}</span>
-        <span
-            class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {ok
-                ? 'bg-zam-online/20 text-zam-online'
-                : 'bg-zam-messageHover text-zam-textMuted'}"
-            >{ok ? okText : offText}</span
+    <SettingRow title={label} {details}>
+        {#if ok === undefined}
+            {@render statusChip("off", t("common.checking"))}
+        {:else}
+            {@render statusChip(ok ? "active" : "off", ok ? okText : offText)}
+        {/if}
+    </SettingRow>
+{/snippet}
+
+{#snippet recoveryKeyIdDetails()}
+    <p class="text-xs text-zam-textMuted">
+        {t("securitySettings.recoveryKeyId")}
+        <span class="font-mono"
+            >{status
+                ? secretStorageKeyLabel(status.defaultKeyId)
+                : t("common.checking")}</span
         >
-    </div>
+    </p>
+{/snippet}
+
+{#snippet setupIntro()}
+    <p class="text-xs text-zam-textMuted">
+        {t("securitySettings.weLlCreateA")}
+        <strong>{t("securitySettings.recoveryKey")}</strong>
+        {t("securitySettings.aOneTimeCodeThatUnlocks")}
+    </p>
+{/snippet}
+
+{#snippet recoveryStaleDetails()}
+    {#if panel.stale}
+        {@render staleMarker()}
+    {/if}
+{/snippet}
+
+{#snippet backupDetails()}
+    {#if summary}
+        <p class="text-xs text-zam-textMuted">{summary}</p>
+    {/if}
+    {#if detailLines.length > 0}
+        <ul class="text-xs text-zam-textMuted space-y-0.5">
+            {#each detailLines as line (line)}
+                <li>{line}</li>
+            {/each}
+        </ul>
+    {/if}
 {/snippet}
 
 <div class="space-y-6">
-    <div>
-        <h3 class="text-sm font-semibold text-zam-textPrimary mb-1">
+    <!-- Status rows. Their values come only from a reading that actually landed:
+         a failed read shows the notice below instead, because the all-false
+         placeholder underneath it is indistinguishable from a fresh account.
+         While the first read is on its way the rows are already there, so that
+         nothing below them moves. -->
+    <section data-setting-anchor="security-status">
+        <h3 class="section-heading">
             {t("securitySettings.securityEncryption")}
         </h3>
-        <p class="text-xs text-zam-textMuted">
+        <p class="text-xs text-zam-textMuted mt-1">
             {t("securitySettings.setUpRecoverySoYourCross")}
         </p>
-    </div>
-
-    <!-- Status rows. Rendered only from a reading that actually landed: a
-         failed read shows the notice below instead, because the all-false
-         placeholder underneath it is indistinguishable from a fresh account. -->
-    <section class="rounded bg-zam-backgroundTertiary px-4 py-2">
-        {#if status && showRows}
+        {#if panel.state === "loading" || (status && showRows)}
             {#if panel.stale}
-                {@render staleMarker()}
+                <div class="px-3 md:px-3.5">{@render staleMarker()}</div>
             {/if}
-            <div class="flex items-center justify-between gap-3 py-1.5">
-                <span class="text-sm text-zam-textPrimary"
-                    >{t("securitySettings.verification")}</span
-                >
-                <span
-                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {verificationStatusState
-                        .view?.tone === 'verified'
-                        ? 'bg-zam-online/20 text-zam-online'
-                        : verificationStatusState.view?.tone === 'warning'
-                          ? 'bg-zam-warning/20 text-zam-warning'
-                          : verificationStatusState.view?.tone === 'unverified'
-                            ? 'bg-zam-messageHover text-zam-textMuted'
-                            : 'bg-zam-messageHover text-zam-textMuted'}"
-                    >{verificationStatusState.view?.label ??
-                        t("common.checking")}</span
-                >
-            </div>
+            <SettingRow title={t("securitySettings.verification")}>
+                {@render statusChip(
+                    verificationTone,
+                    verificationStatusState.view?.label ?? t("common.checking"),
+                )}
+            </SettingRow>
             {@render statusRow(
-                "End-to-end encryption",
-                statusRead === "ok",
-                "Active",
-                "Unknown",
+                t("securitySettings.endToEndEncryption"),
+                statusRead === null ? undefined : statusRead === "ok",
+                t("sessionSettings.active"),
+                t("securitySettings.statusUnknown"),
             )}
             {@render statusRow(
-                "Cross-signing",
-                status.crossSigningReady,
-                "Ready",
-                "Not set up",
+                t("securitySettings.crossSigning"),
+                status?.crossSigningReady,
+                t("securitySettings.statusReady"),
+                t("verificationStatus.notSetUp"),
             )}
             {@render statusRow(
-                "Recovery (secure backup)",
-                status.secretStorageReady,
-                "Set up",
-                "Not set up",
+                t("securitySettings.recoverySecureBackup"),
+                status?.secretStorageReady,
+                t("securitySettings.statusSetUp"),
+                t("verificationStatus.notSetUp"),
+                recoveryKeyIdDetails,
             )}
             {@render statusRow(
-                "Keys in secure storage",
-                status.privateKeysInSecretStorage,
-                "Stored",
-                "Not stored",
+                t("securitySettings.keysInSecretStorage"),
+                status?.privateKeysInSecretStorage,
+                t("securitySettings.statusStored"),
+                t("securitySettings.statusNotStored"),
             )}
             {@render statusRow(
-                "Unlock with passphrase",
-                status.passphraseRecovery,
-                "Available",
-                "Key only",
+                t("securitySettings.passphraseUnlock"),
+                status?.passphraseRecovery,
+                t("securitySettings.statusAvailable"),
+                t("securitySettings.statusKeyOnly"),
             )}
             {@render statusRow(
-                "This session",
-                status.thisDeviceVerified,
-                "Verified",
-                "Unverified",
+                t("securitySettings.thisSession"),
+                status?.thisDeviceVerified,
+                t("verificationStatus.verified"),
+                t("verificationStatus.unverified"),
             )}
-        {:else if panel.state === "loading"}
-            <p class="text-xs text-zam-textMuted py-1.5">
-                {t("securitySettings.loadingEncryptionStatus")}
-            </p>
         {:else}
             <!-- Deliberately NOT the rows above: we don't know this account's
                  posture, and "Not set up" would claim we do. -->
-            <p class="text-xs text-zam-textMuted py-1.5">
+            <p class="px-3 md:px-3.5 text-xs text-zam-textMuted py-1.5">
                 {t("securitySettings.encryptionStatusUnknownOnThisSession")}
-            </p>
-        {/if}
-        {#if status && showRows}
-            <p class="text-[11px] text-zam-textMuted pt-1 pb-1.5">
-                {t("securitySettings.recoveryKeyId")}
-                <span class="font-mono"
-                    >{secretStorageKeyLabel(status.defaultKeyId)}</span
-                >
             </p>
         {/if}
     </section>
 
     {#if panel.notice}
-        <p class="text-xs text-zam-textMuted">{panel.notice}</p>
+        <div class="px-3 md:px-3.5">
+            <p class="text-xs text-zam-textMuted">{panel.notice}</p>
+        </div>
     {/if}
 
     <!-- MSC3814 dehydrated device. Turning it on needs the recovery key (the
          dehydration key lives in secret storage), so it reuses the unlock form. -->
     {#if showOffline || (unlockPurpose === "offline" && unlockStep !== "idle")}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-3 space-y-2">
-            {@render statusRow(
-                t("securitySettings.offlineMessages"),
-                offline === "on",
-                t("securitySettings.offlineMessagesOn"),
-                t("securitySettings.offlineMessagesOff"),
-            )}
-            <p class="text-xs text-zam-textMuted">
-                {t("securitySettings.offlineMessagesHelp")}
-            </p>
-            {#if unlockPurpose === "offline" && unlockStep !== "idle"}
-                {#if unlockStep === "done"}
-                    {#if offline === "on"}
-                        <p class="text-sm font-medium text-zam-online">
-                            {t("securitySettings.offlineMessagesTurnedOn")}
-                        </p>
-                    {/if}
+        <section>
+            <SettingRow
+                title={t("securitySettings.offlineMessages")}
+                hint={t("securitySettings.offlineMessagesHelp")}
+            >
+                {#if canTurnOnOffline && unlockStep === "idle"}
                     <button
-                        onclick={finishUnlock}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
-                        >{t("securitySettings.done")}</button
+                        onclick={() => beginUnlock("offline")}
+                        disabled={!panel.authoritative}
+                        aria-label={t("securitySettings.turnOnOfflineMessages")}
+                        class="button button-small button-secondary flex-none"
+                        >{t("securitySettings.turnOn")}</button
                     >
                 {:else}
-                    {@render unlockForm(
-                        t("securitySettings.enterYourToTurnOnOffline"),
-                        t("securitySettings.toTurnOnOfflineMessages"),
+                    {@render statusChip(
+                        offline === "on" ? "active" : "off",
+                        offline === "on"
+                            ? t("securitySettings.offlineMessagesOn")
+                            : t("securitySettings.offlineMessagesOff"),
                     )}
                 {/if}
-                {#if unlockError}
-                    <p class="text-sm text-zam-danger">{unlockError}</p>
-                {/if}
-            {:else if canTurnOnOffline && unlockStep === "idle"}
-                <button
-                    onclick={() => beginUnlock("offline")}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
-                    >{t("securitySettings.turnOnOfflineMessages")}</button
-                >
+            </SettingRow>
+            {#if unlockPurpose === "offline" && unlockStep !== "idle"}
+                <div class="px-3 md:px-3.5 space-y-2">
+                    {#if unlockStep === "done"}
+                        {#if offline === "on"}
+                            <p class="text-sm font-medium text-zam-online">
+                                {t("securitySettings.offlineMessagesTurnedOn")}
+                            </p>
+                        {/if}
+                        <button
+                            onclick={finishUnlock}
+                            class="button button-secondary"
+                            >{t("securitySettings.done")}</button
+                        >
+                    {:else}
+                        {@render unlockForm(
+                            t("securitySettings.enterYourToTurnOnOffline"),
+                            t("securitySettings.toTurnOnOfflineMessages"),
+                        )}
+                    {/if}
+                    {#if unlockError}
+                        <p class="text-sm text-zam-danger">{unlockError}</p>
+                    {/if}
+                </div>
             {/if}
         </section>
     {/if}
@@ -867,159 +951,170 @@
          the Set-up wizard — non-destructive, but its Cancel walks away from an
          account with nothing to recover with, and the explanation is gone. -->
     {#if (canSetUp || step === "show") && !resetView.blocking}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-3">
+        <section>
             {#if step === "idle" || step === "password" || step === "working"}
-                <div class="space-y-1">
-                    <p class="text-sm font-medium text-zam-textPrimary">
-                        {t("securitySettings.setUpRecovery")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("securitySettings.weLlCreateA")}
-                        <strong>{t("securitySettings.recoveryKey")}</strong>
-                        {t("securitySettings.aOneTimeCodeThatUnlocks")}
-                    </p>
-                </div>
+                <SettingRow
+                    title={t("securitySettings.setUpRecovery")}
+                    details={setupIntro}
+                />
             {/if}
 
-            {#if step === "idle"}
-                <button
-                    onclick={beginSetup}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
-                    >{t("securitySettings.setUpRecovery")}</button
-                >
-            {:else if step === "password" || step === "working"}
-                <div class="space-y-2">
-                    {#if oauthSession}
-                        <p class="text-xs text-zam-textMuted">
-                            {t("securitySettings.approveOnAccountPageHint")}
-                        </p>
-                    {:else}
-                        <p class="text-xs text-zam-textMuted">
-                            {t(
-                                "securitySettings.confirmYourAccountPasswordToCreate",
-                            )}
-                        </p>
-                        <input
-                            type="password"
-                            bind:value={password}
-                            placeholder={t("securitySettings.accountPassword")}
-                            disabled={step === "working"}
-                            onkeydown={(e) =>
-                                e.key === "Enter" && password && runSetup()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
-                        />
-                    {/if}
-                    <label
-                        class="flex items-start gap-2 text-xs text-zam-textMuted cursor-pointer"
+            <div class="px-3 md:px-3.5 space-y-2">
+                {#if step === "idle"}
+                    <button
+                        onclick={beginSetup}
+                        disabled={!panel.allowDestructive}
+                        class="button button-primary"
+                        >{t("securitySettings.setUpRecovery")}</button
                     >
-                        <input
-                            type="checkbox"
-                            bind:checked={usePassphrase}
-                            disabled={step === "working"}
-                            class="mt-0.5"
-                        />
-                        <span>{t("securitySettings.alsoLetMeUnlockWithA")}</span
-                        >
-                    </label>
-                    {#if usePassphrase}
-                        <input
-                            type="password"
-                            bind:value={passphrase}
-                            placeholder={t(
-                                "securitySettings.recoveryPassphrase",
-                            )}
-                            autocomplete="new-password"
-                            disabled={step === "working"}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
-                        />
-                        {#if passphraseError}
-                            <p class="text-xs text-zam-danger">
-                                {passphraseError}
+                {:else if step === "password" || step === "working"}
+                    <div class="space-y-2">
+                        {#if oauthSession}
+                            <p class="text-xs text-zam-textMuted">
+                                {t("securitySettings.approveOnAccountPageHint")}
                             </p>
                         {:else}
                             <p class="text-xs text-zam-textMuted">
-                                {t("securitySettings.atLeastCharactersWeCanT", {
-                                    MIN_PASSPHRASE_LENGTH,
-                                })}
+                                {t(
+                                    "securitySettings.confirmYourAccountPasswordToCreate",
+                                )}
+                            </p>
+                            <input
+                                enterkeyhint="done"
+                                type="password"
+                                bind:value={password}
+                                placeholder={t(
+                                    "securitySettings.accountPassword",
+                                )}
+                                disabled={step === "working"}
+                                onkeydown={(e) =>
+                                    e.key === "Enter" && password && runSetup()}
+                                class="field w-full"
+                            />
+                        {/if}
+                        <div
+                            class="flex items-center gap-3 text-sm text-zam-textPrimary"
+                        >
+                            <span class="flex-1 min-w-0"
+                                >{t(
+                                    "securitySettings.alsoLetMeUnlockWithA",
+                                )}</span
+                            ><ToggleSwitch
+                                checked={usePassphrase}
+                                onChange={(checked) =>
+                                    (usePassphrase = checked)}
+                                label={t(
+                                    "securitySettings.alsoLetMeUnlockWithA",
+                                )}
+                                disabled={step === "working"}
+                            />
+                        </div>
+                        {#if usePassphrase}
+                            <input
+                                enterkeyhint="done"
+                                type="password"
+                                bind:value={passphrase}
+                                placeholder={t(
+                                    "securitySettings.recoveryPassphrase",
+                                )}
+                                autocomplete="new-password"
+                                disabled={step === "working"}
+                                class="field w-full"
+                            />
+                            {#if passphraseError}
+                                <p class="text-xs text-zam-danger">
+                                    {passphraseError}
+                                </p>
+                            {:else}
+                                <p class="text-xs text-zam-textMuted">
+                                    {t(
+                                        "securitySettings.atLeastCharactersWeCanT",
+                                        {
+                                            MIN_PASSPHRASE_LENGTH,
+                                        },
+                                    )}
+                                </p>
+                            {/if}
+                        {/if}
+                        <div class="flex gap-2">
+                            <button
+                                onclick={runSetup}
+                                disabled={step === "working" || setupBlocked}
+                                class="button button-primary"
+                                >{step === "working"
+                                    ? t("securitySettings.settingUp")
+                                    : t("securitySettings.continue")}</button
+                            >
+                            <button
+                                onclick={cancel}
+                                disabled={step === "working"}
+                                class="button button-secondary"
+                                >{t("common.cancel")}</button
+                            >
+                        </div>
+                    </div>
+                {:else if step === "show"}
+                    <div class="space-y-3">
+                        <p class="text-sm font-medium text-zam-textPrimary">
+                            {t("securitySettings.saveYourRecoveryKey")}
+                        </p>
+                        <p class="text-xs text-zam-textMuted">
+                            {t("securitySettings.thisIsShown")}
+                            <strong>{t("securitySettings.onlyOnce")}</strong>{t(
+                                "securitySettings.storeItNowWithoutItYou",
+                            )}
+                        </p>
+                        <div
+                            class="font-mono text-sm text-zam-textPrimary bg-zam-backgroundTertiary rounded px-3 py-2 break-all select-all streamer-hide"
+                        >
+                            {formatRecoveryKey(recoveryKey)}
+                        </div>
+                        <button
+                            onclick={copyKey}
+                            class="button button-small button-secondary"
+                            >{#if copied}<Check size={14} />{t(
+                                    "securitySettings.copied",
+                                )}{:else}{t(
+                                    "securitySettings.copyKey",
+                                )}{/if}</button
+                        >
+                        {#if keyHasPassphrase}
+                            <p class="text-xs text-zam-textMuted">
+                                {t("securitySettings.youCanAlsoUnlockWithThe")}
                             </p>
                         {/if}
-                    {/if}
-                    <div class="flex gap-2">
-                        <button
-                            onclick={runSetup}
-                            disabled={step === "working" || setupBlocked}
-                            class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
-                            >{step === "working"
-                                ? t("securitySettings.settingUp")
-                                : t("securitySettings.continue")}</button
+                        <label
+                            class="flex items-start gap-2 text-xs text-zam-textMuted"
                         >
+                            <input
+                                type="checkbox"
+                                bind:checked={saved}
+                                class="mt-0.5"
+                            />
+                            <span
+                                >{t(
+                                    "securitySettings.iVeSavedMyRecoveryKey",
+                                )}</span
+                            >
+                        </label>
                         <button
-                            onclick={cancel}
-                            disabled={step === "working"}
-                            class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm disabled:opacity-50"
-                            >{t("common.cancel")}</button
+                            onclick={finishSetup}
+                            disabled={!saved}
+                            class="button button-primary"
+                            >{t("securitySettings.done")}</button
                         >
                     </div>
-                </div>
-            {:else if step === "show"}
-                <div class="space-y-3">
-                    <p class="text-sm font-medium text-zam-textPrimary">
-                        {t("securitySettings.saveYourRecoveryKey")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("securitySettings.thisIsShown")}
-                        <strong>{t("securitySettings.onlyOnce")}</strong>{t(
-                            "securitySettings.storeItNowWithoutItYou",
-                        )}
-                    </p>
-                    <div
-                        class="font-mono text-sm text-zam-textPrimary bg-zam-backgroundDark rounded px-3 py-2 break-all select-all streamer-hide"
-                    >
-                        {formatRecoveryKey(recoveryKey)}
-                    </div>
-                    <button
-                        onclick={copyKey}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-xs"
-                        >{#if copied}<Check size={14} />{t(
-                                "securitySettings.copied",
-                            )}{:else}{t(
-                                "securitySettings.copyKey",
-                            )}{/if}</button
-                    >
-                    {#if keyHasPassphrase}
-                        <p class="text-xs text-zam-textMuted">
-                            {t("securitySettings.youCanAlsoUnlockWithThe")}
-                        </p>
-                    {/if}
-                    <label
-                        class="flex items-start gap-2 text-xs text-zam-textMuted cursor-pointer"
-                    >
-                        <input
-                            type="checkbox"
-                            bind:checked={saved}
-                            class="mt-0.5"
-                        />
-                        <span
-                            >{t("securitySettings.iVeSavedMyRecoveryKey")}</span
-                        >
-                    </label>
-                    <button
-                        onclick={finishSetup}
-                        disabled={!saved}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
-                        >{t("securitySettings.done")}</button
-                    >
-                </div>
-            {/if}
+                {/if}
 
-            {@render approvalPrompt()}
+                {@render approvalPrompt()}
 
-            {#if error}
-                <p class="text-sm text-zam-danger">{error}</p>
-            {/if}
+                {#if error}
+                    <p class="text-sm text-zam-danger">{error}</p>
+                {/if}
+            </div>
         </section>
     {:else if step === "done" || recoveryDone || resetView.blocking}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-3">
+        <section>
             <!-- The repair branch below lives in this same section, so this
                  header cannot be unconditional: "Recovery is set up" directly
                  above "the new recovery wasn't created" (and a status row
@@ -1027,35 +1122,25 @@
                  statements on one security surface, and the reassuring one is
                  the false one. -->
             {#if !resetView.blocking}
-                <div class="space-y-1">
-                    <p class="text-sm font-medium text-zam-textPrimary">
-                        {t("securitySettings.recoveryIsSetUp")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("securitySettings.yourCrossSigningKeysAndA")}
-                    </p>
-                    <!-- This panel renders from the RETAINED payload, so when the
-                         latest read didn't land it is a past reading like the rows
-                         above — not a current claim that recovery is fine. -->
-                    {#if panel.stale}
-                        {@render staleMarker()}
-                    {/if}
-                </div>
+                <!-- This row renders from the RETAINED payload, so when the
+                     latest read didn't land it is a past reading like the rows
+                     above — not a current claim that recovery is fine. -->
+                <SettingRow
+                    title={t("securitySettings.recoveryIsSetUp")}
+                    hint={t("securitySettings.yourCrossSigningKeysAndA")}
+                    details={recoveryStaleDetails}
+                />
             {:else}
                 <!-- No stale marker here: this state is asserted from what the
                      reset itself did on this session, not from a read. -->
-                <div class="space-y-1">
-                    <p class="text-sm font-medium text-zam-textPrimary">
-                        {t("securitySettings.recoveryIsNotSetUp")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {t("securitySettings.thisAccountHasNoRecoveryKey")}
-                    </p>
-                </div>
+                <SettingRow
+                    title={t("securitySettings.recoveryIsNotSetUp")}
+                    hint={t("securitySettings.thisAccountHasNoRecoveryKey")}
+                />
             {/if}
 
             {#if resetStep === "idle" && status?.crossSigningUnpublished && panel.authoritative}
-                <div class="space-y-2 pt-3 border-t border-zam-divider">
+                <div class="px-3 md:px-3.5 space-y-2">
                     <p class="text-sm font-medium text-zam-warning">
                         {t("securitySettings.keysNotOnServer")}
                     </p>
@@ -1068,19 +1153,20 @@
                         </p>
                     {:else}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={password}
                             placeholder={t("securitySettings.accountPassword")}
                             disabled={publishBusy}
                             onkeydown={(e) =>
                                 e.key === "Enter" && password && runPublish()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field w-full"
                         />
                     {/if}
                     <button
                         onclick={runPublish}
                         disabled={publishBusy || publishBlocked}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                        class="button button-primary"
                         >{publishBusy
                             ? t("securitySettings.working")
                             : t("securitySettings.uploadKeys")}</button
@@ -1093,16 +1179,16 @@
                      offered ONLY on top of a reading that landed: on a failed
                      read we might be looking at a retained/blank posture, and
                      the notice above already says so. -->
-                <button
-                    onclick={beginReset}
-                    disabled={!panel.allowDestructive}
-                    class="text-xs text-zam-textMuted underline hover:text-zam-textPrimary disabled:opacity-50 disabled:no-underline"
-                    >{t(
-                        "securitySettings.lostYourRecoveryKeyResetRecovery",
-                    )}</button
-                >
+                <SettingRow title={t("securitySettings.lostYourRecoveryKey")}>
+                    <button
+                        onclick={beginReset}
+                        disabled={!panel.allowDestructive}
+                        class="button button-small button-secondary flex-none"
+                        >{t("securitySettings.resetRecovery")}</button
+                    >
+                </SettingRow>
             {:else if resetStep === "confirm"}
-                <div class="space-y-2 pt-3 border-t border-zam-divider">
+                <div class="px-3 md:px-3.5 space-y-2">
                     <p class="text-xs text-zam-warning">
                         {t("securitySettings.resettingCreatesA")}
                         <strong>{t("securitySettings.new")}</strong>
@@ -1113,12 +1199,12 @@
                     <div class="flex gap-2">
                         <button
                             onclick={() => advanceReset({ type: "confirmed" })}
-                            class="px-3 py-1.5 bg-zam-danger text-white rounded text-sm"
+                            class="button button-danger"
                             >{t("securitySettings.continue")}</button
                         >
                         <button
                             onclick={cancelReset}
-                            class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
+                            class="button button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>
@@ -1130,35 +1216,37 @@
                      its own submit — `runRepair` runs the SETUP half alone — and
                      no cancel: re-running the reset from here would wipe a second
                      time, and leaving quietly strands the account (CRYPTO-01). -->
-                <div class="space-y-2 pt-3 border-t border-zam-divider">
+                <div class="px-3 md:px-3.5 space-y-2">
                     <p class="text-xs text-zam-warning">
                         {t("securitySettings.yourOldRecoveryKeyAndBackup")}
                     </p>
                     {#if !oauthSession}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={password}
                             placeholder={t("securitySettings.accountPassword")}
                             disabled={resetView.busy}
                             onkeydown={(e) =>
                                 e.key === "Enter" && password && runRepair()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field w-full"
                         />
                     {/if}
-                    <label
-                        class="flex items-start gap-2 text-xs text-zam-textMuted cursor-pointer"
+                    <div
+                        class="flex items-center gap-3 text-sm text-zam-textPrimary"
                     >
-                        <input
-                            type="checkbox"
-                            bind:checked={usePassphrase}
+                        <span class="flex-1 min-w-0"
+                            >{t("securitySettings.alsoLetMeUnlockWithA")}</span
+                        ><ToggleSwitch
+                            checked={usePassphrase}
+                            onChange={(checked) => (usePassphrase = checked)}
+                            label={t("securitySettings.alsoLetMeUnlockWithA")}
                             disabled={resetView.busy}
-                            class="mt-0.5"
                         />
-                        <span>{t("securitySettings.alsoLetMeUnlockWithA")}</span
-                        >
-                    </label>
+                    </div>
                     {#if usePassphrase}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={passphrase}
                             placeholder={t(
@@ -1166,7 +1254,7 @@
                             )}
                             autocomplete="new-password"
                             disabled={resetView.busy}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field w-full"
                         />
                         {#if passphraseError}
                             <p class="text-xs text-zam-danger">
@@ -1183,7 +1271,7 @@
                     <button
                         onclick={runRepair}
                         disabled={resetView.busy || setupBlocked}
-                        class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm disabled:opacity-50"
+                        class="button button-primary"
                         >{resetView.busy
                             ? t("securitySettings.working")
                             : t(
@@ -1192,7 +1280,7 @@
                     >
                 </div>
             {:else if resetStep === "password" || resetStep === "destroying"}
-                <div class="space-y-2 pt-3 border-t border-zam-divider">
+                <div class="px-3 md:px-3.5 space-y-2">
                     {#if oauthSession}
                         <p class="text-xs text-zam-textMuted">
                             {t("securitySettings.approveOnAccountPageHint")}
@@ -1204,29 +1292,31 @@
                             )}
                         </p>
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={password}
                             placeholder={t("securitySettings.accountPassword")}
                             disabled={resetView.busy}
                             onkeydown={(e) =>
                                 e.key === "Enter" && password && runReset()}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field w-full"
                         />
                     {/if}
-                    <label
-                        class="flex items-start gap-2 text-xs text-zam-textMuted cursor-pointer"
+                    <div
+                        class="flex items-center gap-3 text-sm text-zam-textPrimary"
                     >
-                        <input
-                            type="checkbox"
-                            bind:checked={usePassphrase}
+                        <span class="flex-1 min-w-0"
+                            >{t("securitySettings.alsoLetMeUnlockWithA")}</span
+                        ><ToggleSwitch
+                            checked={usePassphrase}
+                            onChange={(checked) => (usePassphrase = checked)}
+                            label={t("securitySettings.alsoLetMeUnlockWithA")}
                             disabled={resetView.busy}
-                            class="mt-0.5"
                         />
-                        <span>{t("securitySettings.alsoLetMeUnlockWithA")}</span
-                        >
-                    </label>
+                    </div>
                     {#if usePassphrase}
                         <input
+                            enterkeyhint="done"
                             type="password"
                             bind:value={passphrase}
                             placeholder={t(
@@ -1234,7 +1324,7 @@
                             )}
                             autocomplete="new-password"
                             disabled={resetView.busy}
-                            class="w-full bg-zam-backgroundDark text-zam-textPrimary text-sm rounded px-3 py-1.5 outline-none disabled:opacity-50"
+                            class="field w-full"
                         />
                         {#if passphraseError}
                             <p class="text-xs text-zam-danger">
@@ -1252,7 +1342,7 @@
                         <button
                             onclick={runReset}
                             disabled={resetView.busy || setupBlocked}
-                            class="px-3 py-1.5 bg-zam-danger text-white rounded text-sm disabled:opacity-50"
+                            class="button button-danger"
                             >{resetView.busy
                                 ? t("securitySettings.resetting")
                                 : t(
@@ -1262,54 +1352,47 @@
                         <button
                             onclick={cancelReset}
                             disabled={resetView.busy}
-                            class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm disabled:opacity-50"
+                            class="button button-secondary"
                             >{t("common.cancel")}</button
                         >
                     </div>
                 </div>
             {/if}
 
-            {@render approvalPrompt()}
+            {#if approval || error}
+                <div class="px-3 md:px-3.5 space-y-2">
+                    {@render approvalPrompt()}
 
-            {#if error}
-                <p class="text-sm text-zam-danger">{error}</p>
+                    {#if error}
+                        <p class="text-sm text-zam-danger">{error}</p>
+                    {/if}
+                </div>
             {/if}
         </section>
     {/if}
 
     <!-- Message-history backup + restore-on-this-session (Layer 3).
-         Gated on an authoritative read: `backupBadge`/`backupSummaryLabel` would
+         Hidden after a failed read: `backupBadge`/`backupSummaryLabel` would
          otherwise say "No backup" from a failed read's `exists: false`, which
          means "we don't know" — and that line is what talks users into resetting
          recovery they still have (audit CRYPTO-02). The notice above covers it. -->
-    {#if panel.authoritative && backup}
-        <section class="rounded bg-zam-backgroundTertiary px-4 py-4 space-y-3">
-            <div class="flex items-center justify-between gap-3">
-                <p class="text-sm font-medium text-zam-textPrimary">
-                    {t("securitySettings.messageHistoryBackup")}
-                </p>
+    {#if showSections && backup}
+        <section data-setting-anchor="security-backup">
+            <SettingRow
+                title={t("securitySettings.messageHistoryBackup")}
+                details={backupDetails}
+            >
                 {#if badge}
-                    <span
-                        class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {badge.tone ===
-                        'active'
-                            ? 'bg-zam-online/20 text-zam-online'
-                            : badge.tone === 'warning'
-                              ? 'bg-zam-warning/20 text-zam-warning'
-                              : 'bg-zam-messageHover text-zam-textMuted'}"
-                        >{badge.label}</span
-                    >
+                    {@render statusChip(
+                        badge.tone === "active"
+                            ? "active"
+                            : badge.tone === "warning"
+                              ? "attention"
+                              : "off",
+                        badge.label,
+                    )}
                 {/if}
-            </div>
-            {#if summary}
-                <p class="text-xs text-zam-textMuted">{summary}</p>
-            {/if}
-            {#if detailLines.length > 0}
-                <ul class="text-xs text-zam-textMuted space-y-0.5">
-                    {#each detailLines as line (line)}
-                        <li>{line}</li>
-                    {/each}
-                </ul>
-            {/if}
+            </SettingRow>
             <!-- The `exists` gate is load-bearing: matchesDecryptionKey is false
                  both when no backup exists at all and when this session has
                  simply never unlocked one, so rendering it ungated asserts a
@@ -1317,71 +1400,80 @@
                  truthful for every off-state the single boolean can represent. -->
             {#if backup.exists}
                 {@render statusRow(
-                    "Backup key on this session",
+                    t("securitySettings.backupKeyOnThisSession"),
                     backup.matchesDecryptionKey,
-                    "Matches",
-                    "Not loaded",
+                    t("securitySettings.statusMatches"),
+                    t("securitySettings.statusNotLoaded"),
                 )}
             {/if}
 
             {#if needsUnlock}
-                {#if unlockStep === "idle"}
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            onclick={() => beginUnlock()}
-                            class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
-                            >{t(
-                                "securitySettings.verifyThisSessionRestoreHistory",
-                            )}</button
-                        >
-                        {#if canVerifyWithDevice}
+                <div class="px-3 md:px-3.5 space-y-2">
+                    {#if unlockStep === "idle"}
+                        <div class="flex flex-wrap gap-2">
                             <button
-                                onclick={startVerifyWithAnotherDevice}
-                                class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm font-medium"
+                                onclick={() => beginUnlock()}
+                                disabled={!panel.authoritative}
+                                class="button button-primary"
                                 >{t(
-                                    "verification.verifyWithAnotherDevice",
+                                    "securitySettings.verifyThisSessionRestoreHistory",
                                 )}</button
                             >
-                        {/if}
-                    </div>
-                {:else if unlockPurpose === "verify"}
-                    {@render unlockForm(
-                        t("securitySettings.enterYour"),
-                        t("securitySettings.toVerifyThisSessionAndRestore"),
-                    )}
-                {/if}
-            {:else if canVerifyWithDevice}
-                <button
-                    onclick={startVerifyWithAnotherDevice}
-                    class="px-3 py-1.5 bg-zam-accent text-white rounded text-sm font-medium"
-                    >{t("verification.verifyWithAnotherDevice")}</button
-                >
-            {/if}
-
-            {#if unlockPurpose === "verify" && unlockStep === "done" && unlockResult}
-                <div class="space-y-2">
-                    <p class="text-sm font-medium text-zam-online">
-                        {unlockResult.sessionVerified
-                            ? t("securitySettings.thisSessionIsNowVerified")
-                            : t("securitySettings.encryptedHistoryRestored")}
-                    </p>
-                    {#if unlockResult.restoring}
-                        <KeyRestoreProgress />
-                    {:else}
-                        <p class="text-xs text-zam-textMuted">
-                            {t("keyBackup.noEncryptedHistoryToRestore")}.
-                        </p>
+                            {#if canVerifyWithDevice}
+                                <button
+                                    onclick={startVerifyWithAnotherDevice}
+                                    class="button button-secondary"
+                                    >{t(
+                                        "verification.verifyWithAnotherDevice",
+                                    )}</button
+                                >
+                            {/if}
+                        </div>
+                    {:else if unlockPurpose === "verify"}
+                        {@render unlockForm(
+                            t("securitySettings.enterYour"),
+                            t("securitySettings.toVerifyThisSessionAndRestore"),
+                        )}
                     {/if}
+                </div>
+            {:else if canVerifyWithDevice}
+                <div class="px-3 md:px-3.5">
                     <button
-                        onclick={finishUnlock}
-                        class="px-3 py-1.5 bg-zam-messageHover text-zam-textPrimary rounded text-sm"
-                        >{t("securitySettings.done")}</button
+                        onclick={startVerifyWithAnotherDevice}
+                        class="button button-primary"
+                        >{t("verification.verifyWithAnotherDevice")}</button
                     >
                 </div>
             {/if}
 
-            {#if unlockPurpose === "verify" && unlockError}
-                <p class="text-sm text-zam-danger">{unlockError}</p>
+            {#if (unlockPurpose === "verify" && unlockStep === "done" && unlockResult) || (unlockPurpose === "verify" && unlockError)}
+                <div class="px-3 md:px-3.5 space-y-2">
+                    {#if unlockPurpose === "verify" && unlockStep === "done" && unlockResult}
+                        <p class="text-sm font-medium text-zam-online">
+                            {unlockResult.sessionVerified
+                                ? t("securitySettings.thisSessionIsNowVerified")
+                                : t(
+                                      "securitySettings.encryptedHistoryRestored",
+                                  )}
+                        </p>
+                        {#if unlockResult.restoring}
+                            <KeyRestoreProgress />
+                        {:else}
+                            <p class="text-xs text-zam-textMuted">
+                                {t("keyBackup.noEncryptedHistoryToRestore")}.
+                            </p>
+                        {/if}
+                        <button
+                            onclick={finishUnlock}
+                            class="button button-secondary"
+                            >{t("securitySettings.done")}</button
+                        >
+                    {/if}
+
+                    {#if unlockPurpose === "verify" && unlockError}
+                        <p class="text-sm text-zam-danger">{unlockError}</p>
+                    {/if}
+                </div>
             {/if}
         </section>
     {/if}

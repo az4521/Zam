@@ -1,0 +1,14 @@
+// Identity of the iOS app and its extensions. Every target's configuration
+// reads these (debug.xcconfig includes this file).
+//
+// To sign with your own Apple developer team, put your values in
+// ios/Local.xcconfig (git-ignored) instead of editing this file. See
+// ios/README.md, "Signing with your own team".
+
+ZAM_BUNDLE_ID = moe.crafty.matrix
+ZAM_APP_GROUP = group.moe.crafty.matrix
+
+// App/App.entitlements, ShareExtension/ShareExtension.entitlements, ...
+CODE_SIGN_ENTITLEMENTS = $(TARGET_NAME)/$(TARGET_NAME).entitlements
+
+#include? "Local.xcconfig"

@@ -66,7 +66,7 @@
                 {#if join.status === "failed"}
                     <button
                         onclick={() => void retryJoin(join.key)}
-                        class="flex-shrink-0 p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        class="icon-button flex-shrink-0 p-1"
                         title={t("common.retry")}
                         aria-label={t("common.retry")}
                     >
@@ -74,7 +74,7 @@
                     </button>
                     <button
                         onclick={() => dismissJoin(join.key)}
-                        class="flex-shrink-0 p-1 rounded text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        class="icon-button flex-shrink-0 p-1"
                         title={t("joins.dismiss")}
                         aria-label={t("joins.dismiss")}
                     >

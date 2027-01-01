@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { auth } from "$lib/stores/auth.svelte";
     import { t } from "$lib/i18n";
     import { untrack } from "svelte";
@@ -490,7 +491,7 @@
         data-user-id={member.userId}
         title={deco?.tooltip ?? undefined}
         style="height: {MEMBER_H}px"
-        class="w-[calc(100%-1rem)] text-start flex items-center gap-2 px-2 mx-2 rounded overflow-hidden hover:bg-zam-messageHover transition-colors cursor-pointer group"
+        class="w-[calc(100%-1rem)] text-start flex items-center gap-2 px-2 mx-2 rounded overflow-hidden hover:bg-hover transition-colors group"
     >
         <div class="relative flex-shrink-0">
             <Avatar
@@ -516,7 +517,9 @@
                         ? ''
                         : 'streamer-hide'}"
                 >
-                    {memberDisplayName(member)}
+                    {@html renderPlainTextWithTwemoji(
+                        memberDisplayName(member),
+                    )}
                 </span>
                 {#each deco?.badges ?? [] as badge, i (i)}
                     <span
@@ -557,10 +560,9 @@
             class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide"
         >
             {#if rosterLoading}
-                <span
-                    aria-hidden="true"
-                    class="block h-3 w-20 rounded bg-zam-textMuted/20 animate-pulse"
-                ></span>
+                <span aria-hidden="true" class="block animate-pulse zam-sk-blur"
+                    ><span class="block h-3 w-20 rounded zam-sk"></span></span
+                >
             {:else}
                 {t("memberList.members", {
                     length: roster.large

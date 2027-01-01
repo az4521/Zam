@@ -7,6 +7,7 @@ import {
     getRoomsInSpace,
     getRoomTags,
     isAcceptingInvite,
+    isDirectInvite,
     isRoomLandable,
     isVideoRoom,
     markRoomPendingArrival,
@@ -33,11 +34,16 @@ const STORAGE_KEY = "matrix_last_room_by_space";
 const SPACE_KEY = "matrix_last_space";
 const HOME_SECTION_KEY = "matrix_home_section";
 
-/** With Home split (settings `splitHomeDms`), which part of Home is shown. */
-export type HomeSection = "rooms" | "dms";
+/**
+ * Which part of Home is shown. "dms" needs Home split (`splitHomeDms`);
+ * "outside" is the # button (rooms in no space), there with
+ * `homeShowsAllRooms`, when "rooms" holds every chat.
+ */
+export type HomeSection = "rooms" | "dms" | "outside";
 
 function loadHomeSection(userId: string | null = auth.userId): HomeSection {
-    return readScoped(HOME_SECTION_KEY, userId) === "dms" ? "dms" : "rooms";
+    const stored = readScoped(HOME_SECTION_KEY, userId);
+    return stored === "dms" || stored === "outside" ? stored : "rooms";
 }
 
 function saveHomeSection(section: HomeSection): void {
@@ -84,9 +90,38 @@ function getLastRoom(
     return loadLastRooms(userId)[key] ?? null;
 }
 
-/** Which Home section a room belongs to, by the same test setActiveRoom uses. */
-function homeSectionOf(roomId: string): HomeSection {
-    return getDirectRoomIds().has(roomId) ? "dms" : "rooms";
+/** The Home section on screen: a stored one whose button is gone reads as
+ *  "rooms". */
+export function shownHomeSection(): HomeSection {
+    const section = roomsState.homeSection;
+    if (section === "dms" && !settingsState.splitHomeDms) return "rooms";
+    if (section === "outside" && !settingsState.homeShowsAllRooms)
+        return "rooms";
+    return section;
+}
+
+/** The rooms and DMs Home lists in its current section. */
+export function homeRooms(): { rooms: Room[]; dms: Room[] } {
+    const section = shownHomeSection();
+    if (section === "dms") return { rooms: [], dms: roomsState.directRooms };
+    if (section === "outside")
+        return { rooms: roomsState.orphanRooms, dms: [] };
+    if (settingsState.homeShowsAllRooms)
+        return { rooms: roomsState.groupRooms, dms: roomsState.directRooms };
+    return {
+        rooms: roomsState.orphanRooms,
+        dms: settingsState.splitHomeDms ? [] : roomsState.directRooms,
+    };
+}
+
+/** Whether a room can be seen in a Home section. */
+function inHomeSection(roomId: string, section: HomeSection): boolean {
+    const isDm = getDirectRoomIds().has(roomId);
+    if (section === "dms") return isDm;
+    if (section === "outside")
+        return !isDm && findSpaceForRoom(roomId) === null;
+    if (settingsState.homeShowsAllRooms) return true;
+    return !settingsState.splitHomeDms || !isDm;
 }
 
 /**
@@ -98,8 +133,10 @@ function homeSectionOf(roomId: string): HomeSection {
  */
 function rememberedHomeRoom(section: HomeSection): string | null {
     const id = getLastRoom(null, auth.userId, section);
-    if (!id || !settingsState.splitHomeDms) return id;
-    return homeSectionOf(id) === section ? id : null;
+    if (!id) return id;
+    if (!settingsState.splitHomeDms && !settingsState.homeShowsAllRooms)
+        return id;
+    return inHomeSection(id, section) ? id : null;
 }
 
 /**
@@ -150,6 +187,7 @@ export function reloadLastLocationFromStorage(): void {
 export const roomsState = $state({
     spaces: [] as Room[],
     orphanRooms: [] as Room[],
+    groupRooms: [] as Room[],
     directRooms: [] as Room[],
     invitedRooms: [] as Room[],
     knockedRooms: [] as Room[],
@@ -207,14 +245,25 @@ export const roomsState = $state({
     draftDm: null as { userId: string; encrypt: boolean } | null,
 });
 
+// Every bump recomputes the whole sidebar. A sync delivers its rooms one after
+// another and each of them bumps, so bumps this close together share one tick.
+const UNREAD_TICK_GAP_MS = 100;
+
 let unreadTickQueued = false;
+let lastUnreadTickAt = -Infinity;
+
 export function bumpUnreadTick(): void {
     if (unreadTickQueued) return;
     unreadTickQueued = true;
-    queueMicrotask(() => {
+
+    const tick = () => {
         unreadTickQueued = false;
+        lastUnreadTickAt = performance.now();
         roomsState.unreadTick++;
-    });
+    };
+    const wait = lastUnreadTickAt + UNREAD_TICK_GAP_MS - performance.now();
+    if (wait > 0) setTimeout(tick, wait);
+    else queueMicrotask(tick);
 }
 
 /**
@@ -336,13 +385,27 @@ function sidebarOrderedIds(rooms: readonly Room[]): string[] {
     );
 }
 
-/** The Home rooms the landing chain may pick from: the section on screen when
- *  Home is split, otherwise all of Home. */
+/** The Home rooms the landing chain may pick from: those on screen. */
 function homeLandingIds(): string[] {
-    const rooms = sidebarOrderedIds(roomsState.orphanRooms);
-    const dms = sidebarOrderedIds(roomsState.directRooms);
-    if (!settingsState.splitHomeDms) return [...rooms, ...dms];
-    return roomsState.homeSection === "dms" ? dms : rooms;
+    const { rooms, dms } = homeRooms();
+    return [...sidebarOrderedIds(rooms), ...sidebarOrderedIds(dms)];
+}
+
+/**
+ * Whether the setting hides Home now: it has nothing to show next to its Direct
+ * messages, so no room outside the spaces and no invite to one. False while
+ * nothing at all is loaded, and for a new account.
+ */
+export function isHomeHidden(): boolean {
+    return (
+        settingsState.splitHomeDms &&
+        settingsState.hideEmptyHome &&
+        // Listing every chat, Home is not empty.
+        !settingsState.homeShowsAllRooms &&
+        roomsState.orphanRooms.length === 0 &&
+        roomsState.invitedRooms.every(isDirectInvite) &&
+        roomsState.spaces.length + roomsState.directRooms.length > 0
+    );
 }
 
 /** Set Home's section and persist it. Returns whether it changed. */
@@ -369,14 +432,31 @@ function showHomeSectionRoom(): void {
  * The space bar's Home and Direct messages buttons both come through here.
  */
 export function selectHome(section: HomeSection): void {
+    const overview = settingsState.spaceClickOverview;
     const changed = setHomeSection(section);
     if (roomsState.activeSpaceId === null) {
-        if (changed) showHomeSectionRoom();
+        if (changed) {
+            if (overview) showHomeOverview();
+            else {
+                roomsState.showSpaceHome = false;
+                showHomeSectionRoom();
+            }
+            return;
+        }
+        // Clicking the Home (or DMs) button already on screen toggles between
+        // its landing screen and its room, as clicking the active space does.
+        // With the overview setting the landing screen is what the button
+        // opens, so it stays there.
+        if (roomsState.showSpaceHome && overview) return;
+        if (roomsState.showSpaceHome) {
+            roomsState.showSpaceHome = false;
+            showHomeSectionRoom();
+        } else showHomeOverview();
         return;
     }
     // From a space: set the section first so setActiveSpace(null) restores
-    // that section's room.
-    setActiveSpace(null);
+    // that section's room (or, with the overview setting, lands on Home).
+    setActiveSpace(null, undefined, { overview });
 }
 
 /**
@@ -435,18 +515,43 @@ export function resolveLandingSurface(): void {
     }
 }
 
+/**
+ * Show Home's overview (the no-room Home screen) without changing space or
+ * section. The Home counterpart of `showSpaceHome()`.
+ */
+export function showHomeOverview(): void {
+    if (roomsState.activeSpaceId !== null) return;
+    roomsState.draftDm = null;
+    roomsState.showInbox = false;
+    roomsState.showSpaceHome = true;
+    roomsState.activeRoomId = null;
+    applyDefaultSurface(null);
+    if (interfaceState.isMobile && !settingsState.keepSidebarOpen)
+        interfaceState.leftOpen = false;
+}
+
+/**
+ * Switch to a space (or Home when `spaceId` is null). With `overview` the
+ * switch lands on the space's overview page with no room opened, instead of
+ * its remembered room. Only the space bar passes it; keyboard switching and
+ * every other caller keep opening the room.
+ */
 export function setActiveSpace(
     spaceId: string | null,
     drill?: { parentId: string; name?: string; depth?: number },
+    options?: { overview?: boolean },
 ): void {
     if (spaceId === roomsState.activeSpaceId) return;
+    if (spaceId === null && isHomeHidden()) setHomeSection("dms");
+    const overview = options?.overview === true;
     roomsState.draftDm = null;
-    roomsState.showSpaceHome = false;
+    roomsState.showSpaceHome = overview;
     roomsState.activeSpaceId = spaceId;
-    roomsState.activeRoomId =
-        spaceId === null
-            ? rememberedHomeRoom(roomsState.homeSection)
-            : getLastRoom(spaceId);
+    roomsState.activeRoomId = overview
+        ? null
+        : spaceId === null
+          ? rememberedHomeRoom(roomsState.homeSection)
+          : getLastRoom(spaceId);
     // Restoring a space's last room is a navigation too: if that room is a
     // video room it must land on the call surface, not a stale timeline.
     applyDefaultSurface(roomsState.activeRoomId);
@@ -485,17 +590,18 @@ export function setActiveRoom(roomId: string): void {
     roomsState.activeRoomId = roomId;
     roomsState.showInbox = false;
     roomsState.showSpaceHome = false;
-    // With Home split, the room has to be in the section on screen to be seen:
-    // a DM opens under Direct messages, any other room under Rooms.
-    if (roomsState.activeSpaceId === null && settingsState.splitHomeDms) {
-        const section: HomeSection = getDirectRoomIds().has(roomId)
-            ? "dms"
-            : "rooms";
-        if (section !== roomsState.homeSection) {
-            roomsState.homeSection = section;
-            saveHomeSection(section);
-        }
-    }
+    // The room has to be in the section on screen to be seen. If it isn't, a
+    // DM opens under Direct messages (when split), any other room under Home.
+    if (
+        roomsState.activeSpaceId === null &&
+        (settingsState.splitHomeDms || settingsState.homeShowsAllRooms) &&
+        !inHomeSection(roomId, shownHomeSection())
+    )
+        setHomeSection(
+            settingsState.splitHomeDms && getDirectRoomIds().has(roomId)
+                ? "dms"
+                : "rooms",
+        );
     // Ordinary rooms show their timeline; video rooms show their call. The
     // three call-view entry points re-set this immediately after their own
     // setActiveRoom/navigateToRoom call, which still works either way.
@@ -637,6 +743,7 @@ export function getActiveRoom(): Room | undefined {
     const allRooms = [
         ...roomsState.roomsInSpace,
         ...roomsState.orphanRooms,
+        ...roomsState.groupRooms,
         ...roomsState.directRooms,
     ];
     return allRooms.find((r) => r.roomId === roomsState.activeRoomId);

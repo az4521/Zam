@@ -16,6 +16,7 @@ export interface ThreadInfo {
     replyCount: number;
     latestTs: number;
     latestPreview: string;
+    latestSenderId?: string | null;
     participated: boolean;
     unreadTotal: number;
     unreadHighlight: number;
@@ -30,6 +31,7 @@ export interface ThreadListItem {
     replyCount: number;
     latestTs: number;
     latestPreview: string;
+    latestSenderId?: string | null;
     participated: boolean;
     unreadTotal: number;
     unreadHighlight: number;
@@ -63,6 +65,7 @@ export function buildThreadListItems(threads: ThreadInfo[]): ThreadListItem[] {
             replyCount: t.replyCount,
             latestTs: t.latestTs,
             latestPreview: shapePreview(t.latestPreview),
+            ...(t.latestSenderId ? { latestSenderId: t.latestSenderId } : {}),
             participated: t.participated,
             unreadTotal: t.unreadTotal,
             unreadHighlight: t.unreadHighlight,

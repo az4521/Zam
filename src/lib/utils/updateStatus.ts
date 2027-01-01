@@ -1,4 +1,6 @@
 import { t } from "$lib/i18n";
+import { formatUpdateSize } from "$lib/utils/updateSize";
+
 export type UpdatePhase =
     | "idle"
     | "checking"
@@ -14,6 +16,8 @@ export interface UpdateStatusInput {
     autoEnabled: boolean;
     percent?: number;
     version?: string;
+    /** With "available": bytes to download, when known. */
+    size?: number;
     message?: string;
     /** Which packaged platform is asking. Governs the `downloaded` action:
      *  electron restarts into the new build; android fires the OS installer.
@@ -62,6 +66,7 @@ export function updateStatusView(input: UpdateStatusInput): UpdateStatusView {
         phase,
         percent,
         version,
+        size,
         message,
         platform,
         kind,
@@ -96,23 +101,34 @@ export function updateStatusView(input: UpdateStatusInput): UpdateStatusView {
                 percent: null,
             };
 
-        case "available":
+        case "available": {
             // A found update always offers an explicit download choice — the
             // download only starts once the user confirms. Background
             // auto-download (when the preference is on) is driven solely by the
             // launch check in the main process and surfaces as "downloading",
             // so it never lands here as a stuck "available". A version that
             // failed to install before is still offered, but says so: it is
-            // never fetched on its own.
+            // never fetched on its own. The size is there to decide whether
+            // to wait for Wi-Fi.
+            const details = [
+                version && `v${version}`,
+                size && formatUpdateSize(size),
+            ].filter(Boolean);
+            const suffix = details.length ? ` (${details.join(", ")})` : "";
             return {
                 label: installFailed
-                    ? t("updateStatus.lastInstallFailed", { versionSuffix })
-                    : t("updateStatus.updateAvailable", { versionSuffix }),
+                    ? t("updateStatus.lastInstallFailed", {
+                          versionSuffix: suffix,
+                      })
+                    : t("updateStatus.updateAvailable", {
+                          versionSuffix: suffix,
+                      }),
                 action: "download",
                 actionLabel: t("updateStatus.downloadInstall"),
                 busy: false,
                 percent: null,
             };
+        }
 
         case "downloading": {
             // Name the version being fetched so the target stays visible past

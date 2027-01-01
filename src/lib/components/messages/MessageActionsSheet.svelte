@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import type { Snippet } from "svelte";
     import { t } from "$lib/i18n";
     import Portal from "$lib/components/ui/Portal.svelte";
@@ -12,7 +13,7 @@
     import type { PluginMessageActionView } from "$lib/utils/pluginMessageActions";
     import type { RecentEmoji } from "$lib/utils/recentEmoji";
     import QuickReactionGlyph from "./QuickReactionGlyph.svelte";
-    import { Smile } from "lucide-svelte";
+    import { Smile, SquareCheckBig } from "lucide-svelte";
 
     interface Props {
         /** Ordered rows from `messageActionsMenu`. */
@@ -55,6 +56,11 @@
         onChoose: (key: MessageActionKey) => void;
         /** Run the chosen plugin action. The sheet closes itself first. */
         onChoosePlugin?: (key: string) => void;
+        /**
+         * Enter multi-select mode with this message. Undefined hides the row
+         * (the message can't be selected). The sheet closes itself first.
+         */
+        onSelectMessages?: () => void;
         /** Dismiss the sheet (backdrop tap / Escape / after a choice). */
         onClose: () => void;
     }
@@ -68,6 +74,7 @@
         onQuickReact,
         onChoose,
         onChoosePlugin,
+        onSelectMessages,
         onClose,
     }: Props = $props();
 
@@ -80,9 +87,22 @@
 
     // With the quick-reaction row up top, its + button is the way to the
     // picker, so the list drops its own "Add reaction" row.
-    const listRows = $derived(
+    const actionRows = $derived(
         quickReactions ? rows.filter((r) => r.key !== "react") : rows,
     );
+
+    /** The everyday actions, as tiles with a short label. */
+    const TILE_LABELS: Partial<Record<MessageActionKey, string>> = {
+        reply: t("messageItem.reply"),
+        thread: t("threadPanel.thread"),
+        forward: t("forwardMessageDialog.forward"),
+        edit: t("messageActionsMenu.edit"),
+    };
+    const tiles = $derived(actionRows.filter((r) => r.key in TILE_LABELS));
+    const listRows = $derived(
+        actionRows.filter((r) => !(r.key in TILE_LABELS) && !r.danger),
+    );
+    const dangerRows = $derived(actionRows.filter((r) => r.danger));
 
     function quickReact(item: RecentEmoji) {
         onClose();
@@ -105,6 +125,11 @@
         onChoose(key);
     }
 
+    function selectMessages() {
+        onClose();
+        onSelectMessages?.();
+    }
+
     function runPlugin(key: string) {
         // Close FIRST (release the single modal slot), mirroring core rows:
         // a plugin action may open its own popover/modal.
@@ -112,6 +137,25 @@
         onChoosePlugin?.(key);
     }
 </script>
+
+{#snippet actionRow(row: MessageActionRow)}
+    {@const Icon = ICONS[row.key]}
+    <button
+        role="menuitem"
+        onclick={() => pick(row)}
+        class="w-full h-11 flex items-center gap-3 px-4 text-start text-sm transition-colors hover:bg-hover {row.danger
+            ? 'text-zam-danger'
+            : 'text-zam-textPrimary'}"
+    >
+        <Icon
+            size={20}
+            class="flex-shrink-0 {row.danger
+                ? 'text-zam-danger'
+                : 'text-zam-textMuted'}"
+        />
+        <span class="flex-1 truncate">{row.label}</span>
+    </button>
+{/snippet}
 
 <Portal>
     <BottomSheet {onClose}>
@@ -125,7 +169,7 @@
                 <div class="flex justify-end gap-2">
                     <button
                         onclick={() => (pending = null)}
-                        class="px-4 min-h-11 rounded text-sm font-semibold text-zam-textMuted hover:text-zam-textPrimary hover:bg-zam-messageHover transition-colors"
+                        class="px-4 min-h-11 rounded text-sm font-semibold text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover transition-colors"
                         >{t("common.cancel")}</button
                     >
                     <button
@@ -156,7 +200,7 @@
                                     : `:${item.shortcode}:`}
                             <button
                                 onclick={() => quickReact(item)}
-                                class="w-12 h-12 flex-shrink-0 rounded-full bg-zam-backgroundSecondary hover:bg-zam-messageHover grid place-items-center overflow-hidden transition-colors"
+                                class="w-12 h-12 flex-shrink-0 rounded-full bg-zam-backgroundSecondary hover:bg-hover grid place-items-center overflow-hidden transition-colors"
                                 aria-label={t("messageItem.reactWith", {
                                     emoji: label,
                                 })}
@@ -169,7 +213,7 @@
                         {/if}
                         <button
                             onclick={() => run("react")}
-                            class="w-12 h-12 flex-shrink-0 rounded-full bg-zam-backgroundSecondary hover:bg-zam-messageHover grid place-items-center text-zam-textMuted hover:text-zam-textPrimary transition-colors"
+                            class="w-12 h-12 flex-shrink-0 rounded-full bg-zam-backgroundSecondary hover:bg-hover grid place-items-center text-zam-textMuted hover:text-zam-textPrimary transition-colors"
                             aria-label={t("messageItem.addReaction")}
                         >
                             <Smile size={24} />
@@ -184,17 +228,17 @@
                     of the sheet's swipe-down so dragging a selection can't
                     dismiss it.
                 -->
-                    <div class="px-4 pb-3" data-sheet-no-drag>
+                    <div class="px-3 pb-2" data-sheet-no-drag>
                         <div
-                            class="max-h-[28vh] overflow-y-auto overscroll-contain rounded-lg bg-zam-backgroundSecondary px-3 py-3 flex gap-3 min-w-0"
+                            class="max-h-[22vh] overflow-y-auto overscroll-contain rounded-lg bg-zam-backgroundSecondary px-3 py-2 flex gap-3 min-w-0"
                         >
                             {#if sender}
-                                <div class="w-10 flex-shrink-0 mt-0.5">
+                                <div class="w-8 flex-shrink-0 mt-0.5">
                                     <Avatar
                                         src={sender.avatarSrc}
                                         name={sender.name}
                                         id={sender.id}
-                                        size={40}
+                                        size={32}
                                     />
                                 </div>
                             {/if}
@@ -206,7 +250,9 @@
                                         <span
                                             class="min-w-0 truncate font-semibold text-sm text-zam-textPrimary"
                                             style:color={sender.colour}
-                                            >{sender.name}</span
+                                            >{@html renderPlainTextWithTwemoji(
+                                                sender.name,
+                                            )}</span
                                         >
                                         <span
                                             class="text-xs text-zam-textMuted whitespace-nowrap flex-shrink-0"
@@ -228,41 +274,53 @@
                                 {/if}
                             </div>
                         </div>
-                        {#if preview}
-                            <p class="mt-1.5 text-xs text-zam-textMuted">
-                                {t("messageActionsMenu.selectHint")}
-                            </p>
-                        {/if}
                     </div>
                 {/if}
                 <div
                     role="menu"
                     aria-label={t("messageActionsSheet.messageActions")}
-                    class="pb-1"
                 >
+                    {#if tiles.length > 0}
+                        <div class="tile-group mx-3 mb-1.5">
+                            {#each tiles as row (row.key)}
+                                {@const Icon = ICONS[row.key]}
+                                <button
+                                    role="menuitem"
+                                    onclick={() => pick(row)}
+                                    aria-label={row.label}
+                                    class="flex-1 min-w-0 h-14 flex flex-col items-center justify-center gap-1 rounded bg-zam-backgroundSecondary text-xs font-medium text-zam-textPrimary hover:bg-hover"
+                                >
+                                    <Icon size={20} />
+                                    <span class="max-w-full truncate px-1"
+                                        >{TILE_LABELS[row.key]}</span
+                                    >
+                                </button>
+                            {/each}
+                        </div>
+                    {/if}
                     {#each listRows as row (row.key)}
-                        {@const Icon = ICONS[row.key]}
+                        {@render actionRow(row)}
+                    {/each}
+                    {#if onSelectMessages}
                         <button
                             role="menuitem"
-                            onclick={() => pick(row)}
-                            class="w-full flex items-center gap-3 px-4 py-3 text-start text-sm transition-colors hover:bg-zam-messageHover {row.danger
-                                ? 'text-zam-danger'
-                                : 'text-zam-textPrimary'}"
+                            onclick={selectMessages}
+                            class="w-full h-11 flex items-center gap-3 px-4 text-start text-sm transition-colors hover:bg-hover text-zam-textPrimary"
                         >
-                            <Icon
+                            <SquareCheckBig
                                 size={20}
-                                class="flex-shrink-0 {row.danger
-                                    ? 'text-zam-danger'
-                                    : 'text-zam-textMuted'}"
+                                class="flex-shrink-0 text-zam-textMuted"
                             />
-                            <span class="flex-1 truncate">{row.label}</span>
+                            <span class="flex-1 truncate"
+                                >{t("messageActionsMenu.selectMessages")}</span
+                            >
                         </button>
-                    {/each}
+                    {/if}
                     {#each pluginRows as row (row.entryId)}
                         <button
                             role="menuitem"
                             onclick={() => runPlugin(row.key)}
-                            class="w-full flex items-center gap-3 px-4 py-3 text-start text-sm transition-colors hover:bg-zam-messageHover text-zam-textPrimary"
+                            class="w-full h-11 flex items-center gap-3 px-4 text-start text-sm transition-colors hover:bg-hover text-zam-textPrimary"
                         >
                             {#if row.icon}
                                 <svg
@@ -279,6 +337,9 @@
                             {/if}
                             <span class="flex-1 truncate">{row.label}</span>
                         </button>
+                    {/each}
+                    {#each dangerRows as row (row.key)}
+                        {@render actionRow(row)}
                     {/each}
                 </div>
             </div>

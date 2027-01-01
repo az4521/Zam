@@ -27,11 +27,9 @@ import java.nio.charset.StandardCharsets;
  * invite notification is the same kind of thing: one leave request.
  * (Accept opens the app instead: see ACTION_ACCEPT_INVITE.)
  *
- * Reply is sent from here too, without opening the app: the running page
- * sends it when it holds the account's keys (PushDecryptPlugin.requestReply),
- * otherwise the hidden push page encrypts and sends it
- * (HeadlessDecryptor.sendReply). If neither can, the notification turns into
- * "Reply not sent", which opens the room with the text as a draft.
+ * Reply does not open the app either. The requests themselves run as jobs
+ * ({@link ReplyWorker}, {@link NotificationActionWorker}): Android gives a
+ * notification's broadcast 10 seconds, then kills the process.
  */
 public class MessageActionReceiver extends BroadcastReceiver {
 
@@ -52,9 +50,6 @@ public class MessageActionReceiver extends BroadcastReceiver {
     static final String KEY_RECEIPT_PRIVACY = "matrix_receipt_privacy";
 
     private static final int TIMEOUT_MS = 8000;
-    // A notification broadcast may run about a minute; both waits fit in it.
-    private static final long PAGE_REPLY_TIMEOUT_MS = 15000L;
-    private static final long HEADLESS_REPLY_TIMEOUT_MS = 35000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -75,18 +70,12 @@ public class MessageActionReceiver extends BroadcastReceiver {
         // The user acted on it: take it down right away.
         MatrixMessagingService.cancelRoomNotification(context, userId, roomId);
 
-        final Context app = context.getApplicationContext();
-        final PendingResult pending = goAsync();
-        new Thread(() -> {
-            try {
-                if (decline) declineInvite(app, roomId, userId);
-                else markRead(app, roomId, userId, eventId);
-            } catch (Throwable ignored) {
-                // Best effort: the next sync of the app reconciles.
-            } finally {
-                pending.finish();
-            }
-        }, decline ? "matrix-decline-invite" : "matrix-mark-read").start();
+        try {
+            NotificationActionWorker.enqueue(context, decline, roomId, userId, eventId);
+        } catch (Throwable t) {
+            PushLog.log(context, "notification action could not start ("
+                + t.getClass().getSimpleName() + ")");
+        }
     }
 
     private void onReply(Context context, Intent intent) {
@@ -102,54 +91,13 @@ public class MessageActionReceiver extends BroadcastReceiver {
         if (nonce == null || nonce.isEmpty()) nonce = java.util.UUID.randomUUID().toString();
         // The same intent delivered again sends nothing twice.
         if (!claimReply(context, nonce)) return;
-        final String txnId = "zam-notif-" + nonce;
-
-        final Context app = context.getApplicationContext();
-        final PendingResult pending = goAsync();
-        new Thread(() -> {
-            String how = "none";
-            boolean sent = false;
-            boolean draftKept = false;
-            try {
-                String outcome = PushDecryptPlugin.requestReply(roomId, userId, eventId, text,
-                    PAGE_REPLY_TIMEOUT_MS);
-                if (PushDecryptPlugin.REPLY_SENT.equals(outcome)) {
-                    sent = true;
-                    how = "page";
-                } else if (PushDecryptPlugin.REPLY_FAILED.equals(outcome)) {
-                    // The page kept the text as a draft itself.
-                    draftKept = true;
-                    how = "page failed";
-                } else if (PushDecryptPlugin.REPLY_TIMEOUT.equals(outcome)) {
-                    // It may still send: the hidden page must not send it too.
-                    how = "page timeout";
-                } else {
-                    MatrixMessagingService.SessionRecord session = sessionFor(app, userId);
-                    if (session != null) {
-                        sent = HeadlessDecryptor.sendReply(app, session.homeserverUrl,
-                            session.accessToken, session.userId, session.deviceId, roomId,
-                            eventId, text, txnId, HEADLESS_REPLY_TIMEOUT_MS) != null;
-                        how = "headless";
-                    } else {
-                        how = "no session";
-                    }
-                }
-            } catch (Throwable t) {
-                how = how + " (" + t.getClass().getSimpleName() + ")";
-            } finally {
-                PushLog.log(app, "reply in room " + PushLog.shortId(roomId) + " "
-                    + (sent ? "sent" : "NOT sent") + " via " + how);
-                try {
-                    if (sent) {
-                        MatrixMessagingService.cancelRoomNotification(app, userId, roomId);
-                    } else {
-                        MatrixMessagingService.showReplyNotSent(app, userId, roomId, eventId,
-                            text, draftKept);
-                    }
-                } catch (Throwable ignored) {}
-                pending.finish();
-            }
-        }, "matrix-notif-reply").start();
+        try {
+            ReplyWorker.enqueue(context, roomId, userId, eventId, text, nonce);
+        } catch (Throwable t) {
+            PushLog.log(context, "reply in room " + PushLog.shortId(roomId)
+                + " NOT sent: could not start (" + t.getClass().getSimpleName() + ")");
+            MatrixMessagingService.showReplyNotSent(context, userId, roomId, eventId, text, false);
+        }
     }
 
     /** True the first time a reply nonce is seen; remembers the last 30. */
@@ -169,7 +117,7 @@ public class MessageActionReceiver extends BroadcastReceiver {
     }
 
     /** The signed-in account the notification was posted under, or null (PRIV-02). */
-    private static MatrixMessagingService.SessionRecord sessionFor(Context context,
+    static MatrixMessagingService.SessionRecord sessionFor(Context context,
             String userId) {
         if (userId == null) return null;
         SharedPreferences prefs = context.getSharedPreferences(
@@ -182,13 +130,13 @@ public class MessageActionReceiver extends BroadcastReceiver {
         return MatrixMessagingService.withUsableToken(context, "notification action: ", session);
     }
 
-    private static void declineInvite(Context context, String roomId, String userId)
+    static void declineInvite(Context context, String roomId, String userId)
             throws Exception {
         MatrixMessagingService.SessionRecord session = sessionFor(context, userId);
         if (session == null) return;
         String url = session.homeserverUrl + "/_matrix/client/v3/rooms/"
             + MatrixMessagingService.enc(roomId) + "/leave";
-        boolean ok = request("POST", url, session.accessToken, "{}") != null;
+        boolean ok = request("POST", url, session.login(), "{}") != null;
         PushLog.log(context, "invite to room " + PushLog.shortId(roomId)
             + (ok ? " declined" : " decline failed"));
         if (ok) recordDecline(context, session.userId, roomId);
@@ -229,7 +177,7 @@ public class MessageActionReceiver extends BroadcastReceiver {
         } catch (Throwable ignored) {}
     }
 
-    private static void markRead(Context context, String roomId, String userId, String eventId)
+    static void markRead(Context context, String roomId, String userId, String eventId)
             throws Exception {
         SharedPreferences prefs = context.getSharedPreferences(
             MatrixMessagingService.PREFS, Context.MODE_PRIVATE);
@@ -244,7 +192,7 @@ public class MessageActionReceiver extends BroadcastReceiver {
         String target = eventId;
         if (target == null || target.isEmpty()) {
             // No event on the notification: the newest event in the room.
-            String json = request("GET", base + "/messages?dir=b&limit=1", session.accessToken, null);
+            String json = request("GET", base + "/messages?dir=b&limit=1", session.login(), null);
             if (json == null) return;
             JSONArray chunk = new JSONObject(json).optJSONArray("chunk");
             if (chunk == null || chunk.length() == 0) return;
@@ -255,7 +203,7 @@ public class MessageActionReceiver extends BroadcastReceiver {
         JSONObject body = new JSONObject();
         body.put("m.fully_read", target);
         body.put(receiptsPrivate(prefs, session.userId, roomId) ? "m.read.private" : "m.read", target);
-        request("POST", base + "/read_markers", session.accessToken, body.toString());
+        request("POST", base + "/read_markers", session.login(), body.toString());
     }
 
     private static boolean receiptsPrivate(SharedPreferences prefs, String userId, String roomId) {
@@ -278,14 +226,14 @@ public class MessageActionReceiver extends BroadcastReceiver {
     }
 
     /** Minimal authenticated request; the body on 2xx, else null. */
-    private static String request(String method, String url, String token, String jsonBody)
-            throws Exception {
-        HttpURLConnection conn = ZamProxy.open(new URL(url));
+    private static String request(String method, String url,
+            MatrixMessagingService.Login login, String jsonBody) throws Exception {
+        HttpURLConnection conn = ZamProxy.open(new URL(url), login.userId);
         try {
             conn.setRequestMethod(method);
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
-            conn.setRequestProperty("Authorization", "Bearer " + token);
+            conn.setRequestProperty("Authorization", "Bearer " + login.accessToken);
             if (jsonBody != null) {
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json");

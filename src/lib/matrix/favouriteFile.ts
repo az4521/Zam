@@ -16,6 +16,7 @@ import { parseMxc } from "$lib/utils/mxcUri";
 import { safeDimension } from "$lib/utils/mediaDimensions";
 import { GIF_VIDEO_INFO_FLAGS, isGifVideoInfo } from "$lib/utils/gifVideo";
 import { extensionForMime, withExtension } from "$lib/utils/saveFile";
+import { videoPoster } from "$lib/utils/roomMedia";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 
 export interface EventFavouriteSource {
@@ -279,6 +280,21 @@ onSessionTeardown(() => {
     eventFavouriteBytes = 0;
 });
 
+/** Event reads in flight, so a tile's poster and its file share one. */
+const eventReads = new Map<string, ReturnType<typeof fetchSingleEvent>>();
+function readFavouriteEvent(source: EventFavouriteSource) {
+    const key = eventFavouriteKey(source);
+    const running = eventReads.get(key);
+    if (running) return running;
+    const read = fetchSingleEvent(source.roomId, source.eventId);
+    eventReads.set(key, read);
+    const forget = () => {
+        if (eventReads.get(key) === read) eventReads.delete(key);
+    };
+    read.then(forget, forget);
+    return read;
+}
+
 /** The event a favourite points at: its decrypted GIF and reusable media. Null
  *  when the event is gone or can't be decrypted. Shared across tiles and
  *  picks, so the event is fetched once; failures aren't cached. Bounded LRU
@@ -300,7 +316,7 @@ function loadEventFavourite(
         settled: false,
     };
     entry.promise = (async () => {
-        const ev = await fetchSingleEvent(source.roomId, source.eventId);
+        const ev = await readFavouriteEvent(source);
         const content = ev?.getContent() as
             | {
                   file?: Parameters<typeof fetchDecryptedAttachmentBlob>[0];
@@ -354,6 +370,48 @@ export function resolveEventFavouriteUrl(
     source: EventFavouriteSource,
 ): Promise<string | null> {
     return loadEventFavourite(source).then((found) => found?.url ?? null);
+}
+
+/** An object URL of the thumbnail a favourited video was sent with, or null
+ *  when it has none. The caller owns the URL and revokes it. */
+export async function resolveEventFavouritePoster(
+    source: EventFavouriteSource,
+): Promise<string | null> {
+    try {
+        const ev = await readFavouriteEvent(source);
+        const poster = videoPoster(ev?.getContent());
+        if (!poster) return null;
+        if (poster.kind === "plain")
+            return await resolveMediaPoster(poster.mxc);
+        return await fetchDecryptedAttachmentBlob(
+            poster.file,
+            poster.mimetype ?? "image/jpeg",
+        );
+    } catch {
+        return null;
+    }
+}
+
+/** The same for a plaintext video, from the poster URL it was starred with. */
+export async function resolveMediaPoster(
+    url: string | undefined,
+): Promise<string | null> {
+    const http = url && matrixMediaMxc(url) ? homeserverMediaUrl(url) : null;
+    if (!http) return null;
+    try {
+        return await fetchAttachmentBlob(http);
+    } catch {
+        return null;
+    }
+}
+
+/** The object URL of a favourite already loaded this session, read without
+ *  waiting, or null when it has not settled. Lets a tile paint at once. */
+export function cachedEventFavouriteUrl(
+    source: EventFavouriteSource,
+): string | null {
+    const entry = eventFavourites.get(eventFavouriteKey(source));
+    return entry?.settled && entry.url ? entry.url : null;
 }
 
 /** The pointed-at GIF as a File, ready to attach to the composer. Carries the
@@ -519,6 +577,11 @@ function homeserverThumbnailUrl(url: string): string | null {
  *  session's homeserver. */
 export function isMatrixMediaUrl(url: string): boolean {
     return !!homeserverMediaUrl(url);
+}
+
+/** Whether `url` is a Matrix download or thumbnail URL, as a tile loads one. */
+export function isHomeserverPictureUrl(url: string): boolean {
+    return !!(homeserverMediaUrl(url) ?? homeserverThumbnailUrl(url));
 }
 
 /** The file at a Matrix media URL, ready to attach to the composer. Used for

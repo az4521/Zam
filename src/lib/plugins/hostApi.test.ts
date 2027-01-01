@@ -5,6 +5,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("../matrix/client", () => ({
     sendReaction: vi.fn().mockResolvedValue(undefined),
     getClient: vi.fn().mockReturnValue({ __sentinel: "client" }),
+    fetchOpenIdToken: vi.fn().mockResolvedValue({
+        access_token: "tok",
+        token_type: "Bearer",
+        matrix_server_name: "example.org",
+        expires_in: 3600,
+    }),
 }));
 vi.mock("../matrix/pluginHost", () => ({
     sendEventContent: vi.fn().mockResolvedValue("$evt"),
@@ -36,6 +42,7 @@ import { createRegistryData, countEntries } from "./registry";
 import type { Manifest } from "./manifest";
 import { hostBridge } from "./hostBridge";
 import * as richPresence from "../stores/richPresence.svelte";
+import { setCachedProfile } from "../stores/profileFields.svelte";
 
 const manifest = (id: string): Manifest => ({
     id,
@@ -70,6 +77,23 @@ describe("buildHostApi — registration + cleanup", () => {
         d.dispose();
         d.dispose(); // idempotent
         expect(registry.commands.length).toBe(0);
+    });
+
+    it("addTweetHosts keeps normalized hosts and drops the rest", () => {
+        const registry = createRegistryData();
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: manifest("a"),
+            registry,
+            appVersion: "1.2.3",
+        });
+        const d = host.zam.messages.addTweetHosts([
+            "www.Mirror.example",
+            "not a host",
+        ]);
+        expect(registry.tweetHosts[0].value).toEqual(["mirror.example"]);
+        d.dispose();
+        expect(registry.tweetHosts).toEqual([]);
     });
 
     it("disposeAll removes ALL of a plugin's entries across kinds, leaves others", () => {
@@ -687,5 +711,120 @@ describe("buildHostApi — call and midi capabilities", () => {
         await expect(zam.midi.play(new ArrayBuffer(1))).rejects.toThrow(
             /"midi" capability/,
         );
+    });
+});
+
+describe("buildHostApi — matrix.getOpenIdToken", () => {
+    const build = (capabilities?: string[]) =>
+        buildHostApi({
+            pluginId: "p",
+            manifest: { ...manifest("p"), capabilities },
+            registry: createRegistryData(),
+            appVersion: "1",
+        });
+
+    it("needs the openid capability, and requests no token without it", async () => {
+        await expect(
+            build(["messages:read"]).zam.matrix.getOpenIdToken(),
+        ).rejects.toThrow(/"openid" capability/);
+        expect(client.fetchOpenIdToken).not.toHaveBeenCalled();
+    });
+
+    it("returns the homeserver's token with the capability", async () => {
+        await expect(
+            build(["openid"]).zam.matrix.getOpenIdToken(),
+        ).resolves.toEqual({
+            access_token: "tok",
+            token_type: "Bearer",
+            matrix_server_name: "example.org",
+            expires_in: 3600,
+        });
+    });
+});
+
+describe("buildHostApi — rooms.addMentionBadge", () => {
+    const spec = {
+        label: "Pings",
+        color: "accent" as const,
+        match: () => true,
+    };
+
+    it("needs the messages:read capability", () => {
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: manifest("a"),
+            registry: createRegistryData(),
+            appVersion: "1.2.3",
+        });
+        expect(() => host.zam.rooms.addMentionBadge(spec)).toThrow(
+            /messages:read/,
+        );
+    });
+
+    it("registers with the capability, and dispose removes it", () => {
+        const registry = createRegistryData();
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: { ...manifest("a"), capabilities: ["messages:read"] },
+            registry,
+            appVersion: "1.2.3",
+        });
+        const d = host.zam.rooms.addMentionBadge(spec);
+        expect(registry.mentionBadges.map((e) => e.value.label)).toEqual([
+            "Pings",
+        ]);
+        d.dispose();
+        expect(registry.mentionBadges.length).toBe(0);
+    });
+
+    it("rejects a bad colour, label or match", () => {
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: { ...manifest("a"), capabilities: ["messages:read"] },
+            registry: createRegistryData(),
+            appVersion: "1.2.3",
+        });
+        expect(() =>
+            host.zam.rooms.addMentionBadge({
+                ...spec,
+                color: "pink" as never,
+            }),
+        ).toThrow(/color/);
+        expect(() =>
+            host.zam.rooms.addMentionBadge({ ...spec, label: "" }),
+        ).toThrow(/label/);
+        expect(() =>
+            host.zam.rooms.addMentionBadge({
+                ...spec,
+                match: undefined as never,
+            }),
+        ).toThrow(/match/);
+    });
+});
+
+describe("buildHostApi: shared profile cache", () => {
+    it("hands out copies, reports changes, and stops on unload", () => {
+        const host = buildHostApi({
+            pluginId: "a",
+            manifest: manifest("a"),
+            registry: createRegistryData(),
+            appVersion: "1",
+        });
+        const user = "@bob:example.org";
+        const seen: string[] = [];
+        host.zam.matrix.onProfileChange((id) => seen.push(id));
+
+        setCachedProfile(user, { "org.example.field": { a: 1 } });
+        expect(seen).toEqual([user]);
+
+        const copy = host.zam.matrix.getCachedProfile(user)!;
+        (copy["org.example.field"] as { a: number }).a = 2;
+        expect(host.zam.matrix.getCachedProfile(user)).toEqual({
+            "org.example.field": { a: 1 },
+        });
+
+        host.disposeAll();
+        setCachedProfile(user, {});
+        expect(seen).toEqual([user]);
     });
 });

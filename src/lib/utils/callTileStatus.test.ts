@@ -5,6 +5,7 @@ import {
     rosterCallStatus,
     devicesByUser,
     deviceLabel,
+    rosterVideoStatus,
 } from "./callTileStatus";
 
 describe("deviceCountByUser", () => {
@@ -235,5 +236,35 @@ describe("deviceLabel", () => {
         expect(deviceLabel("D2", null, false, "This device")).toBe("D2");
         expect(deviceLabel("D3", undefined, false, "This device")).toBe("D3");
         expect(deviceLabel("D4", "   ", false, "This device")).toBe("D4");
+    });
+});
+
+describe("rosterVideoStatus", () => {
+    const tiles = [
+        { userId: "@a:x", source: "screenshare" },
+        { userId: "@a:x", source: "camera" },
+        { userId: "@b:x", source: "camera" },
+    ];
+
+    it("reports a share and a camera for the user who has each", () => {
+        expect(rosterVideoStatus(tiles, "@a:x")).toEqual({
+            sharing: true,
+            camera: true,
+        });
+        expect(rosterVideoStatus(tiles, "@b:x")).toEqual({
+            sharing: false,
+            camera: true,
+        });
+    });
+
+    it("reports nothing for someone with no tiles, or no tiles at all", () => {
+        expect(rosterVideoStatus(tiles, "@c:x")).toEqual({
+            sharing: false,
+            camera: false,
+        });
+        expect(rosterVideoStatus([], "@a:x")).toEqual({
+            sharing: false,
+            camera: false,
+        });
     });
 });

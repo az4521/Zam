@@ -2,12 +2,15 @@
 //
 // Browsers and Electron: the usual `<a download>` click. Android (Capacitor
 // WebView): that is a silent no-op, since the WebView has no download manager
-// for blob: URLs, so the bytes go through the native MediaSaver plugin
-// (android/.../MediaSaverPlugin.java) into the Downloads folder.
+// for blob: URLs, so the bytes go through native code into the Downloads
+// folder, a block at a time (nativeFileSink.ts). iOS does the same, except that
+// images and videos go to the photo library through the MediaSaver plugin.
 import { t } from "$lib/i18n";
 
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import { isMobileNative } from "./mobileNative";
+import { isIos, isMobileNative } from "./mobileNative";
+import { StorageFullError, saveChunksNatively } from "./nativeFileSink";
+import { BLOCK_SIZE } from "./fileTransfer";
 import { safeAttachmentMimeType } from "./attachmentMime";
 import { showToast } from "$lib/stores/toasts.svelte";
 
@@ -21,8 +24,53 @@ interface MediaSaverPlugin {
 
 const MediaSaver = registerPlugin<MediaSaverPlugin>("MediaSaver");
 
-function isAndroid(): boolean {
+function isNativeShell(): boolean {
     return Capacitor.isNativePlatform() && isMobileNative();
+}
+
+/** Whether a file of this type is saved a block at a time by native code, so
+ *  a download can go to disk as it arrives instead of being held in memory.
+ *  On iOS an unknown type may turn out to be for the photo library. */
+export function savesInBlocks(mime: string | null | undefined): boolean {
+    if (!isNativeShell()) return false;
+    return !isIos() || (!!mime && !/^\s*(image|video)\//i.test(mime));
+}
+
+/** The message for a failed save: `fallback`, unless the device is full. */
+export function saveErrorText(err: unknown, fallback: string): string {
+    return err instanceof StorageFullError
+        ? t("fileOffer.failedStorageFull")
+        : fallback;
+}
+
+/** Save a blob from inside the mobile app and say so. */
+async function saveNatively(
+    blob: Blob,
+    name: string,
+    mime: string,
+): Promise<void> {
+    const mimeType = mime || "application/octet-stream";
+    if (savesInBlocks(mimeType)) {
+        let at = 0;
+        await saveChunksNatively(
+            async () => {
+                if (at >= blob.size) return null;
+                const part = blob.slice(at, at + BLOCK_SIZE);
+                at += BLOCK_SIZE;
+                return new Uint8Array(await part.arrayBuffer());
+            },
+            name,
+            mimeType,
+            blob.size,
+        );
+    } else {
+        await MediaSaver.save({
+            data: await blobToBase64(blob),
+            filename: name,
+            mimeType,
+        });
+    }
+    showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
 }
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -33,6 +81,9 @@ const EXT_BY_MIME: Record<string, string> = {
     "image/avif": "avif",
     "image/heic": "heic",
     "image/heif": "heif",
+    "image/heic-sequence": "heics",
+    "image/avci": "avci",
+    "image/avcs": "avcs",
     "image/jxl": "jxl",
     "image/svg+xml": "svg",
     "image/bmp": "bmp",
@@ -41,6 +92,8 @@ const EXT_BY_MIME: Record<string, string> = {
     "video/quicktime": "mov",
     "audio/mpeg": "mp3",
     "audio/ogg": "ogg",
+    "audio/x-matroska": "mka",
+    "audio/matroska": "mka",
     "application/pdf": "pdf",
 };
 
@@ -94,14 +147,14 @@ export async function saveObjectUrl(
     opts: { quiet?: boolean } = {},
 ): Promise<void> {
     const quietSave = opts.quiet ? window.desktop?.saveToDownloads : undefined;
-    // The bytes are only needed by the quiet and Android paths; the anchor
+    // The bytes are only needed by the quiet and mobile app paths; the anchor
     // download below uses the URL directly. Re-reading a large blob URL can
     // reject ("Failed to fetch"), which must not fail an otherwise fine save.
     let blob: Blob | null = null;
     try {
         blob = await (await fetch(objectUrl)).blob();
     } catch (err) {
-        if (quietSave || isAndroid()) throw err;
+        if (quietSave || isNativeShell()) throw err;
     }
     if (blob) name = withExtension(name, blob.type);
     // Desktop shift+click: skip the save dialog and drop the file straight
@@ -111,13 +164,8 @@ export async function saveObjectUrl(
         showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
         return;
     }
-    if (isAndroid() && blob) {
-        await MediaSaver.save({
-            data: await blobToBase64(blob),
-            filename: name,
-            mimeType: blob.type || "application/octet-stream",
-        });
-        showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
+    if (isNativeShell() && blob) {
+        await saveNatively(blob, name, blob.type);
         return;
     }
     downloadObjectUrl(objectUrl, name);
@@ -127,7 +175,7 @@ export async function saveObjectUrl(
  * Save `blob` to disk as `name` without altering its bytes. When `opts.mime`
  * is passed (e.g. for an `image/svg+xml` download whose blob type is pinned to
  * `application/octet-stream`), it supplies the missing-extension hint and the
- * Android MediaSaver MIME without creating a scriptable `blob:` URL.
+ * mobile app's MIME without creating a scriptable `blob:` URL.
  */
 export async function saveBlob(
     blob: Blob,
@@ -142,13 +190,8 @@ export async function saveBlob(
         showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
         return;
     }
-    if (isAndroid()) {
-        await MediaSaver.save({
-            data: await blobToBase64(blob),
-            filename: name,
-            mimeType: effectiveMime || "application/octet-stream",
-        });
-        showToast(t("saveFile.savedToDownloads"), { tone: "accent" });
+    if (isNativeShell()) {
+        await saveNatively(blob, name, effectiveMime);
         return;
     }
     const safeType = safeAttachmentMimeType(blob.type);

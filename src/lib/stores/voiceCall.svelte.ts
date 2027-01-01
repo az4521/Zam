@@ -1,3 +1,4 @@
+import { tForPlatform } from "$lib/i18n/appText";
 import { t } from "$lib/i18n";
 import { untrack } from "svelte";
 import { bindingFor } from "$lib/stores/keybinds.svelte";
@@ -155,7 +156,7 @@ import { interfaceState, showCallView } from "$lib/stores/interface.svelte";
 import { navigateToRoom, roomsState } from "$lib/stores/rooms.svelte";
 import { callPipState, closePipWindow } from "$lib/stores/callPip.svelte";
 import { matrixErrorMessage } from "$lib/utils/knock";
-import { micErrorMessage } from "$lib/utils/micErrorMessage";
+import { micErrorAction, micErrorMessage } from "$lib/utils/micErrorMessage";
 import { isChunkLoadError } from "$lib/utils/chunkLoadError";
 import {
     startNativeCall,
@@ -178,7 +179,9 @@ const MODEL_PREFETCH_DELAY_MS = 15_000;
  *  this page fails instantly and identically — retrying is pointless and only
  *  a reload clears it. Say that, instead of toasting the raw
  *  "Failed to fetch dynamically imported module: …/CkYjDUEM.js". */
-const CHUNK_LOAD_MESSAGE = t("voiceCall.couldnTLoadTheCallComponent");
+const CHUNK_LOAD_MESSAGE = tForPlatform(
+    "voiceCall.couldnTLoadTheCallComponent",
+);
 
 // Active-call view state plus a tick for "who is in a call" derivations
 // anywhere in the app (room list, banners). Media/SDK wiring stays in
@@ -224,6 +227,8 @@ class VoiceCallState {
     );
     /** Who watches which screen share (see utils/shareWatchers). */
     shareWatchers = $state<WatchingMap>({});
+    /** Devices whose app never says what it watches: counted as watching. */
+    silentDevices = $state<string[]>([]);
     /** Our own screen share has system audio published. */
     ownShareAudio = $state(false);
     /** Our own share's sound is muted (reset when a share starts or ends). */
@@ -745,6 +750,7 @@ export function initVoiceCall(): () => void {
             voiceCallState.mutedByDeafen = false;
             voiceCallState.speakingMemberIds = [];
             voiceCallState.shareWatchers = {};
+            voiceCallState.silentDevices = [];
             voiceCallState.ownShareAudio = false;
             voiceCallState.shareAudioMuted = false;
             voiceCallState.mutedIdentities = [];
@@ -822,8 +828,9 @@ export function initVoiceCall(): () => void {
     const unsubSpeakers = onActiveSpeakersChanged((ids) => {
         voiceCallState.speakingMemberIds = ids;
     });
-    const unsubWatchers = onShareWatchersChanged((watching) => {
+    const unsubWatchers = onShareWatchersChanged((watching, silent) => {
         voiceCallState.shareWatchers = watching;
+        voiceCallState.silentDevices = silent;
     });
     const unsubMutes = onParticipantMuteChanged((ids) => {
         const prev = new Set(voiceCallState.mutedIdentities);
@@ -848,6 +855,7 @@ export function initVoiceCall(): () => void {
         voiceCallState.micMuted = true;
         showErrorToast(
             micErrorMessage(err) ?? t("voiceCall.joinedWithoutAMicrophone"),
+            micErrorAction(err),
         );
     });
     // Android system call stack: hang-up / hold / mute from the notification,

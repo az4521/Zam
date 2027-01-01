@@ -103,6 +103,8 @@ export interface MicChainOptions {
     /** Run FastEnhancer on the GPU ($lib/audio/fastenhancerGpu), falling
      *  back to its CPU worklet where that can't run or keep up. */
     feGpu?: boolean;
+    /** Try WebNN (an NPU) for FastEnhancer before the GPU and the CPU. */
+    feNpu?: boolean;
 }
 
 const NORMALIZE_TICK_MS = 100;
@@ -362,9 +364,14 @@ export function createMicChain(
     // FastEnhancer, on the GPU when asked for and it runs there.
     const spliceFastEnhancer = (
         model: FastEnhancerModel = "base",
+        backends: ("webnn" | "webgpu")[] = [
+            ...(opts.feNpu ? (["webnn"] as const) : []),
+            ...(opts.feGpu ? (["webgpu"] as const) : []),
+        ],
     ): Promise<DenoiseEngine | null> => {
-        if (!opts.feGpu) return spliceFastEnhancerCpu(model);
-        return createFastEnhancerGpuNode(ctx, model).then(
+        const [backend, ...rest] = backends;
+        if (!backend) return spliceFastEnhancerCpu(model);
+        return createFastEnhancerGpuNode(ctx, model, backend).then(
             (g) => {
                 if (destroyed) {
                     g.close();
@@ -374,7 +381,7 @@ export function createMicChain(
                 // takes over; the GPU node carries on until it is in.
                 g.onFailure = (reason) => {
                     console.warn(
-                        `FastEnhancer on the GPU failed (${reason}): CPU`,
+                        `FastEnhancer on ${backend} failed (${reason}): CPU`,
                     );
                     if (!destroyed && gpu === g)
                         void spliceFastEnhancerCpu(model);
@@ -389,8 +396,8 @@ export function createMicChain(
                 return e;
             },
             (err) => {
-                console.info("FastEnhancer can't run on the GPU here:", err);
-                return destroyed ? null : spliceFastEnhancerCpu(model);
+                console.info(`FastEnhancer can't run on ${backend} here:`, err);
+                return destroyed ? null : spliceFastEnhancer(model, rest);
             },
         );
     };

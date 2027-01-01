@@ -47,7 +47,7 @@ apps:
         vapid_claims_sub: "mailto:admin@example.com"
 ```
 
-The Companion PWA registers pushers with `events_only: true` so Sygnal drops non-event badge/clear pushes server-side before sending them to Apple Web Push (preventing iOS from revoking the push subscription after 3 silent/non-visible pushes).
+The Companion PWA registers pushers with `events_only: false`, so Sygnal forwards count-only badge and clear pushes as well as event pushes. iOS revokes a Web Push subscription after about 3 pushes that show no notification, so the service worker answers every push with a notification that is shown and closed at once (silent, unique tag). Badge pushes also dismiss notifications for rooms that were read on another device, and notifications for redacted events. Existing installs pick up the flag when the PWA is opened again while push is enabled (a silent re-register runs on open).
 
 ## iOS Setup Flow
 

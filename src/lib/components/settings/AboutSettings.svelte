@@ -1,4 +1,6 @@
 <script lang="ts">
+    import SettingRow from "$lib/components/settings/SettingRow.svelte";
+    import DisclosureArrow from "$lib/components/ui/DisclosureArrow.svelte";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
     import {
@@ -9,7 +11,12 @@
         reloadToLatest,
         type UpdateInfo,
     } from "$lib/update";
-    import { DOWNLOAD_URL, GITHUB_URL, WEBSITE_URL } from "$lib/links";
+    import {
+        DOWNLOAD_URL,
+        GITHUB_URL,
+        PUSH_GATEWAY_SOURCE_URL,
+        WEBSITE_URL,
+    } from "$lib/links";
     import { clearCacheAndReload } from "$lib/matrix/client";
     import ToggleSwitch from "$lib/components/ui/ToggleSwitch.svelte";
     import WhatsNew from "./WhatsNew.svelte";
@@ -18,6 +25,7 @@
         type UpdateStatusInput,
         type UpdateStatusView,
     } from "$lib/utils/updateStatus";
+    import { updateAssetSize } from "$lib/utils/updateSize";
     import {
         isDesktopUpdater,
         desktopCheck,
@@ -36,15 +44,18 @@
         apkDownloadInFlight,
         installApk,
         installedBy,
+        downloadedApk,
         canInstall,
         openUnknownSourcesSettings,
     } from "$lib/androidUpdater";
     import {
         settingsState,
         setAutoUpdateEnabled,
+        setAutoUpdateOnMetered,
     } from "$lib/stores/settings.svelte";
     import {
         androidBundleStep,
+        mayAutoDownloadUpdate,
         updateBannerState,
     } from "$lib/stores/updateBanner.svelte";
     import { webBundleApply, webBundleSetAuto } from "$lib/androidWebBundle";
@@ -77,6 +88,11 @@
     const view = $derived(
         updateStatusView({
             ...desktopStatus,
+            // The app-wide watch looks the size up.
+            size:
+                updateBannerState.status.version === desktopStatus.version
+                    ? updateBannerState.status.size
+                    : undefined,
             autoEnabled: settingsState.autoUpdateEnabled,
         }),
     );
@@ -116,7 +132,10 @@
         // check's events while unsubscribed), then subscribe. The callback only
         // assigns `desktopStatus` (which this body never reads), so there is no
         // reactive loop; the returned unsub is the cleanup.
-        desktopSetAutoDownload(settingsState.autoUpdateEnabled);
+        desktopSetAutoDownload(
+            settingsState.autoUpdateEnabled,
+            settingsState.autoUpdateOnMetered,
+        );
         desktopCheck();
         // Merge, don't replace: the main process omits `version` on the
         // `downloading` event, so carrying the prior status forward keeps the
@@ -153,7 +172,8 @@
         try {
             // A release that only changes the web UI updates as a bundle; the
             // APK flow below must not also offer it.
-            if (await androidBundleStep(manual ? "offer" : "auto")) return;
+            const auto = !manual && (await mayAutoDownloadUpdate());
+            if (await androidBundleStep(auto ? "download" : "offer")) return;
             const result = await checkForUpdate();
             info = result;
             if (!result.updateAvailable) {
@@ -176,16 +196,30 @@
                 };
                 return;
             }
+            // Downloaded before the app was last closed: ready to install.
+            const ready = await downloadedApk(
+                versionCodeFromSemver(result.latest ?? ""),
+            );
+            if (ready) {
+                androidApkPath = ready;
+                androidStatus = {
+                    ...androidStatus,
+                    phase: "downloaded",
+                    version: result.latest,
+                };
+                return;
+            }
             androidStatus = {
                 ...androidStatus,
                 phase: "available",
                 version: result.latest,
+                size: updateAssetSize(result.assets ?? [], "shell", "android"),
             };
             // Auto-download only on a background (app-open) check when the
-            // toggle is on — a manual "Check for updates" tap stays confirm-
+            // toggles allow it on this connection. A manual "Check for updates" tap stays confirm-
             // gated: it just shows the "Download" choice. (Android still ends in
             // a manual Install tap; it can't self-install a sideloaded APK.)
-            if (!manual && settingsState.autoUpdateEnabled) {
+            if (auto) {
                 await androidDownload();
             }
         } catch (checkError) {
@@ -287,8 +321,13 @@
         // "available" keeps its explicit "Download & install" choice, so
         // flipping this setting never starts an unconfirmed download.
         setAutoUpdateEnabled(next);
-        desktopSetAutoDownload(next);
+        desktopSetAutoDownload(next, settingsState.autoUpdateOnMetered);
         webBundleSetAuto(next);
+    }
+
+    function onToggleMetered(next: boolean): void {
+        setAutoUpdateOnMetered(next);
+        desktopSetAutoDownload(settingsState.autoUpdateEnabled, next);
     }
 
     function clearCache() {
@@ -339,7 +378,7 @@
         <button
             onclick={run}
             disabled={v.busy}
-            class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+            class="button button-secondary flex-shrink-0"
         >
             {v.actionLabel}
         </button>
@@ -347,7 +386,7 @@
 {/snippet}
 
 {#snippet updaterStatus(v: UpdateStatusView, autoDesc: string)}
-    <div class="py-2 border-b border-zam-divider space-y-2">
+    <div class="setting-row setting-row-tall space-y-2">
         <p class="text-sm text-zam-textMuted">{v.label}</p>
         {#if v.percent !== null}
             <div
@@ -360,29 +399,33 @@
             </div>
         {/if}
     </div>
-    <div class="flex items-center gap-3 py-2">
-        <div class="flex-1 min-w-0">
-            <p class="text-sm text-zam-textPrimary">
-                {t("aboutSettings.automaticUpdates")}
-            </p>
-            <p class="text-xs text-zam-textMuted">{autoDesc}</p>
-        </div>
+    <SettingRow title={t("aboutSettings.automaticUpdates")} hint={autoDesc}>
         <ToggleSwitch
             checked={settingsState.autoUpdateEnabled}
             onChange={onToggleAuto}
             label={t("aboutSettings.automaticUpdates")}
         />
-    </div>
+    </SettingRow>
+    {#if settingsState.autoUpdateEnabled}
+        <SettingRow
+            title={t("aboutSettings.updateOnMetered")}
+            hint={t("aboutSettings.updateOnMeteredHint")}
+        >
+            <ToggleSwitch
+                checked={settingsState.autoUpdateOnMetered}
+                onChange={onToggleMetered}
+                label={t("aboutSettings.updateOnMetered")}
+            />
+        </SettingRow>
+    {/if}
 {/snippet}
 
 <div class="space-y-6">
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("aboutSettings.version")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
+        <div class="setting-row">
             <div class="flex-1 min-w-0">
                 <p class="text-sm text-zam-textPrimary">Zam</p>
                 <p class="text-xs text-zam-textMuted">
@@ -395,6 +438,13 @@
                         rel="noopener noreferrer"
                         class="text-xs text-zam-accent hover:underline"
                         >{t("aboutSettings.sourceCodeOnGitHub")}</a
+                    >
+                    <a
+                        href={PUSH_GATEWAY_SOURCE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-xs text-zam-accent hover:underline"
+                        >{t("aboutSettings.pushGatewaySource")}</a
                     >
                     {#if !CAN_INSTALL_UPDATE && !isMobileNative()}
                         <a
@@ -422,7 +472,7 @@
                 <button
                     onclick={check}
                     disabled={checking}
-                    class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+                    class="button button-secondary flex-shrink-0"
                 >
                     {checking
                         ? t("common.checking")
@@ -432,43 +482,33 @@
         </div>
 
         {#if isDesktopUpdater()}
-            {@render updaterStatus(
-                view,
-                "Download and install updates automatically.",
-            )}
+            {@render updaterStatus(view, t("aboutSettings.autoUpdateHint"))}
         {:else if isAndroidUpdater()}
             {@render updaterStatus(
                 androidView,
-                "Download updates automatically. Installing still needs one tap.",
+                t("aboutSettings.autoUpdateOneTapHint"),
             )}
         {/if}
     </section>
 
     {#if installPrompt.canPrompt || installPrompt.iosManualHint}
         <section>
-            <div
-                class="flex items-center gap-3 py-2 border-b border-zam-divider"
+            <SettingRow
+                title={t("aboutSettings.installApp")}
+                hint={installPrompt.iosManualHint
+                    ? t("aboutSettings.installIosHint")
+                    : t("aboutSettings.installAppDesc")}
             >
-                <div class="flex-1 min-w-0">
-                    <p class="text-sm text-zam-textPrimary">
-                        {t("aboutSettings.installApp")}
-                    </p>
-                    <p class="text-xs text-zam-textMuted">
-                        {installPrompt.iosManualHint
-                            ? t("aboutSettings.installIosHint")
-                            : t("aboutSettings.installAppDesc")}
-                    </p>
-                </div>
                 {#if installPrompt.canPrompt}
                     <button
                         onclick={installApp}
                         disabled={installing}
-                        class="px-3 py-1.5 rounded text-sm font-medium bg-zam-accent hover:bg-zam-accentHover text-white transition-colors disabled:opacity-50 flex-shrink-0"
+                        class="button button-primary flex-shrink-0"
                     >
                         {t("aboutSettings.install")}
                     </button>
                 {/if}
-            </div>
+            </SettingRow>
         </section>
     {/if}
 
@@ -490,7 +530,7 @@
                 <button
                     onclick={() => apply(info!)}
                     disabled={reloading}
-                    class="px-4 py-2 rounded text-sm font-semibold bg-zam-accent hover:bg-zam-accentHover text-white transition-colors flex-shrink-0 disabled:opacity-50"
+                    class="button button-primary flex-shrink-0"
                 >
                     {reloading
                         ? t("aboutSettings.reloading")
@@ -509,38 +549,30 @@
     <WhatsNew />
 
     <section>
-        <p
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide mb-2"
-        >
+        <p class="section-heading mb-2">
             {t("aboutSettings.troubleshooting")}
         </p>
-        <div class="flex items-center gap-3 py-2 border-b border-zam-divider">
-            <div class="flex-1 min-w-0">
-                <p class="text-sm text-zam-textPrimary">
-                    {t("aboutSettings.clearCacheAndResync")}
-                </p>
-                <p class="text-xs text-zam-textMuted">
-                    {t("aboutSettings.reDownloadsYourRoomsFromThe")}
-                </p>
-            </div>
+        <SettingRow
+            title={t("aboutSettings.clearCacheAndResync")}
+            hint={t("aboutSettings.reDownloadsYourRoomsFromThe")}
+        >
             <button
                 onclick={clearCache}
                 disabled={clearingCache}
-                class="px-3 py-1.5 rounded text-sm font-medium bg-zam-backgroundTertiary hover:bg-zam-messageHover text-zam-textPrimary transition-colors disabled:opacity-50 flex-shrink-0"
+                class="button button-secondary flex-shrink-0"
             >
                 {clearingCache
                     ? t("aboutSettings.resyncing")
                     : t("aboutSettings.clearCache")}
             </button>
-        </div>
+        </SettingRow>
     </section>
 
     <!-- Attribution for the bundled sound bank's sources. Collapsed: it's
          for the record, not something anyone needs to see day to day. -->
     <details class="group">
-        <summary
-            class="text-xs font-semibold text-zam-textMuted uppercase tracking-wide cursor-pointer select-none hover:text-zam-textPrimary"
-        >
+        <summary class="section-heading select-none hover:text-zam-textPrimary"
+            ><DisclosureArrow />
             {t("aboutSettings.credits")}
         </summary>
         <div class="py-2 space-y-1">
