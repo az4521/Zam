@@ -39,6 +39,7 @@
         ensureRoomMembers,
         searchUserDirectory,
         getCustomEmojis,
+        getCustomEmojiIndex,
         mxcToHttp,
         sendTyping,
         onTypingEvent,
@@ -1007,11 +1008,7 @@
     const emojiCandidates = $derived.by((): EmojiCandidate[] =>
         emojiQuery === null
             ? []
-            : rankEmojiCandidates(
-                  emojiQuery,
-                  getCustomEmojis(room, roomsState.activeSpaceId),
-                  emojiAll,
-              ),
+            : rankEmojiCandidates(emojiQuery, emojiIndex().list, emojiAll),
     );
 
     $effect(() => {
@@ -1036,6 +1033,16 @@
         void pluginRegistry.tick;
         if (!roomId) return [];
         return pluginComposerButtons(
+    // The custom emoji a typed `:name:` can mean here. The tick is read
+    // untracked: what is drawn from this must not redraw on every sync.
+    function emojiIndex() {
+        return getCustomEmojiIndex(
+            room,
+            roomsState.activeSpaceId,
+            untrack(() => roomsState.roomsTick),
+        );
+    }
+
             pluginRegistry.composerButtons,
             roomId,
             isThread ? (threadRootId ?? null) : null,
@@ -1427,10 +1434,10 @@
     }
 
     function decorateInline(plain: string): string {
-        const emojis = getCustomEmojis(room, roomsState.activeSpaceId);
+        const emojis = plain.includes(":") ? emojiIndex().byToken : null;
         return decorateComposerText(plain, {
             emojiSrc: (shortcode) => {
-                const emoji = emojis.find((e) => emojiToken(e) === shortcode);
+                const emoji = emojis?.get(shortcode);
                 return emoji ? mxcToHttp(emoji.mxcUrl) : null;
             },
             isMention: isMentionToken,
@@ -3357,9 +3364,7 @@
     // Custom emotes keep their `:shortcode:` token (sent as an <img>), so a
     // unicode shortcode with the same name must not replace them.
     function isCustomShortcode(code: string): boolean {
-        return getCustomEmojis(room, roomsState.activeSpaceId).some(
-            (e) => e.shortcode === code,
-        );
+        return emojiIndex().shortcodes.has(code);
     }
 
     // True while an IME is composing: Japanese, Chinese and Korean input, and
