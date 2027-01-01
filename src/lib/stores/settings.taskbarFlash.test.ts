@@ -5,8 +5,7 @@ async function load() {
     return import("./settings.svelte");
 }
 
-// Each test loads the whole store twice, which can pass 5 s on a busy machine.
-describe("pop-up and taskbar flash settings", { timeout: 30_000 }, () => {
+describe("pop-up and taskbar flash settings", () => {
     beforeEach(() => localStorage.clear());
 
     it("keeps what the setting for both was set to", async () => {

@@ -15,8 +15,7 @@ async function loadStore(
 
 beforeEach(() => localStorage.clear());
 
-// Importing the store is slow while the whole suite runs in parallel.
-describe("deployment appearance defaults", { timeout: 30_000 }, () => {
+describe("deployment appearance defaults", () => {
     it("apply while nothing is stored", async () => {
         const { settingsState, activeBase } = await loadStore({
             theme: "light",
@@ -81,7 +80,7 @@ describe("deployment appearance defaults", { timeout: 30_000 }, () => {
     });
 });
 
-describe("other deployment defaults", { timeout: 30_000 }, () => {
+describe("other deployment defaults", () => {
     it("apply to every setting that has a key", async () => {
         const { parseSettingDefaults } = await import("$lib/settingDefaults");
         const everything = new Proxy({}, { get: () => true });
