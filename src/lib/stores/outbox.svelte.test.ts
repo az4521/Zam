@@ -35,6 +35,11 @@ import {
     removeOutboxItem,
     initOutbox,
     resetOutbox,
+    flushRoomOutbox,
+    hasOutboxWaiting,
+    releaseAllHeld,
+    releaseOutbox,
+    whenOutboxDrained,
     OUTBOX_MAX_ATTEMPTS,
 } from "./outbox.svelte";
 
@@ -312,6 +317,142 @@ describe("outbox store", () => {
         await vi.waitFor(() =>
             expect(h.sendOutboxMessage).toHaveBeenCalledTimes(1),
         );
+    });
+
+    describe("texts held until an attachment send is done", () => {
+        const bodies = () =>
+            h.sendOutboxMessage.mock.calls.map(([, c]) => c.body);
+        const settle = () => new Promise((r) => setTimeout(r, 0));
+
+        it("go out in order once released, not before", async () => {
+            queueMessage(ROOM, { body: "one" }, undefined, { after: "s1" });
+            queueMessage(ROOM, { body: "two" }, undefined, { after: "s1" });
+            flushOutbox();
+            await settle();
+            expect(bodies()).toEqual([]);
+
+            releaseOutbox("s1");
+            await vi.waitFor(() => expect(getOutboxItems(ROOM)).toEqual([]));
+            expect(bodies()).toEqual(["one", "two"]);
+        });
+
+        it("go on waiting for the send named instead", async () => {
+            queueMessage(ROOM, { body: "one" }, undefined, { after: "s2" });
+            releaseOutbox("s2", "s1");
+            await settle();
+            expect(bodies()).toEqual([]);
+            releaseOutbox("s1");
+            await vi.waitFor(() => expect(bodies()).toEqual(["one"]));
+        });
+
+        it("go out at once when the user asks", async () => {
+            queueMessage(ROOM, { body: "one" }, undefined, { after: "s1" });
+            retryOutboxItem(ROOM, getOutboxItems(ROOM)[0].id);
+            await vi.waitFor(() => expect(bodies()).toEqual(["one"]));
+        });
+
+        it("releaseAllHeld sends nothing by itself", async () => {
+            queueMessage(ROOM, { body: "one" }, undefined, { after: "s1" });
+            releaseAllHeld();
+            await settle();
+            expect(bodies()).toEqual([]);
+            flushRoomOutbox(ROOM);
+            await vi.waitFor(() => expect(bodies()).toEqual(["one"]));
+        });
+
+        it("are sent after a reload", async () => {
+            auth.userId = ALICE;
+            initOutbox()();
+            queueMessage(ROOM, { body: "one" }, undefined, { after: "s1" });
+            resetOutbox(); // the page is gone, and the attachment with it
+            initOutbox()();
+            await vi.waitFor(() => expect(bodies()).toEqual(["one"]));
+        });
+
+        it("pass the edit history setting of the moment they were written", async () => {
+            queueMessage(ROOM, { body: "one" }, undefined, {
+                hideHistory: true,
+            });
+            queueMessage(ROOM, { body: "two" });
+            flushOutbox();
+            await vi.waitFor(() => expect(getOutboxItems(ROOM)).toEqual([]));
+            expect(h.sendOutboxMessage.mock.calls.map((c) => c[2])).toEqual([
+                true,
+                false,
+            ]);
+        });
+
+        it("count as waiting in their own conversation", async () => {
+            expect(hasOutboxWaiting(ROOM, null)).toBe(false);
+            queueMessage(ROOM, { body: "one" }, undefined, { after: "s1" });
+            expect(hasOutboxWaiting(ROOM, null)).toBe(true);
+            expect(hasOutboxWaiting(ROOM, "$root")).toBe(false);
+
+            h.sendOutboxMessage.mockRejectedValue({ httpStatus: 403 });
+            releaseOutbox("s1");
+            await vi.waitFor(() =>
+                expect(getOutboxItems(ROOM)[0].status).toBe("failed"),
+            );
+            expect(hasOutboxWaiting(ROOM, null)).toBe(false);
+        });
+    });
+
+    describe("whenOutboxDrained", () => {
+        /** Whether `promise` has settled by now. */
+        async function settled(promise: Promise<unknown>): Promise<boolean> {
+            let done = false;
+            const mark = () => void (done = true);
+            promise.then(mark, mark);
+            await new Promise((r) => setTimeout(r, 0));
+            return done;
+        }
+        const signal = () => new AbortController().signal;
+
+        it("waits for a queued text", async () => {
+            queueMessage(ROOM, { body: "one" });
+            const drained = whenOutboxDrained(ROOM, null, signal());
+            const thread = whenOutboxDrained(ROOM, "$root", signal());
+            expect(await settled(thread)).toBe(true);
+            expect(await settled(drained)).toBe(false);
+            flushOutbox();
+            await drained;
+            expect(getOutboxItems(ROOM)).toEqual([]);
+        });
+
+        it("ignores a held text and a failed one", async () => {
+            h.sendOutboxMessage.mockRejectedValue({ httpStatus: 403 });
+            queueMessage(ROOM, { body: "no" });
+            queueMessage(ROOM, { body: "held" }, undefined, { after: "s1" });
+            const drained = whenOutboxDrained(ROOM, null, signal());
+            flushOutbox();
+            await drained;
+            expect(getOutboxItems(ROOM).map((i) => i.status)).toEqual([
+                "failed",
+                "queued",
+            ]);
+        });
+
+        it("rejects on abort", async () => {
+            queueMessage(ROOM, { body: "one" });
+            const abort = new AbortController();
+            const drained = whenOutboxDrained(ROOM, null, abort.signal);
+            abort.abort();
+            await expect(drained).rejects.toMatchObject({ name: "AbortError" });
+            await expect(
+                whenOutboxDrained(ROOM, null, abort.signal),
+            ).rejects.toMatchObject({ name: "AbortError" });
+        });
+
+        it("ends when another account takes over", async () => {
+            auth.userId = ALICE;
+            initOutbox()();
+            h.isRoomReadyToSend.mockReturnValue(false);
+            queueMessage(ROOM, { body: "alice's" });
+            const drained = whenOutboxDrained(ROOM, null, signal());
+            auth.userId = BOB;
+            initOutbox()();
+            expect(await settled(drained)).toBe(true);
+        });
     });
 
     describe("saved for the account", () => {
