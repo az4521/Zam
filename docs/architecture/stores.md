@@ -66,7 +66,17 @@ stills and key (`deleteFavouriteStillCache`).
 **Outbox** (`outbox.svelte.ts`): text written while offline, or before sync delivered its room, waits there
 and is saved per account under `zam_outbox`, in plain text. It survives a reload and an expired session, and
 goes on sign-out. An item's id is its Matrix transaction id on every try, so the server drops a repeat. An
-item that was given up on stays failed after a reload until the user retries it.
+item that was given up on stays failed after a reload until the user retries it. An item with `after` is
+held until that attachment send is done: flushing skips it, `releaseOutbox` lets it go, and so does the
+user's retry. `after` is not saved, so a held text goes out after a reload.
+
+**Attachment sends** (`attachmentSends.svelte.ts`): the composer hands a batch of files to
+`startAttachmentSend` and waits for its result, which names the files to put back and says whether the
+caption was sent. There is one queue per conversation (the composer key: the room id, or the thread key).
+Its batches go out one after the other, different conversations at the same time. Which files share a
+gallery and which event carries the caption and the reply is decided in `utils/attachmentSendPlan.ts`. A
+batch is in memory only. When the session ends every batch is abandoned and gives no file back, so one
+account's files never reach the next account's composer.
 
 **Never persist a session key by hand.** `matrix_session` (the pre-multi-account key) is read once
 at boot, migrated into the registry, and deleted. Per-account keys are namespaced `${base}:${userId}`
