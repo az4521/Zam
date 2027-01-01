@@ -45,6 +45,7 @@
     } from "$lib/stores/favourites.svelte";
     import { interfaceState } from "$lib/stores/interface.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
+    import { tenorEnabled } from "$lib/utils/tenor";
     import { gifSendUrl, type GifKind, type GifResult } from "$lib/utils/klipy";
     import {
         gifSearchState,
@@ -52,6 +53,7 @@
         queueSearch,
         loadMore,
         loadMoreWouldTrim,
+        TENOR_SOURCE,
         type GifSource,
     } from "$lib/stores/gifSearch.svelte";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
@@ -127,7 +129,7 @@
         searchBinding = $bindable(),
     }: Props = $props();
 
-    // "gifs" is KLIPY; `plugin:<entryId>` is a plugin's GIF provider.
+    // "gifs" is KLIPY, "tenor" is Tenor; `plugin:<entryId>` is a plugin's GIF provider.
     type Tab = string;
 
     const providerTabs = $derived.by(() => {
@@ -145,11 +147,24 @@
         }));
     });
     const providerTab = $derived(providerTabs.find((p) => p.value === tab));
-    const gifSource = $derived<GifSource | undefined>(providerTab?.source);
+    const hasTenor = tenorEnabled();
 
-    // Land on the configured tab ("gifs" or "favourites").
+    // Land on the configured tab.
     let tab = $state<Tab>(
-        settingsState.gifDefaultTab === "favourites" ? "favourites" : "gifs",
+        settingsState.gifDefaultTab === "tenor" && !hasTenor
+            ? "gifs"
+            : settingsState.gifDefaultTab,
+    );
+
+    const gifSource = $derived<GifSource | undefined>(
+        tab === "tenor" ? TENOR_SOURCE : providerTab?.source,
+    );
+    const searchPlaceholder = $derived(
+        tab === "favourites"
+            ? t("gifPicker.searchFavourites")
+            : tab === "tenor"
+              ? t("gifPicker.searchTenor")
+              : t("gifPicker.searchKlipy"),
     );
 
     let searchEl: HTMLInputElement | undefined = $state();
@@ -166,7 +181,7 @@
         const t = tab;
         if (t === "favourites") return;
         // A provider whose plugin was disabled while its tab was open.
-        if (t !== "gifs" && !providerTab) {
+        if (t !== "gifs" && t !== "tenor" && !providerTab) {
             tab = "gifs";
             return;
         }
@@ -822,10 +837,7 @@
 
     $effect(() => {
         searchBinding = {
-            placeholder:
-                tab === "favourites"
-                    ? t("gifPicker.searchFavourites")
-                    : t("gifPicker.searchKlipy"),
+            placeholder: searchPlaceholder,
             label:
                 tab === "favourites"
                     ? t("gifPicker.searchFavourites2")
@@ -842,7 +854,7 @@
     <div
         class="flex gap-1 px-2 flex-shrink-0 {embedded ? 'h-9 pb-1.5' : 'pt-2'}"
     >
-        {#each [["gifs", "GIFs"], ...providerTabs.map( (p) => [p.value, p.label] ), ["favourites", "Favourites"]] as [value, label] (value)}
+        {#each [["gifs", hasTenor ? "KLIPY" : "GIFs"], ...(hasTenor ? [["tenor", "Tenor"]] : []), ...providerTabs.map( (p) => [p.value, p.label] ), ["favourites", "Favourites"]] as [value, label] (value)}
             <button
                 onclick={() => selectTab(value as Tab)}
                 class="flex-1 {embedded
@@ -904,9 +916,7 @@
                 enterkeyhint="search"
                 bind:value={search}
                 onkeydown={onSearchKeydown}
-                placeholder={tab === "favourites"
-                    ? t("gifPicker.searchFavourites")
-                    : t("gifPicker.searchKlipy")}
+                placeholder={searchPlaceholder}
                 role="combobox"
                 aria-label={tab === "favourites"
                     ? t("gifPicker.searchFavourites2")
@@ -1320,7 +1330,7 @@
                 </div>
             {/if}
         {:else}
-            <!-- KLIPY GIFs -->
+            <!-- Search results -->
             {#if gifSearchState.loading && gifSearchState.items.length === 0}
                 <div class="-mx-2 mt-1">
                     <PickerPlaceholder kind="gif" gridOnly />
@@ -1539,7 +1549,9 @@
         <div
             class="px-3 py-1.5 flex-shrink-0 border-t border-zam-divider text-[10px] text-zam-textMuted text-end"
         >
-            {t("gifPicker.poweredByKlipy")}
+            {tab === "tenor"
+                ? t("gifPicker.poweredByTenor")
+                : t("gifPicker.poweredByKlipy")}
         </div>
     {/if}
 </div>

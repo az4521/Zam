@@ -1184,6 +1184,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Die Verschlüsselung der Favoriten-GIFs konnte nicht ausgeschaltet werden. Es wurde nichts geändert.",
     "gifPicker.searchFavourites": "Favoriten durchsuchen…",
     "gifPicker.searchKlipy": "KLIPY durchsuchen…",
+    "gifPicker.searchTenor": "Tenor durchsuchen…",
     "gifPicker.searchFavourites2": "Favoriten durchsuchen",
     "gifPicker.searchGifs": "GIFs suchen",
     "gifPicker.gifResults": "GIF-Ergebnisse",
@@ -1200,6 +1201,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF-Ergebnis {value}",
     "gifPicker.favourite": "Favorit",
     "gifPicker.poweredByKlipy": "Bereitgestellt von KLIPY",
+    "gifPicker.poweredByTenor": "Bereitgestellt von Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Bild hinzufügen",

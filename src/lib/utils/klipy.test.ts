@@ -296,6 +296,7 @@ describe("normalizeKlipyItems", () => {
 describe("normalizeGifTab", () => {
     it("accepts favourites, defaults everything else to gifs", () => {
         expect(normalizeGifTab("favourites")).toBe("favourites");
+        expect(normalizeGifTab("tenor")).toBe("tenor");
         expect(normalizeGifTab("gifs")).toBe("gifs");
         expect(normalizeGifTab(null)).toBe("gifs");
         expect(normalizeGifTab("garbage")).toBe("gifs");

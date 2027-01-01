@@ -1193,6 +1193,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privateData.disableFailed": "无法关闭收藏 GIF 的加密，未做任何更改。",
     "gifPicker.searchFavourites": "搜索收藏…",
     "gifPicker.searchKlipy": "搜索 KLIPY…",
+    "gifPicker.searchTenor": "搜索 Tenor…",
     "gifPicker.searchFavourites2": "搜索收藏",
     "gifPicker.searchGifs": "搜索 GIF",
     "gifPicker.gifResults": "GIF 结果",
@@ -1208,6 +1209,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "GIF 结果 {value}",
     "gifPicker.favourite": "收藏",
     "gifPicker.poweredByKlipy": "由 KLIPY 提供支持",
+    "gifPicker.poweredByTenor": "由 Tenor 提供支持",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "添加图片",

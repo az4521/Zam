@@ -1184,6 +1184,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Impossible de désactiver le chiffrement de vos GIF favoris. Rien n'a été modifié.",
     "gifPicker.searchFavourites": "Rechercher dans les favoris…",
     "gifPicker.searchKlipy": "Rechercher sur KLIPY…",
+    "gifPicker.searchTenor": "Rechercher sur Tenor…",
     "gifPicker.searchFavourites2": "Rechercher dans les favoris",
     "gifPicker.searchGifs": "Rechercher des GIF",
     "gifPicker.gifResults": "Résultats GIF",
@@ -1200,6 +1201,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "Résultat GIF {value}",
     "gifPicker.favourite": "Favori",
     "gifPicker.poweredByKlipy": "Propulsé par KLIPY",
+    "gifPicker.poweredByTenor": "Propulsé par Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Ajouter une image",

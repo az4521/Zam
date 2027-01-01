@@ -15,7 +15,7 @@
 import { runtimeConfig } from "$lib/runtimeConfig";
 
 export type GifKind = "gifs" | "memes";
-export type GifTab = "gifs" | "favourites";
+export type GifTab = "gifs" | "tenor" | "favourites";
 
 export interface GifResult {
     id: string;
@@ -304,5 +304,5 @@ export function fetchKlipyEmbed(url: string): Promise<KlipyEmbed | null> {
 }
 
 export function normalizeGifTab(v: string | null): GifTab {
-    return v === "favourites" ? "favourites" : "gifs";
+    return v === "favourites" || v === "tenor" ? v : "gifs";
 }

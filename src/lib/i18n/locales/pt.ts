@@ -1275,6 +1275,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Não foi possível desativar a encriptação dos seus GIFs favoritos. Nada foi alterado.",
     "gifPicker.searchFavourites": "Pesquisar favoritos…",
     "gifPicker.searchKlipy": "Pesquisar no KLIPY…",
+    "gifPicker.searchTenor": "Pesquisar no Tenor…",
     "gifPicker.searchFavourites2": "Pesquisar favoritos",
     "gifPicker.searchGifs": "Pesquisar GIFs",
     "gifPicker.gifResults": "Resultados de GIFs",
@@ -1291,6 +1292,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "Resultado de GIF {value}",
     "gifPicker.favourite": "Favorito",
     "gifPicker.poweredByKlipy": "Com tecnologia KLIPY",
+    "gifPicker.poweredByTenor": "Com tecnologia Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Adicionar imagem",

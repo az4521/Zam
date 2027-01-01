@@ -1280,6 +1280,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Не удалось отключить шифрование избранных GIF. Ничего не изменено.",
     "gifPicker.searchFavourites": "Поиск по избранному…",
     "gifPicker.searchKlipy": "Поиск в KLIPY…",
+    "gifPicker.searchTenor": "Поиск в Tenor…",
     "gifPicker.searchFavourites2": "Поиск по избранному",
     "gifPicker.searchGifs": "Поиск GIF",
     "gifPicker.gifResults": "Результаты GIF",
@@ -1295,6 +1296,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "gifPicker.gifResult": "Результат GIF {value}",
     "gifPicker.favourite": "В избранное",
     "gifPicker.poweredByKlipy": "Работает на KLIPY",
+    "gifPicker.poweredByTenor": "Работает на Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Добавить изображение",

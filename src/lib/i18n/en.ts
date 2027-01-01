@@ -1271,6 +1271,7 @@ export const en = {
         "Could not turn off encryption for your favourite GIFs. Nothing was changed.",
     "gifPicker.searchFavourites": "Search favourites…",
     "gifPicker.searchKlipy": "Search KLIPY…",
+    "gifPicker.searchTenor": "Search Tenor…",
     "gifPicker.searchFavourites2": "Search favourites",
     "gifPicker.searchGifs": "Search GIFs",
     "gifPicker.gifResults": "GIF results",
@@ -1286,6 +1287,7 @@ export const en = {
     "gifPicker.gifResult": "GIF result {value}",
     "gifPicker.favourite": "Favourite",
     "gifPicker.poweredByKlipy": "Powered by KLIPY",
+    "gifPicker.poweredByTenor": "Powered by Tenor",
 
     // src/lib/components/layout/ImagePackEditor.svelte
     "imagePackEditor.addImage": "Add Image",
