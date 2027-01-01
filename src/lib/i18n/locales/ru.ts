@@ -4485,6 +4485,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "У зашифрованного вложения недопустимый URL",
     "media.failedToFetchEncryptedAttachment":
         "Не удалось получить зашифрованное вложение: {status}",
+    "media.uploadInterrupted":
+        "Загрузка прервана. Проверьте подключение и попробуйте ещё раз.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

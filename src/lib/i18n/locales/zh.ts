@@ -4069,6 +4069,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "media.failedToFetchAttachment": "获取附件失败：{status}",
     "media.encryptedAttachmentHasAnInvalidUrl": "加密附件的 URL 无效",
     "media.failedToFetchEncryptedAttachment": "获取加密附件失败：{status}",
+    "media.uploadInterrupted": "上传已中断。请检查网络连接后重试。",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent": "该媒体由另一个账户上传",

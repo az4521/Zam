@@ -72,7 +72,7 @@ proves nothing about CSP (test with the built output, e.g. the `static-build` en
   keyboard and back-button handling (`onWindowKeydown`).
 - **SDK boundary.** `src/lib/matrix/client.ts` wraps matrix-js-sdk and re-exports the LiveKit call
   engine. Everything else imports SDK _types_ only. Sanctioned exceptions: `runtime.ts` (client
-  slot + generation counter), `crypto.ts` (all E2EE), `media.ts`, `livekitCall.ts`,
+  slot + generation counter), `crypto.ts` (all E2EE), `media.ts`, `mediaUpload.ts`, `livekitCall.ts`,
   `slidingSync.ts`, `roomHealing.ts`, `pluginHost.ts`, `widgetHost.ts` (the widget API
   driver), `pushRules.ts`/`notifications.ts`,
   `privateAccountData.svelte.ts` (the encrypted account data key and gossip). Add new

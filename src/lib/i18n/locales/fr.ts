@@ -4485,6 +4485,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "La pièce jointe chiffrée a une URL invalide",
     "media.failedToFetchEncryptedAttachment":
         "Impossible de récupérer la pièce jointe chiffrée : {status}",
+    "media.uploadInterrupted":
+        "L'envoi a été interrompu. Vérifiez votre connexion et réessayez.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

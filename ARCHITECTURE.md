@@ -68,6 +68,7 @@ src/
       client.ts                      -- THE SDK boundary
       runtime.ts                     -- the client slot + generation counter
       media.ts                       -- upload/send/fetch/decrypt media
+      mediaUpload.ts                 -- the upload request to the media repo
       livekitCall.ts                 -- the LiveKit call engine (join/leave, tracks, devices)
       call/                          -- call transports: livekitTransport.ts, transport.ts (CallTransport),
                                         fullMesh/, pluginTransport.ts (see plugins.md)

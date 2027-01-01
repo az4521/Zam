@@ -4515,6 +4515,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "O anexo criptografado tem uma URL inválida",
     "media.failedToFetchEncryptedAttachment":
         "Falha ao buscar o anexo criptografado: {status}",
+    "media.uploadInterrupted":
+        "O envio foi interrompido. Verifique sua conexão e tente novamente.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

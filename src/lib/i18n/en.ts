@@ -4437,6 +4437,8 @@ export const en = {
         "Encrypted attachment has an invalid URL",
     "media.failedToFetchEncryptedAttachment":
         "Failed to fetch encrypted attachment: {status}",
+    "media.uploadInterrupted":
+        "The upload was interrupted. Check your connection and try again.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":
