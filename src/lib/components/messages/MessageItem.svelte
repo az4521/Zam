@@ -1,6 +1,7 @@
 <script module lang="ts">
     import { hiddenSenderText } from "$lib/stores/softIgnore.svelte";
     import { createLruMemo } from "$lib/utils/lruMemo";
+    import { originalRelation } from "$lib/utils/eventRelation";
     import { isPendingSendStatus } from "$lib/utils/pendingSend";
     import { lazyOnce } from "$lib/utils/lazyOnce";
 
@@ -3225,8 +3226,7 @@
     // an edited event (mirrors client.ts eventThreadRoot). Tick-guarded like
     // `content` so it re-reads when an encrypted event decrypts in place.
     const originalRelatesTo = $derived(
-        (void messagesState.timelineTick,
-        event.getOriginalContent()?.["m.relates_to"]),
+        (void messagesState.timelineTick, originalRelation(event)),
     );
 
     // Whether this message is a thread reply

@@ -2935,9 +2935,6 @@
                             !!eventId && notifiedEventIds.has(eventId),
                         isLiveAppend: meta.isLiveAppend,
                         isOwnEvent: event.getSender() === getOwnUserId(),
-                        // From the wrapper, not getEventThreadRootId: for an
-                        // encrypted event the relation may live only in the
-                        // wire content, which that helper does not read.
                         threadRootId: meta.threadRootId,
                         pushNotify: !!actions?.notify,
                         isThreadParticipant: meta.threadRootId

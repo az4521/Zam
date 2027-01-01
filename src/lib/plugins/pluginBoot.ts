@@ -5,6 +5,7 @@
  * per-device enabled set to localStorage["zam_plugins"].
  */
 import { t } from "$lib/i18n";
+import { originalRelation } from "$lib/utils/eventRelation";
 import {
     createPluginLoader,
     type LoadablePlugin,
@@ -407,7 +408,7 @@ function isPluginMessage(event: MatrixEvent, timelineTypes: Set<string>) {
     if (event.getContent()?.["m.relates_to"]?.rel_type === "m.replace")
         return false;
     return belongsToMainTimeline({
-        relatesTo: event.getOriginalContent()?.["m.relates_to"],
+        relatesTo: originalRelation(event),
         eventId: event.getId() ?? "",
     });
 }

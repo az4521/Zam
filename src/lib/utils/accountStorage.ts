@@ -17,7 +17,7 @@ const PREFERENCES = [
  * the device then (utils/sessionTeardown), and a widget's saved data and an
  * unsent message exist nowhere else.
  */
-const KEPT_ON_EXPIRY = ["crypto:", "zam_widget_"] as const;
+const KEPT_ON_EXPIRY = ["crypto:", "zam_widget_", "zam_outbox:"] as const;
 
 /** Where matrix-js-sdk keeps the unsent messages of an unencrypted room. */
 const PENDING_EVENTS_PREFIX = "mx_pending_events_";

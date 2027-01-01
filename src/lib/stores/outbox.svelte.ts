@@ -12,9 +12,18 @@
 // offline, so an immediate send would just fail and requeue. Delivery waits for
 // a reconnect / online / manual-retry trigger.
 //
-// Session-scoped in-memory, like composerFileQueue — an account switch is a full
-// page reload, so there is no cross-account keying or persistence.
+// Saved per account in localStorage, so a message written offline or before the
+// room loaded survives a reload or the app being killed. An item's id is also its
+// transaction id, so sending it again after a restart cannot post it twice.
+// Saving it is adapted from Zami by leonsilicon (GPL-3.0-or-later):
+// https://github.com/leonsilicon/Zami
 import { t } from "$lib/i18n";
+import { auth } from "$lib/stores/auth.svelte";
+import {
+    readScoped,
+    removeScoped,
+    writeScoped,
+} from "$lib/utils/scopedStorage";
 
 import {
     emptyOutbox,
@@ -26,9 +35,12 @@ import {
     removeItem,
     itemsForRoom,
     nextSendable,
+    parseOutbox,
+    serializeOutbox,
     roomsWithItems,
     type OutboxItem,
     type OutboxState,
+    type SavedOutboxItem,
 } from "$lib/utils/outbox";
 import { classifySendError } from "$lib/utils/sendGating";
 import { matrixErrorMessage } from "$lib/utils/knock";
@@ -62,10 +74,45 @@ const flushing = new Set<string>();
 /** queueMessage's `onSent`, by item id, until sent or removed. */
 const sentCallbacks = new Map<string, (eventId: string) => void>();
 
-/** Apply a reducer result and bump the reactivity tick. */
+const STORAGE_KEY = "zam_outbox";
+
+/** The account whose messages are in `state`. */
+let owner: string | null = null;
+
+function save(userId: string, items: readonly SavedOutboxItem[]): void {
+    if (items.length === 0) removeScoped(STORAGE_KEY, userId);
+    else writeScoped(STORAGE_KEY, userId, serializeOutbox(items));
+}
+
+/**
+ * Load the signed-in account's saved messages. An expired session gives way to
+ * the next account without a reload: what the last one left is not the next
+ * one's to send, and stays saved for its own account.
+ */
+function takeOutbox(): void {
+    const userId = auth.userId;
+    if (!userId || userId === owner) return;
+    if (owner !== null) {
+        flushing.clear();
+        sentCallbacks.clear();
+        state.s = emptyOutbox;
+    }
+    owner = userId;
+    let next = state.s;
+    for (const item of parseOutbox(readScoped(STORAGE_KEY, userId))) {
+        next = enqueue(next, { ...item, seq: ++counter });
+        // Given up on before: that waits for the user's retry.
+        if (item.error !== undefined)
+            next = markFailed(next, item.id, item.error);
+    }
+    commit(next);
+}
+
+/** Apply a reducer result, save it and bump the reactivity tick. */
 function commit(next: OutboxState): void {
     state.s = next;
     state.tick++;
+    if (owner !== null) save(owner, next.items);
 }
 
 /**
@@ -78,9 +125,11 @@ export function queueMessage(
     /** Called with the event id once the message is really sent. */
     onSent?: (eventId: string) => void,
 ): void {
-    const seq = ++counter;
-    if (onSent) sentCallbacks.set(`o${seq}`, onSent);
-    commit(enqueue(state.s, { id: `o${seq}`, roomId, content, seq }));
+    takeOutbox();
+    // Also the transaction id, so unique across restarts.
+    const id = `zam${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    if (onSent) sentCallbacks.set(id, onSent);
+    commit(enqueue(state.s, { id, roomId, content, seq: ++counter }));
 }
 
 /** Reactive per-room read. Components pair this with `void outboxTick()`. */
@@ -88,7 +137,7 @@ export function getOutboxItems(roomId: string): OutboxItem[] {
     return itemsForRoom(state.s, roomId);
 }
 
-/** Whether any room has a message waiting (memory only: lost on reload). */
+/** Whether any room has a message waiting. */
 export function hasOutboxItems(): boolean {
     return state.s.items.length > 0;
 }
@@ -105,6 +154,7 @@ export function outboxTick(): number {
 async function flushRoom(roomId: string): Promise<void> {
     if (flushing.has(roomId)) return;
     flushing.add(roomId);
+    const account = owner;
     try {
         for (;;) {
             // A message written before sync delivered the room waits here;
@@ -116,14 +166,30 @@ async function flushRoom(roomId: string): Promise<void> {
             // markSending increments attempts; `item` is the pre-send snapshot.
             commit(markSending(state.s, item.id));
             try {
-                const eventId = await sendOutboxMessage(roomId, {
-                    ...item.content,
-                });
+                const eventId = await sendOutboxMessage(
+                    roomId,
+                    { ...item.content },
+                    false,
+                    item.id,
+                );
+                if (owner !== account) {
+                    // Another account signed in meanwhile: only the saved
+                    // copy is left to update.
+                    if (account !== null)
+                        save(
+                            account,
+                            parseOutbox(
+                                readScoped(STORAGE_KEY, account),
+                            ).filter((saved) => saved.id !== item.id),
+                        );
+                    return;
+                }
                 commit(markSent(state.s, item.id));
                 const onSent = sentCallbacks.get(item.id);
                 sentCallbacks.delete(item.id);
                 onSent?.(eventId);
             } catch (err) {
+                if (owner !== account) return;
                 const attempts = item.attempts + 1; // post-markSending value
                 const cls = classifySendError(err);
                 if (cls === "retriable" && attempts < OUTBOX_MAX_ATTEMPTS) {
@@ -144,7 +210,7 @@ async function flushRoom(roomId: string): Promise<void> {
             }
         }
     } finally {
-        flushing.delete(roomId);
+        if (owner === account) flushing.delete(roomId);
     }
 }
 
@@ -180,9 +246,10 @@ export function removeOutboxItem(_roomId: string, id: string): void {
 /**
  * Wire the flush triggers: a sync reconnect and the browser coming back online.
  * Returns a disposer that removes BOTH. Called once from the app shell (Task 6).
- * This is the only listener-wiring code and it performs no synchronous send.
+ * Also loads what an earlier page left unsent, and sends it if its room is ready.
  */
 export function initOutbox(): () => void {
+    takeOutbox();
     const unsubReconnect = onSyncReconnected(flushOutbox);
     window.addEventListener("online", flushOutbox);
     // Only when something is waiting (and not already failed/sending): this
@@ -190,6 +257,7 @@ export function initOutbox(): () => void {
     const unsubReady = onRoomsMayBeReady(() => {
         if (hasOutboxItems()) flushOutbox();
     });
+    flushOutbox();
     return () => {
         unsubReady();
         unsubReconnect();
@@ -198,13 +266,14 @@ export function initOutbox(): () => void {
 }
 
 /**
- * Reset the store to empty. For test isolation and logout — the module `$state`
- * otherwise persists across a session.
+ * Reset the store to empty, leaving what is saved. For test isolation: it also
+ * stands in for a page reload there.
  */
 export function resetOutbox(): void {
     state.s = emptyOutbox;
     state.tick = 0;
     counter = 0;
+    owner = null;
     flushing.clear();
     sentCallbacks.clear();
 }

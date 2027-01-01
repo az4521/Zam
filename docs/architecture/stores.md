@@ -61,6 +61,11 @@ read, not for a locked or absent list) and is not locked. Writes check an epoch 
 capture that finishes after sign-out stores nothing. Sign-out and removing an account delete the account's
 stills and key (`deleteFavouriteStillCache`).
 
+**Outbox** (`outbox.svelte.ts`): text written while offline, or before sync delivered its room, waits there
+and is saved per account under `zam_outbox`, in plain text. It survives a reload and an expired session, and
+goes on sign-out. An item's id is its Matrix transaction id on every try, so the server drops a repeat. An
+item that was given up on stays failed after a reload until the user retries it.
+
 **Never persist a session key by hand.** `matrix_session` (the pre-multi-account key) is read once
 at boot, migrated into the registry, and deleted. Per-account keys are namespaced `${base}:${userId}`
 by `src/lib/utils/scopedStorage.ts`, which also adopts and removes the pre-multi-account bare key on

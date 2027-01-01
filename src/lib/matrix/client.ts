@@ -409,6 +409,8 @@ import {
     withMessageRelation,
     threadRootForQuickReply,
 } from "$lib/utils/threadContent";
+import { originalRelation } from "$lib/utils/eventRelation";
+import { guardMemberClears } from "./memberClearGuard";
 import {
     belongsToMainTimeline,
     summarizeThread,
@@ -1039,6 +1041,7 @@ async function createAuthenticatedClient(opts: {
               dbName: getSyncDbName(opts.userId, opts.deviceId),
           })
         : null;
+    if (store) guardMemberClears(store);
 
     // Offer SAS (emoji) AND QR verification. Set at createClient time so the
     // crypto layer advertises them from the first key upload (Layer 1).
@@ -2608,7 +2611,7 @@ function discardRowlessFailedEchoes(room: Room): void {
             ev.status !== EventStatus.NOT_SENT ||
             isRenderableTimelineEvent(ev) ||
             !belongsToMainTimeline({
-                relatesTo: ev.getOriginalContent()?.["m.relates_to"],
+                relatesTo: originalRelation(ev),
                 eventId: ev.getId() ?? "",
             })
         )
@@ -4370,7 +4373,7 @@ function isRenderableTimelineEvent(e: MatrixEvent): boolean {
     // content so an edited reply is still recognised as a thread reply.
     if (
         !belongsToMainTimeline({
-            relatesTo: e.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(e),
             eventId: e.getId() ?? "",
         })
     )
@@ -4667,7 +4670,7 @@ export function getLatestTimelineEvent(room: Room): MatrixEvent | undefined {
 // MessageItem are unaffected.
 
 function eventThreadRoot(event: MatrixEvent): string | null {
-    const rel = event.getOriginalContent()?.["m.relates_to"];
+    const rel = originalRelation(event);
     return rel?.rel_type === "m.thread" ? (rel.event_id ?? null) : null;
 }
 
@@ -4684,7 +4687,7 @@ export function getThreadMessages(
         isThreadReplyContent({
             type: e.getType(),
             isRedacted: e.isRedacted(),
-            relatesTo: e.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(e),
             rootEventId,
         });
     // SDK-native: the per-thread timeline. Thread.events includes the root as
@@ -5971,10 +5974,9 @@ export async function sendFormattedMessage(
  * Send a fully-built message content object for the offline outbox
  * (stores/outbox). 2-arg sendMessage form ONLY (the 3-arg overload treats a
  * $-prefixed string as a thread id — CLAUDE.md landmine). On failure the SDK
- * has synthesized a NOT_SENT local echo; snapshot pending echoes before the
- * send so we cancel ONLY the echo our own send created — never a concurrent
- * file/thread/direct send's failed echo (which would make that other message
- * silently vanish).
+ * has synthesized a NOT_SENT local echo; cancel ONLY the one with our own
+ * transaction id — never a concurrent file/thread/direct send's failed echo
+ * (which would make that other message silently vanish).
  */
 export async function sendOutboxMessage(
     roomId: string,
@@ -5982,31 +5984,49 @@ export async function sendOutboxMessage(
     // Live sends from the notification quick reply pass the "Hide edit
     // history" setting; the offline queue never does.
     hideHistory = false,
+    // The outbox passes the same id on every retry, also after a restart, so
+    // a send that reached the server without us hearing of it is not repeated.
+    txnId?: string,
 ): Promise<string> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     const client = matrixClient;
-    const room = client.getRoom(roomId);
-    // Snapshot the echoes that already exist so that, on failure, we cancel
-    // ONLY the NOT_SENT echo our own send just created — never a concurrent
-    // file/thread/direct send's failed echo (which would make that other
-    // message silently vanish).
-    const before = new Set(
-        (room?.getPendingEvents() ?? []).map((e) => e.getId()),
-    );
+    if (txnId) {
+        // An earlier try may have arrived through sync already. Sending again
+        // would leave a local echo that nothing resolves.
+        const room = client.getRoom(roomId);
+        const delivered = room
+            ? liveChainEvents(room).find(
+                  (e) =>
+                      e.getUnsigned().transaction_id === txnId &&
+                      !isLocalEchoId(e.getId()),
+              )
+            : undefined;
+        if (delivered) return delivered.getId()!;
+    }
+    const ownTxnId = txnId ?? client.makeTxnId();
     try {
         return await sendMaybeHidden(client, roomId, content, {
             enabled: hideHistory,
+            txnId: ownTxnId,
             isCurrent: () => matrixClient === client,
         });
     } catch (err) {
-        const pending = client.getRoom(roomId)?.getPendingEvents() ?? [];
-        for (let i = pending.length - 1; i >= 0; i--) {
-            const ev = pending[i];
-            if (ev.status === EventStatus.NOT_SENT && !before.has(ev.getId())) {
-                forgetHiddenSend(ev);
-                client.cancelPendingEvent(ev);
-                break;
-            }
+        const room = client.getRoom(roomId);
+        const echo = room
+            ?.getPendingEvents()
+            .find(
+                (e) =>
+                    e.status === EventStatus.NOT_SENT &&
+                    e.getTxnId() === ownTxnId,
+            );
+        if (echo) {
+            forgetHiddenSend(echo);
+            client.cancelPendingEvent(echo);
+            // The SDK keeps a cancelled echo's transaction id, and refuses a
+            // new send with it ("known txnId").
+            (
+                room as unknown as { txnToEvent: Map<string, MatrixEvent> }
+            ).txnToEvent.delete(ownTxnId);
         }
         throw err;
     }
@@ -8003,20 +8023,11 @@ export async function loadRoomMembersIfNeeded(room: Room): Promise<void> {
             // in an earlier session and never asks the server again, so anyone
             // who joined or changed their name or avatar since kept a
             // placeholder. Drop that cache first so this session's first load
-            // is fresh. Only clears the stored copy, never the live state.
-            //
-            // Only when there IS a stored copy (null means none): the
-            // IndexedDB backend builds its delete range from the stored keys,
-            // and with none it throws inside the store's degradable wrapper,
-            // which deletes the whole sync cache and drops to a MemoryStore for
-            // the session. The catch below never sees that.
-            const store = matrixClient?.store;
-            const stored = await store
-                ?.getOutOfBandMembers(room.roomId)
-                .catch(() => null);
-            if (store && stored) {
-                await store.clearOutOfBandMembers(room.roomId).catch(() => {});
-            }
+            // is fresh. Only clears the stored copy, never the live state
+            // (and does nothing when there is none: memberClearGuard.ts).
+            await matrixClient?.store
+                .clearOutOfBandMembers(room.roomId)
+                .catch(() => {});
             await room.loadMembersIfNeeded();
         })();
         freshMemberLoads.set(room, load);
@@ -8539,7 +8550,7 @@ export function onTimelineEvent(
         const isLiveAppend = data?.liveEvent === true;
         const isReplacement = isEditEvent(event);
         const isMainTimeline = belongsToMainTimeline({
-            relatesTo: event.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(event),
             eventId: event.getId() ?? "",
         });
         if (
@@ -8636,7 +8647,7 @@ export function onThreadReplyEvent(
         const isLiveAppend = data?.liveEvent === true;
         // Only diverted thread replies (exactly the events onTimelineEvent excludes).
         const isMainTimeline = belongsToMainTimeline({
-            relatesTo: event.getOriginalContent()?.["m.relates_to"],
+            relatesTo: originalRelation(event),
             eventId: event.getId() ?? "",
         });
         if (isMainTimeline) return;
@@ -16212,8 +16223,7 @@ export interface DecryptedTimelineMeta {
      * content for clients that put it there (which is why `getRelation()` reads
      * wire content at all), or the decrypted clear content for matrix-js-sdk
      * senders, whose `makeEncrypted` replaces the wire content wholesale. So
-     * both halves are consulted, and `getEventThreadRootId()` — clear content
-     * only — is not sufficient here.
+     * both halves are consulted (utils/eventRelation).
      */
     threadRootId: string | null;
     /**
@@ -16301,8 +16311,7 @@ export function onDecryptedTimelineEvent(
         // decrypted. Consult BOTH, or an encrypted edit or thread reply gets
         // misfiled as a plain message.
         if (isEditEvent(event)) return;
-        const relatesTo =
-            event.getRelation() ?? event.getOriginalContent()?.["m.relates_to"];
+        const relatesTo = originalRelation(event);
         // NOT a filter any more (NOTIF-02). A thread reply used to be dropped
         // here on the assumption that onThreadReplyEvent would carry it, but
         // that subscription gates on the cleartext event type and an encrypted
@@ -16409,8 +16418,7 @@ async function recoverSkippedEvents(
         const eventId = event.getId();
         if (!eventId || event.isRedacted()) continue;
         if (isEditEvent(event)) continue;
-        const relatesTo =
-            event.getRelation() ?? event.getOriginalContent()?.["m.relates_to"];
+        const relatesTo = originalRelation(event);
         const type = event.getType();
         const custom = !event.isState() && isCustomNotifyType(type);
         if (

@@ -46,6 +46,7 @@ describe("clearAccountStorage", () => {
         const kept = [
             `crypto:ownDeviceKey:DEV:${ALICE}`,
             "mx_pending_events_!a",
+            `zam_outbox:${ALICE}`,
             `zam_widget_storage:!a|w:${ALICE}`,
         ];
         for (const key of kept)

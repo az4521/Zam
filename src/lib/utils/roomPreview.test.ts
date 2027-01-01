@@ -15,6 +15,7 @@ function ev(opts: {
     return {
         getType: () => opts.type ?? "m.room.message",
         getContent: () => content,
+        getRelation: () => null,
         getOriginalContent: () => content,
         replacingEvent: () => null,
         getSender: () => opts.sender ?? "@them:x",
