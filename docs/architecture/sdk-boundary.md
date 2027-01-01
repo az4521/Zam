@@ -15,6 +15,10 @@ Sanctioned exceptions, all deliberate:
 - **`src/lib/matrix/media.ts`** — media upload (including encrypt-on-upload), `sendFile` and
   `sendVoiceMessage`, `mxcToHttp`, authenticated and decrypting media fetch, and room media gallery
   paging. `client.ts` re-exports these names so most callers import from `client.ts` unchanged.
+  At most three attached files upload at once (`mediaLane.ts`); a sent file goes ahead of files that
+  are only attached and may be the fourth. Thumbnails upload beside the files, one at a time. If only
+  the thumbnail fails, the file is sent without it. A finished upload is kept until its event is sent,
+  so a send that failed or was cancelled does not upload the file again.
 - **`src/lib/matrix/mediaUpload.ts`** — `uploadToMediaRepo`, the request behind every upload the app
   makes (the SDK's crypto uploads key bundles itself). It copies the SDK's `uploadContent`, token
   refresh included, but waits up to 10 minutes for the answer once all bytes are sent, where the SDK

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const slot = vi.hoisted(() => ({ client: null as unknown }));
+const slot = vi.hoisted(() => ({ client: null as unknown, generation: 1 }));
 const room = vi.hoisted(() => ({ encrypted: false }));
 
 vi.mock("./runtime", () => ({
@@ -10,7 +10,7 @@ vi.mock("./runtime", () => ({
     getClient: () => slot.client,
     captureClient: () => {
         if (!slot.client) throw new Error("Not logged in");
-        return { client: slot.client, generation: 1 };
+        return { client: slot.client, generation: slot.generation };
     },
     ownedClientOrThrow: (owner: { client: unknown }) => owner.client,
 }));
@@ -40,6 +40,14 @@ const faststart = vi.hoisted(() => ({
 }));
 vi.mock("$lib/utils/mp4Faststart", () => ({ faststartMp4: faststart.fn }));
 
+const imageThumb = vi.hoisted(() => ({
+    fn: vi.fn(async (): Promise<unknown> => null),
+}));
+vi.mock("$lib/utils/imageThumbnail", async (original) => ({
+    ...(await original<typeof import("$lib/utils/imageThumbnail")>()),
+    createImageThumbnail: imageThumb.fn,
+}));
+
 import {
     fetchAttachmentBlob,
     fetchRawAttachment,
@@ -60,6 +68,7 @@ import type { ReusableMedia } from "./favouriteFile";
 import {
     setFaststartVideos,
     setPreUploadAttachments,
+    setRandomizeFileNames,
 } from "$lib/stores/settings.svelte";
 
 function makeClient() {
@@ -333,9 +342,9 @@ describe("sendFile video faststart", () => {
         (slot.client as ReturnType<typeof makeClient>).uploadContent.mock
             .calls[0][0] as File;
 
-    // The thumbnail step needs a real <video>, which jsdom does not have, so
-    // sendFile rejects after the upload. The upload is what these tests are about.
-    const send = (f: File) => sendFile("!r", f).catch(() => undefined);
+    // The thumbnail step needs a real <video>, which jsdom does not have. The
+    // upload is what these tests are about.
+    const send = (f: File) => sendFile("!r", f);
 
     const realCreateObjectURL = URL.createObjectURL;
 
@@ -559,6 +568,293 @@ describe("sendGallery", () => {
             ),
         ).rejects.toThrow("stop");
         expect(client().sendMessage).not.toHaveBeenCalled();
+    });
+});
+
+describe("thumbnail beside the main file", () => {
+    const client = () => slot.client as ReturnType<typeof makeClient>;
+    const photo = () => new File(["photo"], "photo.png", { type: "image/png" });
+    const isThumbnail = (opts?: { name?: string }) =>
+        !!opts?.name?.startsWith("thumbnail");
+    type Opts = { name?: string; abortController: AbortController };
+
+    beforeEach(() => {
+        imageThumb.fn.mockResolvedValue({
+            blob: new Blob(["t"], { type: "image/webp" }),
+            w: 40,
+            h: 30,
+            thumbW: 4,
+            thumbH: 3,
+            animated: false,
+        });
+    });
+    afterEach(() => {
+        imageThumb.fn.mockResolvedValue(null);
+        vi.restoreAllMocks();
+    });
+
+    it("aborts the thumbnail and rejects when the main upload fails", async () => {
+        let thumbnail: AbortSignal | undefined;
+        client().uploadContent.mockImplementation(
+            async (_file: unknown, opts: Opts) => {
+                if (isThumbnail(opts)) {
+                    const { signal } = opts.abortController;
+                    thumbnail = signal;
+                    return new Promise((_, reject) =>
+                        signal.addEventListener("abort", () =>
+                            reject(new DOMException("x", "AbortError")),
+                        ),
+                    );
+                }
+                await vi.waitFor(() => expect(thumbnail).toBeDefined());
+                throw new Error("refused");
+            },
+        );
+        await expect(sendFile("!r", photo())).rejects.toThrow("refused");
+        expect(thumbnail?.aborted).toBe(true);
+        expect(client().sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("sends the file without a thumbnail when only that upload fails", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        client().uploadContent.mockImplementation(
+            async (_file: unknown, opts: Opts) => {
+                if (isThumbnail(opts)) throw new Error("refused");
+                return { content_uri: "mxc://s/file" };
+            },
+        );
+        await sendFile("!r", photo());
+        const info = sentContent(client()).info as Record<string, unknown>;
+        expect(info).toMatchObject({ w: 40, h: 30 });
+        expect(info).not.toHaveProperty("thumbnail_url");
+        expect(info).not.toHaveProperty("thumbnail_info");
+        expect(warn).toHaveBeenCalled();
+    });
+
+    it("drops a plain thumbnail when the room was encrypted meanwhile", async () => {
+        let open!: () => void;
+        const gate = new Promise<void>((resolve) => (open = resolve));
+        let thumbnails = 0;
+        client().uploadContent.mockImplementation(
+            async (_file: unknown, opts: Opts) => {
+                if (isThumbnail(opts)) thumbnails++;
+                else if (opts.name?.endsWith(".txt")) await gate;
+                return { content_uri: "mxc://s/file" };
+            },
+        );
+        // Four sends fill the file lane, so the photo waits behind them while
+        // its thumbnail uploads.
+        const busy = ["1.txt", "2.txt", "3.txt", "4.txt"].map((name) =>
+            sendFile("!r", new File(["x"], name, { type: "text/plain" })),
+        );
+        await vi.waitFor(() =>
+            expect(client().uploadContent).toHaveBeenCalledTimes(4),
+        );
+        const sent = sendFile("!r", photo());
+        await vi.waitFor(() => expect(thumbnails).toBe(1));
+        room.encrypted = true;
+        open();
+        await Promise.all([...busy, sent]);
+
+        const content = client()
+            .sendMessage.mock.calls.map((call) => call[1])
+            .find((c) => c.body === "photo.png");
+        expect(content).toHaveProperty("file");
+        expect(content.info).toMatchObject({ w: 40, h: 30 });
+        expect(content.info).not.toHaveProperty("thumbnail_url");
+        expect(content.info).not.toHaveProperty("thumbnail_info");
+    });
+
+    it("stops waiting for the thumbnail when the send is cancelled", async () => {
+        const abort = new AbortController();
+        let started = false;
+        client().uploadContent.mockImplementation(
+            async (_file: unknown, opts: Opts) => {
+                if (!isThumbnail(opts)) return { content_uri: "mxc://s/file" };
+                started = true;
+                return new Promise((_, reject) =>
+                    opts.abortController.signal.addEventListener("abort", () =>
+                        reject(new DOMException("x", "AbortError")),
+                    ),
+                );
+            },
+        );
+        const sent = sendFile(
+            "!r",
+            photo(),
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            abort.signal,
+        );
+        await vi.waitFor(() => expect(started).toBe(true));
+        abort.abort();
+        await expect(sent).rejects.toMatchObject({ name: "AbortError" });
+        expect(client().sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("gives up on a video that never shows a frame", async () => {
+        const create = URL.createObjectURL;
+        const revoke = URL.revokeObjectURL;
+        URL.createObjectURL = () => "blob:stuck";
+        URL.revokeObjectURL = vi.fn();
+        vi.useFakeTimers();
+        try {
+            const sent = sendFile(
+                "!r",
+                new File(["v"], "clip.webm", { type: "video/webm" }),
+            );
+            await vi.advanceTimersByTimeAsync(20_000);
+            await sent;
+            expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:stuck");
+            expect(sentContent(client()).info).not.toHaveProperty(
+                "thumbnail_url",
+            );
+        } finally {
+            vi.useRealTimers();
+            URL.createObjectURL = create;
+            URL.revokeObjectURL = revoke;
+        }
+    });
+});
+
+describe("reusing a finished upload", () => {
+    const client = () => slot.client as ReturnType<typeof makeClient>;
+    const text = (name: string) =>
+        new File([name], name, { type: "text/plain" });
+    const uploadsOf = (name: string) =>
+        client().uploadContent.mock.calls.filter(
+            (call) => (call[1] as { name?: string }).name === name,
+        ).length;
+    /** Upload `file` in a send that fails before its event is posted. */
+    const sendThatFails = (roomId: string, file: File) =>
+        expect(
+            sendFile(
+                roomId,
+                file,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                () => Promise.reject(new Error("stop")),
+            ),
+        ).rejects.toThrow("stop");
+
+    it("uploads only the failed file of a gallery again", async () => {
+        const good = text("good.txt");
+        const bad = text("bad.txt");
+        let failures = 1;
+        client().uploadContent.mockImplementation(
+            async (_file: unknown, opts: { name?: string }) => {
+                if (opts.name === "bad.txt" && failures-- > 0) {
+                    await vi.waitFor(() =>
+                        expect(uploadsOf("good.txt")).toBe(1),
+                    );
+                    // One task later the good file's upload is finished.
+                    await new Promise((r) => setTimeout(r, 0));
+                    throw new Error("refused");
+                }
+                return { content_uri: `mxc://s/${opts.name}` };
+            },
+        );
+        await expect(sendGallery("!r", [good, bad])).rejects.toThrow("refused");
+        await sendGallery("!r", [good, bad]);
+        expect(uploadsOf("good.txt")).toBe(1);
+        expect(uploadsOf("bad.txt")).toBe(2);
+        const items = sentContent(client()).itemtypes as { url: string }[];
+        expect(items.map((i) => i.url)).toEqual([
+            "mxc://s/good.txt",
+            "mxc://s/bad.txt",
+        ]);
+    });
+
+    it("uploads again after an upload setting changed", async () => {
+        const file = text("a.txt");
+        await sendThatFails("!r", file);
+        setRandomizeFileNames(true);
+        try {
+            await sendFile("!r", file);
+        } finally {
+            setRandomizeFileNames(false);
+        }
+        expect(client().uploadContent).toHaveBeenCalledTimes(2);
+    });
+
+    it("uploads a video again when a GIF video needs its index in front", async () => {
+        const create = URL.createObjectURL;
+        // No thumbnail: jsdom has no <video> to capture.
+        URL.createObjectURL = () => {
+            throw new Error("no object URLs in tests");
+        };
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        setFaststartVideos(false);
+        faststart.fn.mockClear();
+        const file = new File(["v"], "clip.mp4", { type: "video/mp4" });
+        const sendAsGif = (beforeSend?: () => Promise<void>) =>
+            sendFile(
+                "!r",
+                file,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                beforeSend,
+                undefined,
+                undefined,
+                true,
+            );
+        try {
+            await sendThatFails("!r", file);
+            expect(faststart.fn).not.toHaveBeenCalled();
+            await expect(
+                sendAsGif(() => Promise.reject(new Error("stop"))),
+            ).rejects.toThrow("stop");
+            expect(faststart.fn).toHaveBeenCalledOnce();
+            expect(client().uploadContent).toHaveBeenCalledTimes(2);
+            await sendAsGif();
+            expect(client().uploadContent).toHaveBeenCalledTimes(2);
+        } finally {
+            setFaststartVideos(true);
+            URL.createObjectURL = create;
+            vi.restoreAllMocks();
+        }
+    });
+
+    it("uploads again for another room", async () => {
+        const file = text("a.txt");
+        await sendThatFails("!r", file);
+        await sendFile("!other", file);
+        expect(client().uploadContent).toHaveBeenCalledTimes(2);
+    });
+
+    it("uploads again once the room is encrypted", async () => {
+        const file = text("a.txt");
+        await sendThatFails("!r", file);
+        room.encrypted = true;
+        await sendFile("!r", file);
+        expect(client().uploadContent).toHaveBeenCalledTimes(2);
+        expect(sentContent(client())).not.toHaveProperty("url");
+    });
+
+    it("uploads again for another client", async () => {
+        const file = text("a.txt");
+        await sendThatFails("!r", file);
+        slot.generation++;
+        await sendFile("!r", file);
+        expect(client().uploadContent).toHaveBeenCalledTimes(2);
+    });
+
+    it("uploads again after the file was sent", async () => {
+        const file = text("a.txt");
+        await sendFile("!r", file);
+        await sendFile("!r", file);
+        expect(client().uploadContent).toHaveBeenCalledTimes(2);
+        await sendGallery("!r", [file, text("b.txt")]);
+        await sendGallery("!r", [file, text("b.txt")]);
+        expect(uploadsOf("a.txt")).toBe(4);
     });
 });
 

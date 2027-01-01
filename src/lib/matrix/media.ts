@@ -27,6 +27,7 @@ import { gifToGifv } from "$lib/utils/gifToGifv";
 import { isMidiAttachment } from "$lib/utils/midi";
 import { audioSendMimetype, isMatroskaAudio } from "$lib/utils/matroskaAudio";
 import { createImageThumbnail } from "$lib/utils/imageThumbnail";
+import { createSerialQueue } from "$lib/utils/serialQueue";
 import { runOffThread } from "$lib/utils/uploadPrep";
 import { buildGalleryContent, toGalleryItem } from "$lib/utils/gallery";
 import { isRoomEncrypted, isRoomEncryptedForSend } from "$lib/matrix/crypto";
@@ -79,15 +80,30 @@ import {
     type RoomMediaItem,
 } from "$lib/utils/roomMedia";
 import { openAuthedReader } from "./mediaStream";
-import { mediaPriority, runMediaRequest, runStandInRequest } from "./mediaLane";
+import {
+    mediaPriority,
+    recheckFileUploads,
+    runFileUpload,
+    runMediaRequest,
+    runStandInRequest,
+    runThumbnailUpload,
+} from "./mediaLane";
 import type { PriorityRequestInit } from "$lib/utils/requestLanes";
 import {
     JPEG_EOI,
     prefixThumbnail,
     splitThumbnailPrefix,
+    THUMBNAIL_PREFIX_KEY,
     thumbnailPrefixFields,
 } from "$lib/utils/thumbnailPrefix";
 
+/** How long a video gets to show the frame for its thumbnail. */
+const VIDEO_CAPTURE_TIMEOUT_MS = 20_000;
+
+// Phones have few video decoders, so one video is captured at a time.
+const videoCaptures = createSerialQueue();
+
+/** Null when the video cannot be decoded here, or not in time. */
 async function captureVideoThumbnail(file: File): Promise<{
     blob: Blob;
     w: number;
@@ -103,7 +119,14 @@ async function captureVideoThumbnail(file: File): Promise<{
         video.preload = "metadata";
         video.muted = true;
         video.playsInline = true;
-        const cleanup = () => URL.revokeObjectURL(objectUrl);
+        const cleanup = () => {
+            clearTimeout(timer);
+            URL.revokeObjectURL(objectUrl);
+        };
+        const timer = setTimeout(() => {
+            cleanup();
+            resolve(null);
+        }, VIDEO_CAPTURE_TIMEOUT_MS);
         video.onerror = () => {
             cleanup();
             resolve(null);
@@ -310,6 +333,134 @@ function mediaEventContent(
     return content;
 }
 
+/**
+ * Upload a thumbnail and return its event fields. A file is worth sending
+ * without one, so when only this fails the result is empty. Rejects when
+ * `signal` aborted or another account took over.
+ */
+async function uploadThumbnail(
+    owner: ClientOwnership<MatrixClient>,
+    roomId: string,
+    msgtype: string,
+    thumb: { blob: Blob; w: number; h: number },
+    signal: AbortSignal,
+): Promise<Record<string, unknown>> {
+    const mimetype = thumb.blob.type;
+    const name = mimetype === "image/webp" ? "thumbnail.webp" : "thumbnail.jpg";
+    try {
+        // Same encryption decision as the main file: `thumbnail_file` in an
+        // encrypted room, `thumbnail_url` otherwise.
+        const upload = await runThumbnailUpload(() => {
+            ownedClientOrThrow(owner);
+            return uploadAttachment(
+                owner,
+                roomId,
+                new File([thumb.blob], name, { type: mimetype }),
+                { name, msgtype, signal },
+            );
+        }, signal);
+        return {
+            ...thumbnailFields(upload),
+            thumbnail_info: {
+                mimetype,
+                w: thumb.w,
+                h: thumb.h,
+                size: thumb.blob.size,
+            },
+        };
+    } catch (err) {
+        throwIfAborted(signal);
+        ownedClientOrThrow(owner);
+        console.warn("[zam] sending a file without its thumbnail", err);
+        return {};
+    }
+}
+
+/** The `info` fields of an image, its thumbnail uploaded. `made` is the
+ *  thumbnail of `original`, `toUpload` the file that is sent. */
+async function imageInfo(
+    owner: ClientOwnership<MatrixClient>,
+    roomId: string,
+    msgtype: string,
+    original: File,
+    toUpload: File,
+    made: ReturnType<typeof createImageThumbnail>,
+    signal: AbortSignal,
+): Promise<Record<string, unknown>> {
+    const thumb = await made;
+    ownedClientOrThrow(owner);
+    if (!thumb) return {};
+    const info: Record<string, unknown> = { w: thumb.w, h: thumb.h };
+    // MSC4230: lets receivers skip a server thumbnail that would
+    // freeze it. Only claimed for formats the sniff can read.
+    if (thumb.animated) {
+        info.is_animated = true;
+        info["org.matrix.msc4230.is_animated"] = true;
+    }
+    // A JPEG whose first scans qualify is its own thumbnail: the prefix
+    // bytes plus EOI, marked so receivers can fetch the rest
+    // (utils/thumbnailPrefix).
+    const prefix = isJpegUpload(toUpload, original)
+        ? await runOffThread("prefixThumbnail", toUpload, prefixThumbnail)
+        : null;
+    ownedClientOrThrow(owner);
+    if (prefix) {
+        const blob = new Blob([prefix.bytes], { type: "image/jpeg" });
+        const fields = await uploadThumbnail(
+            owner,
+            roomId,
+            msgtype,
+            { blob, w: thumb.w, h: thumb.h },
+            signal,
+        );
+        ownedClientOrThrow(owner);
+        Object.assign(info, fields);
+        if (fields.thumbnail_info)
+            Object.assign(info, thumbnailPrefixFields(prefix.length));
+    } else if (thumb.blob) {
+        const fields = await uploadThumbnail(
+            owner,
+            roomId,
+            msgtype,
+            { blob: thumb.blob, w: thumb.thumbW, h: thumb.thumbH },
+            signal,
+        );
+        ownedClientOrThrow(owner);
+        Object.assign(info, fields);
+    }
+    return info;
+}
+
+/** The `info` fields of a video, its thumbnail captured and uploaded. */
+async function videoInfo(
+    owner: ClientOwnership<MatrixClient>,
+    roomId: string,
+    msgtype: string,
+    file: File,
+    signal: AbortSignal,
+): Promise<Record<string, unknown>> {
+    const thumb = await videoCaptures
+        .run(async () => (signal.aborted ? null : captureVideoThumbnail(file)))
+        .catch((err: unknown) => {
+            console.warn("[zam] could not capture a video thumbnail", err);
+            return null;
+        });
+    ownedClientOrThrow(owner);
+    if (!thumb) return {};
+    const info: Record<string, unknown> = { w: thumb.w, h: thumb.h };
+    if (isUsableDuration(thumb.durationMs))
+        info.duration = Math.round(thumb.durationMs);
+    const fields = await uploadThumbnail(
+        owner,
+        roomId,
+        msgtype,
+        { blob: thumb.blob, w: thumb.thumbW, h: thumb.thumbH },
+        signal,
+    );
+    ownedClientOrThrow(owner);
+    return Object.assign(info, fields);
+}
+
 function isJpegUpload(upload: File, original: File): boolean {
     const mime = (upload.type || original.type).split(";")[0].trim();
     return mime.toLowerCase() === "image/jpeg";
@@ -383,11 +534,27 @@ export function setOutgoingFileTransform(fn: FileTransform | null): void {
     outgoingFileTransform = fn;
 }
 
+/** The finished upload of an attached file, kept until its event is sent: a
+ *  batch that failed or was cancelled puts its files back in the composer, and
+ *  the next Send must not upload them again. */
+const finishedUploads = new WeakMap<
+    File,
+    {
+        roomId: string;
+        settings: string;
+        /** A video's index was moved to the front. */
+        faststart: boolean;
+        generation: number;
+        media: PreparedMedia;
+    }
+>();
+
 /**
  * The upload half of prepareFileContent: everything that goes to the media repo
  * (the file, its thumbnails), with the event fields that depend on them, but
  * no caption and nothing sent. A pre-upload (startPreUpload) keeps one of these
- * until its file is sent. `signal` cancels the uploads still in flight.
+ * until its file is sent. `signal` cancels the uploads still in flight. An
+ * upload that already finished for this file is returned as it is.
  */
 export async function prepareMediaUpload(
     roomId: string,
@@ -397,9 +564,30 @@ export async function prepareMediaUpload(
     // Always move a video's index to the front, whatever the faststart
     // setting says (a GIF video must start before it is fully downloaded).
     forceFaststart = false,
+    // Whether the file was sent, not only attached: see runFileUpload.
+    urgent: () => boolean = () => true,
 ): Promise<PreparedMedia> {
     const owner = captureClient();
     const attached = file;
+    const settings = uploadSettingsKey();
+    const faststart = settingsState.faststartVideos || forceFaststart;
+    const finished = finishedUploads.get(attached);
+    if (
+        finished &&
+        finished.roomId === roomId &&
+        finished.settings === settings &&
+        finished.generation === owner.generation &&
+        (finished.faststart || !faststart)
+    ) {
+        const encrypted = await isRoomEncryptedForSend(roomId);
+        ownedClientOrThrow(owner);
+        throwIfAborted(signal);
+        if (finished.media.encrypted === encrypted) {
+            const size = attached.size;
+            onProgress?.(size, size);
+            return finished.media;
+        }
+    }
     let onUploadProgress = onProgress;
     let reusedTransform = false;
     if (outgoingFileTransform) {
@@ -460,9 +648,19 @@ export async function prepareMediaUpload(
             ? "m.audio"
             : "m.file";
 
-    // Decode and encode the image thumbnail while the main file is prepared
-    // and uploads.
+    // The thumbnail is made and uploaded while the main file is prepared and
+    // uploads. Nothing waits for it once the main file failed.
     const imageThumb = isImage ? createImageThumbnail(file) : null;
+    const extras = linkedAbortController(signal);
+    let extraInfo: Promise<Record<string, unknown>> | undefined;
+    const startExtra = (fields: Promise<Record<string, unknown>>) => {
+        // Awaited only after the main upload: a rejection before that is not
+        // an unhandled one.
+        fields.catch(() => {});
+        extraInfo = fields;
+    };
+    if (isVideo)
+        startExtra(videoInfo(owner, roomId, msgtype, file, extras.signal));
 
     // An MP4/MOV with its index at the end only starts playing once fully
     // downloaded; move the index to the front so receivers can stream it. A
@@ -473,34 +671,64 @@ export async function prepareMediaUpload(
     // Location and other identifying metadata comes off first, whatever the
     // file type (utils/stripMetadata); the steps below then work on the clean
     // copy.
-    const source = settingsState.stripMetadata
-        ? await runOffThread(
-              "stripLocationMetadata",
-              file,
-              stripLocationMetadata,
-          )
-        : file;
-    const processed =
-        isVideo && (settingsState.faststartVideos || forceFaststart)
-            ? await faststartMp4(source)
-            : file.type === "image/jpeg" && settingsState.progressiveJpegs
-              ? await progressiveJpegForUpload(source)
-              : source;
-    const toUpload = settingsState.randomizeFileNames
-        ? withRandomFileName(processed)
-        : processed;
-    const uploadType =
-        toUpload.type && toUpload.type !== "application/octet-stream"
-            ? toUpload.type
-            : inferredImageMime;
-    // Upload the main file, encrypting it if the room is encrypted.
-    const uploadResult = await uploadAttachment(owner, roomId, toUpload, {
-        name: toUpload.name,
-        type: uploadType,
-        msgtype,
-        onProgress: onUploadProgress,
-        signal,
-    });
+    let toUpload: File;
+    let uploadType: string | undefined;
+    let uploadResult: UploadedAttachment;
+    try {
+        const source = settingsState.stripMetadata
+            ? await runOffThread(
+                  "stripLocationMetadata",
+                  file,
+                  stripLocationMetadata,
+              )
+            : file;
+        const processed =
+            isVideo && faststart
+                ? await faststartMp4(source)
+                : file.type === "image/jpeg" && settingsState.progressiveJpegs
+                  ? await progressiveJpegForUpload(source)
+                  : source;
+        ownedClientOrThrow(owner);
+        const main = settingsState.randomizeFileNames
+            ? withRandomFileName(processed)
+            : processed;
+        toUpload = main;
+        uploadType =
+            main.type && main.type !== "application/octet-stream"
+                ? main.type
+                : inferredImageMime;
+        if (imageThumb)
+            startExtra(
+                imageInfo(
+                    owner,
+                    roomId,
+                    msgtype,
+                    file,
+                    main,
+                    imageThumb,
+                    extras.signal,
+                ),
+            );
+        // Upload the main file, encrypting it if the room is encrypted.
+        uploadResult = await runFileUpload(
+            () => {
+                ownedClientOrThrow(owner);
+                return uploadAttachment(owner, roomId, main, {
+                    name: main.name,
+                    type: uploadType,
+                    msgtype,
+                    onProgress: onUploadProgress,
+                    signal,
+                });
+            },
+            signal,
+            urgent,
+        );
+        ownedClientOrThrow(owner);
+    } catch (err) {
+        extras.abort();
+        throw err;
+    }
 
     const info: Record<string, unknown> = {
         mimetype: audioSendMimetype(
@@ -509,102 +737,18 @@ export async function prepareMediaUpload(
         ),
         size: toUpload.size,
     };
-    if (imageThumb) {
-        const thumb = await imageThumb;
-        if (thumb) {
-            info.w = thumb.w;
-            info.h = thumb.h;
-            // MSC4230: lets receivers skip a server thumbnail that would
-            // freeze it. Only claimed for formats the sniff can read.
-            if (thumb.animated) {
-                info.is_animated = true;
-                info["org.matrix.msc4230.is_animated"] = true;
-            }
-        }
-        // A JPEG whose first scans qualify is its own thumbnail: the prefix
-        // bytes plus EOI, marked so receivers can fetch the rest
-        // (utils/thumbnailPrefix).
-        const prefix =
-            thumb && isJpegUpload(toUpload, file)
-                ? await runOffThread(
-                      "prefixThumbnail",
-                      toUpload,
-                      prefixThumbnail,
-                  )
-                : null;
-        if (thumb && prefix) {
-            ownedClientOrThrow(owner);
-            const name = "thumbnail.jpg";
-            const thumbUpload = await uploadAttachment(
-                owner,
-                roomId,
-                new File([prefix.bytes], name, { type: "image/jpeg" }),
-                { name, msgtype, signal },
-            );
-            Object.assign(
-                info,
-                thumbnailFields(thumbUpload),
-                thumbnailPrefixFields(prefix.length),
-            );
-            info.thumbnail_info = {
-                mimetype: "image/jpeg",
-                w: thumb.w,
-                h: thumb.h,
-                size: prefix.bytes.length,
-            };
-        } else if (thumb?.blob) {
-            ownedClientOrThrow(owner);
-            const mimetype = thumb.blob.type;
-            const name =
-                mimetype === "image/webp" ? "thumbnail.webp" : "thumbnail.jpg";
-            // Same encryption decision as the image: `thumbnail_file` in an
-            // encrypted room, `thumbnail_url` otherwise.
-            const thumbUpload = await uploadAttachment(
-                owner,
-                roomId,
-                new File([thumb.blob], name, { type: mimetype }),
-                { name, msgtype, signal },
-            );
-            Object.assign(info, thumbnailFields(thumbUpload));
-            info.thumbnail_info = {
-                mimetype,
-                w: thumb.thumbW,
-                h: thumb.thumbH,
-                size: thumb.blob.size,
-            };
+    if (extraInfo) {
+        Object.assign(info, await untilAborted(extraInfo, signal));
+        ownedClientOrThrow(owner);
+        // The room was encrypted after the thumbnail went up in the clear.
+        if ("file" in uploadResult && info.thumbnail_url) {
+            delete info.thumbnail_url;
+            delete info.thumbnail_info;
+            delete info[THUMBNAIL_PREFIX_KEY];
         }
     }
 
-    if (isVideo) {
-        const thumb = await captureVideoThumbnail(file);
-        if (thumb) {
-            ownedClientOrThrow(owner);
-            const thumbFile = new File([thumb.blob], "thumbnail.jpg", {
-                type: "image/jpeg",
-            });
-            // The thumbnail follows the video's encryption decision, so in an
-            // encrypted room it goes as `thumbnail_file`.
-            const thumbUpload = await uploadAttachment(
-                owner,
-                roomId,
-                thumbFile,
-                { name: "thumbnail.jpg", msgtype, signal },
-            );
-            info.w = thumb.w;
-            info.h = thumb.h;
-            if (isUsableDuration(thumb.durationMs))
-                info.duration = Math.round(thumb.durationMs);
-            Object.assign(info, thumbnailFields(thumbUpload));
-            info.thumbnail_info = {
-                mimetype: "image/jpeg",
-                w: thumb.thumbW,
-                h: thumb.thumbH,
-                size: thumb.blob.size,
-            };
-        }
-    }
-
-    return {
+    const media: PreparedMedia = {
         msgtype,
         name: toUpload.name,
         uploadResult,
@@ -612,6 +756,14 @@ export async function prepareMediaUpload(
         encrypted: "file" in uploadResult,
         gifv,
     };
+    finishedUploads.set(attached, {
+        roomId,
+        settings,
+        faststart,
+        generation: owner.generation,
+        media,
+    });
+    return media;
 }
 
 /** A duration the event can carry: finite and positive, in milliseconds. */
@@ -673,7 +825,9 @@ export async function sendFile(
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    return postMediaEvent(owner, roomId, outgoing, signal);
+    const eventId = await postMediaEvent(owner, roomId, outgoing, signal);
+    finishedUploads.delete(file);
+    return eventId;
 }
 
 /**
@@ -733,7 +887,9 @@ export async function sendGallery(
         ? transformContent(finalContent)
         : finalContent;
     if (beforeSend) await beforeSend();
-    return postMediaEvent(owner, roomId, outgoing, signal);
+    const eventId = await postMediaEvent(owner, roomId, outgoing, signal);
+    for (const file of files) finishedUploads.delete(file);
+    return eventId;
 }
 
 /**
@@ -985,8 +1141,23 @@ export function startPreUpload(
     void (async () => {
         const fingerprint = await preUploadFingerprint(roomId, file, name);
         if (!stillQueued()) return;
-        preUploads.start(id, fingerprint, (report, signal) =>
-            prepareMediaUpload(roomId, file, report, signal),
+        let claimed = false;
+        preUploads.start(
+            id,
+            fingerprint,
+            (report, signal) =>
+                prepareMediaUpload(
+                    roomId,
+                    file,
+                    report,
+                    signal,
+                    false,
+                    () => claimed,
+                ),
+            () => {
+                claimed = true;
+                recheckFileUploads();
+            },
         );
     })().catch(() => {});
 }
