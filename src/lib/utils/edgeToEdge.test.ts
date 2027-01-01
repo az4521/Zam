@@ -100,4 +100,49 @@ describe("edgeToEdge", () => {
             revealScroll({ top: 300, bottom: 900 }, { top: 50, bottom: 400 }),
         ).toBe(238);
     });
+
+    it("iPhone Duo closed sideways, camera low on the right: only lines beside it move", () => {
+        // 678 x 461, the camera column in the bottom-right corner.
+        const b = blocksFrom(
+            [[594, 287, 84, 174]],
+            { ...none, right: 84 },
+            678,
+            461,
+        );
+        const header = { left: 0, top: 0, right: 678, bottom: 48 };
+        expect(barOffsets(header, b)).toEqual({ left: 0, right: 0, down: 0 });
+        const row = (top: number) => ({
+            left: 0,
+            top,
+            right: 678,
+            bottom: top + 44,
+        });
+        expect(b.some((x) => overlapsBox(row(100), x))).toBe(false);
+        expect(b.some((x) => overlapsBox(row(300), x))).toBe(true);
+        expect(sideOffsets(row(400), b)).toEqual({ left: 0, right: 84 });
+    });
+
+    it("a camera dot low on the right takes no strip from the top", () => {
+        const b = blocksFrom(
+            [[612, 412, 37, 37]],
+            { ...none, right: 66 },
+            678,
+            461,
+        );
+        expect(
+            barOffsets({ left: 0, top: 0, right: 678, bottom: 48 }, b),
+        ).toEqual({ left: 0, right: 0, down: 0 });
+    });
 });
+
+function overlapsBox(
+    a: { left: number; top: number; right: number; bottom: number },
+    b: { left: number; top: number; right: number; bottom: number },
+): boolean {
+    return (
+        a.left < b.right &&
+        a.right > b.left &&
+        a.top < b.bottom &&
+        a.bottom > b.top
+    );
+}
