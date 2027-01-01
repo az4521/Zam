@@ -2400,6 +2400,8 @@
     let openedPastUnread = false;
     // Bumped to open the room again, once its read state has arrived.
     let reopenTick = $state(0);
+    // The room the last open was for. `room` can already be another one.
+    let openedRoom: Room | null = null;
 
     // Clear reply and context view when switching rooms. Like the next effect
     // it runs before the markup updates: after it, the new room would first
@@ -2427,6 +2429,7 @@
     $effect.pre(() => {
         const id = room.roomId; // track room changes
         void reopenTick;
+        openedRoom = room;
         jumpLanded = false;
         openedPastUnread = false;
         showOpenSkeleton = false;
@@ -3137,7 +3140,7 @@
         // While the app starts, the room shown is the saved one, and under
         // sliding sync the live one gets its receipts a moment later. Without
         // them every room opens at its newest message, as if it were read.
-        if (getLiveRoom(roomId) !== room || !isRoomReceiptsLoaded(roomId))
+        if (getLiveRoom(roomId) !== openedRoom || !isRoomReceiptsLoaded(roomId))
             return;
         if (
             canSendReceipt({
