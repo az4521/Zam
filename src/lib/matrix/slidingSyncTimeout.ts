@@ -1,5 +1,7 @@
 import type { MatrixClient } from "matrix-js-sdk";
 
+const RETRY_DELAYS_MS = [100, 500, 1000, 2000];
+
 /**
  * Guard client.slidingSync against lost and stalled responses.
  *
@@ -30,6 +32,13 @@ import type { MatrixClient } from "matrix-js-sdk";
  * then. Without that a body stalled on a dead connection held the sync loop
  * until the socket timed out, minutes later, and neither resend() nor the
  * watchdog could free it.
+ *
+ * A request whose connection failed is retried soon as well. The SDK sleeps 5 s
+ * after any error that isn't an HTTP answer or an abort, so a connection that
+ * was down for a moment (Tor changing circuits, a handover) held new messages
+ * back for 5 s after it was up again. Such a failure is passed on as an abort,
+ * which the SDK retries without sleeping, after a wait of our own that starts
+ * at RETRY_DELAYS_MS[0]; once those run out, the SDK's 5 s applies.
  *
  * Returns the allowance the next request gets, so the stuck-sync watchdog can
  * stay out of the way of a request that is still within it. Call
@@ -62,6 +71,7 @@ export function adaptSlidingSyncTimeout(
     // timed out.
     let raisedMs = 0;
     let lastUsedMs = 0;
+    let failedConnections = 0;
 
     (client as unknown as { slidingSync: typeof send }).slidingSync = async (
         req,
@@ -83,6 +93,7 @@ export function adaptSlidingSyncTimeout(
                 abortSignal,
             );
             raisedMs = 0;
+            failedConnections = 0;
             return res;
         } catch (err) {
             const httpStatus = (err as { httpStatus?: number } | null)
@@ -99,7 +110,19 @@ export function adaptSlidingSyncTimeout(
                     raisedMs = Math.min(timeoutMs * 2, maxMs);
                     onTimeout?.(raisedMs);
                 }
-            }
+            } else if (
+                (err as Error | null)?.name === "ConnectionError" &&
+                !abortSignal?.aborted
+            ) {
+                const delay = RETRY_DELAYS_MS[failedConnections++];
+                if (delay !== undefined) {
+                    await abortable(
+                        new Promise<void>((done) => setTimeout(done, delay)),
+                        abortSignal,
+                    );
+                    throw new DOMException("Connection lost", "AbortError");
+                }
+            } else if (httpStatus !== undefined) failedConnections = 0;
             throw err;
         }
     };

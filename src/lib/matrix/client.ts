@@ -105,6 +105,7 @@ import {
     setSlidingSyncEnabled,
 } from "$lib/matrix/slidingSyncPref";
 import { accountFetch } from "$lib/accountFetch";
+import { createNativeApiFetch } from "$lib/matrix/nativeApiFetch";
 import { discoverOAuthMetadata, type PendingOAuth } from "$lib/matrix/oauth";
 import type { OAuthSessionInfo, StoredAccount } from "$lib/utils/accounts";
 import { plainExpiresAt, plainOauth } from "$lib/utils/swAuthMessage";
@@ -922,14 +923,14 @@ function handleTokenRefresh(
 
 /**
  * Dev only: a fetch that waits `localStorage["zam:devLatencyMs"]` ms before
- * each request, to measure startup under WAN latency. Undefined in production
- * builds (the body is dropped by the DEV guard).
+ * each request, to measure startup under WAN latency. `send` itself in
+ * production builds (the body is dropped by the DEV guard).
  */
 /** Identifies the client whose requests feed the usage-limit store. */
 let usageLimitOwner: object | null = null;
 
-function devLatencyFetch(): typeof fetch | undefined {
-    if (!import.meta.env.DEV) return undefined;
+function devLatencyFetch(send: typeof fetch): typeof fetch {
+    if (!import.meta.env.DEV) return send;
     return (input, init) => {
         let ms = 0;
         try {
@@ -937,7 +938,7 @@ function devLatencyFetch(): typeof fetch | undefined {
         } catch {
             // No storage: no injected latency.
         }
-        if (!(ms > 0)) return fetch(input, init);
+        if (!(ms > 0)) return send(input, init);
         // Waits on a MessageChannel loop, not setTimeout: a page the browser
         // treats as backgrounded during boot aligns timers to 1 s, which
         // turned a 200 ms delay into about 1 s and skewed the measurement.
@@ -949,7 +950,7 @@ function devLatencyFetch(): typeof fetch | undefined {
                     ? resolve()
                     : ch.port2.postMessage(0);
             ch.port2.postMessage(0);
-        }).then(() => fetch(input, init));
+        }).then(() => send(input, init));
     };
 }
 
@@ -1060,7 +1061,6 @@ async function createAuthenticatedClient(opts: {
         latestTokens.delete(opts.userId);
         delete clientOpts.refreshToken;
     }
-    const devFetch = devLatencyFetch();
     // Every request goes through the usage-limit watch (UsageLimitBanner);
     // a request still in flight from a client replaced since reports nothing.
     resetUsageLimits();
@@ -1069,7 +1069,13 @@ async function createAuthenticatedClient(opts: {
     // Sync is sent at high priority (requestLanes.ts) so media never queues it.
     const watchedFetch = limitWatchingFetch(
         withSyncPriorityFetch(
-            devFetch ?? ((input, init) => fetch(input, init)),
+            devLatencyFetch(
+                createNativeApiFetch(
+                    window.desktop?.pluginFetch,
+                    (input, init) => fetch(input, init),
+                    location.origin,
+                ),
+            ),
         ),
         (signal, url) => {
             if (usageLimitOwner === limitOwner) reportUsageLimit(signal, url);
