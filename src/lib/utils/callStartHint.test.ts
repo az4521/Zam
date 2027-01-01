@@ -65,46 +65,78 @@ function sdp(...videos: string[][]): string {
         "a=rtpmap:111 opus/48000/2",
         "a=fmtp:111 minptime=10",
         ...videos.flatMap((lines) => [
-            "m=video 9 UDP/TLS/RTP/SAVPF 96 108",
+            "m=video 9 UDP/TLS/RTP/SAVPF 96",
             ...lines,
         ]),
         "",
     ].join("\r\n");
 }
-const H264 = "a=fmtp:108 packetization-mode=1;profile-level-id=42e01f";
+/** One H.264 payload, with a start hint when given. */
+function h264(payload: number, profile: string, kbps?: number): string[] {
+    const hint = kbps === undefined ? "" : `;x-google-start-bitrate=${kbps}`;
+    return [
+        `a=rtpmap:${payload} H264/90000`,
+        `a=fmtp:${payload} packetization-mode=1;profile-level-id=${profile}${hint}`,
+    ];
+}
+const RTX = ["a=rtpmap:109 rtx/90000", "a=fmtp:109 apt=108"];
 
 describe("copyStartHints", () => {
-    it("adds a low hint the answer left out", () => {
+    it("adds the low hint to the H.264 payloads the server picked", () => {
+        // What Chromium offers and LiveKit 1.14 answers.
+        const offer = sdp([
+            ...h264(102, "42001f", 200),
+            ...h264(108, "42e01f"),
+            ...RTX,
+            ...h264(114, "4d001f"),
+        ]);
         expect(
             copyStartHints(
-                sdp([`${H264};x-google-start-bitrate=200`]),
-                sdp([H264]),
+                offer,
+                sdp([...h264(108, "42e01f"), ...RTX, ...h264(114, "42e01f")]),
             ),
-        ).toBe(sdp([`${H264};x-google-start-bitrate=200`]));
+        ).toBe(
+            sdp([
+                ...h264(108, "42e01f", 200),
+                ...RTX,
+                ...h264(114, "42e01f", 200),
+            ]),
+        );
+    });
+
+    it("adds it under the same payload number too", () => {
+        expect(
+            copyStartHints(
+                sdp(h264(108, "42e01f", 200)),
+                sdp(h264(108, "42e01f")),
+            ),
+        ).toBe(sdp(h264(108, "42e01f", 200)));
     });
 
     it("does not copy a hint at or above WebRTC's own start", () => {
+        const answer = sdp(h264(108, "42e01f"));
         for (const kbps of [300, 1000])
-            expect(
-                copyStartHints(
-                    sdp([`${H264};x-google-start-bitrate=${kbps}`]),
-                    sdp([H264]),
-                ),
-            ).toBe(sdp([H264]));
+            expect(copyStartHints(sdp(h264(108, "42e01f", kbps)), answer)).toBe(
+                answer,
+            );
     });
 
     it("keeps a hint the answer already has", () => {
-        const answer = sdp([`${H264};x-google-start-bitrate=250`]);
-        expect(
-            copyStartHints(sdp([`${H264};x-google-start-bitrate=200`]), answer),
-        ).toBe(answer);
+        const answer = sdp(h264(108, "42e01f", 250));
+        expect(copyStartHints(sdp(h264(108, "42e01f", 200)), answer)).toBe(
+            answer,
+        );
     });
 
-    it("leaves audio and payloads missing from the answer alone", () => {
-        const answer = sdp(["a=fmtp:96 x=1"]);
+    it("leaves audio and other codecs alone", () => {
+        const answer = sdp(h264(108, "42e01f"));
+        const vp8 = [
+            "a=rtpmap:96 VP8/90000",
+            "a=fmtp:96 x-google-start-bitrate=200",
+        ];
         expect(
             copyStartHints(
-                sdp([`${H264};x-google-start-bitrate=200`]).replace(
+                sdp([...vp8, ...h264(108, "42e01f")]).replace(
                     "minptime=10",
                     "minptime=10;x-google-start-bitrate=200",
                 ),
@@ -116,9 +148,9 @@ describe("copyStartHints", () => {
     it("keeps each video section to its own hints", () => {
         expect(
             copyStartHints(
-                sdp([`${H264};x-google-start-bitrate=200`], [H264]),
-                sdp([H264], [H264]),
+                sdp(h264(102, "42001f", 200), h264(102, "42001f")),
+                sdp(h264(108, "42e01f"), h264(108, "42e01f")),
             ),
-        ).toBe(sdp([`${H264};x-google-start-bitrate=200`], [H264]));
+        ).toBe(sdp(h264(108, "42e01f", 200), h264(108, "42e01f")));
     });
 });

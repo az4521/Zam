@@ -7470,8 +7470,8 @@ function patchBaselineAnswer(pc: typeof RTCPeerConnection): void {
     } as RTCPeerConnection["setRemoteDescription"];
 }
 
-/** WebRTC reads the start hint from the answer, and the server's answer has
- *  none for H.264 (utils/callStartHint copyStartHints). */
+/** WebRTC reads the start hint from the answer, where the server's has none
+ *  for H.264 (utils/callStartHint copyStartHints). */
 function patchAnswerStartHint(pc: typeof RTCPeerConnection): void {
     const original = pc.prototype.setRemoteDescription;
     pc.prototype.setRemoteDescription = function (

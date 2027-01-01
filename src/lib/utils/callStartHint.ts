@@ -66,13 +66,34 @@ export function adjustedMaxbr(
     return hint === livekitKbps ? info.maxbr : hint / LIVEKIT_START_SHARE;
 }
 
-const START_HINT = /;?\s*x-google-start-bitrate=(\d+)/;
+const START_HINT = /x-google-start-bitrate=(\d+)/;
+
+/** What one media section says per payload number: its codec and start hint. */
+function sectionHints(
+    section: string,
+): Map<string, { codec: string; kbps: number | null }> {
+    const out = new Map<string, { codec: string; kbps: number | null }>();
+    for (const [, payload, codec] of section.matchAll(
+        /^a=rtpmap:(\d+) ([^/\s]+)/gm,
+    ))
+        out.set(payload, { codec: codec.toUpperCase(), kbps: null });
+    for (const [, payload, config] of section.matchAll(
+        /^a=fmtp:(\d+) (.*)$/gm,
+    )) {
+        const entry = out.get(payload);
+        const kbps = START_HINT.exec(config)?.[1];
+        if (entry && kbps) entry.kbps = Number(kbps);
+    }
+    return out;
+}
 
 /**
- * Repeat the offer's low start hints in the answer. WebRTC takes the hint from
- * the answer, and LiveKit's server leaves it out for H.264. Hints at or above
- * WebRTC's own start are not copied: they would make H.264 start faster than
- * it does without one.
+ * Repeat the offer's low start hints in the answer, where WebRTC reads them.
+ * LiveKit's server loses the one for H.264: the hint is on the first H.264
+ * payload offered (profile 42001f), and the answer takes others (42e01f). So
+ * this goes by codec, not by payload number. Hints at or above WebRTC's own
+ * start are not copied: they would make H.264 start faster than it does
+ * without one.
  */
 export function copyStartHints(offer: string, answer: string): string {
     // The answer's media sections are in the offer's order (RFC 3264).
@@ -81,22 +102,25 @@ export function copyStartHints(offer: string, answer: string): string {
         .split(/^(?=m=)/m)
         .map((section, i) => {
             if (!section.startsWith("m=video")) return section;
-            const hints = new Map<string, string>();
-            for (const [, payload, config] of (offered[i] ?? "").matchAll(
-                /^a=fmtp:(\d+) (.*)$/gm,
-            )) {
-                const kbps = START_HINT.exec(config)?.[1];
-                if (kbps && Number(kbps) < WEBRTC_START_KBPS)
-                    hints.set(payload, kbps);
-            }
-            if (hints.size === 0) return section;
+            const missing = new Map<string, number>();
+            for (const { codec, kbps } of sectionHints(
+                offered[i] ?? "",
+            ).values())
+                if (kbps !== null && kbps < WEBRTC_START_KBPS)
+                    missing.set(codec, kbps);
+            if (missing.size === 0) return section;
+            const answered = sectionHints(section);
+            for (const { codec, kbps } of answered.values())
+                if (kbps !== null) missing.delete(codec);
             return section.replace(
                 /^a=fmtp:(\d+) [^\r\n]*/gm,
                 (line, payload: string) => {
-                    const kbps = hints.get(payload);
-                    return kbps && !START_HINT.test(line)
-                        ? `${line};x-google-start-bitrate=${kbps}`
-                        : line;
+                    const kbps = missing.get(
+                        answered.get(payload)?.codec ?? "",
+                    );
+                    return kbps === undefined
+                        ? line
+                        : `${line};x-google-start-bitrate=${kbps}`;
                 },
             );
         })

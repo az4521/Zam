@@ -47,6 +47,8 @@ anything knows the link. On a slow uplink that start pushes the voice out of the
 `installStartHint` (`livekitCall.ts`) lowers it (`callStartHint.ts`): to a low fixed rate on a phone, and
 on any device to 80% of an uplink measured in the last ten minutes on the same network
 (`uplinkMemory.ts`). It changes only the start, never a bitrate cap, and it never goes above LiveKit's rate.
+WebRTC reads the rate from the answer, where LiveKit's server loses it for H.264, so `patchAnswerStartHint`
+puts a low one back.
 
 ### Noise suppression engines
 
