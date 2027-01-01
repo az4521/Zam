@@ -45,9 +45,12 @@ export interface RepoRef {
 
 const GITHUB_HOSTS = new Set(["github.com", "www.github.com"]);
 
-/** A DNS host name or IPv4 address, lowercase, with an optional port. */
-const HOST_PATTERN =
-    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/;
+/** A DNS host name or IPv4 address, lowercase, with an optional port. Shared
+ *  with the theme preset source check (utils/themePreset.ts), which accepts
+ *  the keys repoKey() makes from it. */
+export const HOST_SOURCE =
+    "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\\d{1,5})?";
+const HOST_PATTERN = new RegExp(`^${HOST_SOURCE}$`);
 
 export interface PluginIndexEntry {
     id: string;

@@ -15,6 +15,7 @@ import {
 import { sanitizeThemeFont, type ThemeFont } from "./themeFont";
 import { sanitizeThemeCss } from "./themeCss";
 import { isValidSemver } from "$lib/plugins/semver";
+import { HOST_SOURCE } from "$lib/plugins/repo";
 
 /**
  * Base theme determining structural CSS vars (data-theme attribute).
@@ -233,9 +234,18 @@ export function sanitizeCustomPreset(value: unknown): CustomPreset | null {
     };
 }
 
+/** Longest `owner/repo@branch`; a custom host is capped on its own. */
 const SOURCE_REPO_MAX = 200;
+/** Longest host: a full DNS name (253) and a port (`:65535`). */
+const SOURCE_HOST_MAX = 259;
 const SOURCE_ID_MAX = 128;
-const SOURCE_REPO_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9._-]+@\S+$/;
+/**
+ * A repo key as repoKey() makes it: `owner/repo@branch` for GitHub, with
+ * `https://<host>/` in front for a repo on a Forgejo or Gitea server.
+ */
+const SOURCE_REPO_PATTERN = new RegExp(
+    `^(?:https://(${HOST_SOURCE})/)?([A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+@\\S+)$`,
+);
 const SOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/;
 
@@ -260,7 +270,12 @@ export function sanitizeThemePresetSource(
     ) {
         return null;
     }
-    if (repo.length > SOURCE_REPO_MAX || !SOURCE_REPO_PATTERN.test(repo)) {
+    const m = SOURCE_REPO_PATTERN.exec(repo);
+    if (
+        !m ||
+        (m[1] !== undefined && m[1].length > SOURCE_HOST_MAX) ||
+        m[2].length > SOURCE_REPO_MAX
+    ) {
         return null;
     }
     if (id.length > SOURCE_ID_MAX || !SOURCE_ID_PATTERN.test(id)) return null;
