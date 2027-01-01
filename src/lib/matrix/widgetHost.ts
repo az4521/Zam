@@ -71,6 +71,10 @@ import { bypassProxyFor, configuredRtcFoci } from "$lib/matrix/livekitCall";
 import { mxcToHttp, fetchMediaBytes, uploadContent } from "$lib/matrix/media";
 import { widgetUploadBodyToFile } from "$lib/utils/widgetUpload";
 import {
+    relationsLimit,
+    relationsServerType,
+} from "$lib/utils/widgetRelations";
+import {
     WIDGET_STATE_TYPES,
     type RoomWidget,
 } from "$lib/utils/widgetStateParse";
@@ -1574,6 +1578,11 @@ export class ZamWidgetDriver extends WidgetDriver {
      * with an empty list, which widgets that keep their data as related events
      * (NeoBoard's snapshots and chunks) read as "nothing saved yet": NeoBoard
      * then started from a blank board and saved it over the real one.
+     *
+     * Not through the SDK's `relations()`: it waits for decryption only when an
+     * event type is given, so a widget that gives none got events still typed
+     * `m.room.encrypted`, which the widget API drops. It also fetches the parent
+     * event each time.
      */
     override async readEventRelations(
         eventId: string,
@@ -1586,28 +1595,65 @@ export class ZamWidgetDriver extends WidgetDriver {
         direction?: "f" | "b",
     ): Promise<IReadEventRelationsResult> {
         const target = this.resolveRoom(roomId);
-        const { events, nextBatch, prevBatch } = await this.client().relations(
+        const client = this.client();
+        const res = await client.fetchRelations(
             target,
             eventId,
             relationType ?? null,
-            eventType ?? null,
+            relationsServerType(
+                eventType,
+                relationType,
+                client.isRoomEncrypted(target),
+            ),
             {
-                from,
-                to,
-                limit,
-                dir:
-                    direction === "f"
-                        ? Direction.Forward
-                        : direction === "b"
-                          ? Direction.Backward
-                          : undefined,
+                ...(from !== undefined && { from }),
+                ...(to !== undefined && { to }),
+                limit: relationsLimit(limit),
+                ...(direction === "f" && { dir: Direction.Forward }),
+                ...(direction === "b" && { dir: Direction.Backward }),
             },
         );
+        ownedClientOrThrow(this.deps.owner);
+        // Not re-emitted: these old events must not reach the app's own
+        // decryption listeners (unread counts and the like).
+        const mapper = client.getEventMapper({ preventReEmit: true });
+        let events = res.chunk.map((raw) =>
+            mapper({ ...raw, room_id: target }),
+        );
+        await Promise.all(
+            events
+                .filter((ev) => ev.isEncrypted())
+                .map((ev) => client.decryptEventIfNeeded(ev)),
+        );
+        ownedClientOrThrow(this.deps.owner);
+        if (eventType)
+            events = events.filter((ev) => ev.getType() === eventType);
+        // An edit counts only when the author of the original sent it.
+        if (relationType === "m.replace" && events.length > 0) {
+            const author = await this.readEventSender(target, eventId);
+            events = author
+                ? events.filter((ev) => ev.getSender() === author)
+                : [];
+        }
         return {
             chunk: events.map(toRaw),
-            nextBatch: nextBatch ?? undefined,
-            prevBatch: prevBatch ?? undefined,
+            nextBatch: res.next_batch ?? undefined,
+            prevBatch: res.prev_batch ?? undefined,
         };
+    }
+
+    /** Who sent `eventId`: from the loaded or cached event, else from the server. */
+    private async readEventSender(
+        roomId: string,
+        eventId: string,
+    ): Promise<string | undefined> {
+        const held =
+            this.client().getRoom(roomId)?.findEventById(eventId) ??
+            (await this.readCachedEvent(roomId, eventId));
+        if (held) return held.getSender();
+        const raw = await this.client().fetchRoomEvent(roomId, eventId);
+        ownedClientOrThrow(this.deps.owner);
+        return raw.sender;
     }
 
     /**

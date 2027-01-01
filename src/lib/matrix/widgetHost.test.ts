@@ -1858,3 +1858,327 @@ describe("moe.crafty.read_event through mountWidget", () => {
         expect(fake.fetchRoomEvent).not.toHaveBeenCalled();
     });
 });
+
+describe("ZamWidgetDriver readEventRelations", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+    const GAME = "moe.crafty.fourinarow";
+    const ME = "@me:example.org";
+    const THEM = "@them:example.org";
+    /** What each encrypted event decrypts to; an id that is missing stays encrypted. */
+    let clear: Map<string, { type: string; content: object }>;
+    let encrypted: boolean;
+    let response: { chunk: object[]; next_batch?: string; prev_batch?: string };
+    let loaded: MatrixEvent[];
+    let fetchRelations: ReturnType<typeof vi.fn>;
+    let fetchRoomEvent: ReturnType<typeof vi.fn>;
+    let mapperOptions: unknown[];
+
+    function plain(eventId: string, type: string, sender = ME) {
+        return {
+            type,
+            event_id: eventId,
+            sender,
+            origin_server_ts: 1000,
+            content: {
+                "m.relates_to": { rel_type: "m.reference", event_id: "$root" },
+            } as object,
+        };
+    }
+
+    /** As the server sends it: the relation is readable, the type is not. */
+    function cipher(eventId: string, type: string, sender = ME) {
+        clear.set(eventId, { type, content: { id: eventId } });
+        const raw = plain(eventId, "m.room.encrypted", sender);
+        raw.content = { ...raw.content, ciphertext: "x" };
+        return raw;
+    }
+
+    function driver(owner?: unknown) {
+        return new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: owner as never,
+            canUseRoom: () => false,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+    }
+
+    beforeEach(() => {
+        clearWidgetHistoryCache();
+        clear = new Map();
+        encrypted = true;
+        response = { chunk: [] };
+        loaded = [];
+        mapperOptions = [];
+        fetchRelations = vi.fn(async () => response);
+        fetchRoomEvent = vi.fn(async () => plain("$root", "m.room.message"));
+        fake.fetchRelations = fetchRelations;
+        fake.fetchRoomEvent = fetchRoomEvent;
+        fake.getRoom = () => ({
+            findEventById: (id: string) => loaded.find((e) => e.getId() === id),
+        });
+        fake.getUserId = () => ME;
+        fake.isRoomEncrypted = () => encrypted;
+        fake.getEventMapper = (options: unknown) => {
+            mapperOptions.push(options);
+            return (raw: object) => new MatrixEvent(raw as never);
+        };
+        // As in the SDK, an event gets its real type some time after the call.
+        fake.decryptEventIfNeeded = vi.fn(async (ev: MatrixEvent) => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const to = clear.get(ev.getId() ?? "");
+            if (to) (ev as unknown as { clearEvent: object }).clearEvent = to;
+        });
+    });
+
+    afterEach(() => {
+        for (const k of [
+            "fetchRelations",
+            "fetchRoomEvent",
+            "getRoom",
+            "getUserId",
+            "isRoomEncrypted",
+            "getEventMapper",
+            "decryptEventIfNeeded",
+        ])
+            delete fake[k];
+        vi.restoreAllMocks();
+    });
+
+    it("waits for decryption before answering", async () => {
+        response.chunk = ["$3", "$2", "$1"].map((id) => cipher(id, GAME));
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+        );
+        expect(res.chunk.map((e) => [e.event_id, e.type])).toEqual([
+            ["$3", GAME],
+            ["$2", GAME],
+            ["$1", GAME],
+        ]);
+        for (const e of res.chunk)
+            expect(e).toMatchObject({
+                room_id: ROOM,
+                content: {
+                    "m.relates_to": {
+                        rel_type: "m.reference",
+                        event_id: "$root",
+                    },
+                },
+            });
+        // Re-emitted, these old events would reach the unread counting.
+        expect(mapperOptions).toEqual([{ preventReEmit: true }]);
+    });
+
+    it("answers with the rest when one event cannot be decrypted", async () => {
+        response.chunk = [cipher("$2", GAME), cipher("$1", GAME)];
+        clear.delete("$2");
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+        );
+        expect(res.chunk.map((e) => e.type)).toEqual([
+            "m.room.encrypted",
+            GAME,
+        ]);
+    });
+
+    it("does not fetch the parent event", async () => {
+        response.chunk = [cipher("$1", GAME)];
+        await driver().readEventRelations("$root", undefined, "m.reference");
+        expect(fetchRelations).toHaveBeenCalledTimes(1);
+        expect(fetchRoomEvent).not.toHaveBeenCalled();
+    });
+
+    it("keeps only the asked type in an encrypted room", async () => {
+        response.chunk = [
+            cipher("$4", GAME),
+            cipher("$3", "m.reaction"),
+            // Sent before the room was encrypted.
+            plain("$2", GAME),
+            plain("$1", "m.room.message"),
+        ];
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+            GAME,
+        );
+        expect(fetchRelations.mock.calls[0].slice(0, 4)).toEqual([
+            ROOM,
+            "$root",
+            "m.reference",
+            null,
+        ]);
+        expect(res.chunk.map((e) => e.event_id)).toEqual(["$4", "$2"]);
+    });
+
+    it("lets the server filter by type in a plain room", async () => {
+        encrypted = false;
+        response.chunk = [plain("$2", GAME), plain("$1", GAME)];
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+            GAME,
+        );
+        expect(fetchRelations).toHaveBeenCalledWith(
+            ROOM,
+            "$root",
+            "m.reference",
+            GAME,
+            { limit: 100 },
+        );
+        expect(res.chunk.map((e) => e.event_id)).toEqual(["$2", "$1"]);
+    });
+
+    it("passes paging through", async () => {
+        response = { chunk: [], next_batch: "next", prev_batch: "prev" };
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            undefined,
+            undefined,
+            "start",
+            "end",
+            30,
+            "f",
+        );
+        expect(fetchRelations).toHaveBeenCalledWith(ROOM, "$root", null, null, {
+            from: "start",
+            to: "end",
+            limit: 30,
+            dir: Direction.Forward,
+        });
+        expect(res).toEqual({
+            chunk: [],
+            nextBatch: "next",
+            prevBatch: "prev",
+        });
+    });
+
+    it("drops edits by someone other than the author", async () => {
+        response.chunk = [
+            cipher("$forged", "m.room.message", THEM),
+            cipher("$edit", "m.room.message", ME),
+        ];
+        const read = () =>
+            driver().readEventRelations("$root", undefined, "m.replace");
+        expect((await read()).chunk.map((e) => e.event_id)).toEqual(["$edit"]);
+        expect(fetchRoomEvent).toHaveBeenCalledTimes(1);
+
+        // A loaded original needs no request.
+        loaded = [msg(ROOM, "$root")];
+        expect((await read()).chunk.map((e) => e.event_id)).toEqual(["$edit"]);
+        expect(fetchRoomEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns no edits when the author is unknown", async () => {
+        response.chunk = [cipher("$edit", "m.room.message")];
+        fetchRoomEvent.mockResolvedValue({});
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.replace",
+        );
+        expect(res.chunk).toEqual([]);
+    });
+
+    it("rejects when the account changed during the request", async () => {
+        let current = true;
+        const owner = {
+            get client() {
+                if (!current) throw new Error("client changed");
+                return fakeClient;
+            },
+        };
+        fetchRelations.mockImplementation(async () => {
+            current = false;
+            return response;
+        });
+        await expect(
+            driver(owner).readEventRelations("$root", undefined, "m.reference"),
+        ).rejects.toThrow("client changed");
+    });
+
+    it("rejects when the account changed during decryption", async () => {
+        let current = true;
+        const owner = {
+            get client() {
+                if (!current) throw new Error("client changed");
+                return fakeClient;
+            },
+        };
+        response.chunk = [cipher("$1", GAME)];
+        fake.decryptEventIfNeeded = async () => {
+            current = false;
+        };
+        await expect(
+            driver(owner).readEventRelations("$root", undefined, "m.reference"),
+        ).rejects.toThrow("client changed");
+    });
+
+    it("reaches the widget through ClientWidgetApi", async () => {
+        response.chunk = ["$3", "$2", "$1"].map((id) => cipher(id, GAME));
+        const cap = `org.matrix.msc2762.receive.event:${GAME}`;
+        const iframe = document.createElement("iframe");
+        document.body.appendChild(iframe);
+        const api = new ClientWidgetApi(
+            new Widget({
+                id: "w1",
+                creatorUserId: ME,
+                type: "m.custom",
+                url: "https://widget.example.org/",
+                name: "Test",
+                data: {},
+                waitForIframeLoad: true,
+            }),
+            iframe,
+            driver(),
+        );
+        vi.spyOn(api.transport, "send").mockResolvedValue({});
+        const reply = vi
+            .spyOn(api.transport, "reply")
+            .mockResolvedValue(undefined);
+        const sendFromWidget = (action: string, data: object) =>
+            api.transport.emit(
+                "message",
+                new CustomEvent("message", {
+                    detail: {
+                        api: "fromWidget",
+                        widgetId: "w1",
+                        requestId: `req-${action}`,
+                        action,
+                        data,
+                    },
+                }),
+            );
+        try {
+            const notified = new Promise<void>((resolve) =>
+                api.once("capabilitiesNotified", () => resolve()),
+            );
+            sendFromWidget(
+                WidgetApiFromWidgetAction.MSC2974RenegotiateCapabilities,
+                { capabilities: [cap] },
+            );
+            await notified;
+            reply.mockClear();
+
+            sendFromWidget(WidgetApiFromWidgetAction.MSC3869ReadRelations, {
+                event_id: "$root",
+                rel_type: "m.reference",
+            });
+            await vi.waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
+            const body = reply.mock.calls[0][1] as unknown as {
+                chunk: unknown[];
+            };
+            expect(body.chunk).toHaveLength(3);
+        } finally {
+            api.stop();
+            iframe.remove();
+        }
+    });
+});
