@@ -3862,7 +3862,7 @@
                             const base = Math.max(0, firstIdx);
                             let wanted = base + INITIAL_WINDOW_ROWS + 80;
                             // While a jump or the unread divider is held in
-                            // view, about what updateWindow keeps afterwards.
+                            // view, only what updateWindow surely keeps.
                             const heldId =
                                 scrollTargetId ??
                                 messages[dividerIndex]?.getId();
@@ -3875,7 +3875,7 @@
                             if (heldIdx >= 0 && scrollEl) {
                                 const height = scrollEl.clientHeight;
                                 const fit = Math.ceil(
-                                    (height + windowMargin(height)) /
+                                    (height + windowMargin(height) / 2) /
                                         estimatedRowHeight(),
                                 );
                                 wanted = heldIdx + Math.max(tailRows, fit);
