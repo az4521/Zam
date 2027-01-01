@@ -1,15 +1,12 @@
 import type Hls from "hls.js";
+import { networkEstimate, noteTransfer } from "$lib/stores/networkEstimate";
+import { hlsStartBandwidth } from "$lib/utils/networkEstimator";
 
 export interface HlsSource {
     url: string;
     /** A plain file to play instead when HLS cannot be played. */
     fallback: string | null;
 }
-
-// Bandwidth hls.js assumes before it has measured any (its own default of
-// 500 kbps opens every video at the blurriest rendition). Replaced by the
-// last player's measurement, so later videos open at the right quality.
-let bandwidthEstimate = 2_000_000;
 
 // Chromium also claims native HLS (old Android WebViews, and desktop since
 // 142), but hls.js adapts better there; only Safari's own player is preferred.
@@ -34,9 +31,6 @@ export function hlsSource(node: HTMLVideoElement, source: HlsSource | null) {
         dropListeners?.();
         dropListeners = null;
         if (!hls) return;
-        const estimate = hls.bandwidthEstimate;
-        if (Number.isFinite(estimate) && estimate > 0)
-            bandwidthEstimate = estimate;
         hls.destroy();
         hls = null;
     }
@@ -88,9 +82,24 @@ export function hlsSource(node: HTMLVideoElement, source: HlsSource | null) {
         }
         const player = new HlsCtor({
             enableWorker: false,
-            abrEwmaDefaultEstimate: bandwidthEstimate,
+            // What earlier segments from this server measured, so that a later
+            // video opens at the right quality.
+            abrEwmaDefaultEstimate: hlsStartBandwidth(
+                networkEstimate(url, "down"),
+            ),
         });
         hls = player;
+        player.on(HlsCtor.Events.FRAG_LOADED, (_event, { frag }) => {
+            if (frag.type !== "main" || frag.sn === "initSegment") return;
+            const { loaded, loading } = frag.stats;
+            // One file can hold every segment, each a byte range of it.
+            const range = frag.byteRange.length ? `#${frag.byteRange[0]}` : "";
+            noteTransfer(frag.url + range, "down", {
+                bytes: loaded,
+                firstByteMs: loading.first - loading.start,
+                bodyMs: loading.end - loading.first,
+            });
+        });
         player.on(HlsCtor.Events.ERROR, (_event, data) => {
             if (!data.fatal || hls !== player) return;
             console.warn("HLS playback failed", data.type, data.details);
