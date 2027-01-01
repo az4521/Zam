@@ -549,6 +549,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "customPackSettings.shortcode": "ショートコード",
     "customPackSettings.sticker": "ステッカー",
     "customPackSettings.remove": "{toLowerCase} を削除",
+    "customPackSettings.removeDetail":
+        "送信済みのメッセージには引き続き表示されます。",
     "customPackSettings.image": "画像",
     "customPackSettings.chooseAtLeastOneUsage":
         "用途を1つ以上選択してください。",
@@ -1150,6 +1152,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "imagePackEditor.alreadyInYourPack": "すでにパックにあります。",
     "imagePackEditor.editDetails": "詳細を編集",
     "imagePackEditor.deletePack": "パックを削除",
+    "imagePackEditor.removeImageDetail":
+        "このパックを使用している全員から削除されます。送信済みのメッセージには引き続き表示されます。",
     "imagePackEditor.deletePackDetail":
         "パックとその画像がすべて削除されます。",
     "imagePackEditor.useInAllRooms": "すべてのルームで使用",

@@ -1,5 +1,6 @@
 <script lang="ts">
     import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
+    import SearchField from "$lib/components/ui/SearchField.svelte";
     import Select from "$lib/components/ui/Select.svelte";
     import { t } from "$lib/i18n";
     import type { Room } from "matrix-js-sdk";
@@ -31,6 +32,7 @@
         sortEmotePacks,
     } from "$lib/utils/imagePacks";
     import { normalizeImageShortcodeName } from "$lib/utils/packRename";
+    import { PACK_SEARCH_FROM, packNameMatcher } from "$lib/utils/packSearch";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
     import PackHeader from "$lib/components/ui/PackHeader.svelte";
     import PackImageRow from "$lib/components/ui/PackImageRow.svelte";
@@ -283,6 +285,43 @@
         }
     }
 
+    // Asked about first: it goes for everyone who uses the pack.
+    let imageToRemove = $state<{
+        pack: CustomImagePack;
+        item: CustomPackImage;
+    } | null>(null);
+
+    // The search field, once there are enough images to look through.
+    let query = $state("");
+    const searchable = $derived(
+        emotePacks.reduce((n, pack) => n + pack.images.length, 0) >
+            PACK_SEARCH_FROM,
+    );
+    // Images renamed during this search stay in view, or they would seem gone
+    // when the new name doesn't match.
+    let renamedKeys = $state<string[]>([]);
+    $effect(() => {
+        void query;
+        renamedKeys = [];
+    });
+    // The images to show, next to their whole pack: what is done with a pack
+    // must not depend on the search.
+    const shownPacks = $derived.by(() => {
+        if (!searchable || !query.trim())
+            return emotePacks.map((pack) => ({ pack, images: pack.images }));
+        const matches = packNameMatcher(query);
+        return emotePacks
+            .map((pack) => ({
+                pack,
+                images: pack.images.filter(
+                    (item) =>
+                        matches(item.shortcode) ||
+                        renamedKeys.includes(renameKey(pack, item.shortcode)),
+                ),
+            }))
+            .filter(({ images }) => images.length > 0);
+    });
+
     async function doRemoveEmote(pack: CustomImagePack, shortcode: string) {
         const stateKey = packKey(pack);
         emoteActionPending = `${stateKey}:${shortcode}:remove`;
@@ -413,8 +452,8 @@
         }
     }
 
-    function renameKey(pack: CustomImagePack, item: CustomPackImage): string {
-        return `${pack.id}:${item.shortcode}`;
+    function renameKey(pack: CustomImagePack, shortcode: string): string {
+        return `${pack.id}:${shortcode}`;
     }
 
     /** Rename an emoji or sticker. The new name shows at once; a failure puts
@@ -442,6 +481,7 @@
         const stateKey = packKey(pack);
         const before = emotePacks;
         emoteActionPending = `${stateKey}:${item.shortcode}:rename`;
+        renamedKeys.push(renameKey(pack, next));
         emotePacks = sortEmotePacks(
             emotePacks.map((p) =>
                 !p.inherited &&
@@ -577,8 +617,21 @@
         </p>{/if}
     {#if notice}<p class="text-sm text-zam-textMuted">{notice}</p>{/if}
 
+    {#if searchable}
+        <SearchField
+            bind:value={query}
+            placeholder={t("emojiPicker.searchEmoji")}
+            class="w-full"
+        />
+        {#if shownPacks.length === 0}
+            <p class="text-sm text-zam-textMuted text-center py-4">
+                {t("common.noResults")}
+            </p>
+        {/if}
+    {/if}
+
     <div class="space-y-4">
-        {#each emotePacks as pack (pack.id)}
+        {#each shownPacks as { pack, images } (pack.id)}
             <div>
                 <PackHeader
                     name={pack.name}
@@ -701,11 +754,11 @@
                         </div>
                     </div>
                 {/if}
-                {#each pack.images as item (pack.id + ":" + item.shortcode)}
+                {#each images as item (pack.id + ":" + item.shortcode)}
                     <PackImageRow
                         image={item}
                         renaming={canEditPack(pack) &&
-                            renamingKey === renameKey(pack, item)}
+                            renamingKey === renameKey(pack, item.shortcode)}
                         busy={emoteActionPending !== null}
                         onRename={(name) => saveRename(pack, item, name)}
                         onCancelRename={() => (renamingKey = null)}
@@ -780,7 +833,10 @@
                         {#if canEditPack(pack)}
                             <button
                                 onclick={() => {
-                                    renamingKey = renameKey(pack, item);
+                                    renamingKey = renameKey(
+                                        pack,
+                                        item.shortcode,
+                                    );
                                 }}
                                 disabled={emoteActionPending !== null}
                                 class="px-2 py-1 rounded text-xs text-zam-textMuted hover:text-zam-textPrimary hover:bg-hover disabled:opacity-50"
@@ -788,8 +844,7 @@
                                 {t("common.rename")}
                             </button>
                             <button
-                                onclick={() =>
-                                    doRemoveEmote(pack, item.shortcode)}
+                                onclick={() => (imageToRemove = { pack, item })}
                                 disabled={emoteActionPending ===
                                     `${packKey(pack)}:${item.shortcode}:remove`}
                                 class="icon-button p-1"
@@ -809,6 +864,18 @@
             </p>{/if}
     </div>
 </div>
+
+{#if imageToRemove}
+    {@const { pack, item } = imageToRemove}
+    <ConfirmDialog
+        danger
+        title={t("common.deleteNamed", { name: `:${item.shortcode}:` })}
+        message={t("imagePackEditor.removeImageDetail")}
+        confirmLabel={t("common.delete")}
+        onConfirm={() => void doRemoveEmote(pack, item.shortcode)}
+        onClose={() => (imageToRemove = null)}
+    />
+{/if}
 
 {#if packToDelete}
     {@const pack = packToDelete}
