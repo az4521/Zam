@@ -2493,6 +2493,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.thirdPartyReposRunFullTrust":
         "Репозиторії третіх сторін виконують код з повною довірою та повним доступом до вашого облікового запису й повідомлень. Додавайте лише ті репозиторії, яким довіряєте.",
     "pluginsSettings.ownerRepoOrGithubUrl": "owner/repo або URL GitHub",
+    "pluginsSettings.repoHost": "Хостинг репозиторію",
+    "pluginsSettings.repoHostGithub": "GitHub",
+    "pluginsSettings.repoHostCustom": "Інший",
+    "pluginsSettings.customRepoUrl": "https://git.example.com/owner/repo",
+    "pluginsSettings.customRepoHint":
+        "Репозиторій на сервері Forgejo або Gitea. Сервер має дозволяти міждоменні запити (CORS).",
+    "pluginsSettings.customRepoUnreachable":
+        "Не вдалося з'єднатися з {host}. Перевірте, що він доступний і дозволяє міждоменні запити (CORS).",
     "pluginsSettings.addRepo": "Додати репозиторій",
     "pluginsSettings.syncPlugins": "Синхронізація плагінів",
     "pluginsSettings.disableAllPlugins": "Вимкнути всі плагіни",
@@ -4561,6 +4569,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repo.repoCannotBeEmpty": "Репозиторій не може бути порожнім",
     "repo.invalidRepoMustMatchAZa":
         "Недійсний репозиторій: має відповідати [A-Za-z0-9][A-Za-z0-9._-]*",
+    "repo.customRepoNeedsHttps":
+        "Репозиторії поза GitHub мають використовувати https://",
+    "repo.invalidRepoHost": "Неправильна адреса сервера",
 
     // src/lib/plugins/repoList.ts
     "repoList.enterARepoOwnerRepoOr":
@@ -4568,6 +4579,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repoList.thatIsTheOfficialRepoAlready":
         "Це офіційний репозиторій (уже включений).",
     "repoList.thatRepoIsAlreadyAdded": "Цей репозиторій уже додано.",
+    "repoList.enterACustomRepoUrl":
+        "Введіть адресу репозиторію, наприклад https://git.example.com/owner/repo.",
+    "repoList.notAGithubRepo":
+        "Це не репозиторій GitHub. Для інших серверів виберіть «Інший».",
 
     // src/lib/stores/gifSearch.svelte.ts
     "gifSearch.couldNotLoadGifsTryAgain":

@@ -148,3 +148,83 @@ describe("sortInstalledPlugins", () => {
         expect(items).toEqual(copy);
     });
 });
+
+describe("canAddRepo on a custom server", () => {
+    it("adds a Forgejo URL, with or without https://", () => {
+        expect(
+            canAddRepo(
+                [],
+                "https://git.example.com/me/themes",
+                false,
+                "custom",
+            ),
+        ).toEqual({
+            ok: true,
+            normalized: "https://git.example.com/me/themes",
+        });
+        expect(
+            canAddRepo([], "git.example.com/me/themes/", false, "custom"),
+        ).toEqual({
+            ok: true,
+            normalized: "https://git.example.com/me/themes",
+        });
+        expect(
+            canAddRepo([], "git.example.com/me/themes@dev", false, "custom"),
+        ).toEqual({
+            ok: true,
+            normalized: "https://git.example.com/me/themes@dev",
+        });
+    });
+
+    it("refuses an owner/repo slug or a GitHub URL as custom", () => {
+        expect(canAddRepo([], "me/themes", false, "custom").ok).toBe(false);
+        expect(
+            canAddRepo([], "https://github.com/me/themes", false, "custom").ok,
+        ).toBe(false);
+    });
+
+    it("refuses another server's URL when GitHub is chosen", () => {
+        const res = canAddRepo([], "https://git.example.com/me/themes");
+        expect(res.ok).toBe(false);
+        expect(res.reason).toBeTruthy();
+    });
+
+    it("refuses plain http", () => {
+        expect(
+            canAddRepo([], "http://git.example.com/me/themes", false, "custom")
+                .ok,
+        ).toBe(false);
+    });
+
+    it("finds a duplicate whatever the case, and keeps servers apart", () => {
+        const existing = ["https://git.example.com/me/themes"];
+        expect(
+            canAddRepo(
+                existing,
+                "https://GIT.example.com/Me/Themes",
+                false,
+                "custom",
+            ).ok,
+        ).toBe(false);
+        expect(canAddRepo(existing, "me/themes").ok).toBe(true);
+        expect(
+            canAddRepo(
+                existing,
+                "https://other.example.com/me/themes",
+                false,
+                "custom",
+            ).ok,
+        ).toBe(true);
+    });
+
+    it("merges custom refs into the repo list", () => {
+        const list = mergeRepoList([
+            "https://git.example.com/me/themes",
+            "https://git.example.com/ME/themes",
+        ]);
+        expect(list.map((r) => r.ref)).toEqual([
+            OFFICIAL_REPO,
+            "https://git.example.com/me/themes",
+        ]);
+    });
+});

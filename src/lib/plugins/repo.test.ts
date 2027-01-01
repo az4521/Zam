@@ -8,6 +8,7 @@ import {
     pinnedFileUrl,
     commitShaApiUrl,
     repoKey,
+    formatRepoRef,
     type RepoRef,
 } from "./repo";
 
@@ -954,5 +955,111 @@ describe("parseIndex widget icons", () => {
             ],
         }).widgets;
         expect(out.map((w) => w.id)).toEqual(["clock", "other"]);
+    });
+});
+
+describe("repos on a Forgejo or Gitea server", () => {
+    const sha = "b".repeat(40);
+    const forge: RepoRef = {
+        host: "git.example.com",
+        owner: "owner",
+        repo: "themes",
+        branch: "main",
+    };
+
+    it("reads an https URL on another server", () => {
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes"),
+        ).toEqual(forge);
+    });
+
+    it("lowercases the host and keeps a port", () => {
+        expect(
+            normalizeRepoRef("https://Git.Example.com:3000/owner/themes"),
+        ).toEqual({ ...forge, host: "git.example.com:3000" });
+    });
+
+    it("reads .git, a trailing slash, a query and @branch", () => {
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes.git"),
+        ).toEqual(forge);
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes/?tab=x"),
+        ).toEqual(forge);
+        expect(
+            normalizeRepoRef("https://git.example.com/owner/themes@dev"),
+        ).toEqual({ ...forge, branch: "dev" });
+    });
+
+    it("reads Forgejo's /src/branch/<branch> URL", () => {
+        expect(
+            normalizeRepoRef(
+                "https://git.example.com/owner/themes/src/branch/feature/x",
+            ),
+        ).toEqual({ ...forge, branch: "feature/x" });
+    });
+
+    it("requires https", () => {
+        expect(() =>
+            normalizeRepoRef("http://git.example.com/owner/themes"),
+        ).toThrow();
+    });
+
+    it("rejects a bad host or extra path segments", () => {
+        expect(() =>
+            normalizeRepoRef("https://user@git.example.com/owner/themes"),
+        ).toThrow();
+        expect(() => normalizeRepoRef("https:///owner/themes")).toThrow();
+        expect(() =>
+            normalizeRepoRef("https://git.example.com/sub/owner/themes"),
+        ).toThrow();
+    });
+
+    it("still treats github.com URLs as GitHub", () => {
+        const ref = normalizeRepoRef("https://github.com/owner/repo");
+        expect(ref.host).toBeUndefined();
+    });
+
+    it("builds raw-file API URLs at the branch and at a commit", () => {
+        expect(rawUrl(forge, "index.json")).toBe(
+            "https://git.example.com/api/v1/repos/owner/themes/raw/index.json?ref=main",
+        );
+        expect(pinnedFileUrl(forge, sha, "themes/dusk", "theme.json")).toBe(
+            `https://git.example.com/api/v1/repos/owner/themes/raw/themes/dusk/theme.json?ref=${sha}`,
+        );
+    });
+
+    it("builds the branch API URL", () => {
+        expect(commitShaApiUrl({ ...forge, branch: "feature/x" })).toBe(
+            "https://git.example.com/api/v1/repos/owner/themes/branches/feature%2Fx",
+        );
+    });
+
+    it("keys by server, and the key reads back to the same ref", () => {
+        const key = repoKey({ ...forge, owner: "Owner", repo: "Themes" });
+        expect(key).toBe("https://git.example.com/owner/themes@main");
+        expect(repoKey(key)).toBe(key);
+        expect(repoKey(forge)).not.toBe(
+            repoKey({ owner: "owner", repo: "themes", branch: "main" }),
+        );
+    });
+
+    it("formats refs for saving, and reads them back", () => {
+        expect(formatRepoRef(forge)).toBe(
+            "https://git.example.com/owner/themes",
+        );
+        expect(formatRepoRef({ ...forge, branch: "dev" })).toBe(
+            "https://git.example.com/owner/themes@dev",
+        );
+        expect(formatRepoRef({ owner: "o", repo: "r", branch: "main" })).toBe(
+            "o/r",
+        );
+        for (const r of [
+            forge,
+            { ...forge, branch: "dev" },
+            { owner: "o", repo: "r", branch: "x" },
+        ]) {
+            expect(normalizeRepoRef(formatRepoRef(r))).toEqual(r);
+        }
     });
 });

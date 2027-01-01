@@ -2333,6 +2333,15 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.thirdPartyReposRunFullTrust":
         "Les dépôts tiers exécutent du code en toute confiance, avec un accès complet à votre compte et à vos messages. N'ajoutez que des dépôts de confiance.",
     "pluginsSettings.ownerRepoOrGithubUrl": "propriétaire/dépôt ou URL GitHub",
+    "pluginsSettings.repoHost": "Hébergeur du dépôt",
+    "pluginsSettings.repoHostGithub": "GitHub",
+    "pluginsSettings.repoHostCustom": "Autre",
+    "pluginsSettings.customRepoUrl":
+        "https://git.example.com/proprietaire/depot",
+    "pluginsSettings.customRepoHint":
+        "Un dépôt sur un serveur Forgejo ou Gitea. Le serveur doit autoriser les requêtes cross-origin (CORS).",
+    "pluginsSettings.customRepoUnreachable":
+        "Impossible de joindre {host}. Vérifiez qu'il est en ligne et autorise les requêtes cross-origin (CORS).",
     "pluginsSettings.addRepo": "Ajouter le dépôt",
     "pluginsSettings.syncPlugins": "Synchroniser les plugins",
     "pluginsSettings.disableAllPlugins": "Désactiver tous les plugins",
@@ -4563,6 +4572,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repo.repoCannotBeEmpty": "Le dépôt ne peut pas être vide",
     "repo.invalidRepoMustMatchAZa":
         "Dépôt invalide : doit correspondre à [A-Za-z0-9][A-Za-z0-9._-]*",
+    "repo.customRepoNeedsHttps":
+        "Les dépôts hors de GitHub doivent utiliser https://",
+    "repo.invalidRepoHost": "Adresse de serveur invalide",
 
     // src/lib/plugins/repoList.ts
     "repoList.enterARepoOwnerRepoOr":
@@ -4570,6 +4582,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repoList.thatIsTheOfficialRepoAlready":
         "C'est le dépôt officiel (déjà inclus).",
     "repoList.thatRepoIsAlreadyAdded": "Ce dépôt est déjà ajouté.",
+    "repoList.enterACustomRepoUrl":
+        "Saisissez l'adresse du dépôt, par exemple https://git.example.com/proprietaire/depot.",
+    "repoList.notAGithubRepo":
+        "Ce n'est pas un dépôt GitHub. Choisissez Autre pour les autres serveurs.",
 
     // src/lib/stores/gifSearch.svelte.ts
     "gifSearch.couldNotLoadGifsTryAgain":

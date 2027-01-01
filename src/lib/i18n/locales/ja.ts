@@ -2208,6 +2208,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "pluginsSettings.thirdPartyReposRunFullTrust":
         "第三者のリポジトリは、アカウントとメッセージへの完全なアクセス権を持つ全信頼のコードを実行します。信頼できるリポジトリだけを追加してください。",
     "pluginsSettings.ownerRepoOrGithubUrl": "owner/repo または GitHub URL",
+    "pluginsSettings.repoHost": "リポジトリのホスト",
+    "pluginsSettings.repoHostGithub": "GitHub",
+    "pluginsSettings.repoHostCustom": "カスタム",
+    "pluginsSettings.customRepoUrl": "https://git.example.com/owner/repo",
+    "pluginsSettings.customRepoHint":
+        "Forgejo または Gitea サーバー上のリポジトリ。サーバーがクロスオリジンリクエスト(CORS)を許可している必要があります。",
+    "pluginsSettings.customRepoUnreachable":
+        "{host} に接続できませんでした。オンラインで、クロスオリジンリクエスト(CORS)を許可しているか確認してください。",
     "pluginsSettings.addRepo": "リポジトリを追加",
     "pluginsSettings.syncPlugins": "プラグインを同期",
     "pluginsSettings.disableAllPlugins": "すべてのプラグインを無効化",
@@ -4105,12 +4113,19 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repo.repoCannotBeEmpty": "リポジトリは空にできません",
     "repo.invalidRepoMustMatchAZa":
         "無効なリポジトリ: [A-Za-z0-9][A-Za-z0-9._-]* に一致する必要があります",
+    "repo.customRepoNeedsHttps":
+        "GitHub 以外のリポジトリは https:// を使う必要があります",
+    "repo.invalidRepoHost": "サーバーのアドレスが無効です",
     "repoList.enterARepoOwnerRepoOr":
         "リポジトリを入力してください(owner/repo または GitHub URL)。",
     "repoList.thatIsTheOfficialRepoAlready":
         "それは公式リポジトリです(すでに含まれています)。",
     "repoList.thatRepoIsAlreadyAdded":
         "そのリポジトリはすでに追加されています。",
+    "repoList.enterACustomRepoUrl":
+        "リポジトリのアドレスを入力してください(例: https://git.example.com/owner/repo)。",
+    "repoList.notAGithubRepo":
+        "GitHub のリポジトリではありません。ほかのサーバーは「カスタム」を選んでください。",
     "gifSearch.couldNotLoadGifsTryAgain":
         "GIFを読み込めませんでした。もう一度お試しください。",
     "gifSearch.couldnTReachKlipyTryAgain":

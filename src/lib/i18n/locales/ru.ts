@@ -2467,6 +2467,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Сторонние репозитории выполняют код с полным доверием и полным доступом к вашей учётной записи и сообщениям. Добавляйте только те, которым доверяете.",
     "pluginsSettings.ownerRepoOrGithubUrl":
         "владелец/репозиторий или URL GitHub",
+    "pluginsSettings.repoHost": "Хостинг репозитория",
+    "pluginsSettings.repoHostGithub": "GitHub",
+    "pluginsSettings.repoHostCustom": "Другой",
+    "pluginsSettings.customRepoUrl": "https://git.example.com/owner/repo",
+    "pluginsSettings.customRepoHint":
+        "Репозиторий на сервере Forgejo или Gitea. Сервер должен разрешать кросс-доменные запросы (CORS).",
+    "pluginsSettings.customRepoUnreachable":
+        "Не удалось связаться с {host}. Проверьте, что он доступен и разрешает кросс-доменные запросы (CORS).",
     "pluginsSettings.addRepo": "Добавить репозиторий",
     "pluginsSettings.syncPlugins": "Синхронизация плагинов",
     "pluginsSettings.disableAllPlugins": "Отключить все плагины",
@@ -4566,6 +4574,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repo.repoCannotBeEmpty": "Репозиторий не может быть пустым",
     "repo.invalidRepoMustMatchAZa":
         "Недопустимый репозиторий: должен соответствовать [A-Za-z0-9][A-Za-z0-9._-]*",
+    "repo.customRepoNeedsHttps":
+        "Репозитории вне GitHub должны использовать https://",
+    "repo.invalidRepoHost": "Неверный адрес сервера",
 
     // src/lib/plugins/repoList.ts
     "repoList.enterARepoOwnerRepoOr":
@@ -4573,6 +4584,10 @@ const messages: Partial<Record<MessageKey, string>> = {
     "repoList.thatIsTheOfficialRepoAlready":
         "Это официальный репозиторий (уже включён).",
     "repoList.thatRepoIsAlreadyAdded": "Этот репозиторий уже добавлен.",
+    "repoList.enterACustomRepoUrl":
+        "Введите адрес репозитория, например https://git.example.com/owner/repo.",
+    "repoList.notAGithubRepo":
+        "Это не репозиторий GitHub. Для других серверов выберите «Другой».",
 
     // src/lib/stores/gifSearch.svelte.ts
     "gifSearch.couldNotLoadGifsTryAgain":

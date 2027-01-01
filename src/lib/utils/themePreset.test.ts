@@ -10,6 +10,7 @@ import {
     migrateThemeToPresetName,
     type CustomPreset,
 } from "./themePreset";
+import { normalizeRepoRef, repoKey } from "$lib/plugins/repo";
 
 describe("themePreset", () => {
     describe("BUILTIN_PRESETS", () => {
@@ -323,6 +324,113 @@ describe("themePreset", () => {
                     base: "light",
                     colors: { accent: "#123456" },
                 });
+            }
+        });
+
+        it("keeps the repo keys repoKey() makes, GitHub and Forgejo", () => {
+            const keys = [
+                repoKey("az4521/zam-plugins"),
+                repoKey("https://github.com/Az4521/Zam-Plugins/tree/dev"),
+                repoKey("https://git.example.com/Someone/zam-themes"),
+                repoKey("https://git.example.com:3000/someone/zam-themes@dev"),
+                repoKey(
+                    "https://git.example.com/someone/zam-themes/src/branch/v2",
+                ),
+                repoKey("https://10.0.0.5/someone/zam-themes"),
+            ];
+            expect(keys).toEqual([
+                "az4521/zam-plugins@main",
+                "az4521/zam-plugins@dev",
+                "https://git.example.com/someone/zam-themes@main",
+                "https://git.example.com:3000/someone/zam-themes@dev",
+                "https://git.example.com/someone/zam-themes@v2",
+                "https://10.0.0.5/someone/zam-themes@main",
+            ]);
+            for (const repo of keys) {
+                const withSource = { ...source, repo };
+                expect(
+                    sanitizeCustomPreset({
+                        base: "dark",
+                        colors: {},
+                        source: withSource,
+                    }),
+                ).toEqual({ base: "dark", colors: {}, source: withSource });
+            }
+        });
+
+        it("a Forgejo repo key survives being read back", () => {
+            // Stored keys go back through normalizeRepoRef() and repoKey()
+            // (findRepoThemePreset, pluginPin, pluginBoot, updateCheck,
+            // updateRepoWidget). normalizeRepoRef is called directly so a key
+            // it can't read throws instead of repoKey() handing it back as is.
+            const urls = [
+                "https://git.example.com/someone/zam-themes",
+                "https://git.example.com/Someone/Zam-Themes",
+                "https://GIT.Example.com/someone/zam-themes",
+                "https://git.example.com/someone/zam-themes/",
+                "https://git.example.com/someone/zam-themes.git",
+                "https://git.example.com/someone/zam-themes@dev",
+                "https://git.example.com/someone/zam-themes@Feature/New-Look",
+                "https://git.example.com/someone/zam-themes/src/branch/v2",
+                "https://git.example.com:3000/someone/zam-themes",
+                "https://git.example.com:3000/someone/zam-themes@dev",
+                "https://10.0.0.5/someone/zam-themes",
+                "https://10.0.0.5:8443/some.one/zam_themes-2@release-1.0",
+                "az4521/zam-plugins",
+                "https://github.com/Az4521/Zam-Plugins/tree/dev",
+            ];
+            for (const u of urls) {
+                const key = repoKey(normalizeRepoRef(u));
+                const again = repoKey(normalizeRepoRef(key));
+                expect(again, u).toBe(key);
+                expect(
+                    sanitizeCustomPreset({
+                        base: "dark",
+                        colors: {},
+                        source: { ...source, repo: key },
+                    }),
+                    u,
+                ).toHaveProperty("source.repo", key);
+            }
+        });
+
+        it("caps a Forgejo key's host and repo parts separately", () => {
+            const host = `${"a".repeat(60)}.${"b".repeat(60)}.example.com`;
+            const long = `https://${host}/${"o".repeat(39)}/${"r".repeat(100)}@main`;
+            expect(long.length).toBeGreaterThan(200);
+            expect(
+                sanitizeCustomPreset({
+                    base: "dark",
+                    colors: {},
+                    source: { ...source, repo: long },
+                }),
+            ).toHaveProperty("source.repo", long);
+        });
+
+        it("drops repo keys repoKey() never makes", () => {
+            const bad = [
+                "http://git.example.com/someone/zam-themes@main",
+                "https://git.example.com/someone/zam-themes",
+                "https://git.example.com/zam-themes@main",
+                "https://git.example.com/someone/zam-themes/extra@main",
+                "https://Git.Example.com/someone/zam-themes@main",
+                "https://git_example.com/someone/zam-themes@main",
+                "https://git.example.com:/someone/zam-themes@main",
+                "https:///someone/zam-themes@main",
+                "https://user@git.example.com/someone/zam-themes@main",
+                `https://${"h".repeat(260)}.com/someone/zam-themes@main`,
+                "https://git.example.com/" + "a/b".padEnd(300, "x") + "@main",
+                "ftp://git.example.com/someone/zam-themes@main",
+            ];
+            for (const repo of bad) {
+                expect(
+                    sanitizeCustomPreset({
+                        base: "dark",
+                        colors: {},
+                        source: { ...source, repo },
+                    }),
+                    repo,
+                ).not.toHaveProperty("source");
             }
         });
 

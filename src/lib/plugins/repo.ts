@@ -1,8 +1,9 @@
 /**
- * Pure GitHub repo-ref normalization and plugin-index parsing. Turns GitHub
- * slugs/URLs into a canonical {owner,repo,branch} triple, builds raw.githubusercontent
- * URLs for fetching plugin files, and validates the repo's index.json schema.
- * No imports except semver — kept pure for unit-testability.
+ * Pure repo-ref normalization and plugin-index parsing. Turns GitHub slugs/URLs,
+ * and https URLs of repos on a Forgejo or Gitea server, into a canonical
+ * {host?,owner,repo,branch} ref, builds the URLs for fetching plugin files
+ * (raw.githubusercontent.com, or the server's /api/v1), and validates the repo's
+ * index.json schema. No imports except semver — kept pure for unit-testability.
  */
 
 import { t } from "$lib/i18n";
@@ -31,10 +32,25 @@ function devBase(key: string): string | null {
 }
 
 export interface RepoRef {
+    /**
+     * The Forgejo or Gitea server the repo is on (lowercase host, optional
+     * port), or absent for GitHub. Files come from its /api/v1, which serves
+     * cross-origin requests when the server enables CORS.
+     */
+    host?: string;
     owner: string;
     repo: string;
     branch: string;
 }
+
+const GITHUB_HOSTS = new Set(["github.com", "www.github.com"]);
+
+/** A DNS host name or IPv4 address, lowercase, with an optional port. Shared
+ *  with the theme preset source check (utils/themePreset.ts), which accepts
+ *  the keys repoKey() makes from it. */
+export const HOST_SOURCE =
+    "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\\d{1,5})?";
+const HOST_PATTERN = new RegExp(`^${HOST_SOURCE}$`);
 
 export interface PluginIndexEntry {
     id: string;
@@ -102,9 +118,11 @@ export interface ParsedIndex {
 }
 
 /**
- * Normalize a GitHub repo reference (slug or URL) into a canonical RepoRef.
- * Accepts: owner/repo, owner/repo@branch, https://github.com/owner/repo,
+ * Normalize a repo reference (slug or URL) into a canonical RepoRef.
+ * GitHub: owner/repo, owner/repo@branch, https://github.com/owner/repo,
  * https://github.com/owner/repo/tree/branch (and http://, www., trailing .git, trailing /).
+ * Any other server (Forgejo, Gitea): https://host/owner/repo, with @branch,
+ * /src/branch/<branch>, trailing .git or trailing / allowed; https only.
  * Throws Error on invalid input.
  */
 export function normalizeRepoRef(slugOrUrl: string): RepoRef {
@@ -117,12 +135,23 @@ export function normalizeRepoRef(slugOrUrl: string): RepoRef {
     }
 
     let input = slugOrUrl.trim();
+    let host: string | undefined;
 
-    // Strip protocol (http:// or https://) and optional www., case-insensitively
-    input = input.replace(/^https?:\/\/(www\.)?/i, "");
-
-    // Strip github.com/ prefix if present (case-insensitive)
-    if (input.toLowerCase().startsWith("github.com/")) {
+    const url = input.match(/^(https?):\/\/([^/?#]*)([^?#]*)/i);
+    if (url) {
+        const urlHost = url[2].toLowerCase();
+        input = url[3].replace(/^\//, "");
+        if (!GITHUB_HOSTS.has(urlHost)) {
+            if (url[1].toLowerCase() !== "https") {
+                throw new Error(t("repo.customRepoNeedsHttps"));
+            }
+            if (!HOST_PATTERN.test(urlHost)) {
+                throw new Error(t("repo.invalidRepoHost"));
+            }
+            host = urlHost;
+        }
+    } else if (input.toLowerCase().startsWith("github.com/")) {
+        // Strip github.com/ prefix if present (case-insensitive)
         input = input.slice("github.com/".length);
     }
 
@@ -136,12 +165,17 @@ export function normalizeRepoRef(slugOrUrl: string): RepoRef {
         input = input.slice(0, -4);
     }
 
-    // Parse branch from @branch suffix or /tree/branch
+    // Parse branch from @branch suffix, /tree/branch (GitHub) or
+    // /src/branch/branch (Forgejo and Gitea)
     let branch = "main";
     let ownerRepoPart = input;
 
-    // Check for /tree/<branch> first
-    const treeMatch = input.match(/^([^/]+\/[^/]+)\/tree\/(.+)$/);
+    // Check for /tree/<branch> (or /src/branch/<branch>) first
+    const treeMatch = input.match(
+        host
+            ? /^([^/]+\/[^/]+)\/src\/branch\/(.+)$/
+            : /^([^/]+\/[^/]+)\/tree\/(.+)$/,
+    );
     if (treeMatch) {
         ownerRepoPart = treeMatch[1];
         branch = treeMatch[2];
@@ -195,16 +229,38 @@ export function normalizeRepoRef(slugOrUrl: string): RepoRef {
         throw new Error(t("repo.invalidRepoMustMatchAZa"));
     }
 
-    return { owner, repo, branch };
+    return host ? { host, owner, repo, branch } : { owner, repo, branch };
 }
 
 /**
- * Build a raw.githubusercontent.com URL for fetching a file from a repo ref.
+ * The ref as it is saved and shown: `owner/repo` on GitHub, or
+ * `https://host/owner/repo` on another server, plus `@branch` unless the
+ * branch is `main`. normalizeRepoRef reads it back unchanged.
+ */
+export function formatRepoRef(ref: RepoRef): string {
+    const base = ref.host
+        ? `https://${ref.host}/${ref.owner}/${ref.repo}`
+        : `${ref.owner}/${ref.repo}`;
+    return ref.branch === "main" ? base : `${base}@${ref.branch}`;
+}
+
+/** The Forgejo/Gitea API root of a repo on another server. */
+function forgeApiRepo(ref: RepoRef): string {
+    return `https://${ref.host}/api/v1/repos/${ref.owner}/${ref.repo}/`;
+}
+
+/**
+ * Build the URL for fetching a file from a repo ref at its branch head
+ * (raw.githubusercontent.com, or the server's raw-file API).
  * Strips one leading slash from path to avoid double slashes.
  */
 export function rawUrl(ref: RepoRef, path: string): string {
     // Strip one leading slash from path
     const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+    if (ref.host) {
+        const encoded = cleanPath.split("/").map(encodeURIComponent).join("/");
+        return `${forgeApiRepo(ref)}raw/${encoded}?ref=${encodeURIComponent(ref.branch)}`;
+    }
     return `${devBase("zam.dev.pluginRawBase") ?? RAW_BASE}${ref.owner}/${ref.repo}/${ref.branch}/${cleanPath}`;
 }
 
@@ -252,23 +308,30 @@ export function pinnedFileUrl(
         }
     }
     const path = parts.join("/");
+    if (ref.host) return `${forgeApiRepo(ref)}raw/${path}?ref=${sha}`;
     return `${devBase("zam.dev.pluginRawBase") ?? RAW_BASE}${ref.owner}/${ref.repo}/${sha}/${path}`;
 }
 
-/**
- * Build the GitHub API URL for resolving a branch to a commit SHA.
- */
 /** True when a dev build points plugin lookups at a local stand-in for GitHub. */
 export function hasDevPluginApiBase(): boolean {
     return devBase("zam.dev.pluginApiBase") !== null;
 }
 
+/**
+ * Build the API URL for resolving a branch to a commit SHA: GitHub's commits
+ * API (answers with the bare SHA), or the server's branch API (JSON whose
+ * `commit.id` is the SHA).
+ */
 export function commitShaApiUrl(ref: RepoRef): string {
+    if (ref.host) {
+        return `${forgeApiRepo(ref)}branches/${encodeURIComponent(ref.branch)}`;
+    }
     return `${devBase("zam.dev.pluginApiBase") ?? API_BASE}repos/${ref.owner}/${ref.repo}/commits/${encodeURIComponent(ref.branch)}`;
 }
 
 /**
- * Build a canonical repo key (owner/repo@branch, with owner and repo lowercased).
+ * Build a canonical repo key (owner/repo@branch, with owner and repo lowercased;
+ * https://host/owner/repo@branch for another server, host lowercased too).
  * If the input is a RepoRef, use it directly; if it's a string, try to parse it
  * first, falling back to the raw string if parsing fails.
  */
@@ -283,7 +346,8 @@ export function repoKey(refOrString: RepoRef | string): string {
     } else {
         ref = refOrString;
     }
-    return `${ref.owner.toLowerCase()}/${ref.repo.toLowerCase()}@${ref.branch}`;
+    const ownerRepo = `${ref.owner.toLowerCase()}/${ref.repo.toLowerCase()}@${ref.branch}`;
+    return ref.host ? `https://${ref.host}/${ownerRepo}` : ownerRepo;
 }
 
 /**

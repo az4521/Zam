@@ -4,7 +4,7 @@
  * installed-list sort. No DOM/SDK/localStorage/fetch — unit-testable.
  */
 import { t } from "$lib/i18n";
-import { normalizeRepoRef } from "./repo";
+import { formatRepoRef, normalizeRepoRef, repoKey, type RepoRef } from "./repo";
 
 /** The built-in official plugin source (spec §4). Non-removable in the UI. */
 export const OFFICIAL_REPO = "az4521/zam-plugins";
@@ -16,12 +16,12 @@ export interface RepoRecord {
     official: boolean;
 }
 
-/** Canonical dedupe identity: lowercased owner/repo (GitHub is case-insensitive)
- *  plus the case-sensitive branch. `null` when the ref does not parse. */
+/** Canonical dedupe identity (repoKey): lowercased owner/repo (GitHub, Forgejo
+ *  and Gitea are case-insensitive) plus the case-sensitive branch, prefixed by
+ *  the server for repos not on GitHub. `null` when the ref does not parse. */
 export function repoIdentity(ref: string): string | null {
     try {
-        const { owner, repo, branch } = normalizeRepoRef(ref);
-        return `${owner.toLowerCase()}/${repo.toLowerCase()}@${branch}`;
+        return repoKey(normalizeRepoRef(ref));
     } catch {
         return null;
     }
@@ -44,37 +44,56 @@ export function mergeRepoList(userRepos: readonly string[]): RepoRecord[] {
     return out;
 }
 
+/** Where a repo being added lives: GitHub, or a Forgejo or Gitea server. */
+export type RepoHostKind = "github" | "custom";
+
 export interface AddRepoResult {
     ok: boolean;
-    /** Normalized `owner/repo[@branch]` slug to persist (on success). */
+    /** Normalized ref to persist (on success): `owner/repo[@branch]`, or
+     *  `https://host/owner/repo[@branch]` for a custom server. */
     normalized?: string;
     /** Human message for the UI (on failure). */
     reason?: string;
 }
 
-/** Validate a candidate repo for adding: must parse, must not be the official
- *  repo, must not duplicate an existing user repo. Returns the normalized slug
- *  to persist (`@branch` omitted when it is the default `main`).
+/** Validate a candidate repo for adding: must parse, must be on the kind of
+ *  server chosen, must not be the official repo, must not duplicate an
+ *  existing user repo. Returns the normalized ref to persist (`@branch`
+ *  omitted when it is the default `main`). For a custom server, `https://`
+ *  may be left out.
  *  @param allowOfficial — skip the official-repo check (DEV only). */
 export function canAddRepo(
     userRepos: readonly string[],
     candidate: string,
     allowOfficial = false,
+    kind: RepoHostKind = "github",
 ): AddRepoResult {
-    const trimmed = (candidate ?? "").trim();
+    let trimmed = (candidate ?? "").trim();
     if (!trimmed) {
         return {
             ok: false,
-            reason: t("repoList.enterARepoOwnerRepoOr"),
+            reason:
+                kind === "custom"
+                    ? t("repoList.enterACustomRepoUrl")
+                    : t("repoList.enterARepoOwnerRepoOr"),
         };
     }
-    let owner: string, repo: string, branch: string;
+    if (kind === "custom" && !/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
+        trimmed = `https://${trimmed}`;
+    }
+    let ref: RepoRef;
     try {
-        ({ owner, repo, branch } = normalizeRepoRef(trimmed));
+        ref = normalizeRepoRef(trimmed);
     } catch (e) {
         return { ok: false, reason: (e as Error).message };
     }
-    const id = `${owner.toLowerCase()}/${repo.toLowerCase()}@${branch}`;
+    if (kind === "github" && ref.host) {
+        return { ok: false, reason: t("repoList.notAGithubRepo") };
+    }
+    if (kind === "custom" && !ref.host) {
+        return { ok: false, reason: t("repoList.enterACustomRepoUrl") };
+    }
+    const id = repoKey(ref);
     if (!allowOfficial && id === repoIdentity(OFFICIAL_REPO)) {
         return {
             ok: false,
@@ -86,9 +105,7 @@ export function canAddRepo(
             return { ok: false, reason: t("repoList.thatRepoIsAlreadyAdded") };
         }
     }
-    const normalized =
-        branch === "main" ? `${owner}/${repo}` : `${owner}/${repo}@${branch}`;
-    return { ok: true, normalized };
+    return { ok: true, normalized: formatRepoRef(ref) };
 }
 
 /** Stable display order for the Installed list: built-ins first, then repo

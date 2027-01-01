@@ -190,9 +190,23 @@ via `embeds.ts` `mountEmbed` (`el.innerHTML = sanitizeMatrixHtml(markup)`), and 
 render as escaped text, never `{@html}`. Plugin popovers claim a `plugin-popover` modal slot and
 plugin room-panels a `plugin` sidebar slot, sharing the UI slot system like core UI.
 
+**Repos on other servers.** A repo can also live on a Forgejo or Gitea server: the Repos tab's
+GitHub / Custom choice takes its https URL (`https://host/owner/repo`, `@branch` or
+`/src/branch/<branch>` for another branch). `normalizeRepoRef` sets `host` for any server that isn't
+github.com, and every URL then goes through that server's API: `rawUrl` and `pinnedFileUrl` use
+`/api/v1/repos/<owner>/<repo>/raw/<path>?ref=<branch or sha>`, and `commitSha.ts` reads the branch
+head from `/api/v1/repos/<owner>/<repo>/branches/<branch>` (`commit.id`), never the native git ref
+fetchers, which read GitHub only. Pinning, the index format and the SHA-256 checks are the same as
+on GitHub. The server has to allow cross-origin requests (Forgejo/Gitea `[cors] ENABLED = true`),
+because the page fetches from it directly; when it doesn't, `fetchRepoIndex` says so. A repo's key
+(`repoKey`) and saved ref (`formatRepoRef`) start with `https://<host>/`, so the same owner/repo on
+two servers stays apart. Plugins with native code (`zam.native`) are not offered from these repos:
+the native side downloads from GitHub only.
+
 **The Manager UI** is the "Plugins" settings tab (`PluginsSettings.svelte`): Installed (enable
 toggle, gear, update badge, remove), Browse (per-repo `index.json` listings plus Install), Repos (the
-official repo, non-removable, plus user-added repos behind a third-party consent warning), and
+official repo, non-removable, plus user-added repos on GitHub or a custom server behind a
+third-party consent warning), and
 Actions (Sync, a Disable-all kill switch, and the auto-update toggle).
 
 **Built-in plugins** (`builtins/`, all default-enabled): `zam.slash-fun` (the novelty text-transform
