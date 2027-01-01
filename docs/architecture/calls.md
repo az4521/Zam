@@ -42,6 +42,12 @@ replaces our SFU publish but not listening: we still receive from everyone else'
 plugin transports ask first (`meshConsent.svelte.ts`): the mesh before opening direct connections, a
 plugin transport before the first receive over it in a call.
 
+**How fast video starts.** LiveKit tells WebRTC the rate a camera or share starts sending at, before
+anything knows the link. On a slow uplink that start pushes the voice out of the router's queue, so
+`installStartHint` (`livekitCall.ts`) lowers it (`callStartHint.ts`): to a low fixed rate on a phone, and
+on any device to 80% of an uplink measured in the last ten minutes on the same network
+(`uplinkMemory.ts`). It changes only the start, never a bitrate cap, and it never goes above LiveKit's rate.
+
 ### Noise suppression engines
 
 FastEnhancer runs in one of three places, tried in this order (`micChain.ts`), each falling back to
