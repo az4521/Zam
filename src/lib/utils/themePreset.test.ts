@@ -10,7 +10,7 @@ import {
     migrateThemeToPresetName,
     type CustomPreset,
 } from "./themePreset";
-import { repoKey } from "$lib/plugins/repo";
+import { normalizeRepoRef, repoKey } from "$lib/plugins/repo";
 
 describe("themePreset", () => {
     describe("BUILTIN_PRESETS", () => {
@@ -346,8 +346,6 @@ describe("themePreset", () => {
                 "https://git.example.com/someone/zam-themes@v2",
                 "https://10.0.0.5/someone/zam-themes@main",
             ]);
-            // A saved key is read back through repoKey() (themeRepo.ts).
-            expect(keys.map((k) => repoKey(k))).toEqual(keys);
             for (const repo of keys) {
                 const withSource = { ...source, repo };
                 expect(
@@ -357,6 +355,42 @@ describe("themePreset", () => {
                         source: withSource,
                     }),
                 ).toEqual({ base: "dark", colors: {}, source: withSource });
+            }
+        });
+
+        it("a Forgejo repo key survives being read back", () => {
+            // Stored keys go back through normalizeRepoRef() and repoKey()
+            // (findRepoThemePreset, pluginPin, pluginBoot, updateCheck,
+            // updateRepoWidget). normalizeRepoRef is called directly so a key
+            // it can't read throws instead of repoKey() handing it back as is.
+            const urls = [
+                "https://git.example.com/someone/zam-themes",
+                "https://git.example.com/Someone/Zam-Themes",
+                "https://GIT.Example.com/someone/zam-themes",
+                "https://git.example.com/someone/zam-themes/",
+                "https://git.example.com/someone/zam-themes.git",
+                "https://git.example.com/someone/zam-themes@dev",
+                "https://git.example.com/someone/zam-themes@Feature/New-Look",
+                "https://git.example.com/someone/zam-themes/src/branch/v2",
+                "https://git.example.com:3000/someone/zam-themes",
+                "https://git.example.com:3000/someone/zam-themes@dev",
+                "https://10.0.0.5/someone/zam-themes",
+                "https://10.0.0.5:8443/some.one/zam_themes-2@release-1.0",
+                "az4521/zam-plugins",
+                "https://github.com/Az4521/Zam-Plugins/tree/dev",
+            ];
+            for (const u of urls) {
+                const key = repoKey(normalizeRepoRef(u));
+                const again = repoKey(normalizeRepoRef(key));
+                expect(again, u).toBe(key);
+                expect(
+                    sanitizeCustomPreset({
+                        base: "dark",
+                        colors: {},
+                        source: { ...source, repo: key },
+                    }),
+                    u,
+                ).toHaveProperty("source.repo", key);
             }
         });
 
