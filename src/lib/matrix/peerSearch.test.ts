@@ -456,6 +456,87 @@ describe("peerSearch requester", () => {
         ]);
     });
 
+    const resultFrom = (
+        device: string,
+        id: string,
+        complete: boolean,
+        bodies: string[],
+    ) =>
+        client.deliver(device, PEER_SEARCH_RESULT, {
+            id,
+            seq: 0,
+            total: 1,
+            complete,
+            hits: bodies.map((b, i) => ({
+                r: "!enc:x",
+                h: b.length + i,
+                t: 1000 + i,
+                s: "@alice:x",
+                m: "m.text",
+                b,
+            })),
+        });
+
+    describe("slow connections", () => {
+        beforeEach(() => void vi.useFakeTimers());
+        afterEach(() => void vi.useRealTimers());
+
+        it("takes an answer that needs several seconds to arrive", async () => {
+            startPeerSearch();
+            const promise = searchPeerIndex(["!enc:x"], "hello");
+            await vi.advanceTimersByTimeAsync(8_000);
+            const id = client.sent[0].content.id as string;
+            client.deliver("DESKTOP", PEER_SEARCH_ACK, { id });
+            await vi.advanceTimersByTimeAsync(20_000);
+            resultFrom("DESKTOP", id, true, ["hello"]);
+            const res = await promise;
+            expect(res.responded).toBe(true);
+            expect(res.events).toHaveLength(1);
+        });
+
+        it("waits for a slower device after one with an incomplete index", async () => {
+            client.allDevices.add("LAPTOP");
+            client.verifiedDevices.add("LAPTOP");
+            startPeerSearch();
+            const promise = searchPeerIndex(["!enc:x"], "hello");
+            await vi.advanceTimersByTimeAsync(100);
+            const id = client.sent[0].content.id as string;
+            resultFrom("LAPTOP", id, false, []);
+            await vi.advanceTimersByTimeAsync(3_000);
+            client.deliver("DESKTOP", PEER_SEARCH_ACK, { id });
+            await vi.advanceTimersByTimeAsync(5_000);
+            resultFrom("DESKTOP", id, true, ["hello"]);
+            const res = await promise;
+            expect(res.complete).toBe(true);
+            expect(res.events).toHaveLength(1);
+        });
+
+        it("stops waiting when no other device has anything to add", async () => {
+            client.allDevices.add("LAPTOP");
+            client.verifiedDevices.add("LAPTOP");
+            startPeerSearch();
+            const promise = searchPeerIndex(["!enc:x"], "hello");
+            await vi.advanceTimersByTimeAsync(100);
+            const id = client.sent[0].content.id as string;
+            resultFrom("LAPTOP", id, false, ["hello"]);
+            await vi.advanceTimersByTimeAsync(15_000);
+            const res = await promise;
+            expect(res.responded).toBe(true);
+            expect(res.complete).toBe(false);
+        });
+    });
+
+    it("asks although sync has not answered since the window came back", async () => {
+        hoisted.syncStale = true;
+        startPeerSearch();
+        const promise = searchPeerIndex(["!enc:x"], "hello");
+        await vi.waitFor(() => expect(client.sent).toHaveLength(1));
+        resultFrom("DESKTOP", client.sent[0].content.id as string, true, [
+            "hello",
+        ]);
+        expect((await promise).events).toHaveLength(1);
+    });
+
     it("stops immediately when AbortSignal aborts", async () => {
         startPeerSearch();
         const ac = new AbortController();

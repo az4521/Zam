@@ -13,7 +13,6 @@ import {
 } from "matrix-js-sdk";
 import type { CryptoApi } from "matrix-js-sdk/lib/crypto-api";
 import { matrixClient } from "./runtime";
-import { isSyncStale } from "./client";
 import { isRoomEncrypted } from "./crypto";
 import {
     createRateLimit,
@@ -48,9 +47,13 @@ import {
     type PeerSearchHit,
 } from "$lib/utils/peerSearch";
 
-const FIRST_RESPONSE_TIMEOUT_MS = 3_500;
-const SCAN_TIMEOUT_MS = 15_000;
-const SETTLE_AFTER_INCOMPLETE_MS = 1_000;
+// The query and its answer each take a send and a sync response, on both
+// devices. Over Tor that is many seconds, and a late answer is lost, so these
+// are long: the search panel does not wait for them to show what it has.
+const FIRST_RESPONSE_TIMEOUT_MS = 15_000;
+const SCAN_TIMEOUT_MS = 60_000;
+/** After an answer from an incomplete index: for the others to report. */
+const SETTLE_AFTER_INCOMPLETE_MS = 10_000;
 const CHUNK_PAUSE_MS = 40;
 const MAX_CONCURRENT_SCANS = 2;
 const QUERIES_PER_MINUTE = 20;
@@ -383,7 +386,7 @@ export async function searchPeerIndex(
     const ownUserId = client?.getUserId();
     const ownDeviceId = client?.getDeviceId();
     if (!client || !ownUserId || !ownDeviceId) return emptyOutcome(0);
-    if (opts?.signal?.aborted || isSyncStale()) return emptyOutcome(0);
+    if (opts?.signal?.aborted) return emptyOutcome(0);
 
     const uniqueRooms = [...new Set(roomIds)]
         .filter((id) => id.length > 0)
@@ -461,6 +464,11 @@ export async function searchPeerIndex(
                     clearTimeout(initialTimer);
                     initialTimer = null;
                 }
+                // Another device is searching after all.
+                if (settleTimer) {
+                    clearTimeout(settleTimer);
+                    settleTimer = null;
+                }
                 if (!scanTimer) {
                     scanTimer = setTimeout(finish, scanTimeoutMs);
                 }
@@ -481,14 +489,13 @@ export async function searchPeerIndex(
                 const anyAckedPending = [...req.ackedIds].some(
                     (peerId) => !req.doneIds.has(peerId),
                 );
-                if (anyComplete || allTargetsDone || !anyAckedPending) {
-                    finish();
-                } else if (!settleTimer) {
+                if (anyComplete || allTargetsDone) finish();
+                // One that is still searching has until scanTimer.
+                else if (!anyAckedPending && !settleTimer)
                     settleTimer = setTimeout(
                         finish,
                         SETTLE_AFTER_INCOMPLETE_MS,
                     );
-                }
             },
             finish,
         };

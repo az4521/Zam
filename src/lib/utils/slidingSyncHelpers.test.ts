@@ -313,6 +313,8 @@ describe("shouldRecoverSkippedEvents", () => {
         highlight: undefined,
         total: undefined,
         delivered: 1,
+        countsSeen: true,
+        muted: false,
     };
 
     it("recovers when the mention count rose", () => {
@@ -350,5 +352,27 @@ describe("shouldRecoverSkippedEvents", () => {
             }),
         ).toBe(false);
         expect(shouldRecoverSkippedEvents(base)).toBe(false);
+    });
+
+    it("recovers from a server that only ever reports zero (Synapse)", () => {
+        const zeros = {
+            ...base,
+            prevTotal: 0,
+            highlight: 0,
+            total: 0,
+            countsSeen: false,
+        };
+        expect(shouldRecoverSkippedEvents(zeros)).toBe(true);
+        expect(shouldRecoverSkippedEvents({ ...zeros, encrypted: true })).toBe(
+            true,
+        );
+        // Nothing in a muted room can alert.
+        expect(shouldRecoverSkippedEvents({ ...zeros, muted: true })).toBe(
+            false,
+        );
+        // A server that counts means its zero.
+        expect(shouldRecoverSkippedEvents({ ...zeros, countsSeen: true })).toBe(
+            false,
+        );
     });
 });

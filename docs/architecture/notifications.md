@@ -13,6 +13,11 @@ A message whose push actions carry the `sound` tweak is "loud".
    unknown, unsupported or errored probe all render the local store.
 5. Receipt events clear entries the user has now read.
 
+Sliding sync sends a room that is not open only its newest message per response. The ones it skipped are
+fetched back for their alerts (`recoverSkippedEvents`) when the server's counts say one mattered
+(`shouldRecoverSkippedEvents`). Synapse reports zero for every count, so until a server has sent
+a count above zero, every gap outside muted rooms is looked into.
+
 A reply's notification also says what it answers ("↩ Bob: ..."), unless message text is hidden:
 `utils/replyQuote.ts`, mirrored in `ReplyQuote.java` and `NotificationService.swift`. The line goes
 under the message, as a closed notification shows the first one. On Android it is a line above,

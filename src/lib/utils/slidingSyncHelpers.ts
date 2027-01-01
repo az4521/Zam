@@ -236,6 +236,10 @@ export function roomsWithDroppedTimeline(
  * the mention count rose, or, in an encrypted room (where the server can't see
  * mentions, so only the total moves), more notifying messages arrived than the
  * update delivered.
+ *
+ * Synapse reports zero for every count, so its counts say nothing. From a
+ * server that has not counted anything yet, every gap is looked into, except
+ * in muted rooms.
  */
 export function shouldRecoverSkippedEvents(input: {
     encrypted: boolean;
@@ -247,9 +251,14 @@ export function shouldRecoverSkippedEvents(input: {
     total: number | undefined;
     /** Timeline events the update delivered. */
     delivered: number;
+    /** The server has reported a count above zero, for any room. */
+    countsSeen: boolean;
+    /** The room is muted here, mentions included. */
+    muted: boolean;
 }): boolean {
     const { encrypted, prevHighlight, prevTotal, highlight, total, delivered } =
         input;
+    if (!input.countsSeen) return !input.muted;
     if (highlight !== undefined && highlight > prevHighlight) return true;
     return encrypted && total !== undefined && total - prevTotal > delivered;
 }

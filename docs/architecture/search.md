@@ -40,3 +40,7 @@ Android prefetch worker run on metered networks.
   in the highest mutually supported format (`fmt: 2` or `fmt: 3`), send missing redaction tombstones
   (`moe.crafty.zam.index_sync.redactions`) so receivers scrub offline-missed redactions, and stream
   missing/audited time windows.
+- **Searching on another device** (`matrix/peerSearch.ts`): a device without an index, or with an
+  incomplete one, sends the query to all its verified sessions over to-device messages. The first answer
+  from a complete index ends the search; after an incomplete one it waits for the others. Over Tor an
+  answer can take many seconds, so the limits are long and the panel shows the server's results meanwhile.

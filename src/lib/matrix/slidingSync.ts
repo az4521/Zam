@@ -31,6 +31,7 @@ import {
     shouldRecoverSkippedEvents,
 } from "$lib/utils/slidingSyncHelpers";
 import { bootMark } from "$lib/utils/bootTiming";
+import { getRoomNotificationSettingForClient } from "$lib/matrix/pushRules";
 import { describeSyncError, logSync } from "$lib/matrix/syncLog";
 import {
     startSlidingProbe,
@@ -469,6 +470,9 @@ export async function buildSlidingSync(
     // isEmptyTimelineGap): their next events start after a gap.
     const pendingGaps = new Set<string>();
 
+    // Whether this server fills in unread counts at all (Synapse does not).
+    let countsSeen = false;
+
     // Reset a room's live timeline when an update skips events, like classic
     // /sync does (see isSlidingTimelineGap for what the SDK gets wrong). This
     // listener is registered before startClient() builds the SDK's own
@@ -481,6 +485,8 @@ export async function buildSlidingSync(
         SlidingSyncEvent.RoomData,
         (roomId: string, roomData: MSC3575RoomData) => {
             try {
+                if (roomData.notification_count || roomData.highlight_count)
+                    countsSeen = true;
                 const room = client.getRoom(roomId);
                 if (!room) {
                     adoptUnknownRoom(roomId, roomData);
@@ -607,6 +613,10 @@ export async function buildSlidingSync(
                     highlight: roomData.highlight_count,
                     total: serverTotal,
                     delivered: roomData.timeline?.length ?? 0,
+                    countsSeen,
+                    muted:
+                        getRoomNotificationSettingForClient(client, roomId) ===
+                        "mute",
                 });
                 logSync(`timeline reset (gap) in ${roomId}`);
                 room.resetLiveTimeline(roomData.prev_batch ?? null, null);
