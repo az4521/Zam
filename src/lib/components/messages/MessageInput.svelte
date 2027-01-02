@@ -461,7 +461,13 @@
     // focus this composer. Only the main composer claims the global hook.
     $effect(() => {
         if (!isThread) {
-            interfaceState.focusComposer = () => textareaEl?.focus();
+            interfaceState.focusComposer = () => {
+                // Read before focusing: the browser may set a caret of its own.
+                // A text that was put back has none yet: type after it.
+                const caret = insertionSelection()?.end ?? text.length;
+                textareaEl?.focus();
+                setCaretOffset(caret);
+            };
             interfaceState.composerUpload = () => fileInputEl?.click();
             return () => {
                 if (interfaceState.focusComposer)
