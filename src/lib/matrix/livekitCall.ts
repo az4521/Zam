@@ -787,6 +787,15 @@ async function recoverMicTrack(
     syncMicSending(track, micSending());
 }
 
+/** The device a local track captures. With a processor on it, the track's
+ *  `mediaStreamTrack` is the processor's output instead, whose device id
+ *  ("WebAudio-...") opens nothing. */
+async function capturedDeviceId(
+    track: LivekitClient.LocalTrack,
+): Promise<string | undefined> {
+    return (await track.getDeviceId(false)) || undefined;
+}
+
 /** Re-open the mic on the device it was using, falling back to the system
  *  default. Constraints come from the call's audioCaptureDefaults, which
  *  setVoiceCaptureConstraints keeps current. */
@@ -795,7 +804,7 @@ async function restartMicTrack(
     track: LivekitClient.LocalAudioTrack,
 ): Promise<void> {
     const defaults = call.local.options.audioCaptureDefaults ?? {};
-    const current = track.mediaStreamTrack.getSettings().deviceId || undefined;
+    const current = await capturedDeviceId(track);
     const exact = current ?? settingsState.audioInputDeviceId ?? undefined;
     // Exact first, as in setVoiceCaptureConstraints; then the default device.
     const attempts = exact ? [{ exact }, "default"] : ["default"];
@@ -4869,7 +4878,7 @@ async function switchInputWithRecovery(
             ? call.lk.Track.Source.Microphone
             : call.lk.Track.Source.Camera;
     const track = call.local.getTrack(source);
-    const previousId = track?.mediaStreamTrack.getSettings().deviceId;
+    const previousId = track && (await capturedDeviceId(track));
     const persist =
         kind === "audioinput" ? setAudioInputDeviceId : setVideoInputDeviceId;
     const trySwitch = async (id: string, ex: boolean): Promise<boolean> => {
@@ -6687,7 +6696,7 @@ async function applyCaptureConstraints(
     // can't be re-opened, try it as a hint before giving up rather than
     // leaving the mic dead (the restart has already stopped the old track).
     const deviceId =
-        track.mediaStreamTrack.getSettings().deviceId ??
+        (await capturedDeviceId(track)) ??
         settingsState.audioInputDeviceId ??
         undefined;
     const attempts = deviceId ? [{ exact: deviceId }, deviceId] : [undefined];
