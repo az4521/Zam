@@ -28,12 +28,12 @@ checks the ciphertext hash before anything is shown; encrypted videos play from 
 or draw the whole photo, so they run in `workers/uploadPrep.worker.ts` (`utils/uploadPrep.ts`); the
 progressive JPEG rewrite has a worker of its own.
 
-**A received photo is shown as a small copy** (`utils/tileImage.ts`), as the server can't make a thumbnail of
-an encrypted file. Making the copy decodes the whole photo: about 50 MB for 12 MP. With the debug setting
-`lowMemoryDecoding` (on by default on iPhones and iPads, off elsewhere) only one is decoded at a time, because
-iOS kills a page that uses too much memory, and kills it again when the reloaded page opens the same room.
-Device limits like this check `onIosDevice()`; `isIos()` is only true in the native app, not in the Home Screen
-web app.
+**A received photo is shown as a small copy** (`utils/tileImage.ts`), in the timeline and among the pins, as the
+server can't make a thumbnail of an encrypted file. Making the copy decodes the whole photo: about 50 MB for
+12 MP. With the debug setting `lowMemoryDecoding` (on by default on iPhones and iPads, off elsewhere) only one
+is decoded at a time, because iOS kills a page that uses too much memory, and kills it again when the reloaded
+page opens the same room. Device limits like this check `onIosDevice()`; `isIos()` is only true in the native
+app, not in the Home Screen web app.
 
 **A large encrypted image shows while it downloads** (`matrix/progressiveImage.ts`, `utils/frameRelay.ts`).
 Partial pictures go to a canvas over the tile and over an open viewer. In the timeline they are decoded for
