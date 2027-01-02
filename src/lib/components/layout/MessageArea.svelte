@@ -184,6 +184,7 @@
     import { dividerRow, planRoomOpen } from "$lib/utils/roomOpenPlan";
     import { settleWithin, type Settled } from "$lib/utils/settleWithin";
     import { afterPaint } from "$lib/utils/afterPaint";
+    import { prefetchGate } from "$lib/utils/prefetchGate";
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -920,10 +921,12 @@
         // An older jump still loading leaves its spinner for this one to clear.
         jumpingToEventId = null;
         const stale = () => seq !== jumpSeq || room.roomId !== rid;
+        const releasePrefetch = prefetchGate.hold(Date.now());
         try {
             await runJump(eventId, stale, seq);
         } finally {
             if (seq === jumpSeq) loadingJump = null;
+            releasePrefetch();
         }
     }
 
@@ -2506,6 +2509,8 @@
                 plan.kind === "window" || !sameRoom || heldRoomId === id;
             heldRoomId = hold ? id : null;
             const painted = hold ? afterPaint() : null;
+            // positionOpenedRoom releases it.
+            const releasePrefetch = prefetchGate.hold(Date.now());
             let opening: Promise<Settled<TimelineWindow>> | null = null;
             if (plan.kind === "window") {
                 // The read position isn't loaded (under sliding sync a room
@@ -2525,7 +2530,7 @@
                 painted,
                 opening,
                 () => stale,
-            );
+            ).finally(releasePrefetch);
         });
         return () => {
             stale = true;
@@ -2622,7 +2627,8 @@
             markAsReadIfDisplayable();
         }
         backfillFromTop();
-        if (isContextView && needsNewerMessages()) void maybeLoadNewer();
+        // Awaited so that the room prefetch waits for this page too.
+        if (isContextView && needsNewerMessages()) await maybeLoadNewer();
     }
 
     // Reload the timeline when the "show all events" debug toggle flips so the
@@ -4308,6 +4314,7 @@
     async function backfillFromTop() {
         // An opening room asks again once it has rows to fill above.
         if (rowsHeld || !backfillGate.tryEnter()) return;
+        const releasePrefetch = prefetchGate.hold(Date.now());
         try {
             await tick();
             let guard = 0;
@@ -4336,6 +4343,7 @@
             // A request arrived while we held the gate (typically this room's
             // own first fill, swallowed by the previous room's loop): serve it.
             if (backfillGate.exit()) void backfillFromTop();
+            releasePrefetch();
         }
     }
 

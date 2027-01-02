@@ -1,15 +1,16 @@
-/** Delay between a pointer entering a jump button and the early start. */
+/** Delay between a pointer entering the node and the early start. */
 const JUMP_INTENT_DELAY_MS = 120;
 
 /**
  * Svelte action: calls `start` when a mouse or pen pointer rests on or presses
- * the node, so a jump can begin loading before the click. Touch is ignored
- * (it has no hover, and a press there is already the click).
+ * the node, so a jump or a room can begin loading before the click. Touch is
+ * ignored (it has no hover, and a press there is already the click), and so is
+ * a button that does not click (the right one opens a menu).
  */
 export function jumpIntent(
     node: HTMLElement,
-    start: () => void,
-): { update(next: () => void): void; destroy(): void } {
+    start: (how: "hover" | "press") => void,
+): { update(next: typeof start): void; destroy(): void } {
     let current = start;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -22,14 +23,14 @@ export function jumpIntent(
         clear();
         timer = setTimeout(() => {
             timer = undefined;
-            current();
+            current("hover");
         }, JUMP_INTENT_DELAY_MS);
     };
     const onLeave = () => clear();
     const onDown = (ev: PointerEvent) => {
-        if (ev.pointerType === "touch") return;
+        if (ev.pointerType === "touch" || ev.button > 0) return;
         clear();
-        current();
+        current("press");
     };
 
     node.addEventListener("pointerenter", onEnter);

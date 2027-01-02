@@ -4,6 +4,8 @@
 // position, so that window is built ahead (prefetchContextWindow, handed over
 // by createContextWindow); any other room opens at its newest messages, which
 // prefetchRoomTimeline pages into the live timeline the room view reads.
+// The room the user points at or presses goes first, and all of it waits while
+// a room is being opened or the server asked for a pause (utils/prefetchGate.ts).
 // Pure rules live in utils/roomPrefetch.ts.
 //
 // Not reactive: nothing renders from this state, so plain module state is used.
@@ -21,12 +23,17 @@ import {
 import { captureClient, ownedClient } from "$lib/matrix/runtime";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { roomsState } from "$lib/stores/rooms.svelte";
+import { isMeteredConnection } from "$lib/utils/networkMetered";
+import { prefetchGate } from "$lib/utils/prefetchGate";
 import {
+    PREFETCH_CONCURRENCY,
     PREFETCH_SETTLE_MS,
+    intentAllowed,
     pickPrefetchRooms,
     prefetchKey,
     prefetchPageSize,
     type PrefetchPick,
+    type RoomIntent,
 } from "$lib/utils/roomPrefetch";
 
 // Row element -> room id. The same room can render in more than one place, so
@@ -45,6 +52,7 @@ let running = false;
 let observer: IntersectionObserver | null = null;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let visibilityListener: (() => void) | null = null;
+let stopGateWatch: (() => void) | null = null;
 
 function onIntersect(entries: IntersectionObserverEntry[]): void {
     let changed = false;
@@ -96,13 +104,6 @@ function orderedVisibleRoomIds(): string[] {
     return ids;
 }
 
-function saveDataEnabled(): boolean {
-    const conn = (
-        navigator as Navigator & { connection?: { saveData?: boolean } }
-    ).connection;
-    return conn?.saveData === true;
-}
-
 /** Restart the settle timer. Each call pushes the run back, so it runs once the visible set is still. */
 function scheduleRun(delay = PREFETCH_SETTLE_MS): void {
     if (!running) return;
@@ -110,33 +111,82 @@ function scheduleRun(delay = PREFETCH_SETTLE_MS): void {
     settleTimer = setTimeout(run, delay);
 }
 
-function run(): void {
-    settleTimer = undefined;
-    if (!running) return;
-    // Before the first sync the room list and live timelines are still being
-    // built; paging them now races the sync and stamps the cooldown for nothing.
-    // While the room list is still growing, prefetch /messages would compete
-    // with the sliding sync growth requests, so wait for the whole list too.
-    if (!isInitialSyncComplete() || isRoomListLoading()) {
-        scheduleRun(2000);
-        return;
-    }
+/**
+ * Before the first sync the room list and live timelines are still being
+ * built; paging them now races the sync and stamps the cooldown for nothing.
+ * While the room list is still growing, prefetch /messages would compete
+ * with the sliding sync growth requests, so wait for the whole list too.
+ */
+function roomListReady(): boolean {
+    return isInitialSyncComplete() && !isRoomListLoading();
+}
+
+function currentOwner(): ClientOwnership<MatrixClient> | null {
     let owner: ClientOwnership<MatrixClient>;
     try {
         owner = captureClient();
     } catch {
-        return;
+        return null;
     }
     if (owner.client !== trackedClient) {
         // A new account or session: nothing from the old one carries over.
         trackedClient = owner.client;
         lastPrefetchAt.clear();
     }
-    const visibleRoomIds = orderedVisibleRoomIds();
+    return owner;
+}
+
+/** Start the visible rooms that are due, as far as slots are free. */
+function run(): void {
+    settleTimer = undefined;
+    if (!running) return;
+    if (!roomListReady()) {
+        scheduleRun(2000);
+        return;
+    }
+    const wait = prefetchGate.waitMs(Date.now());
+    if (wait > 0) {
+        scheduleRun(wait);
+        return;
+    }
+    const owner = currentOwner();
+    if (!owner) return;
+    startPicks(owner, orderedVisibleRoomIds(), {
+        concurrency: PREFETCH_CONCURRENCY,
+        metered: isMeteredConnection(),
+    });
+}
+
+/** The user points at a room's row, or presses it: load that room first. */
+export function intendRoom(roomId: string, intent: RoomIntent): void {
+    if (!running || !roomListReady()) return;
+    const now = Date.now();
+    const allowed = intentAllowed(intent, {
+        metered: isMeteredConnection(),
+        hidden: document.hidden,
+        held: prefetchGate.held(now),
+        limited: prefetchGate.limitedMs(now) > 0,
+        inFlight: inFlight.size,
+    });
+    const owner = allowed ? currentOwner() : null;
+    if (!owner) return;
+    // intentAllowed has judged the connection.
+    startPicks(owner, [roomId], {
+        concurrency: PREFETCH_CONCURRENCY + 1,
+        metered: false,
+    });
+}
+
+/** Start those of `roomIds` that need loading, first ones first. */
+function startPicks(
+    owner: ClientOwnership<MatrixClient>,
+    roomIds: string[],
+    limits: { concurrency: number; metered: boolean },
+): void {
     const loadedCounts = new Map<string, number>();
     const unreadAnchors = new Map<string, string>();
     const preparedAnchors = new Map<string, string>();
-    for (const roomId of visibleRoomIds) {
+    for (const roomId of roomIds) {
         loadedCounts.set(roomId, getLoadedEventCount(roomId));
         const anchor = getUnreadAnchor(roomId);
         if (anchor) unreadAnchors.set(roomId, anchor);
@@ -145,7 +195,7 @@ function run(): void {
     }
     const now = Date.now();
     const picks = pickPrefetchRooms({
-        visibleRoomIds,
+        visibleRoomIds: roomIds,
         activeRoomId: roomsState.activeRoomId,
         unreadAnchors,
         preparedAnchors,
@@ -153,8 +203,8 @@ function run(): void {
         lastPrefetchAt,
         inFlight: new Set(inFlight.keys()),
         now,
-        saveData: saveDataEnabled(),
         hidden: document.hidden,
+        ...limits,
     });
     for (const pick of picks) {
         // Cooldown starts at the attempt, so a failure is not retried in a loop.
@@ -174,10 +224,20 @@ async function prefetchOne(
         else await prefetchRoomTimeline(roomId, prefetchPageSize(loaded));
     } catch (err) {
         console.debug("[room-prefetch] failed", roomId, err);
+        // The fetch watcher in client.ts has started the pause the server asked
+        // for. Without one, it could not read the answer.
+        const now = Date.now();
+        if (
+            (err as { httpStatus?: unknown } | null)?.httpStatus === 429 &&
+            ownedClient(owner) &&
+            prefetchGate.limitedMs(now) === 0
+        )
+            prefetchGate.rateLimited(undefined, now);
     } finally {
         if (inFlight.get(roomId) === owner.client) inFlight.delete(roomId);
-        // Start the next queued room, if the client is still the live one.
-        if (ownedClient(owner)) scheduleRun();
+        // Start the next queued room, if the client is still the live one. A
+        // pending timer means the list still moves, or has to wait.
+        if (ownedClient(owner) && settleTimer === undefined) run();
     }
 }
 
@@ -196,6 +256,7 @@ export function startRoomPrefetch(): () => void {
         if (!document.hidden) scheduleRun();
     };
     document.addEventListener("visibilitychange", visibilityListener);
+    stopGateWatch = prefetchGate.onOpen(() => scheduleRun());
     scheduleRun();
     return () => {
         running = false;
@@ -211,5 +272,7 @@ export function startRoomPrefetch(): () => void {
                 visibilityListener,
             );
         visibilityListener = null;
+        stopGateWatch?.();
+        stopGateWatch = null;
     };
 }
