@@ -84,7 +84,7 @@ final class LaunchPicture {
      * Whether the user only opens the app. A notification tap, a share or a
      * sign-in link leads somewhere else than the screen that was left.
      */
-    private static boolean opensApp(Intent intent) {
+    static boolean opensApp(Intent intent) {
         return intent != null
             && Intent.ACTION_MAIN.equals(intent.getAction())
             && !intent.hasExtra("room_id");
@@ -94,8 +94,7 @@ final class LaunchPicture {
      * Start reading the picture. Before super.onCreate, which takes longer than
      * the reading.
      */
-    void load(Intent intent) {
-        if (!opensApp(intent)) return;
+    void load() {
         String key = key(activity);
         loading = new FutureTask<>(() -> {
             byte[] jpeg = store(activity).take(key, System.currentTimeMillis());

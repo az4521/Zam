@@ -109,8 +109,12 @@ public class MainActivity extends BridgeActivity {
         // the one packed in the APK) before the bridge reads it.
         WebBundleHost.prepareLaunch(this);
         // A saved state also comes with a start after Android ended the process.
-        // Only a new activity in a running one has nothing to cover.
-        if (savedInstanceState == null || !bridgeStarted) launchPicture.load(getIntent());
+        // Its intent is the one that first opened the task, maybe a notification
+        // tap long ago; a new one follows in onNewIntent.
+        boolean opensLastScreen = savedInstanceState == null
+            ? LaunchPicture.opensApp(getIntent())
+            : !bridgeStarted;
+        if (opensLastScreen) launchPicture.load();
         // Register custom plugins BEFORE the Capacitor bridge is created in
         // super.onCreate — plugins added afterwards are not picked up.
         registerPlugin(WebBundlePlugin.class);
