@@ -1,7 +1,7 @@
 /**
- * Says when background room loading has to wait: while a room is being opened,
- * and after the server answered "too many requests". Nothing renders from it,
- * so it is plain state that an effect can touch.
+ * Says when background room loading has to wait: while the open room or a jump
+ * loads something, and after the server answered "too many requests". Nothing
+ * renders from it, so it is plain state that an effect can touch.
  */
 
 /** A hold ends by itself after this, so a hung request can't stop prefetching for good. */
@@ -12,7 +12,7 @@ const MIN_PAUSE_MS = 5_000;
 const MAX_PAUSE_MS = 300_000;
 
 export interface PrefetchGate {
-    /** A room is being opened. Returns the release, which works once. */
+    /** The open room loads something. Returns the release, which works once. */
     hold(now: number): (now?: number) => void;
     held(now: number): boolean;
     /** The server turned a request away. A shorter pause never cuts a longer one. */
@@ -72,7 +72,7 @@ export function createPrefetchGate(): PrefetchGate {
     };
 }
 
-/** The gate of this app: rooms being opened hold it, the room prefetch asks it. */
+/** The gate of this app: the open room holds it, the room prefetch asks it. */
 export const prefetchGate = createPrefetchGate();
 
 /** Keeps the room prefetch waiting until `work`, which has just started, is done. */
