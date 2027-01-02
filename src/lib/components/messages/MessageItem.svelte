@@ -286,6 +286,7 @@
     import { rememberImagePreview } from "$lib/utils/mediaPreview";
     import { isOversizedImage } from "$lib/utils/oversizedImage";
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
+    import { blurhashOf, blurhashPreviewUrl } from "$lib/utils/blurhash";
     import { isGifVideoInfo, isSequenceContent } from "$lib/utils/gifVideo";
     import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
     import {
@@ -990,6 +991,16 @@
         return mxcToHttp(c.url as string) != null;
     }
 
+    /** The blur that another app put into an image event (utils/blurhash). */
+    function blurhashStandIn(
+        info: unknown,
+        w: unknown,
+        h: unknown,
+    ): string | null {
+        if (!settingsState.decodeBlurhash) return null;
+        return blurhashPreviewUrl(blurhashOf(info), w, h);
+    }
+
     /** `standIn`: what this message's tile shows, when `e` is this message. */
     function uploadImageOf(
         e: MatrixEvent,
@@ -1024,6 +1035,9 @@
                 senderStandInPays(c.info, !isGifUpload && !skipThumb)
                     ? mxcToHttp(sender.mxc)
                     : null,
+                isSvg(c.info?.mimetype, c.filename ?? c.body)
+                    ? null
+                    : blurhashStandIn(c.info, c.info?.w, c.info?.h),
             ],
             dims: { w: c.info?.w, h: c.info?.h },
             mimetype: c.info?.mimetype,
@@ -2429,6 +2443,14 @@
             : reservedMediaBox(imgInfoW, imgInfoH, 512, 384),
     );
     const stickerBox = $derived(reservedMediaBox(imgInfoW, imgInfoH, 192, 192));
+    const blurhashUrl = $derived(
+        msgtype === "m.image" && !isSvgImage && !mediaHidden
+            ? blurhashStandIn(content?.info, imgInfoW, imgInfoH)
+            : null,
+    );
+    // What the tile shows before anything has arrived. The kept copy first: it
+    // is made from the picture itself.
+    const lowestStandIn = $derived(cachedPreview ?? blurhashUrl);
 
     // Encrypted image: decrypt on mount when content.file is present
     let encryptedImageThumbUrl = $state<string | null>(null);
@@ -2967,7 +2989,7 @@
     const imageTilePlaceholder = $derived(
         imageTileLoaded
             ? undefined
-            : placeholderStyle([senderThumbUrl, cachedPreview]),
+            : placeholderStyle([senderThumbUrl, lowestStandIn]),
     );
     // What an unencrypted tile really shows, for the viewer. Until the service
     // worker adds the token that is a blob (createMediaRetry), and the address
@@ -2979,7 +3001,8 @@
     // server's thumbnail, over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
     // decrypted again), then the sender's. A GIF's tile already loads the
-    // original, so it adds nothing.
+    // original, so it adds nothing. Last, the blurhash: a small photo is often
+    // downloaded again for the viewer and has nothing else to show meanwhile.
     const lightboxPlaceholders = $derived.by(() => {
         if (content?.file)
             return [
@@ -2987,11 +3010,13 @@
                     ? encryptedImageThumbUrl
                     : null,
                 senderThumbUrl,
+                blurhashUrl,
             ];
         const server = imageThumbUrl() ?? oversizedServerThumb;
         return [
             tileStandIn ?? (server !== imageFullUrl() ? server : null),
             senderThumbUrl,
+            blurhashUrl,
         ];
     });
 
@@ -4603,9 +4628,9 @@
                                                 : undefined}
                                             aria-busy="true"
                                         >
-                                            {#if imageBox && cachedPreview}
+                                            {#if imageBox && lowestStandIn}
                                                 <img
-                                                    src={cachedPreview}
+                                                    src={lowestStandIn}
                                                     alt=""
                                                     aria-hidden="true"
                                                     class="absolute inset-0 w-full h-full object-cover scale-110 blur-lg pointer-events-none"

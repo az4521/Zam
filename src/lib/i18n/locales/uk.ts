@@ -1469,6 +1469,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Розтягувати зображення на екран",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Збільшувати малі зображення під час перегляду",
+    "messagesMediaSettings.blurredPreviews": "Розмитий попередній перегляд",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Показувати розмиту версію зображення, поки воно завантажується, якщо застосунок відправника її додав.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Відео YouTube",

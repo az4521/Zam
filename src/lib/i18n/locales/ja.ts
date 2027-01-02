@@ -1262,6 +1262,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen": "画像を画面に合わせる",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "画像ビューアで小さい画像を拡大",
+    "messagesMediaSettings.blurredPreviews": "ぼかしプレビュー",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "送信者のアプリがぼかし画像の情報を付けている場合、画像の読み込み中にぼかした画像を表示します。",
     "linkPreview.youtubeVideo": "YouTube 動画",
     "linkPreview.xTwitter": "X / Twitter",
     "linkPreview.bluesky": "Bluesky",

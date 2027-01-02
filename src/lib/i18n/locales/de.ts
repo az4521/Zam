@@ -1311,6 +1311,9 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Bilder an den Bildschirm anpassen",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Kleine Bilder in der Bildansicht vergrößern",
+    "messagesMediaSettings.blurredPreviews": "Unscharfe Vorschaubilder",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Ein Bild unscharf anzeigen, während es lädt, wenn die App des Absenders eine solche Vorschau mitgeschickt hat.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube-Video",
