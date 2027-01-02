@@ -13,6 +13,7 @@
     import { gifTileVideo } from "$lib/actions/gifTileVideo";
     import { hlsSource } from "$lib/actions/hlsSource";
     import { touchReveal } from "$lib/actions/touchReveal";
+    import { warmHls } from "$lib/actions/warmHls";
     import { reservedMediaBox } from "$lib/utils/mediaDimensions";
     import { videoBoxAspect } from "$lib/utils/videoBox";
     import { galleryNav, galleryPositionLabel } from "$lib/utils/mediaGallery";
@@ -416,6 +417,9 @@
                             aria-label={t("linkPreview.playVideo")}
                             class="group/media relative w-full max-h-72 min-w-0 rounded overflow-hidden bg-black block p-0 border-0"
                             style={`aspect-ratio: ${videoBoxAspect(null, item.width, item.height)}`}
+                            use:warmHls={source.kind === "hls"
+                                ? source.url
+                                : null}
                             onclick={() => {
                                 playing = new Set(playing).add(item.url);
                             }}
