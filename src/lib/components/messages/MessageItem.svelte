@@ -4292,7 +4292,7 @@
                 {/if}
                 <div
                     class={forward
-                        ? "forward-block mt-0.5 border-s-[3px] border-zam-divider ps-3 min-w-0"
+                        ? "forward-block mt-0.5 border-s-[3px] border-zam-divider ps-3 min-w-0 max-w-full"
                         : "contents"}
                 >
                     <div class={bubbleClass}>

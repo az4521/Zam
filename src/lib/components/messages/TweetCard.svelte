@@ -672,21 +672,25 @@
         {@render body()}
     </div>
 {:else}
-    <div
-        class="relative mt-2 flex max-w-lg min-w-0 rounded-lg border border-zam-divider bg-zam-backgroundSecondary"
-    >
-        <!-- Left accent bar. Only the bar is clipped to the card's corners: a rounded
-             clip on the card itself, over the rounded videos inside it, keeps Windows
-             from giving those videos a hardware overlay. -->
+    <!-- The percentage is on a wrapper: on the card it would drop the card's
+         own cap from the width of a bubble that fits its content. -->
+    <div class="mt-2 max-w-full">
         <div
-            class="pointer-events-none absolute inset-0 overflow-hidden rounded-[calc(var(--zam-radius-lg)-1px)]"
-            aria-hidden="true"
+            class="relative flex max-w-lg min-w-0 rounded-lg border border-zam-divider bg-zam-backgroundSecondary"
         >
-            <div class="h-full w-1 bg-zam-accent"></div>
-        </div>
-        <div class="w-1 flex-shrink-0"></div>
-        <div class="flex flex-1 min-w-0 flex-col p-3 gap-2">
-            {@render body()}
+            <!-- Left accent bar. Only the bar is clipped to the card's corners: a
+                 rounded clip on the card itself, over the rounded videos inside it,
+                 keeps Windows from giving those videos a hardware overlay. -->
+            <div
+                class="pointer-events-none absolute inset-0 overflow-hidden rounded-[calc(var(--zam-radius-lg)-1px)]"
+                aria-hidden="true"
+            >
+                <div class="h-full w-1 bg-zam-accent"></div>
+            </div>
+            <div class="w-1 flex-shrink-0"></div>
+            <div class="flex flex-1 min-w-0 flex-col p-3 gap-2">
+                {@render body()}
+            </div>
         </div>
     </div>
 {/if}
