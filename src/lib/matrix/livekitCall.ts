@@ -219,6 +219,7 @@ import {
 import {
     availableOutgoingBitrate,
     localRouteKey,
+    outgoingAudioRtt,
     outgoingVideoLoss,
     summarizeTransport,
     type TransportSummary,
@@ -8436,18 +8437,15 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     const now = Date.now();
     const route = stats && localRouteKey(stats);
     if (route) publisherRoute.set(call, route);
-    const summary = stats ? summarizeTransport(stats, now) : null;
+    const sending = stats ? summarizeTransport(stats, now).outgoingLoss : null;
     const cap = congestionCapOf(call).sample(
-        summary?.mediaRttMs ?? null,
+        stats && outgoingAudioRtt(stats),
         route,
         now,
     );
     // Nothing sampled on our uplink yet says nothing, but listeners' reports
     // still count.
-    const loss = Math.max(
-        summary?.outgoingLoss ?? 0,
-        reportedLossOf(call).worst(now),
-    );
+    const loss = Math.max(sending ?? 0, reportedLossOf(call).worst(now));
     let controller = micRedundancy.get(call);
     if (!controller) {
         // Only encrypted calls can switch redundancy off without a republish.

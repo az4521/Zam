@@ -162,6 +162,16 @@ describe("CongestionCap", () => {
         expect(calmUntilRaise(40)).toBe(2 * CONGESTION_HOLD_MS);
     });
 
+    it("does not wait longer when the queue returns after the hold", () => {
+        const { feedAll, calmUntilRaise } = link();
+        feedAll([40, 200, 200]);
+        calmUntilRaise(40);
+        calmUntilRaise(40);
+        feedAll(Array(11).fill(40));
+        feedAll([200, 200]);
+        expect(calmUntilRaise(40)).toBe(CONGESTION_HOLD_MS);
+    });
+
     it("does not take a long calm stretch for a raise", () => {
         const { feedAll, calmUntilRaise } = link();
         feedAll(Array(11).fill(40));
