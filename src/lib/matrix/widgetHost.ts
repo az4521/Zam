@@ -68,12 +68,20 @@ import {
 } from "$lib/matrix/runtime";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { bypassProxyFor, configuredRtcFoci } from "$lib/matrix/livekitCall";
+import { readStateOnce } from "$lib/matrix/slidingSync";
+import { isSlidingSyncUnsupportedError } from "$lib/utils/slidingSyncHelpers";
 import { mxcToHttp, fetchMediaBytes, uploadContent } from "$lib/matrix/media";
 import { widgetUploadBodyToFile } from "$lib/utils/widgetUpload";
 import {
     relationsLimit,
     relationsServerType,
 } from "$lib/utils/widgetRelations";
+import {
+    buildStateQuery,
+    createStateReader,
+    type ServerStateEvent,
+    type StateReader,
+} from "$lib/utils/widgetStateQuery";
 import {
     WIDGET_STATE_TYPES,
     type RoomWidget,
@@ -181,16 +189,7 @@ function toRaw(event: MatrixEvent): IRoomEvent {
     );
 }
 
-/** A state event as GET /rooms/{id}/state returns it (no room_id). */
-export interface ServerStateEvent {
-    type: string;
-    state_key: string;
-    event_id?: string;
-    sender?: string;
-    origin_server_ts?: number;
-    content: Record<string, unknown>;
-    unsigned?: Record<string, unknown>;
-}
+export type { ServerStateEvent };
 
 /**
  * The state events of one type (and, when given, one state key), shaped as
@@ -220,32 +219,9 @@ export function filterStateEvents(
         }));
 }
 
-/**
- * Wraps `fetch` so calls within `ttlMs` of the last one share its promise.
- * A failed fetch is forgotten at once, so the next call retries.
- */
-export function coalescedFetch<T>(
-    fetch: () => Promise<T>,
-    ttlMs: number,
-    now: () => number = Date.now,
-): () => Promise<T> {
-    let last: { at: number; promise: Promise<T> } | null = null;
-    return () => {
-        const t = now();
-        if (last && t - last.at < ttlMs) return last.promise;
-        const promise = fetch();
-        const entry = { at: t, promise };
-        last = entry;
-        promise.catch(() => {
-            if (last === entry) last = null;
-        });
-        return promise;
-    };
-}
-
 /** How long one server state read is shared by the reads around it. */
 const STATE_FETCH_TTL_MS = 2000;
-/** Server state requests in flight at once for one widget. */
+/** Full room states downloaded at once, when the server gives no filtered one. */
 const MAX_STATE_READS = 4;
 
 /**
@@ -280,6 +256,41 @@ export function concurrencyLimit(
 // ---------------------------------------------------------------------------
 // Timeline and state reads.
 // ---------------------------------------------------------------------------
+
+/** One per client, for all its widgets: they share the request's conn_id. */
+let stateReaders = new WeakMap<MatrixClient, StateReader>();
+
+/** Forgets every shared state read (tests). */
+export function clearWidgetStateReads(): void {
+    stateReaders = new WeakMap();
+}
+
+function stateReader(client: MatrixClient): StateReader {
+    let reader = stateReaders.get(client);
+    if (!reader) {
+        const limit = concurrencyLimit(MAX_STATE_READS);
+        // A request can wait its turn past a sign-out or account switch.
+        const assertInUse = () => {
+            if (getClient() !== client)
+                throw new Error("the client is no longer in use");
+        };
+        reader = createStateReader({
+            fetchFiltered: async (wants) => {
+                assertInUse();
+                return readStateOnce(client, buildStateQuery(wants));
+            },
+            fetchFull: (roomId) =>
+                limit(async () => {
+                    assertInUse();
+                    return client.roomState(roomId);
+                }),
+            isUnsupported: isSlidingSyncUnsupportedError,
+            ttlMs: STATE_FETCH_TTL_MS,
+        });
+        stateReaders.set(client, reader);
+    }
+    return reader;
+}
 
 /** What a widget asks for in one timeline read of one room. */
 interface TimelineQuery {
@@ -951,15 +962,8 @@ function planEncryptedToDevice(
 
 export class ZamWidgetDriver extends WidgetDriver {
     private readonly deps: DriverDeps;
-    /** One coalesced server state read per room, so rooms never share a result. */
-    private readonly stateFetchers = new Map<
-        string,
-        () => ReturnType<MatrixClient["roomState"]>
-    >();
     /** Rooms the widget named in a request. Only these are read from the server. */
     private readonly namedRooms = new Set<string>();
-    /** At most MAX_STATE_READS server state requests run at once for this widget. */
-    private readonly stateLimit = concurrencyLimit(MAX_STATE_READS);
 
     constructor(deps: DriverDeps) {
         super();
@@ -973,22 +977,6 @@ export class ZamWidgetDriver extends WidgetDriver {
 
     private client(): MatrixClient {
         return ownedClientOrThrow(this.deps.owner);
-    }
-
-    /**
-     * The whole room state of `roomId` from the server, shared across rapid
-     * reads. A widget reads several types at startup; this makes one request.
-     */
-    private fetchRoomState(roomId: string) {
-        let fetch = this.stateFetchers.get(roomId);
-        if (!fetch) {
-            fetch = coalescedFetch(
-                () => this.stateLimit(() => this.client().roomState(roomId)),
-                STATE_FETCH_TTL_MS,
-            );
-            this.stateFetchers.set(roomId, fetch);
-        }
-        return fetch();
     }
 
     /**
@@ -1140,6 +1128,8 @@ export class ZamWidgetDriver extends WidgetDriver {
                       content as never,
                       stateKey,
                   );
+        // So the widget reads back what it wrote.
+        if (stateKey !== null) stateReader(client).forget(target);
         return { roomId: target, eventId: res.event_id };
     }
 
@@ -1684,11 +1674,11 @@ export class ZamWidgetDriver extends WidgetDriver {
         eventType: string,
         stateKey: string | undefined,
     ): Promise<IRoomEvent[]> {
-        this.client();
+        const reader = stateReader(this.client());
         let fetched: ServerStateEvent[] | null = null;
         if (this.readsStateFromServer(roomId)) {
             try {
-                fetched = await this.fetchRoomState(roomId);
+                fetched = await reader.read(roomId, eventType, stateKey);
             } catch (e) {
                 console.warn(
                     "[zam] widget state read fell back to local state",
