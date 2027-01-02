@@ -25,6 +25,23 @@ rooms. A widget's state read goes to the server only for the viewed room and roo
 names or an explicit timeline capability covers; rooms reached only through `*` answer from local
 room state, with no request. Anything else the driver cannot do is refused.
 
+Timeline reads go past the loaded events through `/messages` (`backfillTimeline` in `widgetHost.ts`),
+without adding anything to the room's timeline. One read receives at most 12,500 events and starts no
+page after 6 s; it returns the newest matches without a gap, and the next read goes on where it stopped.
+One limit: when more new events lie above the cached ones than a slow server sends in those 6 s, each
+read starts from the top again.
+What was read stays in memory (`utils/widgetHistoryCache.ts`), so a later read asks only for what is
+newer than the cached events, normally one request. In an encrypted room the server cannot filter by
+the real type, so all reads share one history of every type but a few frequent plain ones
+(`SHARED_HISTORY_SKIPS`, which have a history per type). The shared history ends where the room was
+encrypted; below that the server filters by type again. Reads of one history take turns.
+
+A history holds 10,000 events, all histories together 20,000. When one is full, chat messages make room
+for a widget's own events. Each shortened kind of event (a _bucket_) gets a _floor_: the cache is
+complete for it down to there, and a read that wants more continues from the floor's page token without
+storing the result. Events the client cannot decrypt are never passed to a widget; when keys arrive
+after some of them were dropped, the history is read again from the start.
+
 State reads from the server (`utils/widgetStateQuery.ts`) ask for the wanted types only, because
 `GET /state` returns every member of the room. The reads of one tick, from all widgets, go out as one
 sliding sync request with its own `conn_id` (`readStateOnce` in `slidingSync.ts`), on classic sync
