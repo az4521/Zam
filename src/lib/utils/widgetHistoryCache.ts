@@ -256,28 +256,24 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
 
     /**
      * Stores a scan that met no cached event, when it holds more events than
-     * the entry under `key` (or there is none), or in any case with `replace`.
-     * An empty scan never creates or replaces an entry. Returns whether it
-     * stored the scan.
+     * the entry under `key` (or there is none). An empty scan never creates or
+     * replaces an entry. Returns whether it stored the scan.
      */
-    putIfLarger(
-        key: string,
-        owner: O,
-        scan: HistoryScan<T>,
-        replace = false,
-    ): boolean {
-        const entry = this.build(joinNewestFirst(scan.events), new Map(), [], {
+    putIfLarger(key: string, owner: O, scan: HistoryScan<T>): boolean {
+        const events = joinNewestFirst(scan.events);
+        const entry = this.build(events, new Map(), [], {
             olderToken: scan.olderToken,
             boundary: scan.boundary ?? null,
             headToken: scan.headToken ?? null,
         });
-        if (entry.events.length === 0) return false;
+        if (events.length === 0) return false;
         const held = this.slots.get(key);
         if (
-            !replace &&
             held &&
             held.owner === owner &&
-            entry.events.length <= held.entry.events.length
+            // Before eviction: else no scan would count as larger than a full
+            // entry, and one out of reach would stay for ever.
+            events.length <= held.entry.events.length
         )
             return false;
         this.insert(key, owner, entry);

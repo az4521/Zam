@@ -915,20 +915,12 @@ async function readHistorySegment(
         const top = await walkServer(ctx, range, range.start, entry?.idSet);
         if (!entry || !top.overlap) {
             // Not connected to the cached events, so it can only replace them.
-            // When the budget did not reach them, no later read will: the
-            // distance only grows.
-            const outOfReach = top.next !== null && wantsOlder(ctx);
-            widgetHistory.putIfLarger(
-                range.key,
-                client,
-                {
-                    events: top.fetched,
-                    olderToken: top.next,
-                    boundary: top.boundary,
-                    headToken: range.start,
-                },
-                outOfReach,
-            );
+            widgetHistory.putIfLarger(range.key, client, {
+                events: top.fetched,
+                olderToken: top.next,
+                boundary: top.boundary,
+                headToken: range.start,
+            });
             return wantsOlder(ctx) ? top.boundary : null;
         }
         const { id, raw, page } = top.overlap;

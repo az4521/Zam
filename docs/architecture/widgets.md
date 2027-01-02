@@ -28,6 +28,8 @@ room state, with no request. Anything else the driver cannot do is refused.
 Timeline reads go past the loaded events through `/messages` (`backfillTimeline` in `widgetHost.ts`),
 without adding anything to the room's timeline. One read receives at most 12,500 events and starts no
 page after 6 s; it returns the newest matches without a gap, and the next read goes on where it stopped.
+One limit: when more new events lie above the cached ones than a slow server sends in those 6 s, each
+read starts from the top again.
 What was read stays in memory (`utils/widgetHistoryCache.ts`), so a later read asks only for what is
 newer than the cached events, normally one request. In an encrypted room the server cannot filter by
 the real type, so all reads share one history of every type but a few frequent plain ones

@@ -2293,6 +2293,30 @@ describe("ZamWidgetDriver reads of a long history", () => {
         expect(await read(GAME)).toEqual(matches(GAME));
     });
 
+    it("keeps the cache when one slow read does not reach it", async () => {
+        freezeClock();
+        vi.setSystemTime(1_000_000);
+        history = chatWithGames(5000);
+        expect(await read(GAME)).toEqual(matches(GAME));
+        for (const e of chatWithGames(150))
+            history.push({ ...e, id: `${e.id}-new` });
+        // One answer takes nearly the whole budget, and decryption the rest.
+        const decrypt = fake.decryptEventIfNeeded as (
+            ev: MatrixEvent,
+        ) => Promise<void>;
+        onRequest = () => void vi.setSystemTime(Date.now() + 5900);
+        fake.decryptEventIfNeeded = async (ev: MatrixEvent) => {
+            await decrypt(ev);
+            vi.setSystemTime(Date.now() + 10);
+        };
+        expectNewest(await read(GAME), matches(GAME));
+        onRequest = () => {};
+        fake.decryptEventIfNeeded = decrypt;
+        requests = [];
+        expect(await read(GAME)).toEqual(matches(GAME));
+        expect(requests).toHaveLength(2);
+    });
+
     it("a message redacted during the read stays redacted", async () => {
         freezeClock();
         history = chatWithGames(5000);
