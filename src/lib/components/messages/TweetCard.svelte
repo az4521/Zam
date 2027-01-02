@@ -673,8 +673,10 @@
     </div>
 {:else}
     <!-- The percentage is on a wrapper: on the card it would drop the card's
-         own cap from the width of a bubble that fits its content. -->
-    <div class="mt-2 max-w-full">
+         own cap from the width of a bubble that fits its content. The wrapper
+         has the card's cap too, because stickers placed on the message are
+         measured on the outermost element: wider than the card, it moves them. -->
+    <div class="mt-2 max-w-[min(100%,32rem)]">
         <div
             class="relative flex max-w-lg min-w-0 rounded-lg border border-zam-divider bg-zam-backgroundSecondary"
         >
