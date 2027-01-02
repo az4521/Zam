@@ -23,6 +23,13 @@ While the app starts, the room on screen can be the saved one, which has no rece
 the live one gets them a moment later. No room is read until they are there (`markAsReadIfDisplayable`), and a
 room that was opened before is opened again once they are.
 
+Rooms visible in the room list load ahead, two at a time (`stores/roomPrefetch.svelte.ts`). The room under a
+resting mouse or pen gets a third slot, and so does a pressed one (`actions/roomPrefetchRow.ts`). Nothing new is
+loaded ahead on mobile data or with data saver on, except a pressed room. `utils/prefetchGate.ts` stops the rest
+in two cases. Opening a room, a jump and every page the open room loads run in `holdPrefetchWhile`; a hold that
+is never released runs out after 15 s. And any 429 from the server starts the pause it asked for, which also stops a
+pressed room from loading ahead; opening it still loads it.
+
 ## Loading older messages
 
 `MessageArea.svelte` keeps a buffer of messages loaded above the view (`backfillFromTop`). Each page needs the token

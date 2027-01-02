@@ -184,6 +184,7 @@
     import { dividerRow, planRoomOpen } from "$lib/utils/roomOpenPlan";
     import { settleWithin, type Settled } from "$lib/utils/settleWithin";
     import { afterPaint } from "$lib/utils/afterPaint";
+    import { holdPrefetchWhile } from "$lib/utils/prefetchGate";
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -921,7 +922,7 @@
         jumpingToEventId = null;
         const stale = () => seq !== jumpSeq || room.roomId !== rid;
         try {
-            await runJump(eventId, stale, seq);
+            await holdPrefetchWhile(runJump(eventId, stale, seq));
         } finally {
             if (seq === jumpSeq) loadingJump = null;
         }
@@ -2520,11 +2521,13 @@
                     READ_POSITION_WAIT_MS,
                 );
             }
-            void positionOpenedRoom(
-                unread !== null,
-                painted,
-                opening,
-                () => stale,
+            void holdPrefetchWhile(
+                positionOpenedRoom(
+                    unread !== null,
+                    painted,
+                    opening,
+                    () => stale,
+                ),
             );
         });
         return () => {
@@ -2783,7 +2786,9 @@
                     )
                 )
                     break;
-                const hasMore = await loadPreviousMessages(currentRoom);
+                const hasMore = await holdPrefetchWhile(
+                    loadPreviousMessages(currentRoom),
+                );
                 if (!hasMore) {
                     setCanLoadMore(currentRoomId, false);
                     break;
@@ -3918,7 +3923,9 @@
                 );
                 const prevList = contextMessages ?? [];
                 const prevCount = prevList.length;
-                grew = await paginateContextWindow(win, true, limit);
+                grew = await holdPrefetchWhile(
+                    paginateContextWindow(win, true, limit),
+                );
                 if (contextWindow !== win) return; // left the view mid-load
                 const next = getContextWindowEvents(win);
                 const gained = Math.max(0, next.length - prevCount);
@@ -4088,9 +4095,8 @@
                 !hasAnchor && canLoadMore(rid) && tries < 5;
                 tries++
             ) {
-                const loaded = await loadPreviousMessages(
-                    room,
-                    BACKFILL_MIN_EVENTS * 2,
+                const loaded = await holdPrefetchWhile(
+                    loadPreviousMessages(room, BACKFILL_MIN_EVENTS * 2),
                 );
                 if (room.roomId !== rid || contextWindow !== startWin) return;
                 live = getTimelineMessages(room);
@@ -4317,7 +4323,7 @@
                 needsOlderMessages() &&
                 guard++ < 50
             ) {
-                await loadOlderMessages();
+                await holdPrefetchWhile(loadOlderMessages());
                 await tick();
             }
         } catch (err) {

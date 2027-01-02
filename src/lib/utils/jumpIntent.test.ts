@@ -29,6 +29,7 @@ describe("jumpIntent", () => {
         expect(start).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
         expect(start).toHaveBeenCalledTimes(1);
+        expect(start).toHaveBeenCalledWith("hover");
     });
 
     it("cancels the pending start when the pointer leaves", () => {
@@ -55,8 +56,18 @@ describe("jumpIntent", () => {
         node.dispatchEvent(pointer("pointerenter", "mouse"));
         node.dispatchEvent(pointer("pointerdown", "mouse"));
         expect(start).toHaveBeenCalledTimes(1);
+        expect(start).toHaveBeenCalledWith("press");
         vi.advanceTimersByTime(500);
         expect(start).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores a right click", () => {
+        const start = vi.fn();
+        jumpIntent(node, start);
+        const ev = pointer("pointerdown", "mouse");
+        Object.defineProperty(ev, "button", { value: 2 });
+        node.dispatchEvent(ev);
+        expect(start).not.toHaveBeenCalled();
     });
 
     it("ignores touch", () => {

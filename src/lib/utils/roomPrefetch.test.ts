@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+    PREFETCH_CONCURRENCY,
     PREFETCH_COOLDOWN_MS,
     PREFETCH_TARGET,
+    intentAllowed,
     pickPrefetchRooms,
     prefetchKey,
     prefetchPageSize,
@@ -20,7 +22,7 @@ function input(over: Partial<RoomPrefetchInput> = {}): RoomPrefetchInput {
         lastPrefetchAt: new Map(),
         inFlight: new Set(),
         now: NOW,
-        saveData: false,
+        metered: false,
         hidden: false,
         ...over,
     };
@@ -65,6 +67,18 @@ describe("pickPrefetchRooms", () => {
                 }),
             ),
         ).toEqual([]);
+    });
+
+    it("has more slots when given a higher concurrency", () => {
+        expect(
+            pick(
+                input({
+                    visibleRoomIds: ["!a", "!b"],
+                    inFlight: new Set(["!x", "!y"]),
+                    concurrency: PREFETCH_CONCURRENCY + 1,
+                }),
+            ),
+        ).toEqual(["!a"]);
     });
 
     it("skips the active room", () => {
@@ -133,8 +147,8 @@ describe("pickPrefetchRooms", () => {
         ]);
     });
 
-    it("does nothing under saveData", () => {
-        expect(pick(input({ visibleRoomIds: ["!a"], saveData: true }))).toEqual(
+    it("does nothing on a metered connection", () => {
+        expect(pick(input({ visibleRoomIds: ["!a"], metered: true }))).toEqual(
             [],
         );
     });
@@ -227,6 +241,40 @@ describe("pickPrefetchRooms read positions", () => {
                 }),
             ),
         ).toEqual([]);
+    });
+});
+
+describe("intentAllowed", () => {
+    const open = {
+        metered: false,
+        hidden: false,
+        held: false,
+        limited: false,
+        inFlight: 0,
+    };
+
+    it("gives a hovered room one slot more than the list has", () => {
+        const at = (inFlight: number) =>
+            intentAllowed("hover", { ...open, inFlight });
+        expect(at(2)).toBe(true);
+        expect(at(3)).toBe(false);
+    });
+
+    it("drops a hover on a metered connection or while a room opens", () => {
+        expect(intentAllowed("hover", { ...open, metered: true })).toBe(false);
+        expect(intentAllowed("hover", { ...open, held: true })).toBe(false);
+    });
+
+    it("lets a press through both", () => {
+        expect(
+            intentAllowed("press", { ...open, metered: true, held: true }),
+        ).toBe(true);
+    });
+
+    it("stops a press when rate limited, hidden or full", () => {
+        expect(intentAllowed("press", { ...open, limited: true })).toBe(false);
+        expect(intentAllowed("press", { ...open, hidden: true })).toBe(false);
+        expect(intentAllowed("press", { ...open, inFlight: 3 })).toBe(false);
     });
 });
 

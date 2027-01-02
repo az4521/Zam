@@ -126,6 +126,7 @@ import {
     type JoinPhase,
     type JoinRoomPreview,
 } from "$lib/utils/joinProgress";
+import { prefetchGate } from "$lib/utils/prefetchGate";
 import { ANCHOR_WINDOW_TTL_MS } from "$lib/utils/roomPrefetch";
 import { targetThenRest } from "$lib/utils/jumpHold";
 import type { RawContext } from "$lib/utils/contextPage";
@@ -1074,6 +1075,7 @@ async function createAuthenticatedClient(opts: {
     // Every request goes through the usage-limit watch (UsageLimitBanner);
     // a request still in flight from a client replaced since reports nothing.
     resetUsageLimits();
+    prefetchGate.reset();
     const limitOwner = {};
     usageLimitOwner = limitOwner;
     // Sync is sent at high priority (requestLanes.ts) so media never queues it.
@@ -1088,7 +1090,10 @@ async function createAuthenticatedClient(opts: {
             ),
         ),
         (signal, url) => {
-            if (usageLimitOwner === limitOwner) reportUsageLimit(signal, url);
+            if (usageLimitOwner !== limitOwner) return;
+            reportUsageLimit(signal, url);
+            if (signal.kind === "rateLimited")
+                prefetchGate.rateLimited(signal.retryAfterMs, Date.now());
         },
         (url, method) => {
             if (usageLimitOwner === limitOwner) noteUsageOk(url, method);

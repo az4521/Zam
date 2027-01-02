@@ -8,7 +8,7 @@
 export const PREFETCH_TARGET = 20;
 /** A room is not prefetched again within this long after its last attempt. */
 export const PREFETCH_COOLDOWN_MS = 5 * 60_000;
-/** Prefetches allowed in flight at once. */
+/** Prefetches allowed in flight at once. The room the user points at gets one more. */
 export const PREFETCH_CONCURRENCY = 2;
 /** The visible set must hold still this long before a prefetch starts (scrolling). */
 export const PREFETCH_SETTLE_MS = 400;
@@ -51,10 +51,37 @@ export interface RoomPrefetchInput {
     /** Rooms with a prefetch already running. */
     inFlight: ReadonlySet<string>;
     now: number;
-    /** navigator.connection.saveData: the user asked for less data. */
-    saveData: boolean;
+    /** Mobile data, or the user asked for less data. */
+    metered: boolean;
     /** document.hidden: nobody is looking at the list. */
     hidden: boolean;
+    /** Prefetches allowed in flight at once. Default PREFETCH_CONCURRENCY. */
+    concurrency?: number;
+}
+
+/** What the pointer does on a room's row: rest on it, or press it. */
+export type RoomIntent = "hover" | "press";
+
+/**
+ * Whether the room under the pointer may start loading now. A press opens that
+ * room, so it also goes ahead on mobile data and while another room opens.
+ */
+export function intentAllowed(
+    intent: RoomIntent,
+    at: {
+        metered: boolean;
+        hidden: boolean;
+        /** A room is being opened. */
+        held: boolean;
+        /** The server asked for a pause. */
+        limited: boolean;
+        /** Prefetches already running. */
+        inFlight: number;
+    },
+): boolean {
+    if (at.hidden || at.limited) return false;
+    if (at.inFlight >= PREFETCH_CONCURRENCY + 1) return false;
+    return intent === "press" || (!at.metered && !at.held);
 }
 
 /**
@@ -67,13 +94,14 @@ export function prefetchKey(pick: PrefetchPick): string {
 
 /**
  * The rooms to start prefetching now, top of the list first. Returns at most
- * PREFETCH_CONCURRENCY minus the number already in flight. An unread room
+ * `concurrency` minus the number already in flight. An unread room
  * whose read position is not loaded gets a window at that position (where it
  * opens); any other room gets its newest history.
  */
 export function pickPrefetchRooms(input: RoomPrefetchInput): PrefetchPick[] {
-    if (input.saveData || input.hidden) return [];
-    const slots = PREFETCH_CONCURRENCY - input.inFlight.size;
+    if (input.metered || input.hidden) return [];
+    const slots =
+        (input.concurrency ?? PREFETCH_CONCURRENCY) - input.inFlight.size;
     if (slots <= 0) return [];
     const picked: PrefetchPick[] = [];
     const seen = new Set<string>();
