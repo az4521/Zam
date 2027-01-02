@@ -882,7 +882,7 @@
     let videoResumeAt = 0;
 
     // The picture on the play button that has loaded. Until one has, nothing in
-    // the card has a width of its own, so the card takes the full one.
+    // the card has a width of its own, and a spacer gives it one.
     let loadedPoster = $state<string | null>(null);
     let videoFrame = $state<string | null>(null);
     // Size of the grabbed frame, for a video whose preview gave no dimensions
@@ -1467,11 +1467,16 @@
         <div
             class="relative inline-block group/media mt-1 {isGifSite
                 ? 'max-w-[min(100%,32rem)]'
-                : posterUrl && loadedPoster === posterUrl && !videoThumbError
-                  ? ''
-                  : 'w-[32rem] max-w-full'}"
+                : ''}"
             use:touchReveal
         >
+            {#if !isGifSite && (!posterUrl || loadedPoster !== posterUrl || videoThumbError)}
+                <!-- Spreads the box to 32rem, or to the column where that is
+                     narrower. A width on the box itself would not shrink: only
+                     a replaced element with a percentage cap does. -->
+                <svg class="block w-[32rem] max-w-full h-0" aria-hidden="true"
+                ></svg>
+            {/if}
             {#if isGifSite}
                 <!-- GIF-sharing sites: play the video like a GIF — muted, looped,
                      autoplaying, and with no controls so it can't be paused/seeked.
