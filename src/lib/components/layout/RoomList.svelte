@@ -3,6 +3,12 @@
     import { untrack } from "svelte";
     import SoundConfetti from "./SoundConfetti.svelte";
     import { roomIntent, roomPrefetchRow } from "$lib/actions/roomPrefetchRow";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadInboxPanel,
+        loadRoomSettings,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
     import { HIERARCHY_TTL_MS } from "$lib/utils/hierarchyRefresh";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
@@ -1861,6 +1867,7 @@
                     {#if canAccessSpaceSettings}
                         <div class="w-full h-px bg-zam-divider my-1"></div>
                         <button
+                            use:jumpIntent={() => warmView(loadRoomSettings)}
                             onclick={() =>
                                 activeSpaceRoom &&
                                 onOpenSpaceSettings?.(activeSpaceRoom)}
@@ -1935,6 +1942,7 @@
         <!-- Inbox button (home view only) -->
         {#if !roomsState.activeSpaceId}
             <button
+                use:jumpIntent={() => warmView(loadInboxPanel)}
                 onclick={() => {
                     roomsState.showInbox = true;
                     roomsState.activeRoomId = null;
@@ -2359,6 +2367,7 @@
                 {/if}
                 <!-- svelte-ignore a11y_consider_explicit_label -->
                 <button
+                    use:jumpIntent={() => warmView(loadRoomSettings)}
                     onpointerdown={(e) => e.stopPropagation()}
                     onclick={(e) => {
                         e.stopPropagation();

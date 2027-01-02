@@ -84,6 +84,8 @@
     } from "$lib/utils/gifAspect.svelte";
     import { overlayActionClass } from "$lib/utils/touchTargets";
     import { scrollBehavior } from "$lib/utils/motionPreference";
+    import { nearEnd } from "$lib/utils/loadAhead";
+    import { isMeteredConnection } from "$lib/utils/networkMetered";
     import {
         nextActiveIndex,
         optionId,
@@ -683,9 +685,7 @@
 
     function onGridScroll() {
         if (!gridEl || tab === "favourites") return;
-        const nearBottom =
-            gridEl.scrollTop + gridEl.clientHeight >= gridEl.scrollHeight - 200;
-        if (nearBottom) void loadMoreKeepingPlace();
+        if (nearEnd(gridEl, isMeteredConnection())) void loadMoreKeepingPlace();
     }
 
     // The old list stays up until a search answers, so the new one would
