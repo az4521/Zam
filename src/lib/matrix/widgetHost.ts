@@ -522,7 +522,12 @@ function applyRedactionToHistory(
     };
     widgetHistory.forEachItem(roomHistoryPrefix(client, roomId), client, apply);
     for (const read of openReads)
-        if (read.client === client && read.room.roomId === roomId)
+        if (
+            read.client === client &&
+            read.room.roomId === roomId &&
+            // Holds nothing but redactions, and would call this for each.
+            read.q.eventType !== "m.room.redaction"
+        )
             read.fetched.forEach(apply);
 }
 
@@ -910,12 +915,20 @@ async function readHistorySegment(
         const top = await walkServer(ctx, range, range.start, entry?.idSet);
         if (!entry || !top.overlap) {
             // Not connected to the cached events, so it can only replace them.
-            widgetHistory.putIfLarger(range.key, client, {
-                events: top.fetched,
-                olderToken: top.next,
-                boundary: top.boundary,
-                headToken: range.start,
-            });
+            // When the budget did not reach them, no later read will: the
+            // distance only grows.
+            const outOfReach = top.next !== null && wantsOlder(ctx);
+            widgetHistory.putIfLarger(
+                range.key,
+                client,
+                {
+                    events: top.fetched,
+                    olderToken: top.next,
+                    boundary: top.boundary,
+                    headToken: range.start,
+                },
+                outOfReach,
+            );
             return wantsOlder(ctx) ? top.boundary : null;
         }
         const { id, raw, page } = top.overlap;
@@ -1050,7 +1063,11 @@ async function backfillTimeline(
     } finally {
         openReads.delete(ctx);
     }
-    return ctx.matches.slice(0, ctx.need).reverse();
+    // One that was redacted meanwhile may have lost its type.
+    return ctx.matches
+        .filter((e) => matchesTimelineQuery(e, q))
+        .slice(0, ctx.need)
+        .reverse();
 }
 
 // ---------------------------------------------------------------------------
@@ -1718,8 +1735,8 @@ export class ZamWidgetDriver extends WidgetDriver {
             client,
         );
         if (!item) return undefined;
-        if (item.event.isEncrypted())
-            await client.decryptEventIfNeeded(item.event);
+        for (const e of [item.event, item.event.replacingEvent()])
+            if (e?.isEncrypted()) await client.decryptEventIfNeeded(e);
         if (
             item.event.getType() === "m.room.encrypted" ||
             item.event.isDecryptionFailure()

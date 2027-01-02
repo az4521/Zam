@@ -2281,6 +2281,18 @@ describe("ZamWidgetDriver reads of a long history", () => {
         expect(await read(GAME)).toEqual(matches(GAME));
     }, 60_000);
 
+    it("starts over when more new events came than one read can get", async () => {
+        freezeClock();
+        history = chatWithGames(20_000);
+        await read(GAME);
+        expect(await read(GAME)).toEqual(matches(GAME));
+        for (const e of chatWithGames(14_000))
+            history.push({ ...e, id: `${e.id}-new` });
+        for (let i = 0; i < 3; i++)
+            expectNewest(await read(GAME), matches(GAME));
+        expect(await read(GAME)).toEqual(matches(GAME));
+    });
+
     it("a message redacted during the read stays redacted", async () => {
         freezeClock();
         history = chatWithGames(5000);
@@ -2300,10 +2312,9 @@ describe("ZamWidgetDriver reads of a long history", () => {
                 }),
             );
         };
-        await read(GAME);
-        expect(await read(GAME)).toEqual(
-            matches(GAME).filter((id) => id !== target),
-        );
+        const rest = matches(GAME).filter((id) => id !== target);
+        expect(await read(GAME)).toEqual(rest);
+        expect(await read(GAME)).toEqual(rest);
     });
 
     it("a request that hangs does not block the next read for more than 10 s", async () => {
