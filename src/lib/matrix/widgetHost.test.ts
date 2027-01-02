@@ -1551,6 +1551,35 @@ describe("ZamWidgetDriver timeline backfill", () => {
         expect(events.map((e) => e.event_id)).toEqual(["$m2"]);
     });
 
+    it("leaves out an event that could not be decrypted", async () => {
+        encrypted = true;
+        pages.set("tok1", {
+            chunk: [
+                serverMsg("$enc", 1500, "m.room.encrypted"),
+                serverMsg("$m1", 1400),
+            ],
+        });
+        // As the SDK does it: a message with an error text.
+        fake.decryptEventIfNeeded = vi.fn(async (ev: MatrixEvent) => {
+            Object.assign(ev, {
+                clearEvent: {
+                    type: "m.room.message",
+                    content: { msgtype: "m.bad.encrypted", body: "error" },
+                },
+                _decryptionFailureReason: "UNKNOWN_ERROR",
+            });
+        });
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            5,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m1", "$m2"]);
+    });
+
     it("returns the loaded timeline when the backfill request fails", async () => {
         fake.createMessagesRequest = vi.fn(async () => {
             throw new Error("boom");
@@ -1945,6 +1974,31 @@ describe("moe.crafty.read_event through mountWidget", () => {
             },
         });
         expect(reply).not.toHaveProperty("error");
+    });
+
+    it("refuses an event that cannot be decrypted", async () => {
+        fake.fetchRoomEvent = vi.fn(async () => ({
+            ...rawEvent,
+            type: "m.room.encrypted",
+        }));
+        // As the SDK does it: a message with an error text.
+        fake.decryptEventIfNeeded = vi.fn(async (ev: MatrixEvent) => {
+            Object.assign(ev, {
+                clearEvent: {
+                    type: "m.room.message",
+                    content: { msgtype: "m.bad.encrypted", body: "error" },
+                },
+                _decryptionFailureReason: "UNKNOWN_ERROR",
+            });
+        });
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "canReceiveRoomEvent",
+        ).mockImplementation(() => true);
+        const reply = await readEvent({ event_id: "$game" });
+        expect(reply).toEqual({
+            error: { message: "Cannot read this event" },
+        });
     });
 
     it("refuses an event type the widget may not receive", async () => {

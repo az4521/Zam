@@ -330,6 +330,9 @@ const BACKFILL_BUDGET_MS = 6000;
 /** Whether `e` is an event the query asks for. Only decrypted events match. */
 function matchesTimelineQuery(e: MatrixEvent, q: TimelineQuery): boolean {
     if (e.getType() !== q.eventType) return false;
+    // The SDK turns an event it cannot decrypt into an m.room.message with an
+    // error text, which a widget would take for a real message.
+    if (e.isDecryptionFailure()) return false;
     if (q.msgtype !== undefined && e.getContent().msgtype !== q.msgtype)
         return false;
     if (q.stateKey !== undefined && e.getStateKey() !== q.stateKey)
@@ -1571,7 +1574,11 @@ export class ZamWidgetDriver extends WidgetDriver {
         if (!item) return undefined;
         if (item.event.isEncrypted())
             await client.decryptEventIfNeeded(item.event);
-        if (item.event.getType() === "m.room.encrypted") return undefined;
+        if (
+            item.event.getType() === "m.room.encrypted" ||
+            item.event.isDecryptionFailure()
+        )
+            return undefined;
         return item.event;
     }
 
@@ -2244,13 +2251,16 @@ export function mountWidget(opts: MountWidgetOptions): MountedWidget {
                         ownedClientOrThrow(owner);
                     }
                     const stateKey = mev.getStateKey();
+                    // An undecryptable event looks like a message with an
+                    // error text.
                     const allowed =
-                        stateKey !== undefined
+                        !mev.isDecryptionFailure() &&
+                        (stateKey !== undefined
                             ? api.canReceiveStateEvent(mev.getType(), stateKey)
                             : api.canReceiveRoomEvent(
                                   mev.getType(),
                                   mev.getContent().msgtype,
-                              );
+                              ));
                     if (!allowed) {
                         api.transport.reply(ev.detail, {
                             error: { message: "Cannot read this event" },
