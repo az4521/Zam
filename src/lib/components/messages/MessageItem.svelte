@@ -89,6 +89,10 @@
     } from "$lib/utils/mediaFailure";
     import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
     import {
+        originalBeatsServerThumb,
+        senderStandInPays,
+    } from "$lib/utils/serverThumb";
+    import {
         DownloadSizeError,
         type DownloadProgress,
     } from "$lib/utils/downloadProgress";
@@ -1003,14 +1007,19 @@
             c.info?.mimetype,
             (c.filename ?? c.body) as string | undefined,
         );
+        // A small photo's tile already loaded the original.
+        const small = originalBeatsServerThumb(c.info);
         return {
             src: mxcToHttp(c.url as string) ?? "",
             alt: (c.filename ?? c.body ?? "") as string,
             placeholders: [
-                isGifUpload || skipThumb
+                isGifUpload || skipThumb || small
                     ? null
                     : mxcToHttp(c.url as string, 800, 600, "scale"),
-                sender?.kind === "plain" ? mxcToHttp(sender.mxc) : null,
+                sender?.kind === "plain" &&
+                senderStandInPays(c.info, !isGifUpload && !skipThumb)
+                    ? mxcToHttp(sender.mxc)
+                    : null,
             ],
             dims: { w: c.info?.w, h: c.info?.h },
             mimetype: c.info?.mimetype,
@@ -2280,8 +2289,9 @@
     });
 
     // Image conversion.
-    // In chat we show a server-scaled 800x600 thumbnail to save bandwidth; the
-    // full-resolution image is only requested when opened in the lightbox.
+    // In chat we show a server-scaled 800x600 thumbnail to save bandwidth, or a
+    // small photo as it is (utils/serverThumb); any other full-resolution image
+    // is only requested when opened in the lightbox.
     const imageFullUrl = $derived(() => {
         if (msgtype !== "m.image") return null;
         return mxcToHttp(content?.url as string);
@@ -2304,6 +2314,8 @@
                 mediaFilename || (content?.body as string | undefined),
             )
         )
+            return mxcToHttp(content?.url as string);
+        if (originalBeatsServerThumb(content?.info))
             return mxcToHttp(content?.url as string);
         return (
             mxcToHttp(content?.url as string, 800, 600, "scale") ??
@@ -2853,8 +2865,25 @@
             !!content?.file &&
             thumbnailPrefixLength(content?.info) !== null,
     );
+    // An unencrypted tile or card that shows the server's thumbnail or a small
+    // original. Not one that loads a file of any size: an animation, or a
+    // format the server can't thumbnail.
+    const serverCopyShown = $derived.by(() => {
+        if (content?.file) return false;
+        if (oversizedServerThumb !== null) return true;
+        const shown = imageThumbUrl();
+        if (shown === null) return false;
+        return (
+            shown !== imageFullUrl() ||
+            (originalBeatsServerThumb(content?.info) &&
+                !isAnimatedImageInfo(content?.info))
+        );
+    });
     const senderThumbSrc = $derived(
-        msgtype === "m.image" && !prefixedImage && !mediaHidden
+        msgtype === "m.image" &&
+            !prefixedImage &&
+            !mediaHidden &&
+            (content?.file || senderStandInPays(content?.info, serverCopyShown))
             ? videoPoster(content)
             : null,
     );
