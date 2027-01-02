@@ -3800,6 +3800,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callStats.softwareEncodeHint":
         "你的视频使用软件编码，这会占用 CPU，并可能在高负载下丢帧。“设置 > 调试”会显示硬件视频编码是否可用（功能状态下的 video_encode）。",
     "callStats.cpuLimitHint": "视频编码器正在降低画质，因为 CPU 跟不上。",
+    "callStats.micTitle": "你的麦克风",
+    "callStats.micFilter": "降噪",
+    "callStats.micSpeed": "处理速度",
+    "callStats.micSteppedDown":
+        "此设备运行所选降噪时速度跟不上，已改用更轻量的降噪。",
+    "callStats.incomingFilterOff":
+        "此设备来不及为其他人的声音降噪，你听到的是未经处理的声音。",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "取消静音",
     "voiceCallPanel.undeafen": "取消拒听",
     "voiceCallPanel.deafen": "拒听",

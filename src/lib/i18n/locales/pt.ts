@@ -4198,6 +4198,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Seu vídeo é codificado por software, o que consome CPU e pode descartar quadros sob carga. Configurações > Depuração mostra se a codificação de vídeo por hardware está disponível (video_encode em Status dos recursos).",
     "callStats.cpuLimitHint":
         "O codificador de vídeo está reduzindo a qualidade porque a CPU não dá conta.",
+    "callStats.micTitle": "Seu microfone",
+    "callStats.micFilter": "Supressão de ruído",
+    "callStats.micSpeed": "Velocidade de processamento",
+    "callStats.micSteppedDown":
+        "Este dispositivo era lento demais para a supressão de ruído escolhida. Uma mais leve está em uso.",
+    "callStats.incomingFilterOff":
+        "Este dispositivo era lento demais para filtrar as vozes dos outros. Você as ouve sem filtro.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Reativar microfone",
     "voiceCallPanel.undeafen": "Desensurdecer",
     "voiceCallPanel.deafen": "Ensurdecer",

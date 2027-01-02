@@ -8,6 +8,7 @@ import { prepareRnnoise } from "./rnnoise";
 import { prepareFastEnhancer } from "./fastenhancer";
 import { prepareFastEnhancerGpu } from "./fastenhancerGpu";
 import { micFilterUsable, waitForMicFilter } from "./micFilters";
+import { cpuFastEnhancerModel } from "$lib/utils/noiseSuppressionMode";
 import type { DenoiseEngine } from "./micChain";
 import { acquireVoiceFilters } from "./voiceFilterLifetime";
 
@@ -17,6 +18,14 @@ const PLUGIN_LOAD_WAIT_MS = 3000;
 const feModel = (engine: DenoiseEngine) =>
     engine === "fastenhancer-tiny" ? "tiny" : "base";
 
+/** The size the chain runs on the CPU (micChain decides the same way). */
+const cpuModel = (engine: DenoiseEngine, gpu: boolean, phone: boolean) =>
+    cpuFastEnhancerModel({
+        model: feModel(engine),
+        phone,
+        choseCpuBase: engine === "fastenhancer" && !gpu,
+    });
+
 /** Resolves true once the engine the chain will use is ready, false after
  *  `timeoutMs` or when nothing can be. Holds the voice filters while it
  *  works, so a prepare with no call after it is released after the grace. */
@@ -25,10 +34,11 @@ export async function prepareDenoiser(
     timeoutMs: number,
     gpu = false,
     npu = false,
+    phone = false,
 ): Promise<boolean> {
     const release = acquireVoiceFilters();
     try {
-        return await prepareDenoiserNow(engine, timeoutMs, gpu, npu);
+        return await prepareDenoiserNow(engine, timeoutMs, gpu, npu, phone);
     } finally {
         release();
     }
@@ -39,6 +49,7 @@ async function prepareDenoiserNow(
     timeoutMs: number,
     gpu: boolean,
     npu: boolean,
+    phone: boolean,
 ): Promise<boolean> {
     if (engine === "fastenhancer" || engine === "fastenhancer-tiny") {
         if (npu && (await prepareFastEnhancerGpu(feModel(engine), "webnn")))
@@ -46,7 +57,10 @@ async function prepareDenoiserNow(
         // The GPU first where asked for; the chain falls back to the CPU
         // worklet without it, so get that ready instead.
         if (gpu && (await prepareFastEnhancerGpu(feModel(engine)))) return true;
-        return (await prepareFastEnhancer(feModel(engine))) || prepareRnnoise();
+        return (
+            (await prepareFastEnhancer(cpuModel(engine, gpu, phone))) ||
+            prepareRnnoise()
+        );
     }
     if (engine === "rnnoise") return prepareRnnoise();
     if (engine !== "deepfilter") {
@@ -60,7 +74,10 @@ async function prepareDenoiserNow(
             // to FastEnhancer itself if it must.
             if (r !== "failed") return r === "ready";
         }
-        return (await prepareFastEnhancer()) || prepareRnnoise();
+        return (
+            (await prepareFastEnhancer(cpuModel(engine, gpu, phone))) ||
+            prepareRnnoise()
+        );
     }
     return prepareDeepFilter(timeoutMs);
 }
@@ -68,18 +85,28 @@ async function prepareDenoiserNow(
 /** Background download of whatever the chosen mode will need. Holds the
  *  voice filters while it runs; with no call after it they are released
  *  after the grace (the disk copy stays). */
-export async function prefetchDenoiser(engine: DenoiseEngine): Promise<void> {
+export async function prefetchDenoiser(
+    engine: DenoiseEngine,
+    phone = false,
+): Promise<void> {
     const release = acquireVoiceFilters();
     try {
-        await prefetchDenoiserNow(engine);
+        await prefetchDenoiserNow(engine, phone);
     } finally {
         release();
     }
 }
 
-async function prefetchDenoiserNow(engine: DenoiseEngine): Promise<void> {
+async function prefetchDenoiserNow(
+    engine: DenoiseEngine,
+    phone: boolean,
+): Promise<void> {
     if (engine === "fastenhancer" || engine === "fastenhancer-tiny") {
-        await prepareFastEnhancer(feModel(engine));
+        // Base for the GPU, and on a phone Tiny for when that can't run it.
+        await Promise.all([
+            prepareFastEnhancer(feModel(engine)),
+            phone ? prepareFastEnhancer("tiny") : null,
+        ]);
         return;
     }
     if (engine === "rnnoise") {
@@ -98,7 +125,7 @@ async function prefetchDenoiserNow(engine: DenoiseEngine): Promise<void> {
                 );
             return;
         }
-        await prepareFastEnhancer();
+        await prepareFastEnhancer(cpuModel(engine, false, phone));
         return;
     }
     await prefetchDeepFilter();

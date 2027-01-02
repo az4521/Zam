@@ -34,6 +34,7 @@ import { rememberLevel, rememberedLevel } from "./normalizerMemory";
 import { createSoftClipper } from "./softClip";
 import { createVoiceDenoiser, type VoiceDenoiser } from "./voiceDenoiser";
 import { contextNeedsResume, keepContextRunning } from "./keepContextRunning";
+import { watchAudioClock, type AudioClockMonitor } from "./watchAudioClock";
 import {
     VOCAL_CUT_BANDS,
     VOCAL_CUT_TICK_MS,
@@ -116,6 +117,8 @@ export interface CallAudioGraph {
      *  background; the voice plays unfiltered until then, or for good where
      *  no model can run. */
     setDenoise(el: HTMLAudioElement, on: boolean): void;
+    /** Whether a filter runs on any routed voice right now. */
+    readonly denoising: boolean;
     /** Decode a clip for playBuffer. Null when it is not decodable audio. */
     decode(bytes: ArrayBuffer): Promise<AudioBuffer | null>;
     /** Play a decoded clip once into the mix (soundboard). Returns a stop
@@ -210,6 +213,10 @@ export function createCallAudioGraph(opts: {
     normalize: boolean;
     normalizeSounds: boolean;
     onSuspendedChange: () => void;
+    /** The mix has been too slow for real time for some seconds while voices
+     *  were filtered, so everyone is heard with gaps. Once, until another
+     *  filter is added. */
+    onDenoiseBehind?: () => void;
 }): CallAudioGraph | null {
     if (typeof AudioContext === "undefined") return null;
     let ctx: AudioContext;
@@ -420,11 +427,29 @@ export function createCallAudioGraph(opts: {
         head.connect(r.analyser);
         head.connect(r.norm);
     };
-    const dropDenoiser = (r: RoutedSource) => {
+    const denoising = () => {
+        for (const r of routed.values()) if (r.denoiser) return true;
+        return false;
+    };
+    // Watches whether the mix keeps up, only while voices are filtered: each
+    // filter is one more model on its audio thread.
+    let clock: AudioClockMonitor | null = null;
+    const syncClock = () => {
+        if (denoising()) clock ??= watchAudioClock(ctx, opts.onDenoiseBehind);
+        else {
+            clock?.stop();
+            clock = null;
+        }
+    };
+    /** Take a voice's filter away (the caller rewires or drops the voice). */
+    const dropDenoiser = (r: RoutedSource): boolean => {
         r.denoise = false;
         const d = r.denoiser;
+        if (!d) return false;
         r.denoiser = null;
-        d?.close();
+        d.close();
+        syncClock();
+        return true;
     };
 
     const start = async () => {
@@ -518,11 +543,7 @@ export function createCallAudioGraph(opts: {
             const r = routed.get(el);
             if (!r || r.denoise === on) return;
             if (!on) {
-                const d = r.denoiser;
-                r.denoise = false;
-                r.denoiser = null;
-                if (d) wireSource(r);
-                d?.close();
+                if (dropDenoiser(r)) wireSource(r);
                 return;
             }
             r.denoise = true;
@@ -535,10 +556,15 @@ export function createCallAudioGraph(opts: {
                     }
                     r.denoiser = d;
                     wireSource(r);
+                    syncClock();
+                    clock?.reset();
                 },
                 (err) =>
                     console.warn("Can't filter an incoming voice here:", err),
             );
+        },
+        get denoising() {
+            return denoising();
         },
         async decode(bytes) {
             if (closed) return null;

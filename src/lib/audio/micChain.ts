@@ -68,6 +68,10 @@ import {
     type PluginFilterKey,
 } from "./micFilters";
 import type { MicFilterInstance } from "$lib/plugins/types";
+import {
+    cpuFastEnhancerModel,
+    type DenoiseBackend,
+} from "$lib/utils/noiseSuppressionMode";
 import { createPauseGateNode } from "./pauseGate";
 import {
     createDriveState,
@@ -105,6 +109,9 @@ export interface MicChainOptions {
     feGpu?: boolean;
     /** Try WebNN (an NPU) for FastEnhancer before the GPU and the CPU. */
     feNpu?: boolean;
+    /** Expect a slow CPU: FastEnhancer runs its Tiny model where it ends up
+     *  on the CPU, unless Base was chosen for it (cpuFastEnhancerModel). */
+    phone?: boolean;
 }
 
 const NORMALIZE_TICK_MS = 100;
@@ -121,6 +128,9 @@ export interface MicChain {
     denoiseReady: Promise<DenoiseEngine | null>;
     /** The noise model in the path right now (null: none, or not yet). */
     readonly engine: DenoiseEngine | null;
+    /** What that model runs on (null: none, or one that doesn't say:
+     *  DeepFilterNet3 and plugin filters). */
+    readonly backend: DenoiseBackend | null;
     destroy(): void;
 }
 
@@ -192,11 +202,12 @@ export function createMicChain(
     }
 
     let dfNode: AudioWorkletNode | null = null;
-    let rnnNode: AudioWorkletNode | null = null;
-    let feNode: AudioWorkletNode | null = null;
+    // RNNoise's or FastEnhancer's node, whichever is in the path.
+    let simpleNode: AudioWorkletNode | null = null;
     let gateNode: AudioWorkletNode | null = null;
     let plug: MicFilterInstance | null = null;
     let engine: DenoiseEngine | null = null;
+    let backend: DenoiseBackend | null = null;
     // The model's input, lined up with its output for the gate's decisions.
     const gateRef = ctx.createDelay(0.2);
     gateRef.delayTime.value = DEEP_FILTER_DELAY_S;
@@ -298,68 +309,84 @@ export function createMicChain(
             },
         );
 
+    /** Take a model's node out. A CPU one is told to stop too: disconnected, its
+     *  processor would go on running the network for as long as the context
+     *  lives. The GPU node's close() does that itself. */
+    const retire = (node: AudioWorkletNode, on: DenoiseBackend | null) => {
+        node.disconnect();
+        if (on === "cpu") node.port.postMessage({ type: "stop" });
+    };
+
     // A model that is one worklet between the input and the gain (RNNoise,
     // FastEnhancer). Anything else in the path (DeepFilterNet3's drive and
     // gate, a plugin's filter, the other of the two) is replaced.
     const spliceSimple = (
         kind: "rnnoise" | "fastenhancer" | "fastenhancer-tiny",
         node: AudioWorkletNode,
+        on: DenoiseBackend,
     ): DenoiseEngine | null => {
         if (destroyed) {
-            node.disconnect();
+            retire(node, on);
             return null;
         }
-        const old = [rnnNode, feNode];
-        if (kind === "rnnoise") rnnNode = node;
-        else feNode = node;
+        const old = simpleNode;
+        const oldBackend = backend;
+        simpleNode = node;
         input.disconnect();
         input.connect(node);
         node.connect(gain);
-        for (const o of old) if (o !== node) o?.disconnect();
-        if (kind === "rnnoise") feNode = null;
-        else rnnNode = null;
+        if (old) retire(old, oldBackend);
         stopGpu();
         dropPlugin();
         engine = kind;
+        backend = on;
         return engine;
     };
 
     // FastEnhancer's GPU node, while it is in the path.
     let gpu: FastEnhancerGpuNode | null = null;
     const stopGpu = () => {
-        if (!gpu || gpu.node === feNode) return;
+        if (!gpu || gpu.node === simpleNode) return;
         gpu.close();
         gpu = null;
     };
 
     const spliceRnnoise = (): Promise<DenoiseEngine | null> =>
         createRnnoiseNode(ctx).then(
-            (node) => spliceSimple("rnnoise", node),
+            (node) => spliceSimple("rnnoise", node, "cpu"),
             (err) => {
                 console.warn("RNNoise unavailable:", err);
                 return null;
             },
         );
 
-    // FastEnhancer on its CPU worklet, else RNNoise where it can't run (no
-    // WASM SIMD, say).
+    // FastEnhancer on its CPU worklet (a smaller one on a phone), else RNNoise
+    // where it can't run (no WASM SIMD, say).
     const spliceFastEnhancerCpu = (
-        model: FastEnhancerModel,
-    ): Promise<DenoiseEngine | null> =>
-        (fastEnhancerSupported()
-            ? createFastEnhancerNode(ctx, model)
-            : Promise.reject(new Error("no WebAssembly SIMD here"))
+        wanted: FastEnhancerModel,
+    ): Promise<DenoiseEngine | null> => {
+        const model = cpuFastEnhancerModel({
+            model: wanted,
+            phone: opts.phone ?? false,
+            choseCpuBase: opts.denoise === "fastenhancer" && !opts.feGpu,
+        });
+        return (
+            fastEnhancerSupported()
+                ? createFastEnhancerNode(ctx, model)
+                : Promise.reject(new Error("no WebAssembly SIMD here"))
         ).then(
             (node) =>
                 spliceSimple(
                     model === "tiny" ? "fastenhancer-tiny" : "fastenhancer",
                     node,
+                    "cpu",
                 ),
             (err) => {
                 console.warn("FastEnhancer unavailable, using RNNoise:", err);
                 return destroyed ? null : spliceRnnoise();
             },
         );
+    };
 
     // FastEnhancer, on the GPU when asked for and it runs there.
     const spliceFastEnhancer = (
@@ -369,9 +396,9 @@ export function createMicChain(
             ...(opts.feGpu ? (["webgpu"] as const) : []),
         ],
     ): Promise<DenoiseEngine | null> => {
-        const [backend, ...rest] = backends;
-        if (!backend) return spliceFastEnhancerCpu(model);
-        return createFastEnhancerGpuNode(ctx, model, backend).then(
+        const [api, ...rest] = backends;
+        if (!api) return spliceFastEnhancerCpu(model);
+        return createFastEnhancerGpuNode(ctx, model, api).then(
             (g) => {
                 if (destroyed) {
                     g.close();
@@ -381,7 +408,7 @@ export function createMicChain(
                 // takes over; the GPU node carries on until it is in.
                 g.onFailure = (reason) => {
                     console.warn(
-                        `FastEnhancer on ${backend} failed (${reason}): CPU`,
+                        `FastEnhancer on ${api} failed (${reason}): CPU`,
                     );
                     if (!destroyed && gpu === g)
                         void spliceFastEnhancerCpu(model);
@@ -391,12 +418,13 @@ export function createMicChain(
                 const e = spliceSimple(
                     model === "tiny" ? "fastenhancer-tiny" : "fastenhancer",
                     g.node,
+                    api === "webnn" ? "npu" : "gpu",
                 );
                 prev?.close();
                 return e;
             },
             (err) => {
-                console.info(`FastEnhancer can't run on ${backend} here:`, err);
+                console.info(`FastEnhancer can't run on ${api} here:`, err);
                 return destroyed ? null : spliceFastEnhancer(model, rest);
             },
         );
@@ -476,6 +504,9 @@ export function createMicChain(
         get engine() {
             return engine;
         },
+        get backend() {
+            return backend;
+        },
         destroy() {
             if (destroyed) return;
             destroyed = true;
@@ -486,8 +517,7 @@ export function createMicChain(
             input.disconnect();
             drive.disconnect();
             dfNode?.disconnect();
-            rnnNode?.disconnect();
-            feNode?.disconnect();
+            if (simpleNode) retire(simpleNode, backend);
             gpu?.close();
             undrive.disconnect();
             gateRef.disconnect();

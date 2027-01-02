@@ -171,6 +171,7 @@ import {
     type NativeAudioRoute,
 } from "$lib/nativeCall";
 import { prefetchDenoiser } from "$lib/audio/prepareDenoiser";
+import { onPhone } from "$lib/utils/mobileNative";
 
 /** Leaves startup (sync, crypto, room list) the bandwidth first. */
 const MODEL_PREFETCH_DELAY_MS = 15_000;
@@ -583,7 +584,8 @@ export function initVoiceCall(): () => void {
         const mode = settingsState.noiseSuppressionMode;
         // A plugin filter's files, or DeepFilterNet3's (also where the
         // plugin filter can't run here).
-        if (mode !== "browser" && mode !== "off") void prefetchDenoiser(mode);
+        if (mode !== "browser" && mode !== "off")
+            void prefetchDenoiser(mode, onPhone());
     }, MODEL_PREFETCH_DELAY_MS);
 
     let selfSound: SelfSoundState = INITIAL_SELF_SOUND_STATE;

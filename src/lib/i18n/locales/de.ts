@@ -4152,6 +4152,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Dein Video wird in Software kodiert. Das kostet CPU und kann unter Last Bilder verlieren. Einstellungen > Debug zeigt, ob Hardware-Videokodierung verfügbar ist (video_encode unter Funktionsstatus).",
     "callStats.cpuLimitHint":
         "Der Video-Encoder senkt die Qualität, weil die CPU nicht hinterherkommt.",
+    "callStats.micTitle": "Dein Mikrofon",
+    "callStats.micFilter": "Rauschunterdrückung",
+    "callStats.micSpeed": "Verarbeitungstempo",
+    "callStats.micSteppedDown":
+        "Dieses Gerät war zu langsam für die gewählte Rauschunterdrückung. Jetzt läuft eine leichtere.",
+    "callStats.incomingFilterOff":
+        "Dieses Gerät war zu langsam, um die Stimmen der anderen zu filtern. Du hörst sie ungefiltert.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Stummschaltung aufheben",
     "voiceCallPanel.undeafen": "Ton einschalten",
     "voiceCallPanel.deafen": "Ton ausschalten",

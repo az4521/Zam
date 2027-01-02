@@ -4179,6 +4179,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ваше видео кодируется программно, что нагружает процессор и может приводить к пропуску кадров под нагрузкой. В разделе «Настройки» > «Отладка» показано, доступно ли аппаратное кодирование видео (video_encode в «Состоянии функций»).",
     "callStats.cpuLimitHint":
         "Видеокодировщик снижает качество, потому что процессор не справляется.",
+    "callStats.micTitle": "Ваш микрофон",
+    "callStats.micFilter": "Шумоподавление",
+    "callStats.micSpeed": "Скорость обработки",
+    "callStats.micSteppedDown":
+        "Это устройство не справлялось с выбранным шумоподавлением. Сейчас работает более лёгкий вариант.",
+    "callStats.incomingFilterOff":
+        "Это устройство не успевало фильтровать голоса других. Вы слышите их без фильтра.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Включить микрофон",
     "voiceCallPanel.undeafen": "Включить звук",
     "voiceCallPanel.deafen": "Отключить звук",

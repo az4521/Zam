@@ -3781,6 +3781,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ビデオはソフトウェアでエンコードされているため、CPUを消費し、負荷が高いとフレームが落ちることがあります。設定 > デバッグでハードウェアビデオエンコードが利用できるか確認できます（機能ステータスの video_encode）。",
     "callStats.cpuLimitHint":
         "CPUが追いつかないため、ビデオエンコーダーが品質を下げています。",
+    "callStats.micTitle": "あなたのマイク",
+    "callStats.micFilter": "ノイズ抑制",
+    "callStats.micSpeed": "処理速度",
+    "callStats.micSteppedDown":
+        "この端末では選択したノイズ抑制の処理が追いつかなかったため、より軽いものを使用しています。",
+    "callStats.incomingFilterOff":
+        "この端末では他の人の声のノイズ抑制が追いつかなかったため、そのままの音声で再生しています。",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "ミュート解除",
     "voiceCallPanel.undeafen": "スピーカーミュートを解除",
     "voiceCallPanel.deafen": "スピーカーをミュート",
