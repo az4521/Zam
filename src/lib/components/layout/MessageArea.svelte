@@ -183,6 +183,7 @@
     } from "$lib/utils/timelineDisplay";
     import { dividerRow, planRoomOpen } from "$lib/utils/roomOpenPlan";
     import { settleWithin, type Settled } from "$lib/utils/settleWithin";
+    import { afterPaint } from "$lib/utils/afterPaint";
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -953,8 +954,9 @@
                 return;
             }
         }
-        // The room may still be waiting for its read position. Show what is
-        // loaded, so that a loaded target is found.
+        // The room may still be waiting for its first paint or its read
+        // position. Show what is loaded, so that a loaded target is found.
+        const opening = heldRoomId !== null;
         heldRoomId = null;
         const query = () => revealRow(eventId);
         let el: Element | null = await query();
@@ -1025,7 +1027,7 @@
         // away, the animation ran through spacer where no rows are mounted
         // (window updates wait for the jump), so it showed blank space for
         // most of the way. Land there at once with its neighbours mounted.
-        const far = isFarFromView(target);
+        const far = opening || isFarFromView(target);
         if (far) {
             const i = messages.findIndex((e) => e.getId() === eventId);
             if (i >= 0) {
@@ -1048,6 +1050,12 @@
             behavior: far ? "instant" : scrollBehavior(),
             block: "center",
         });
+        // A room that fits the screen does not scroll, so no scroll event says
+        // that it is at its bottom, or reads it.
+        if (opening) {
+            isAtBottom = measureAtBottom();
+            if (isAtBottom && atLiveEdge()) markAsReadIfDisplayable();
+        }
         // Keep it centred while things around it settle (images, previews,
         // rows mounting), but only re-aim when it actually moved in the list:
         // re-issuing a smooth scroll every 50ms restarted the animation each
@@ -1731,8 +1739,9 @@
     // the room is read and the unread bar goes away.
     let contextAtReadPosition = $state(false);
     let loadingNewer = $state(false);
-    // The room being opened whose read position is still loading. It shows no
-    // rows until then, so its timeline is built once, where the user will be.
+    // The room being opened. It shows no rows until the browser has painted its
+    // header and the highlight in the room list, and until its read position is
+    // loaded. Its timeline is then built once, where the user will be.
     let heldRoomId = $state<string | null>(null);
     const NO_ROWS: MatrixEvent[] = [];
     const messages = $derived(
@@ -2413,6 +2422,7 @@
     /** A read position that was prefetched shows before this, so the skeleton
      *  doesn't flash. */
     const OPEN_SKELETON_DELAY_MS = 100;
+    const ROWS_FADE_MS = 120;
     let showOpenSkeleton = $state(false);
     // The read position did not load in time, so the room shows its newest
     // messages and the user has not seen the unread ones above them. Until
@@ -2449,13 +2459,13 @@
     $effect.pre(() => {
         const id = room.roomId; // track room changes
         void reopenTick;
+        const sameRoom = openedRoom?.roomId === id;
         openedRoom = room;
         jumpLanded = false;
         openedPastUnread = false;
         showOpenSkeleton = false;
         keepUnreadHere = false;
         let stale = false;
-        let skeletonTimer: ReturnType<typeof setTimeout> | undefined;
         untrack(() => {
             const events = getTimelineMessages(room);
             setMessages(id, events);
@@ -2479,7 +2489,12 @@
             unreadDividerEventId = unread?.readUpTo ?? null;
             unreadReadTs = plan.readTs;
             unreadFromFirst = unread?.fromFirst ?? false;
-            heldRoomId = plan.kind === "window" ? id : null;
+            // Opened again (the live room replaced the saved one), its rows are
+            // on screen already: leave them there, unless it opens elsewhere.
+            const hold =
+                plan.kind === "window" || !sameRoom || heldRoomId === id;
+            heldRoomId = hold ? id : null;
+            const painted = hold ? afterPaint() : null;
             let opening: Promise<Settled<TimelineWindow>> | null = null;
             if (plan.kind === "window") {
                 // The read position isn't loaded (under sliding sync a room
@@ -2489,33 +2504,43 @@
                 // are slow. Scrolling down pages the window forward; jumping
                 // to the present goes straight to the live timeline.
                 isAtBottom = false;
-                skeletonTimer = setTimeout(
-                    () => (showOpenSkeleton = true),
-                    OPEN_SKELETON_DELAY_MS,
-                );
                 opening = settleWithin(
                     createContextWindow(room, plan.readUpTo),
                     READ_POSITION_WAIT_MS,
                 );
             }
-            void positionOpenedRoom(unread !== null, opening, () => stale);
+            void positionOpenedRoom(
+                unread !== null,
+                painted,
+                opening,
+                () => stale,
+            );
         });
         return () => {
             stale = true;
-            clearTimeout(skeletonTimer);
         };
     });
 
     /** Puts a room that was just opened where the user will read: near the
-     *  unread divider, or at the newest message. `opening` is the window at the
-     *  read position, when that isn't loaded. */
+     *  unread divider, or at the newest message. `painted` is the paint its rows
+     *  wait for, when they are held. `opening` is the window at the read
+     *  position, when that isn't loaded. */
     async function positionOpenedRoom(
         unread: boolean,
+        painted: Promise<void> | null,
         opening: Promise<Settled<TimelineWindow>> | null,
         stale: () => boolean,
     ) {
+        if (painted) {
+            await painted;
+            if (stale()) return;
+        }
         if (opening) {
+            const skeletonTimer = setTimeout(() => {
+                if (!stale()) showOpenSkeleton = true;
+            }, OPEN_SKELETON_DELAY_MS);
             const result = await opening;
+            clearTimeout(skeletonTimer);
             if (stale()) return;
             // A jump (a notification tap) that landed first owns the view.
             if (jumpLanded) {
@@ -2543,7 +2568,15 @@
                 logSync(`read position not shown: ${result.status}`);
                 openedPastUnread = true;
             }
+        }
+        // A jump shows the rows itself and may have them on screen already.
+        if (heldRoomId !== null) {
             heldRoomId = null;
+            if (motionOK() && !jumpLanded)
+                scrollEl?.animate([{ opacity: 0 }, { opacity: 1 }], {
+                    duration: ROWS_FADE_MS,
+                    easing: "ease-out",
+                });
         }
         await tick();
         if (stale()) return;
@@ -3083,7 +3116,13 @@
             bump();
             // The room was opened before it was known what is unread. Open it
             // again at the right place, unless the user is somewhere already.
-            if (isAtBottom && !isContextView && !loadingJump && !jumpLanded)
+            // While its rows are held, isAtBottom is still the last room's.
+            if (
+                (isAtBottom || rowsHeld) &&
+                !isContextView &&
+                !loadingJump &&
+                !jumpLanded
+            )
                 reopenTick++;
             // A jump that let go of the view before this could not read it.
             else if (jumpLanded && intervalId === undefined) settleAtPosition();
@@ -5018,8 +5057,8 @@
                 </div>
             {/if}
 
-            <!-- Room upgrade tombstone banner -->
-            {#if tombstone}
+            <!-- Room upgrade tombstone banner. Comes with the rows. -->
+            {#if tombstone && !rowsHeld}
                 <div
                     class="mx-4 mt-2 mb-4 p-3 rounded-lg bg-zam-backgroundTertiary border border-zam-warning flex items-center gap-3"
                 >

@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { jpegToProgressive } from "./jpegProgressive";
 import { FIXTURES } from "./jpegProgressive.fixtures";
-import { choosePrefix, progressiveScanEnds } from "./jpegScans";
+import {
+    choosePrefix,
+    jpegFirstPassDone,
+    progressiveLayout,
+    progressiveScanEnds,
+} from "./jpegScans";
 
 const bytesOf = (b64: string) => Uint8Array.from(Buffer.from(b64, "base64"));
 
@@ -91,5 +96,66 @@ describe("choosePrefix", () => {
 
     it("returns null for non-progressive input", () => {
         expect(choosePrefix(bytesOf(FIXTURES.ycc420), 1e9)).toBeNull();
+    });
+});
+
+describe("jpegFirstPassDone", () => {
+    const fixture = (name: string) =>
+        jpegToProgressive(bytesOf(FIXTURES[name]))!;
+
+    it("first pass is done after scan 5, not before", () => {
+        const out = fixture("ycc420");
+        const ends = progressiveScanEnds(out)!;
+        expect(jpegFirstPassDone(out.subarray(0, ends[4]))).toBe(false);
+        expect(jpegFirstPassDone(out.subarray(0, ends[4] + 2))).toBe(true);
+        expect(jpegFirstPassDone(out)).toBe(true);
+    });
+
+    it("a grey image needs three scans", () => {
+        const out = fixture("gray");
+        const ends = progressiveScanEnds(out)!;
+        expect(jpegFirstPassDone(out.subarray(0, ends[2]))).toBe(false);
+        expect(jpegFirstPassDone(out.subarray(0, ends[2] + 2))).toBe(true);
+    });
+
+    it("a baseline file is ready at once", () => {
+        const bytes = bytesOf(FIXTURES.ycc420);
+        let sos = 2;
+        while (bytes[sos + 1] !== 0xda)
+            sos += 2 + ((bytes[sos + 2] << 8) | bytes[sos + 3]);
+        expect(jpegFirstPassDone(bytes.subarray(0, sos))).toBe(false);
+        expect(jpegFirstPassDone(bytes.subarray(0, sos + 2))).toBe(true);
+    });
+
+    it("a refinement scan is no first version", () => {
+        const out = fixture("ycc420");
+        const scans = progressiveLayout(out)!.scans;
+        // The last byte of scan 5's header, just before its data: Ah 0, Al n.
+        let sos = scans[3].end;
+        while (out[sos + 1] !== 0xda)
+            sos += 2 + ((out[sos + 2] << 8) | out[sos + 3]);
+        const last = sos + 1 + ((out[sos + 2] << 8) | out[sos + 3]);
+        expect(out[last] >> 4).toBe(0);
+        out[last] |= 0x10;
+        expect(jpegFirstPassDone(out)).toBe(false);
+    });
+
+    it("an arithmetic-coded file is never ready", () => {
+        const out = fixture("ycc420");
+        let sof = 2;
+        while (out[sof + 1] !== 0xc2)
+            sof += 2 + ((out[sof + 2] << 8) | out[sof + 3]);
+        for (const marker of [0xc9, 0xca]) {
+            out[sof + 1] = marker;
+            expect(jpegFirstPassDone(out)).toBe(false);
+        }
+    });
+
+    it("empty and random bytes are not ready", () => {
+        expect(jpegFirstPassDone(new Uint8Array(0))).toBe(false);
+        expect(jpegFirstPassDone(new Uint8Array([1, 2, 3, 4, 5]))).toBe(false);
+        expect(
+            jpegFirstPassDone(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2])),
+        ).toBe(false);
     });
 });

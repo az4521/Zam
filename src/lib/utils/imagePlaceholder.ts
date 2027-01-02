@@ -53,3 +53,21 @@ export function placeholderStyle(
         "background-size: 100% 100%; background-repeat: no-repeat;"
     );
 }
+
+/** Longest side from which a sender thumbnail looks sharp in a tile. */
+const SHARP_THUMB_EDGE = 600;
+
+/**
+ * Whether the sender's thumbnail (`info.thumbnail_info`, untrusted) is sharp
+ * enough that a coarse partial picture would be worse than leaving it up.
+ */
+export function hasSharpSenderThumb(info: unknown): boolean {
+    const thumb = (info as { thumbnail_info?: unknown } | null | undefined)
+        ?.thumbnail_info as { w?: unknown; h?: unknown } | null | undefined;
+    return [thumb?.w, thumb?.h].some(
+        (side) =>
+            typeof side === "number" &&
+            Number.isFinite(side) &&
+            side >= SHARP_THUMB_EDGE,
+    );
+}

@@ -8,10 +8,16 @@ sync most unread rooms are a `window`, since they start with only their newest e
 `client.ts` mirrors the rules, so that the prefetch builds the window the room will ask for.
 
 `MessageArea.svelte` runs this in `$effect.pre`, before the markup updates, so the new room never mounts an
-old list first. A `window` room is held (`heldRoomId`): it shows no rows, sends no receipt and loads no history
-until the window is there, with a skeleton after 100 ms. If the window takes longer than 2.5 s or fails, the
-room shows its newest messages and stays unread until the user scrolls, jumps or sends (`openedPastUnread`);
-a window that comes later is dropped. A jump ends the hold, and once it has landed it keeps the view.
+old list first. Every room is held when it is opened (`heldRoomId`): it shows no rows, sends no receipt and loads
+no history until the browser has painted once (`utils/afterPaint.ts`). That way the highlight in the room list, the
+header and the composer answer the tap in the next frame, however many rows the room has. Then the rows are built
+and fade in; nothing else fades. A room that is only opened again, because the live room replaced the saved one,
+keeps its rows on screen.
+
+A `window` room stays held until the window is there, with a skeleton 100 ms after the paint. If the window takes
+longer than 2.5 s or fails, the room shows its newest messages and stays unread until the user scrolls, jumps or
+sends (`openedPastUnread`); a window that comes later is dropped. A jump ends the hold, and once it has landed it
+keeps the view.
 
 While the app starts, the room on screen can be the saved one, which has no receipts, and under sliding sync
 the live one gets them a moment later. No room is read until they are there (`markAsReadIfDisplayable`), and a
