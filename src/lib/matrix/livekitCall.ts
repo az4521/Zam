@@ -6579,6 +6579,8 @@ function micWithProcessor(call: ActiveVoiceCall): {
  *  what we send has gaps. Free some CPU: first the filters on other people's
  *  voices, which are optional, then a lighter filter for the mic itself. */
 async function onMicBehind(call: ActiveVoiceCall): Promise<void> {
+    // The report comes only once, so sit out a republish of the mic.
+    while (micCreation) await micCreation.catch(() => {});
     if (activeVoice !== call || micStep) return;
     if (call.audioGraph && call.audioGraph.denoising) {
         stopIncomingDenoise(call);
@@ -6586,6 +6588,9 @@ async function onMicBehind(call: ActiveVoiceCall): Promise<void> {
     }
     const { track, processor } = micWithProcessor(call);
     if (!track || !processor) return;
+    // Being reopened, for a changed setting or device: that decides what runs,
+    // and starts the clock over.
+    if (track.mediaStream?.getAudioTracks()[0]?.readyState === "ended") return;
     const { engine, backend } = processor.debug();
     const next = stepDownNoiseMode(engine, backend);
     if (!next) return;
@@ -6686,7 +6691,8 @@ async function applyCaptureConstraints(
     // reads the settings again for its processor.
     const defaults = call.local.options.audioCaptureDefaults;
     if (defaults) Object.assign(defaults, c);
-    const track = call.local.getTrack(call.lk.Track.Source.Microphone) as
+    const source = call.lk.Track.Source.Microphone;
+    const track = call.local.getTrack(source) as
         LivekitClient.LocalAudioTrack | undefined;
     if (!track) return;
     // Pass the current device along so restartTrack doesn't switch to the
@@ -6695,13 +6701,18 @@ async function applyCaptureConstraints(
     // and re-acquired the default mic in live testing. If the exact device
     // can't be re-opened, try it as a hint before giving up rather than
     // leaving the mic dead (the restart has already stopped the old track).
-    const deviceId =
-        (await capturedDeviceId(track)) ??
-        settingsState.audioInputDeviceId ??
-        undefined;
+    // Muted, the selection comes first: LiveKit puts a switch off until the
+    // unmute, and this restart would drop it.
+    const deviceId = track.isMuted
+        ? (settingsState.audioInputDeviceId ?? "default")
+        : ((await capturedDeviceId(track)) ??
+          settingsState.audioInputDeviceId ??
+          undefined);
     const attempts = deviceId ? [{ exact: deviceId }, deviceId] : [undefined];
     let failure: unknown = null;
     for (const id of attempts) {
+        // A restart after the call ended would open the mic again.
+        if (activeVoice !== call) return;
         try {
             await track.restartTrack({ ...c, deviceId: id });
             failure = null;
@@ -6711,6 +6722,9 @@ async function applyCaptureConstraints(
             failure = err;
         }
     }
+    while (micCreation) await micCreation.catch(() => {});
+    // A processor on a track that is gone would never be taken down.
+    if (activeVoice !== call || call.local.getTrack(source) !== track) return;
     if (!failure) {
         try {
             await applyMicProcessor(call, track, plan.chain);

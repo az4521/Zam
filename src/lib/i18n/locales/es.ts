@@ -4204,7 +4204,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callStats.micFilter": "Supresión de ruido",
     "callStats.micSpeed": "Velocidad de procesamiento",
     "callStats.micSteppedDown":
-        "Este dispositivo era demasiado lento para la supresión de ruido elegida. Ahora funciona una más ligera.",
+        "Este dispositivo era demasiado lento para la supresión de ruido elegida. Ahora se usa una más ligera.",
     "callStats.incomingFilterOff":
         "Este dispositivo era demasiado lento para filtrar las voces de los demás. Las oyes sin filtrar.",
     "callStats.backendCpu": "CPU",

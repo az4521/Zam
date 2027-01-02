@@ -4178,7 +4178,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callStats.micFilter": "Шумозаглушення",
     "callStats.micSpeed": "Швидкість обробки",
     "callStats.micSteppedDown":
-        "Цей пристрій не справлявся з вибраним шумозаглушенням. Зараз працює легше.",
+        "Цей пристрій не справлявся з вибраним шумозаглушенням. Зараз працює легший варіант.",
     "callStats.incomingFilterOff":
         "Цей пристрій не встигав фільтрувати голоси інших. Ви чуєте їх без фільтра.",
     "callStats.backendCpu": "CPU",
