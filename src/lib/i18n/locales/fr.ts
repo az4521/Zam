@@ -1691,6 +1691,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Envoi de # pièce jointe…} other {Envoi de # pièces jointes…}}",
     "messageInput.cancelSendingAttachments": "Annuler l'envoi",
+    "attachmentSend.failedIn":
+        "Les pièces jointes pour {room} n'ont pas été envoyées. Elles sont de nouveau dans la zone de saisie de cette discussion.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Voir le profil",

@@ -51,6 +51,7 @@
         reloadRegistryFromStorage,
         switchActive,
     } from "$lib/stores/accounts.svelte";
+    import { reloadIntoActiveAccount } from "$lib/stores/accountSwitch";
     import { holdAppPageLock } from "$lib/appPageLock";
     import { setProxyAccount } from "$lib/proxyBridge";
     import { getLastOpenedRoomId } from "$lib/stores/rooms.svelte";
@@ -400,7 +401,7 @@
             });
             if (accountsState.registry.activeUserId !== userId || !restoring) {
                 switchActive(userId);
-                window.location.replace("/");
+                reloadIntoActiveAccount();
             }
         };
 
@@ -651,7 +652,7 @@
             // No sync starts in this document: persisting and reloading IS the
             // switch, and the reload's restore path is the transaction.
             saveSession(sessionToSave());
-            window.location.replace("/");
+            reloadIntoActiveAccount();
             return;
         }
 
@@ -676,7 +677,7 @@
     // Switch to a dormant account: full reload boots it with clean stores.
     function continueAs(userId: string): void {
         switchActive(userId);
-        window.location.replace("/");
+        reloadIntoActiveAccount();
     }
 
     function backToActive(): void {

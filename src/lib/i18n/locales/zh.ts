@@ -1687,6 +1687,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, other {正在发送 # 个附件…}}",
     "messageInput.cancelSendingAttachments": "取消发送",
+    "attachmentSend.failedIn":
+        "发送到 {room} 的附件未发送，已放回该聊天的输入框。",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "查看个人资料",

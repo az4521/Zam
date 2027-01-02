@@ -1795,6 +1795,8 @@ export const en = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Sending # attachment…} other {Sending # attachments…}}",
     "messageInput.cancelSendingAttachments": "Cancel sending",
+    "attachmentSend.failedIn":
+        "Attachments to {room} were not sent. They are back in that chat's message box.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "View profile",

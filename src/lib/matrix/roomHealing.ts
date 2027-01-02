@@ -28,6 +28,7 @@ import { materializeJoinedRoom } from "./materializeJoinedRoom";
 import { createHealedRoomRegistry } from "$lib/utils/roomStateTrust";
 import { needsStateSeed } from "$lib/utils/roomStateHealth";
 import { planReconcileReload } from "$lib/utils/reconcileReload";
+import { stopAskingBeforeLeaving } from "$lib/utils/leaveQuestion";
 
 // Continuwuity never delivers rooms joined over federation in incremental
 // /sync: the SDK is left holding a state-less stub ("Empty room", no
@@ -259,6 +260,7 @@ export async function clearCacheAndReload(): Promise<void> {
     } catch (err) {
         console.warn("Sync cache wipe failed, reloading anyway:", err);
     }
+    stopAskingBeforeLeaving();
     window.location.reload();
 }
 

@@ -1851,6 +1851,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Надсилання # вкладення…} few {Надсилання # вкладень…} many {Надсилання # вкладень…} other {Надсилання # вкладення…}}",
     "messageInput.cancelSendingAttachments": "Скасувати надсилання",
+    "attachmentSend.failedIn":
+        "Вкладення до {room} не надіслано. Вони знову в полі введення цього чату.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Переглянути профіль",

@@ -1,14 +1,21 @@
 // Sends of composer attachments, one queue per conversation.
 //
-// The composer hands over a whole batch and is told how it ended, so a send
-// does not depend on the component that started it. Within a conversation the
-// batches go out one after the other, in the order they were sent; different
-// conversations run side by side. A conversation is one composer key: the room
-// id, or the thread key for a thread.
+// The composer hands over a whole batch and goes on, so a send does not depend
+// on the component that started it: what could not be sent is put back here.
+// Within a conversation the batches go out one after the other, in the order
+// they were sent, and the texts between them (stores/outbox) keep their place;
+// different conversations run side by side. A conversation is one composer key:
+// the room id, or the thread key for a thread.
 //
 // A batch is in memory only and ends with its session: files of one account
 // must never turn up in the next account's composer.
-import { sendExistingMedia, sendFile } from "$lib/matrix/client";
+import { t } from "$lib/i18n";
+import {
+    getDirectRoomIds,
+    getRoom,
+    sendExistingMedia,
+    sendFile,
+} from "$lib/matrix/client";
 import { offerFile } from "$lib/matrix/fileTransfer";
 import {
     cancelPreUpload,
@@ -24,12 +31,37 @@ import {
     planAttachmentSend,
 } from "$lib/utils/attachmentSendPlan";
 import { filesToRestoreAfterSend } from "$lib/utils/composerFileRestore";
+import { matrixErrorMessage } from "$lib/utils/knock";
+import {
+    askBeforeLeaving,
+    stopAskingBeforeLeaving,
+} from "$lib/utils/leaveQuestion";
 import type { PreUploadEntry } from "$lib/utils/preUploadCache";
 import { isAbortError, sendQueuedFiles } from "$lib/utils/queuedFileSend";
+import { roomLabel } from "$lib/utils/roomLabel";
 import { createSerialQueue, type SerialQueue } from "$lib/utils/serialQueue";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
-import type { QueuedFile } from "./composerFileQueue.svelte";
+import { isFileTooLargeError } from "$lib/utils/uploadLimits";
+import {
+    hasLiveComposer,
+    restoreComposerText,
+    type ComposerDraft,
+} from "./composerDrafts.svelte";
+import {
+    addQueuedFile,
+    markQueuedFilesDirect,
+    previewUrlFor,
+    type QueuedFile,
+} from "./composerFileQueue.svelte";
+import {
+    hasOutboxWaiting,
+    releaseAllHeld,
+    releaseOutbox,
+    whenOutboxDrained,
+} from "./outbox.svelte";
 import { holdPageAlive } from "./pageKeepAlive";
+import { settingsState } from "./settings.svelte";
+import { showErrorToast } from "./toasts.svelte";
 
 type Transform = (content: Record<string, unknown>) => Record<string, unknown>;
 
@@ -43,7 +75,12 @@ export interface AttachmentSendJob {
     uploads: Map<string, PreUploadEntry<PreparedMedia>>;
     /** Text and reply ride on the first event (planAttachmentSend). */
     caption: MediaCaption | null;
+    /** What was written in the composer for the caption, to put back when it
+     *  was not sent. */
+    source: ComposerDraft | null;
     replyToEventId: string | null;
+    /** Whether the reply pings its author: put back with the reply. */
+    replyPing: boolean;
     /** Send two or more files as an MSC4274 gallery. */
     galleries: boolean;
     /** Plugin transforms, for the event with the caption and every gallery. */
@@ -129,9 +166,61 @@ export function hasAttachmentSends(): boolean {
     return Object.keys(viewState.sends).length > 0;
 }
 
+/** The room's name for a toast, as its header shows it. */
+function roomNameFor(roomId: string): string {
+    const isDirect = getDirectRoomIds().has(roomId);
+    return isDirect && settingsState.streamerMode
+        ? "•••"
+        : roomLabel(getRoom(roomId)?.name ?? roomId, isDirect);
+}
+
 /**
- * Queue a batch behind its conversation's earlier ones. `done` never rejects:
- * it says what to put back and why.
+ * Put what was not sent back into the conversation it was sent in, and say why.
+ * Its composer may be closed by now, or hold something new: it is added to, and
+ * never focused or scrolled.
+ */
+function giveBack(job: AttachmentSendJob, result: AttachmentSendResult): void {
+    const { composerKey, source, replyToEventId } = job;
+    for (const item of result.unsent)
+        addQueuedFile(
+            composerKey,
+            item.file,
+            item.name,
+            // The drawer revoked the old one when it was emptied.
+            previewUrlFor(item.file),
+            item.direct,
+            item.reuse,
+            item.gif,
+        );
+    if (!result.captionDone && (source || replyToEventId))
+        restoreComposerText(composerKey, source?.text ?? "", {
+            mentions: source?.mentions,
+            replyToEventId: replyToEventId ?? undefined,
+            replyPing: job.replyPing,
+        });
+    if (result.status !== "failed") return;
+    const err = result.error;
+    console.error("Failed to send:", err);
+    showErrorToast(
+        hasLiveComposer(composerKey)
+            ? matrixErrorMessage(err, t("messageInput.failedToSend"))
+            : t("attachmentSend.failedIn", { room: roomNameFor(job.roomId) }),
+        isFileTooLargeError(err) && job.threadRootId === null
+            ? {
+                  label: t("messageInput.sendDirectly"),
+                  run: () =>
+                      markQueuedFilesDirect(
+                          composerKey,
+                          (q) => q.file.size > err.limit,
+                      ),
+              }
+            : undefined,
+    );
+}
+
+/**
+ * Queue a batch behind its conversation's earlier ones. `done` never rejects,
+ * and what was not sent is back in the conversation by then.
  */
 export function startAttachmentSend(job: AttachmentSendJob): {
     id: string;
@@ -152,13 +241,20 @@ export function startAttachmentSend(job: AttachmentSendJob): {
     const done = new Promise<AttachmentSendResult>((resolve) => {
         settle = (result) => {
             if (!active.delete(id)) return;
-            const left = attachmentSendsFor(composerKey).filter(
-                (view) => view.id !== id,
-            );
+            const views = attachmentSendsFor(composerKey);
+            const before = views[views.findIndex((v) => v.id === id) - 1];
+            const left = views.filter((view) => view.id !== id);
             setViews(composerKey, left);
             if (left.length === 0) queues.delete(composerKey);
+            if (active.size === 0) stopAskingBeforeLeaving();
             for (const entry of job.uploads.values()) cancelPreUpload(entry);
             release();
+            // All of it before the conversation's next send gets its turn. The
+            // texts go last: nothing of this send may follow them.
+            if (result.status !== "abandoned") {
+                giveBack(job, result);
+                releaseOutbox(id, before?.id);
+            }
             resolve(result);
         };
     });
@@ -170,18 +266,28 @@ export function startAttachmentSend(job: AttachmentSendJob): {
         queues.set(composerKey, queue);
     }
     const before = attachmentSendsFor(composerKey);
+    const waits =
+        before.length > 0 || hasOutboxWaiting(job.roomId, job.threadRootId);
     active.set(id, send);
+    askBeforeLeaving();
     setViews(composerKey, [
         ...before,
         {
             id,
             count: job.files.length,
             percent: null,
-            status: before.length > 0 ? "waiting" : "sending",
+            status: waits ? "waiting" : "sending",
         },
     ]);
     void queue.run(async () => {
-        // Settled while it waited: cancelled, or the session ended.
+        // The texts sent before it go first. Settled while it waited
+        // (cancelled, or the session ended): nothing is left to do.
+        if (!active.has(id)) return;
+        await whenOutboxDrained(
+            job.roomId,
+            job.threadRootId,
+            abort.signal,
+        ).catch(() => {});
         if (!active.has(id)) return;
         send.started = true;
         updateView(send, { status: "sending" });
@@ -204,12 +310,14 @@ export function cancelAttachmentSend(id: string): void {
         });
 }
 
-/** Stop every send and give no file back: the session they belong to is over. */
+/** Stop every send and give no file back: the session they belong to is over.
+ *  Texts that waited for one stay in the outbox. */
 export function abandonAttachmentSends(): void {
     for (const send of [...active.values()]) {
         send.abort.abort();
         send.settle({ status: "abandoned", unsent: [], captionDone: false });
     }
+    releaseAllHeld();
 }
 
 onSessionTeardown(abandonAttachmentSends);

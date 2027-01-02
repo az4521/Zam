@@ -1828,6 +1828,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Отправка # вложения…} few {Отправка # вложений…} many {Отправка # вложений…} other {Отправка # вложения…}}",
     "messageInput.cancelSendingAttachments": "Отменить отправку",
+    "attachmentSend.failedIn":
+        "Вложения в {room} не отправлены. Они снова в поле ввода этого чата.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Показать профиль",

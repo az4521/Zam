@@ -4,6 +4,7 @@
 import { leaveVoiceCall } from "$lib/matrix/client";
 import { settleTokenRefreshes } from "$lib/inactiveAccountTokens";
 import { switchActive } from "$lib/stores/accounts.svelte";
+import { abandonAttachmentSends } from "$lib/stores/attachmentSends.svelte";
 import { clearAllNotificationSurfaces } from "$lib/utils/notificationSurfaces";
 
 let switchTarget: string | null = null;
@@ -15,6 +16,17 @@ export function isAccountSwitchInProgress(): boolean {
 /** Test-only reset for the in-progress switch guard. */
 export function resetAccountSwitchForTests(): void {
     switchTarget = null;
+}
+
+/**
+ * Boot the account that was just made active. Full reload: the session-restore
+ * path starts with clean stores (no cross-account state survives). Files still
+ * uploading are given up first, or a browser would ask in the middle of the
+ * switch whether to leave the page.
+ */
+export function reloadIntoActiveAccount(): void {
+    abandonAttachmentSends();
+    window.location.replace("/");
 }
 
 export async function switchToAccount(userId: string): Promise<void> {
@@ -48,7 +60,5 @@ export async function switchToAccount(userId: string): Promise<void> {
         settleTokenRefreshes({ maxMs: 5000, leave: true }),
     ]);
     if (switchTarget !== userId) return;
-    // Full reload: the session-restore path boots the account with
-    // clean stores (no cross-account state survives).
-    window.location.replace("/");
+    reloadIntoActiveAccount();
 }

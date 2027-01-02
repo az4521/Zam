@@ -55,6 +55,7 @@
         canSendMessages,
         getMyPowerLevel,
         getRoomPowerLevels,
+        buildThreadReply,
         sendThreadReply,
         isRoomCachedOnly,
         type CustomEmoji,
@@ -110,7 +111,11 @@
     } from "$lib/plugins/outgoingTransforms";
     import { hostBridge } from "$lib/plugins/hostBridge";
     import { shouldQueueSend } from "$lib/utils/sendGating";
-    import { queueMessage } from "$lib/stores/outbox.svelte";
+    import {
+        flushRoomOutbox,
+        hasOutboxWaiting,
+        queueMessage,
+    } from "$lib/stores/outbox.svelte";
     import { textSymbolPresentation } from "$lib/utils/twemoji";
     import {
         convertTrailingShortcode,
@@ -221,7 +226,6 @@
         addQueuedFile,
         removeQueuedFile,
         renameQueuedFile,
-        markQueuedFilesDirect,
         setQueuedFileDirect,
         setQueuedFileGif,
         dropQueuedFilePreview,
@@ -238,6 +242,7 @@
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
     import { captionRides } from "$lib/utils/attachmentSendPlan";
     import {
+        lastAttachmentSend,
         startAttachmentSend,
         type AttachmentSendJob,
     } from "$lib/stores/attachmentSends.svelte";
@@ -274,7 +279,6 @@
         showToast,
         toastsState,
     } from "$lib/stores/toasts.svelte";
-    import { isFileTooLargeError } from "$lib/utils/uploadLimits";
     import { discardRoomSession } from "$lib/matrix/crypto";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { parseJoinAddress } from "$lib/utils/joinProgress";
@@ -435,10 +439,16 @@
     // What to persist as this composer's draft: the stashed draft while
     // editing, so an edit never overwrites the real draft.
     function draftTextNow(): string {
-        return editStash ? editStash.text : text;
+        return heldRestores.reduce(
+            (draft, held) => composerInsertText(draft, held.text),
+            editStash ? editStash.text : text,
+        );
     }
     function draftMentionsNow(): Map<string, string> {
-        return editStash ? editStash.mentions : pendingMentions;
+        return new Map([
+            ...(editStash ? editStash.mentions : pendingMentions),
+            ...heldRestores.flatMap((held) => held.extra?.mentions ?? []),
+        ]);
     }
     // Queued attachments live in a per-room store, not here: this component
     // stays mounted across room switches, so a local queue followed the user
@@ -477,16 +487,32 @@
         }
     });
 
-    // Background text restores (a failed notification quick reply) reach the
-    // composer that is open for this draft key, main or thread. Same shape as
-    // the insertText hook below: `text` is read inside the callback, so the
-    // effect depends only on the key.
+    // Background text restores (a failed notification quick reply, a caption
+    // whose file was not sent) reach the composer that is open for this draft
+    // key, main or thread. Same shape as the insertText hook below: `text` is
+    // read inside the callback, so the effect depends only on the key.
     $effect(() => {
         const key = effComposerKey;
         return registerLiveComposer(key, restoreText);
     });
 
+    // Restores that wait until the box may be redrawn. Until then they only
+    // belong to the draft, so leaving the chat or a reload keeps them.
+    let heldRestores: { text: string; extra?: RestoreExtra }[] = [];
+
+    function placeHeldRestores(): void {
+        const held = heldRestores;
+        heldRestores = [];
+        for (const one of held) restoreText(one.text, one.extra);
+    }
+
     function restoreText(restored: string, extra?: RestoreExtra): void {
+        // A redraw would break the word an IME is composing. And a tap on Send
+        // ends that word first: what comes back then is not part of the message.
+        if (composing || sendingFromButton) {
+            heldRestores.push({ text: restored, extra });
+            return;
+        }
         const mentions = extra?.mentions ?? [];
         if (restored && editStash) {
             // The box holds an edit: the text joins the draft that waits for
@@ -504,14 +530,15 @@
             });
         }
         if (extra?.replyToEventId) {
-            restoringReply = true;
+            restoringReply = { ping: extra.replyPing };
             onRestoreReply?.(extra.replyToEventId);
-            void tick().then(() => (restoringReply = false));
+            void tick().then(() => (restoringReply = null));
         }
     }
-    // True while a restored reply comes in: only one the user picks takes the
-    // focus. Not reactive, the focus effect below just reads it.
-    let restoringReply = false;
+    // Set while a restored reply comes in: it keeps its ping choice, and only
+    // one the user picks takes the focus. Not reactive, the reply effects below
+    // just read it.
+    let restoringReply: { ping?: boolean } | null = null;
 
     // Lets a reload the app triggers itself keep what's typed here
     // (backgroundRelease.ts). `text` is read when flushed, not now.
@@ -1398,11 +1425,14 @@
     );
 
     // Whether this reply pings the author. Starts from the setting each time a
-    // different message is picked to reply to; the reply bar toggles it.
+    // different message is picked to reply to; the reply bar toggles it. A reply
+    // that is put back keeps the choice made for it.
     let replyPing = $state(true);
     $effect(() => {
         void replyToEvent?.getId();
-        replyPing = untrack(() => settingsState.replyPingDefault);
+        replyPing =
+            restoringReply?.ping ??
+            untrack(() => settingsState.replyPingDefault);
     });
 
     // Focus textarea when reply is set
@@ -1493,6 +1523,10 @@
     // The voice recorder takes the message box's place, and a new, empty box
     // comes after it. Show the text in it, or the first key would replace it.
     $effect(() => {
+        void textareaEl;
+        // A composition ends with its box, without an event.
+        composing = false;
+        untrack(placeHeldRestores);
         if (!textareaEl) return;
         untrack(() => {
             if (document.activeElement === textareaEl)
@@ -1583,6 +1617,7 @@
         });
         return () => {
             setDraft(key, draftTextNow(), draftMentionsNow());
+            heldRestores = [];
             // The stash was saved as this room's draft just above. The next
             // body run loads the incoming draft, so the edit session ends here.
             editStash = null;
@@ -1991,15 +2026,6 @@
         }
     }
 
-    /** Clear the composer after a send lands. `forRoomId` is the room the send
-     *  targeted and `textAtSend` is the text it captured at entry — a caption
-     *  resolves when its upload finishes, which can be long after Send with the
-     *  composer still editable in the meantime.
-     *
-     *  Both halves are conditional, for the same reason: neither the stored
-     *  draft nor the visible buffer is ours to wipe once the user has moved on
-     *  from the text we sent. Only the sent prefix is removed; see
-     *  storedDraftAfterSend and composerTextAfterSend. */
     async function sendSedEdit(sed: SedCommand) {
         const forKey = effComposerKey;
         const textAtSend = text;
@@ -2022,6 +2048,15 @@
         }
     }
 
+    /** Clear the composer once what it held is on its way. `forKey` is the
+     *  composer the send came from and `textAtSend` the text it took. A scheduled
+     *  message or an `s/old/new/` edit lands only after a request, with the
+     *  composer still editable in the meantime.
+     *
+     *  Both halves are conditional, for the same reason: neither the stored
+     *  draft nor the visible buffer is ours to wipe once the user has moved on
+     *  from the text we sent. Only the sent prefix is removed; see
+     *  storedDraftAfterSend and composerTextAfterSend. */
     function clearComposerAfterSend(forKey: string, textAtSend: string) {
         // `forKey` is the composer INSTANCE key (roomId for the main composer,
         // the thread key for a thread composer): drafts are stored per instance,
@@ -2029,8 +2064,8 @@
         // instance key against the one the send captured. For the main composer
         // effComposerKey === roomId, so this is identical to keying on roomId.
         //
-        // Both halves remove only the sent prefix: text the user typed after the
-        // caption survives (see composerTextAfterSend / storedDraftAfterSend).
+        // Both halves remove only the sent prefix: text the user typed after it
+        // survives (see composerTextAfterSend / storedDraftAfterSend).
         const stored = getDraft(forKey);
         const storedNext = storedDraftAfterSend({
             storedText: stored?.text ?? null,
@@ -2290,14 +2325,21 @@
 
         isSending = true;
         // Everything below targets the room the user pressed Send in — a room
-        // or thread switch mid-upload must not retarget a send, a queue removal,
-        // or a draft write.
+        // or thread switch must not retarget a send, a queue removal, or a
+        // draft write.
+        const targetComposerKey = effComposerKey;
+        const isDraftRoom = !roomId;
         const targetRoomId = await resolveTargetRoomId();
-        if (!targetRoomId) {
+        // The draft pane can show someone else by the time the room exists. What
+        // was written is that other draft's then; this one is kept under its key.
+        const movedOn = !destroyed && effComposerKey !== targetComposerKey;
+        if (!targetRoomId || movedOn) {
             isSending = false;
             return;
         }
-        const targetComposerKey = effComposerKey;
+        // Where this chat's sends and texts wait for each other. A draft has no
+        // conversation of its own: its files go on in the room that now opens.
+        const conversationKey = isDraftRoom ? targetRoomId : targetComposerKey;
 
         // Sender-side text transforms (plugins, e.g. the text-replacer). Applied
         // to a LOCAL copy so the composer text and the draft-restore snapshot
@@ -2314,7 +2356,10 @@
         // `trimmed` is the plain body, where each token reads as UTC text.
         const sourceText = outgoingText.trim();
         const trimmed = convertInlineTimestampsInBody(sourceText);
-        if (!trimmed && fileQueue.length === 0) {
+        // Snapshotted and taken out of the drawer without an await in between, so
+        // two quick sends never share a file.
+        const filesToSend = getFileQueue(targetComposerKey).slice();
+        if (!trimmed && filesToSend.length === 0) {
             isSending = false;
             return;
         }
@@ -2329,11 +2374,7 @@
                 pluginRegistry.outgoingContentTransforms.map((e) => e.value),
                 { roomId: targetRoomId },
             );
-        // Snapshot the composer text too, before anything can mutate it: a
-        // caption commit that lands after the user typed on must not wipe the
-        // new sentence (nor yank the caret back to 0).
         const textAtSend = text;
-        const filesToSend = fileQueue.slice();
         // Pre-uploads of these files are detached before clearFileQueue (below)
         // drops the queue's entries. The attachment send owns them then.
         const uploads: AttachmentSendJob["uploads"] = new Map();
@@ -2342,10 +2383,9 @@
             if (entry) uploads.set(item.id, entry);
         }
         // Clear the drawer up front so in-flight attachments don't look
-        // attached to the next message the user starts composing. The files
-        // are already snapshotted in filesToSend; a failure restores only the
-        // unsent ones below. clearFileQueue revokes the preview URLs it owns —
-        // restore recreates fresh ones.
+        // attached to the next message the user starts composing. What can't be
+        // sent comes back (attachmentSends.svelte.ts). clearFileQueue revokes
+        // the preview URLs it owns — restore recreates fresh ones.
         if (filesToSend.length > 0) {
             // Key on the COMPOSER (thread or room), matching getFileQueue above —
             // a thread send must clear the thread's drawer, not the room's.
@@ -2377,81 +2417,105 @@
               )
             : undefined;
 
-        // The SDK creates the local echo synchronously, so a text message shows
-        // in the timeline the moment we send it — with a retry/delete affordance
-        // there if it fails (see MessageItem). Clear the composer up front so the
-        // message isn't shown in two places and can't be sent twice by accident.
-        // A caption has no local echo until its upload finishes, so that case
-        // clears on success instead (below) and the text survives a failure.
-        if (trimmed && !useCaption)
-            clearComposerAfterSend(targetComposerKey, textAtSend);
+        const source: AttachmentSendJob["source"] = useCaption
+            ? {
+                  text: textAtSend,
+                  mentions: [...pendingMentions].filter(([token]) =>
+                      textAtSend.includes(token),
+                  ),
+              }
+            : null;
 
-        // Offline: queue the text message in the app-level outbox instead of
-        // letting the SDK create a room-blocking NOT_SENT echo. Non-thread,
-        // no-attachment text/reply only (threads + files keep their existing
-        // paths). The composer was already cleared up front (above), matching a
-        // normal send's UX.
-        if (
-            trimmed &&
-            formatted &&
-            !useCaption &&
-            filesToSend.length === 0 &&
-            !isThread &&
-            shouldQueueSend({
-                syncState: auth.syncState,
-                online: navigator.onLine,
-                roomLive,
-            })
-        ) {
-            const { html } = formatted;
-            const mentions = withReplyMention(
-                mentionsFromFormatted(formatted),
-                replyToEvent?.getSender(),
-                replyPing,
-                auth.userId,
-            );
-            const baseContent: Record<string, unknown> = replyToEvent
-                ? (buildReplyContent({
-                      replyEventId: replyToEvent.getId()!,
-                      text: trimmed,
-                      formattedText: html ?? undefined,
-                      mentions,
-                  }) as unknown as Record<string, unknown>)
-                : html
-                  ? buildFormattedContent(trimmed, html, mentions)
-                  : buildTextContent(trimmed, mentions);
-            const content = transformOutgoingContent(baseContent);
-            const sentId = new Promise<string>((resolve) =>
-                queueMessage(targetRoomId, content, resolve),
-            );
-            if (replyToEvent) onCancelReply?.();
-            createThreadArmed = false;
-            if (!roomId) onRoomSent?.(targetRoomId, trimmed, sentId);
-            isSending = false;
-            textareaEl?.focus();
-            return;
-        }
+        // Clear the composer up front, so the message isn't shown in two places
+        // and can't be sent twice by accident. The SDK creates a text's local
+        // echo synchronously, with a retry/delete affordance there if it fails
+        // (see MessageItem). A caption has its row above the box instead, and
+        // comes back when its file is not sent.
+        if (trimmed) clearComposerAfterSend(targetComposerKey, textAtSend);
 
-        // Plain text (no attachments: text + files always goes out as a
-        // caption). The SDK puts the local echo in the timeline synchronously,
-        // with its own retry/delete affordance on failure, so the composer must
+        // Plain text (text + files goes out as a caption). The composer must
         // NOT wait for the server's ack: on a slow homeserver (matrix.org) or a
         // first send that has to share room keys, that ack takes seconds and
         // blocked the next message behind a spinner. Reported in issue #40.
         let textSent: Promise<string | undefined> | null = null;
+        let queued = false;
         if (trimmed && formatted && !useCaption) {
             const { html } = formatted;
             const mentions = withReplyMention(
                 mentionsFromFormatted(formatted),
-                replyToEvent?.getSender(),
+                replyTarget?.getSender(),
                 replyPing,
                 auth.userId,
             );
-            const replyId = replyToEvent?.getId() ?? undefined;
+            const replyId = replyTarget?.getId() ?? undefined;
             const threadArmed = createThreadArmed;
             createThreadArmed = false;
+            // Build the content in-component (byte-identical to the
+            // sendReply/sendFormattedMessage/sendTextMessage wrappers, see
+            // utils/messageContent.ts), apply plugin content transforms, then
+            // send. Thread replies + captions keep their own send paths, which
+            // apply the same transforms.
+            const buildContent = () =>
+                transformOutgoingContent(
+                    replyId
+                        ? (buildReplyContent({
+                              replyEventId: replyId,
+                              text: trimmed,
+                              formattedText: html ?? undefined,
+                              mentions,
+                          }) as unknown as Record<string, unknown>)
+                        : html
+                          ? buildFormattedContent(trimmed, html, mentions)
+                          : buildTextContent(trimmed, mentions),
+                );
+            // Two reasons to hand the text to the outbox instead of the SDK.
+            // It keeps its place behind what was sent before it here: files
+            // still uploading, or texts that wait themselves. And offline the
+            // SDK would create a room-blocking NOT_SENT echo (threads and texts
+            // with a direct file keep the live path then).
+            const after = lastAttachmentSend(conversationKey) ?? undefined;
+            const hasTurn =
+                !after && !hasOutboxWaiting(targetRoomId, threadRootId);
+            const offline = shouldQueueSend({
+                syncState: auth.syncState,
+                online: navigator.onLine,
+                roomLive,
+            });
+            queued =
+                !hasTurn || (offline && !isThread && filesToSend.length === 0);
             let sent: Promise<string | undefined>;
-            if (isThread) {
+            if (queued) {
+                const content = isThread
+                    ? buildThreadReply(targetRoomId, threadRootId!, trimmed, {
+                          mentions,
+                          formattedText: html ?? undefined,
+                          transformContent: transformOutgoingContent,
+                          replyToEventId: replyId,
+                      })
+                    : buildContent();
+                sent = new Promise((resolve) =>
+                    queueMessage(
+                        targetRoomId,
+                        content,
+                        (sentEventId) => {
+                            if (
+                                threadArmed &&
+                                !destroyed &&
+                                effComposerKey === targetComposerKey
+                            )
+                                onThreadCreated?.(sentEventId);
+                            resolve(sentEventId);
+                        },
+                        {
+                            after,
+                            hideHistory:
+                                !hasTurn &&
+                                settingsState.editHistoryMode === "hidden",
+                        },
+                    ),
+                );
+                if (!after && !offline) flushRoomOutbox(targetRoomId);
+            } else if (isThread) {
                 // Thread replies always route via sendThreadReply; a reply to
                 // a specific thread message rides along as its quote target.
                 sent = sendThreadReply(
@@ -2464,23 +2528,7 @@
                     replyId,
                 ).then(() => undefined);
             } else {
-                // Build the content in-component (byte-identical to the
-                // sendReply/sendFormattedMessage/sendTextMessage wrappers, see
-                // utils/messageContent.ts), apply plugin content transforms,
-                // then send. Thread replies + captions keep their own send
-                // paths, which apply the same transforms.
-                const baseContent: Record<string, unknown> = replyId
-                    ? (buildReplyContent({
-                          replyEventId: replyId,
-                          text: trimmed,
-                          formattedText: html ?? undefined,
-                          mentions,
-                      }) as unknown as Record<string, unknown>)
-                    : html
-                      ? buildFormattedContent(trimmed, html, mentions)
-                      : buildTextContent(trimmed, mentions);
-                const content = transformOutgoingContent(baseContent);
-                sent = sendComposerContent(targetRoomId, content).then(
+                sent = sendComposerContent(targetRoomId, buildContent()).then(
                     (sentEventId) => {
                         if (threadArmed) onThreadCreated?.(sentEventId);
                         return sentEventId;
@@ -2488,99 +2536,56 @@
                 );
             }
             textSent = sent;
-            if (replyToEvent) onCancelReply?.();
+            if (replyTarget) onCancelReply?.();
             sent.catch((err) => {
                 console.error("Failed to send:", err);
                 showErrorToast(
                     matrixErrorMessage(err, t("messageInput.failedToSend")),
                 );
             });
-            if (filesToSend.length === 0) {
-                if (!roomId) onRoomSent?.(targetRoomId, trimmed, sent);
-                isSending = false;
-                await tick();
-                snapTimelineToBottom();
-                if (!destroyed && textareaEl instanceof HTMLElement)
-                    textareaEl.focus();
-                return;
-            }
         }
 
-        const job: AttachmentSendJob = {
-            composerKey: targetComposerKey,
-            roomId: targetRoomId,
-            threadRootId: threadRootId ?? null,
-            files: filesToSend,
-            uploads,
-            caption:
-                useCaption && formatted
-                    ? {
-                          body: trimmed,
-                          formattedBody: formatted.html ?? undefined,
-                          mentions: captionMentions,
-                      }
-                    : null,
-            replyToEventId: fileReplyToId,
-            galleries: !settingsState.disableGallerySend,
-            transform: transformOutgoingContent,
-        };
-        try {
-            const result = await startAttachmentSend(job).done;
-            // The caption and the reply are safely sent once their event is. As
-            // a failed echo in the timeline they stay there instead.
-            if (result.captionDone) {
-                if (fileReplyToId && replyToEvent === replyTarget)
-                    onCancelReply?.();
-                if (useCaption)
-                    clearComposerAfterSend(targetComposerKey, textAtSend);
-            }
-            if (result.status === "failed") {
-                const err = result.error;
-                console.error("Failed to send:", err);
-                showErrorToast(
-                    matrixErrorMessage(err, t("messageInput.failedToSend")),
-                    isFileTooLargeError(err) && job.threadRootId === null
+        if (filesToSend.length > 0) {
+            // It goes on without this composer, which may show another chat by
+            // the time it ends.
+            const { done } = startAttachmentSend({
+                composerKey: conversationKey,
+                roomId: targetRoomId,
+                threadRootId: threadRootId ?? null,
+                files: filesToSend,
+                uploads,
+                caption:
+                    useCaption && formatted
                         ? {
-                              label: t("messageInput.sendDirectly"),
-                              run: () =>
-                                  markQueuedFilesDirect(
-                                      targetComposerKey,
-                                      (q) => q.file.size > err.limit,
-                                  ),
+                              body: trimmed,
+                              formattedBody: formatted.html ?? undefined,
+                              mentions: captionMentions,
                           }
-                        : undefined,
-                );
-            }
-            // Put back only what was not sent. The optimistic clear revoked the
-            // originals' preview URLs, so recreate them the same way
-            // enqueueFile does. This targets the COMPOSER the send was for
-            // (thread or room), not the one the user may have switched to.
-            for (const item of result.unsent) {
-                addQueuedFile(
-                    targetComposerKey,
-                    item.file,
-                    item.name,
-                    previewUrlFor(item.file),
-                    item.direct,
-                    item.reuse,
-                    item.gif,
-                );
-            }
-            if (result.status === "sent") {
-                if (!roomId)
-                    onRoomSent?.(
-                        targetRoomId,
-                        trimmed,
-                        textSent ?? Promise.resolve(result.captionEventId),
-                    );
-                // Snap scroll to bottom after input shrinks — prevents content from drifting up
-                await tick();
-                snapTimelineToBottom();
-            }
-        } finally {
-            isSending = false;
-            textareaEl?.focus();
+                        : null,
+                source,
+                replyToEventId: fileReplyToId,
+                replyPing,
+                galleries: !settingsState.disableGallerySend,
+                transform: transformOutgoingContent,
+            });
+            if (fileReplyToId) onCancelReply?.();
+            textSent ??= done.then((result) => result.captionEventId);
         }
+        if (isDraftRoom)
+            onRoomSent?.(targetRoomId, trimmed, textSent ?? undefined);
+        isSending = false;
+        await tick();
+        // Snap scroll to bottom after the input shrinks, and to the new message.
+        // A queued text is not in the timeline yet.
+        if (!queued || filesToSend.length > 0) snapTimelineToBottom();
+        // Not on touch after a file, where focusing would open the keyboard
+        // unasked.
+        if (
+            !destroyed &&
+            textareaEl instanceof HTMLElement &&
+            (filesToSend.length === 0 || !interfaceState.isMobile)
+        )
+            textareaEl.focus();
     }
 
     function onKeydown(e: KeyboardEvent) {
@@ -3169,9 +3174,17 @@
         syncFromEditor();
     }
 
+    let sendingFromButton = false;
+
     async function sendFromButton() {
-        await commitPendingComposition();
-        await send();
+        sendingFromButton = true;
+        try {
+            await commitPendingComposition();
+            await send();
+        } finally {
+            sendingFromButton = false;
+            if (!composing) placeHeldRestores();
+        }
     }
 
     function onCompositionEnd() {
@@ -3181,7 +3194,9 @@
         // fires it after. The microtask runs after that trailing input event
         // and before any click that follows, so both orders end up synced.
         queueMicrotask(() => {
-            if (!composing) syncFromEditor();
+            if (composing) return;
+            syncFromEditor();
+            if (!sendingFromButton) placeHeldRestores();
         });
     }
 
