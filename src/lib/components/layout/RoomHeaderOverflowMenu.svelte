@@ -5,6 +5,16 @@
     import BottomSheet from "$lib/components/ui/BottomSheet.svelte";
     import { focusTrap } from "$lib/actions/focusTrap";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadNotificationsPanel,
+        loadPinnedMessagesPanel,
+        loadRoomMediaPanel,
+        loadRoomSettings,
+        loadThreadsListPanel,
+        loadWidgetsPanel,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
     import {
         roomHeaderMenuRows,
         type RoomHeaderMenuKey,
@@ -85,6 +95,21 @@
         members: Users,
         widgets: LayoutGrid,
     };
+
+    // The panel each row opens. The member list loads with the room itself.
+    const LOADERS: Partial<Record<RoomHeaderMenuKey, () => Promise<unknown>>> =
+        {
+            threads: loadThreadsListPanel,
+            pinned: loadPinnedMessagesPanel,
+            notifications: loadNotificationsPanel,
+            media: loadRoomMediaPanel,
+            widgets: loadWidgetsPanel,
+        };
+
+    function warmRow(key: RoomHeaderMenuKey) {
+        const load = LOADERS[key];
+        if (load) warmView(load);
+    }
 
     // What each row's badge is counting, for screen readers. The visible pill
     // is a bare number, which on its own announces as "Threads, 3".
@@ -168,6 +193,7 @@
             <button
                 role="menuitemcheckbox"
                 aria-checked={row.active}
+                use:jumpIntent={() => warmRow(row.key)}
                 onclick={() => choose(row.key)}
                 class="w-full flex items-center gap-3 px-4 {anchor
                     ? 'py-2'
@@ -237,6 +263,7 @@
             <div role="separator" class="my-1 h-px bg-zam-divider"></div>
             <button
                 role="menuitem"
+                use:jumpIntent={() => warmView(loadRoomSettings)}
                 onclick={openSettings}
                 class="w-full flex items-center gap-3 px-4 {anchor
                     ? 'py-2'

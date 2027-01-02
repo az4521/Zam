@@ -5,6 +5,11 @@
     import { Hash, Menu, Settings } from "lucide-svelte";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import RoomlessTools from "$lib/components/layout/RoomlessTools.svelte";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadRoomSettings,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
     import {
         roomsState,
         setActiveRoom,
@@ -148,6 +153,7 @@
     {#if settingsSpace}
         {@const space = settingsSpace}
         <button
+            use:jumpIntent={() => warmView(loadRoomSettings)}
             onclick={() => onOpenSettings(space)}
             class="icon-button p-2 shrink-0"
             title={t("roomList.spaceSettings")}
@@ -237,6 +243,8 @@
                                     >
                                 </button>
                                 <button
+                                    use:jumpIntent={() =>
+                                        warmView(loadRoomSettings)}
                                     onclick={() => onOpenSettings(room)}
                                     class="icon-button p-2 shrink-0"
                                     title={t("roomList.roomSettings")}
@@ -381,6 +389,8 @@
                             >
                             {#if manageable}
                                 <button
+                                    use:jumpIntent={() =>
+                                        warmView(loadRoomSettings)}
                                     onclick={() => onOpenSettings(manageable)}
                                     class="icon-button p-2 shrink-0"
                                     title={t("roomList.spaceSettings")}

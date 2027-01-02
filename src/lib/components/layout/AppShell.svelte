@@ -29,51 +29,45 @@
         firstScreenShown,
         launchPictureAllowed,
     } from "$lib/utils/launchPicture";
-    // Modal-only components are fetched on first open. The promise is cached
-    // so reopening does not re-enter the loader; a failed load is retried.
-    function lazy<T>(load: () => Promise<T>): () => Promise<T> {
-        let pending: Promise<T> | null = null;
-        return () =>
-            (pending ??= load().catch((e) => {
-                pending = null;
-                throw e;
-            }));
-    }
+    import { lazyOnce } from "$lib/utils/lazyOnce";
+    import {
+        loadAppSettings,
+        loadInboxPanel,
+        loadMessageSearchPanel,
+        loadRoomlessNotifications,
+        loadRoomSettings,
+    } from "$lib/components/layout/viewLoaders";
 
-    const loadAppSettings = lazy(
-        () => import("$lib/components/layout/AppSettings.svelte"),
-    );
-    const loadRoomSettings = lazy(
-        () => import("$lib/components/layout/RoomSettings.svelte"),
-    );
-    const loadVerificationModal = lazy(
+    // Modal-only components are fetched on first open. Those that open from a
+    // button that loads them ahead are in viewLoaders.ts.
+    const loadVerificationModal = lazyOnce(
         () => import("$lib/components/layout/VerificationModal.svelte"),
     );
-    const loadEncryptionSetupDialog = lazy(
+    const loadEncryptionSetupDialog = lazyOnce(
         () => import("$lib/components/layout/EncryptionSetupDialog.svelte"),
     );
-    const loadInviteModal = lazy(
+    const loadInviteModal = lazyOnce(
         () => import("$lib/components/layout/InviteModal.svelte"),
     );
-    const loadCreatePollDialog = lazy(
+    const loadCreatePollDialog = lazyOnce(
         () => import("$lib/components/messages/CreatePollDialog.svelte"),
     );
-    const loadCreatePackImageDialog = lazy(
+    const loadCreatePackImageDialog = lazyOnce(
         () => import("$lib/components/layout/CreatePackImageDialog.svelte"),
     );
-    const loadGameInviteDialog = lazy(
+    const loadGameInviteDialog = lazyOnce(
         () => import("$lib/components/messages/GameInviteDialog.svelte"),
     );
-    const loadShareLocationDialog = lazy(
+    const loadShareLocationDialog = lazyOnce(
         () => import("$lib/components/messages/ShareLocationDialog.svelte"),
     );
-    const loadShareTargetSheet = lazy(
+    const loadShareTargetSheet = lazyOnce(
         () => import("$lib/components/messages/ShareTargetSheet.svelte"),
     );
-    const loadAddWidgetDialog = lazy(
+    const loadAddWidgetDialog = lazyOnce(
         () => import("$lib/components/layout/AddWidgetDialog.svelte"),
     );
-    const loadWidgetLaunchAddDialog = lazy(
+    const loadWidgetLaunchAddDialog = lazyOnce(
         () => import("$lib/components/layout/WidgetLaunchAddDialog.svelte"),
     );
     // After a widget is added, show the widgets panel so the new one is visible.
@@ -82,40 +76,31 @@
         if (interfaceState.sidebar !== "widgets")
             openSidebar("widgets", () => {});
     }
-    const loadWhatsNewModal = lazy(
+    const loadWhatsNewModal = lazyOnce(
         () => import("$lib/components/layout/WhatsNewModal.svelte"),
     );
-    const loadDraftDmView = lazy(
+    const loadDraftDmView = lazyOnce(
         () => import("$lib/components/layout/DraftDmView.svelte"),
     );
-    const loadCallView = lazy(
+    const loadCallView = lazyOnce(
         () => import("$lib/components/layout/CallView.svelte"),
     );
-    const loadMessageSearchPanel = lazy(
-        () => import("$lib/components/layout/MessageSearchPanel.svelte"),
-    );
-    const loadInboxPanel = lazy(
-        () => import("$lib/components/layout/InboxPanel.svelte"),
-    );
-    const loadSpaceLandingPanel = lazy(
+    const loadSpaceLandingPanel = lazyOnce(
         () => import("./SpaceLandingPanel.svelte"),
     );
-    const loadRoomlessNotifications = lazy(
-        () => import("./RoomlessNotifications.svelte"),
-    );
-    const loadHomeLandingPanel = lazy(
+    const loadHomeLandingPanel = lazyOnce(
         () => import("./HomeLandingPanel.svelte"),
     );
-    const loadQuickSwitcher = lazy(
+    const loadQuickSwitcher = lazyOnce(
         () => import("$lib/components/layout/QuickSwitcher.svelte"),
     );
-    const loadKeyboardShortcutsDialog = lazy(
+    const loadKeyboardShortcutsDialog = lazyOnce(
         () => import("$lib/components/keybinds/KeyboardShortcutsDialog.svelte"),
     );
-    const loadPluginPopoverHost = lazy(
+    const loadPluginPopoverHost = lazyOnce(
         () => import("$lib/components/plugins/PluginPopoverHost.svelte"),
     );
-    const loadCallPipOverlay = lazy(
+    const loadCallPipOverlay = lazyOnce(
         () => import("$lib/components/layout/CallPipOverlay.svelte"),
     );
 

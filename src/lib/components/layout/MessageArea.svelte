@@ -19,35 +19,20 @@
     import MemberList from "$lib/components/layout/MemberList.svelte";
     import DebugEventItem from "$lib/components/debug/DebugEventItem.svelte";
 
-    function lazy<T>(load: () => Promise<T>): () => Promise<T> {
-        let pending: Promise<T> | null = null;
-        return () =>
-            (pending ??= load().catch((e) => {
-                pending = null;
-                throw e;
-            }));
-    }
+    import { lazyOnce } from "$lib/utils/lazyOnce";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadMessageSearchPanel,
+        loadNotificationsPanel,
+        loadPinnedMessagesPanel,
+        loadRoomMediaPanel,
+        loadThreadsListPanel,
+        loadWidgetsPanel,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
 
-    const loadDebugPanel = lazy(
+    const loadDebugPanel = lazyOnce(
         () => import("$lib/components/debug/DebugPanel.svelte"),
-    );
-    const loadPinnedMessagesPanel = lazy(
-        () => import("$lib/components/layout/PinnedMessagesPanel.svelte"),
-    );
-    const loadNotificationsPanel = lazy(
-        () => import("$lib/components/layout/NotificationsPanel.svelte"),
-    );
-    const loadMessageSearchPanel = lazy(
-        () => import("$lib/components/layout/MessageSearchPanel.svelte"),
-    );
-    const loadThreadsListPanel = lazy(
-        () => import("$lib/components/layout/ThreadsListPanel.svelte"),
-    );
-    const loadRoomMediaPanel = lazy(
-        () => import("$lib/components/layout/RoomMediaPanel.svelte"),
-    );
-    const loadWidgetsPanel = lazy(
-        () => import("$lib/components/layout/WidgetsPanel.svelte"),
     );
     import {
         isClassicRoomList,
@@ -4754,6 +4739,7 @@
             <!-- Search messages button -->
             {#if !searchState.unsupported}
                 <button
+                    use:jumpIntent={() => warmView(loadMessageSearchPanel)}
                     onclick={() => toggleSidebar("search")}
                     class="{headerButton} transition-colors flex-shrink-0 {showSearchPanel
                         ? 'text-zam-accent bg-zam-messageHover'
@@ -4770,6 +4756,7 @@
                 {#if headerInlineKeys.has("threads")}
                     <!-- Threads list button -->
                     <button
+                        use:jumpIntent={() => warmView(loadThreadsListPanel)}
                         onclick={() => toggleSidebar("threads")}
                         class="relative p-1.5 rounded transition-colors {showThreadsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4796,6 +4783,7 @@
                 {#if headerInlineKeys.has("pinned")}
                     <!-- Pinned messages button -->
                     <button
+                        use:jumpIntent={() => warmView(loadPinnedMessagesPanel)}
                         onclick={() => toggleSidebar("pinned")}
                         class="p-1.5 rounded transition-colors {showPinnedPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4812,6 +4800,7 @@
                 {#if headerInlineKeys.has("notifications")}
                     <!-- Notifications inbox button -->
                     <button
+                        use:jumpIntent={() => warmView(loadNotificationsPanel)}
                         onclick={() => toggleSidebar("notifications")}
                         class="p-1.5 rounded transition-colors {showNotificationsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4824,6 +4813,7 @@
                 {#if headerInlineKeys.has("media")}
                     <!-- Media and files browser -->
                     <button
+                        use:jumpIntent={() => warmView(loadRoomMediaPanel)}
                         onclick={() => toggleSidebar("media")}
                         class="p-1.5 rounded transition-colors {showMediaPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4849,6 +4839,7 @@
                 {#if headerInlineKeys.has("widgets")}
                     <!-- Room widgets (desktop only; mobile has a row in the "⋯" sheet) -->
                     <button
+                        use:jumpIntent={() => warmView(loadWidgetsPanel)}
                         onclick={() => toggleSidebar("widgets")}
                         class="relative p-1.5 rounded transition-colors {showWidgetsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
