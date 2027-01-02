@@ -7,7 +7,10 @@ const sdk = vi.hoisted(() => ({
     started: [] as string[],
     /** Rooms whose prefetch brought messages. */
     loaded: new Set<string>(),
-    settle: new Map<string, { resolve(): void; reject(err: unknown): void }>(),
+    settle: new Map<
+        string,
+        { resolve(loaded?: boolean): void; reject(err: unknown): void }
+    >(),
 }));
 
 vi.mock("$lib/matrix/client", () => ({
@@ -21,8 +24,8 @@ vi.mock("$lib/matrix/client", () => ({
         sdk.started.push(roomId);
         return new Promise<void>((resolve, reject) =>
             sdk.settle.set(roomId, {
-                resolve() {
-                    sdk.loaded.add(roomId);
+                resolve(loaded = true) {
+                    if (loaded) sdk.loaded.add(roomId);
                     resolve();
                 },
                 reject,
@@ -104,10 +107,13 @@ describe("visible rooms", () => {
         expect(sdk.started).toEqual(["!a", "!b", "!c"]);
     });
 
-    it("waits before the next room after a failure", async () => {
+    it.each([
+        ["an error", () => sdk.settle.get("!a")!.reject(new TypeError())],
+        ["nothing loaded", () => sdk.settle.get("!a")!.resolve(false)],
+    ])("waits before the next room after %s", async (_name, fail) => {
         report(["!a", "!b", "!c"].map(addRow), true);
         await vi.advanceTimersByTimeAsync(PREFETCH_SETTLE_MS);
-        sdk.settle.get("!a")!.reject(new TypeError("Failed to fetch"));
+        fail();
         await vi.advanceTimersByTimeAsync(PREFETCH_SETTLE_MS - 1);
         expect(sdk.started).toEqual(["!a", "!b"]);
         await vi.advanceTimersByTimeAsync(1);
