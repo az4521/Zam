@@ -1484,6 +1484,17 @@
         setCaretOffset(caretOffset);
     }
 
+    // The voice recorder takes the message box's place, and a new, empty box
+    // comes after it. Show the text in it, or the first key would replace it.
+    $effect(() => {
+        if (!textareaEl) return;
+        untrack(() => {
+            if (document.activeElement === textareaEl)
+                renderComposer(text.length);
+            else drawComposer();
+        });
+    });
+
     // Redraw a draft when "Hide emoji codes" changes. The caret is left alone:
     // focus is in the settings then.
     $effect(() => {
