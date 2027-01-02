@@ -1007,15 +1007,15 @@
             c.info?.mimetype,
             (c.filename ?? c.body) as string | undefined,
         );
-        // A small photo's tile already loaded the original.
-        const small = originalBeatsServerThumb(c.info);
         return {
             src: mxcToHttp(c.url as string) ?? "",
             alt: (c.filename ?? c.body ?? "") as string,
             placeholders: [
-                isGifUpload || skipThumb || small
+                isGifUpload || skipThumb
                     ? null
-                    : mxcToHttp(c.url as string, 800, 600, "scale"),
+                    : originalBeatsServerThumb(c.info)
+                      ? mxcToHttp(c.url as string)
+                      : mxcToHttp(c.url as string, 800, 600, "scale"),
                 sender?.kind === "plain" &&
                 senderStandInPays(c.info, !isGifUpload && !skipThumb)
                     ? mxcToHttp(sender.mxc)
@@ -2962,8 +2962,10 @@
     // Lightbox stand-ins, best first. Unencrypted: the server's thumbnail (most
     // likely cached from the tile) over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
-    // decrypted again), then the sender's. A GIF's tile already loads the
-    // original, so it adds nothing.
+    // decrypted again), then the sender's. A small photo is its own stand-in:
+    // without cache headers from the server the viewer's <img> loads the file
+    // again, while a background shows the copy the tile has in memory. A GIF's
+    // tile loads the original too, but would play twice.
     const lightboxPlaceholders = $derived.by(() => {
         if (content?.file)
             return [
@@ -2973,7 +2975,10 @@
                 senderThumbUrl,
             ];
         const server = imageThumbUrl() ?? oversizedServerThumb;
-        return [server !== imageFullUrl() ? server : null, senderThumbUrl];
+        return [
+            server !== imageFullUrl() || serverCopyShown ? server : null,
+            senderThumbUrl,
+        ];
     });
 
     /** The original behind the image tile, for the desktop right-click
