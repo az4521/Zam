@@ -706,6 +706,13 @@
     const keptPreview = $derived(
         imageKey ? mediaPreviewUrl(learnedMediaPreview(imageKey)) : null,
     );
+    // Fills the frame the way the 32 px thumbnail does: in a card without og
+    // dims the frame's shape is not the picture's.
+    const keptStyle = $derived(
+        keptPreview
+            ? `${placeholderStyle([keptPreview])} background-size: cover; background-position: center;`
+            : "",
+    );
     const learnedImage = $derived(
         learnedMediaSize(imageKey ?? preview?.imageUrl),
     );
@@ -1682,7 +1689,7 @@
             class="block bg-black/10 {box ? '' : `w-full ${unsizedClass}`}"
             style={(box
                 ? `width: ${box.width}px; max-width: 100%; aspect-ratio: ${box.width} / ${box.height}; `
-                : "") + placeholderStyle([keptPreview])}
+                : "") + keptStyle}
         ></span>
         <LoadingRim progress={null} />
     </span>
@@ -1703,9 +1710,7 @@
          dropped once the fade has run. -->
     <span
         class="relative overflow-hidden {frameClass}"
-        style={lqipGoneSrc === previewImageSrc
-            ? ""
-            : placeholderStyle([keptPreview])}
+        style={lqipGoneSrc === previewImageSrc ? "" : keptStyle}
     >
         {#if showLqip && lqipSrc}
             <img
