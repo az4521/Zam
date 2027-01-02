@@ -814,18 +814,20 @@ describe("the receiver's disk", () => {
         const SFU_LIMIT = 16 * 1024 * 1024;
         const blocks = 170;
         const size = blocks * BLOCK_SIZE;
+        let blocksRead = 0;
+        let newestSent = -1;
         // Zeros, read a block at a time: the file itself is never in memory.
         const file = {
             size,
-            slice: (from: number, to: number) => ({
-                arrayBuffer: async () => new ArrayBuffer(to - from),
-            }),
+            slice: (from: number, to: number) => {
+                blocksRead++;
+                return { arrayBuffer: async () => new ArrayBuffer(to - from) };
+            },
         } as unknown as Blob;
         const { key } = await generateTransferKey();
         const queue: { block: number; bytes: number }[] = [];
         let queued = 0;
         let mostQueued = 0;
-        let lastSend = Date.now();
         let onPacket = (_: Uint8Array): void => {};
         const sender = new BlockSender(
             file,
@@ -833,9 +835,9 @@ describe("the receiver's disk", () => {
             "t",
             {
                 send: async (p) => {
-                    lastSend = Date.now();
                     const d = decodePacket(p);
                     if (d?.kind !== "data") return;
+                    newestSent = Math.max(newestSent, d.data.block);
                     queue.push({ block: d.data.block, bytes: p.length });
                     queued += p.length;
                     mostQueued = Math.max(mostQueued, queued);
@@ -853,11 +855,11 @@ describe("the receiver's disk", () => {
             onPacket(encodeAckPacket({ contiguous: 0, have: [] }));
             await until(() => queue.length > 0);
             for (let block = 0; block < blocks; block++) {
-                // The sender has put out all its window lets it.
+                // The sender has put out all its window lets it: it reads the
+                // next block right after the last one went out, unless the
+                // window is full. A pause proves nothing on a busy machine.
                 await until(
-                    () =>
-                        queue.some((q) => q.block === block) &&
-                        Date.now() - lastSend >= 10,
+                    () => newestSent >= block && newestSent === blocksRead - 1,
                 );
                 while (queue[0]?.block === block)
                     queued -= queue.shift()!.bytes;

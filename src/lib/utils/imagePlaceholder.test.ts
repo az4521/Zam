@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeholderStyle } from "./imagePlaceholder";
+import { hasSharpSenderThumb, placeholderStyle } from "./imagePlaceholder";
 
 describe("placeholderStyle", () => {
     it("layers the URLs best first", () => {
@@ -38,5 +38,23 @@ describe("placeholderStyle", () => {
         expect(
             placeholderStyle(['data:image/bmp;base64,AA");color:red;x("']),
         ).toBe("");
+    });
+});
+
+describe("hasSharpSenderThumb", () => {
+    const info = (w: unknown, h: unknown) => ({ thumbnail_info: { w, h } });
+
+    it("is true from 600 px on either side", () => {
+        expect(hasSharpSenderThumb(info(640, 480))).toBe(true);
+        expect(hasSharpSenderThumb(info(300, 600))).toBe(true);
+        expect(hasSharpSenderThumb(info(256, 192))).toBe(false);
+    });
+
+    it("trusts nothing but real numbers", () => {
+        expect(hasSharpSenderThumb(info("640", "480"))).toBe(false);
+        expect(hasSharpSenderThumb(info(NaN, Infinity))).toBe(false);
+        expect(hasSharpSenderThumb({ thumbnail_info: null })).toBe(false);
+        expect(hasSharpSenderThumb({})).toBe(false);
+        expect(hasSharpSenderThumb(null)).toBe(false);
     });
 });

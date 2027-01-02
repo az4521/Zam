@@ -107,6 +107,63 @@ export function choosePrefix(
     return best;
 }
 
+/**
+ * Whether the bytes so far hold a first version of every coefficient, so that
+ * a decode of them is coarse but complete: no component and no frequency is
+ * missing. Works on a file that is still arriving.
+ *
+ * Progressive: every component has had coefficients 0 to 63 in first scans
+ * (`ah` 0) that are complete, which a scan is once a marker follows it.
+ * Baseline: true from the first scan header on, as its rows are final when they
+ * are drawn and the rest stays transparent.
+ */
+export function jpegFirstPassDone(bytes: Uint8Array): boolean {
+    const len = bytes.length;
+    if (len < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+    let frameIds: number[] | null = null;
+    let baseline = false;
+    // Coefficients still without a first version, per component.
+    const missing = new Map<number, Set<number>>();
+    let p = 2;
+    while (p < len) {
+        if (bytes[p] !== 0xff) return false;
+        while (p < len && bytes[p] === 0xff) p++; // the 0xFF and fill bytes
+        if (p >= len) return false;
+        const m = bytes[p++];
+        if (m === 0xd9) return false; // EOI
+        if (m === 0x01 || m === 0xd8 || (m >= 0xd0 && m <= 0xd7)) continue;
+        if (m === 0xda && baseline) return true;
+        if (p + 2 > len) return false;
+        const segLen = (bytes[p] << 8) | bytes[p + 1];
+        const body = p + 2;
+        const segEnd = p + segLen;
+        if (segLen < 2 || segEnd > len) return false;
+        p = segEnd;
+        if (isSofMarker(m)) {
+            if (frameIds || m > 0xc2) return false;
+            frameIds = parseFrameIds(bytes, body, segEnd);
+            if (!frameIds) return false;
+            baseline = m !== 0xc2;
+            for (const id of frameIds)
+                missing.set(id, new Set(Array(64).keys()));
+        } else if (m === 0xda) {
+            if (!frameIds) return false;
+            const scan = parseScanHeader(bytes, body, segEnd, frameIds);
+            if (!scan) return false;
+            p = skipEntropyData(bytes, segEnd);
+            if (p < 0) return false; // still arriving
+            if (scan.ah !== 0) continue;
+            for (const id of scan.componentIds) {
+                const left = missing.get(id);
+                for (let k = scan.ss; k <= scan.se; k++) left?.delete(k);
+                if (left?.size === 0) missing.delete(id);
+            }
+            if (missing.size === 0) return true;
+        }
+    }
+    return false;
+}
+
 function isSofMarker(m: number): boolean {
     return m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
 }

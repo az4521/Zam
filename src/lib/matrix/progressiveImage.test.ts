@@ -40,6 +40,9 @@ import {
     loadImageProgressively,
     PROGRESSIVE_IMAGE_MIN_BYTES,
 } from "./progressiveImage";
+import { jpegToProgressive } from "$lib/utils/jpegProgressive";
+import { FIXTURES } from "$lib/utils/jpegProgressive.fixtures";
+import { progressiveScanEnds } from "$lib/utils/jpegScans";
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -214,5 +217,145 @@ describe("loadImageProgressively", () => {
         await vi.waitFor(() => expect(shown).toContain(30));
         chunks.end();
         expect((await done).size).toBe(30);
+    });
+});
+
+describe("what a preview decodes", () => {
+    /** SOI and a baseline frame header: all the size reader needs. */
+    const header = (w: number, h: number) =>
+        new Uint8Array([
+            0xff,
+            0xd8,
+            0xff,
+            0xc0,
+            0x00,
+            0x08,
+            0x08,
+            h >> 8,
+            h & 0xff,
+            w >> 8,
+            w & 0xff,
+            0x01,
+        ]);
+
+    type Init = { desiredWidth?: number; desiredHeight?: number };
+    /** Every decoder made, the streamed one (always the first) included. */
+    let inits: Init[] = [];
+    /** Answers each decode at once with a partial frame. */
+    class RecordingDecoder {
+        constructor(init: Init) {
+            inits.push(init);
+        }
+        async decode(o: { completeFramesOnly?: boolean }) {
+            if (o.completeFramesOnly !== false) return new Promise(() => {});
+            return { image: { duration: null, close() {} }, complete: false };
+        }
+        close() {}
+    }
+    const sizes = () =>
+        inits.slice(1).map((i) => [i.desiredWidth, i.desiredHeight]);
+
+    function start(
+        opts: Partial<Parameters<typeof loadImageProgressively>[1]>,
+    ) {
+        inits = [];
+        vi.stubGlobal("ImageDecoder", RecordingDecoder);
+        vi.stubGlobal("screen", { width: 3840, height: 2160 });
+        vi.stubGlobal("devicePixelRatio", 1);
+        const onPreview = vi.fn();
+        const done = loadImageProgressively("https://hs/x", {
+            mimetype: "image/jpeg",
+            onPreview,
+            ...opts,
+        });
+        return { done, onPreview };
+    }
+
+    it("decodes a tile preview for the tile's box", async () => {
+        const { done } = start({ previewBox: () => ({ w: 1024, h: 768 }) });
+        chunks.push(header(4032, 3024));
+        await vi.waitFor(() => expect(sizes()).toEqual([[1512, 1134]]));
+        chunks.end();
+        await done;
+    });
+
+    it("keeps the screen rule without a box", async () => {
+        for (const opts of [{}, { previewBox: () => null }]) {
+            const { done } = start(opts);
+            chunks.push(header(4032, 3024));
+            await vi.waitFor(() =>
+                expect(sizes()).toEqual([[undefined, undefined]]),
+            );
+            chunks.end();
+            await done;
+        }
+    });
+
+    it("a box that changes takes effect with the next snapshot", async () => {
+        let box: { w: number; h: number } | null = { w: 1024, h: 768 };
+        const { done } = start({ previewBox: () => box });
+        chunks.push(header(4032, 3024));
+        await vi.waitFor(() => expect(sizes()).toHaveLength(1));
+        box = null;
+        chunks.push(new Uint8Array(10));
+        await vi.waitFor(() =>
+            expect(sizes()).toEqual([
+                [1512, 1134],
+                [undefined, undefined],
+            ]),
+        );
+        chunks.end();
+        await done;
+    });
+
+    it("holdCoarse draws nothing until the first pass is done, then draws", async () => {
+        const jpeg = jpegToProgressive(
+            Uint8Array.from(Buffer.from(FIXTURES.ycc420, "base64")),
+        )!;
+        const cut = progressiveScanEnds(jpeg)![4];
+        const { done, onPreview } = start({ holdCoarse: true });
+        chunks.push(jpeg.slice(0, cut));
+        await new Promise((r) => setTimeout(r, 250));
+        expect(inits).toHaveLength(1);
+        expect(onPreview).not.toHaveBeenCalled();
+        chunks.push(jpeg.slice(cut, cut + 2));
+        await vi.waitFor(() => expect(onPreview).toHaveBeenCalledTimes(1));
+        chunks.push(jpeg.slice(cut + 2));
+        await vi.waitFor(() => expect(onPreview).toHaveBeenCalledTimes(2));
+        chunks.end();
+        expect((await done).size).toBe(jpeg.length);
+    });
+
+    it("holdCoarse still plays a GIF once frame 0 is whole", async () => {
+        // Frame 0 is whole from the second chunk on.
+        const held = { closed: 0 };
+        class TwoStepDecoder extends FakeAnimatedDecoder {
+            async decode(o: {
+                frameIndex: number;
+                completeFramesOnly?: boolean;
+            }) {
+                const r = await super.decode(o);
+                if (o.completeFramesOnly !== false) return r;
+                const complete = held.closed > 0;
+                r.image.close = () => void held.closed++;
+                return { image: { ...r.image, partial: !complete }, complete };
+            }
+        }
+        vi.stubGlobal("ImageDecoder", TwoStepDecoder);
+        const shown: { id: number; partial?: boolean }[] = [];
+        const done = loadImageProgressively("https://hs/x", {
+            mimetype: "image/gif",
+            holdCoarse: true,
+            onPreview: (f) =>
+                shown.push(f as unknown as { id: number; partial?: boolean }),
+        });
+        chunks.push(new Uint8Array([1]));
+        await vi.waitFor(() => expect(held.closed).toBe(1));
+        expect(shown).toEqual([]);
+        chunks.push(new Uint8Array([2]));
+        await vi.waitFor(() => expect(shown.map((f) => f.id)).toEqual([0, 1]));
+        expect(shown[0].partial).toBe(false);
+        chunks.end();
+        await done;
     });
 });
