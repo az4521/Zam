@@ -179,6 +179,16 @@ describe("parseStateAnswer", () => {
         );
         expect(events?.map((e) => e.state_key)).toEqual(["", "board"]);
     });
+
+    it("returns an event once that the server sent for a key and for *", () => {
+        const member = st("m.room.member", "@u:example.org");
+        expect(
+            parseStateAnswer(
+                answer({ [ROOM]: [create, member, create, member] }),
+                ROOM,
+            ),
+        ).toEqual([create, member]);
+    });
 });
 
 describe("createStateReader", () => {
@@ -394,6 +404,29 @@ describe("createStateReader", () => {
         expect(after.some((e) => e.type === "full")).toBe(true);
         held.resolve([create]);
         expect(await before).toEqual([create]);
+        expect(fetchFull).toHaveBeenCalledTimes(2);
+    });
+
+    it("a read that fails after forget leaves the newer one shared", async () => {
+        const old = deferred<ServerStateEvent[]>();
+        const newer = deferred<ServerStateEvent[]>();
+        const { reader, fetchFull } = setup({
+            fetchFiltered: async () => {
+                throw new Error("unrecognized");
+            },
+            isUnsupported: () => true,
+        });
+        fetchFull.mockReturnValueOnce(old.promise);
+        fetchFull.mockReturnValueOnce(newer.promise);
+        const first = reader.read(ROOM, BOARD, undefined);
+        await settle();
+        reader.forget(ROOM);
+        const second = reader.read(ROOM, BOARD, undefined);
+        old.reject(new Error("offline"));
+        await expect(first).rejects.toThrow("offline");
+        const third = reader.read(ROOM, BOARD, undefined);
+        newer.resolve([create]);
+        expect(await third).toBe(await second);
         expect(fetchFull).toHaveBeenCalledTimes(2);
     });
 });

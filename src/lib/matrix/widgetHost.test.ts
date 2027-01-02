@@ -20,10 +20,12 @@ import {
 } from "matrix-widget-api";
 
 const fakeClient = new EventEmitter();
+/** The client in use, which a test can replace (an account switch). */
+let activeClient = fakeClient;
 
 vi.mock("$lib/matrix/runtime", () => ({
     captureClient: () => ({ client: fakeClient, generation: 1 }),
-    getClient: () => fakeClient,
+    getClient: () => activeClient,
     ownedClient: () => fakeClient,
     // A test can pass another client as the owner (see the backfill cache tests).
     ownedClientOrThrow: (owner?: { client?: unknown }) =>
@@ -614,6 +616,8 @@ describe("ZamWidgetDriver across rooms", () => {
     });
 
     afterEach(() => {
+        activeClient = fakeClient;
+        vi.useRealTimers();
         for (const k of [
             "getRooms",
             "getRoom",
@@ -882,6 +886,54 @@ describe("ZamWidgetDriver across rooms", () => {
         );
         expect((await read())[0].content).toEqual({ title: "second" });
         expect(authedRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it("sends no queued state read once the client was replaced", async () => {
+        const { authedRequest } = answerFiltered();
+        const answer = await authedRequest();
+        authedRequest.mockClear();
+        let release = () => {};
+        authedRequest.mockReturnValueOnce(
+            new Promise((resolve) => (release = () => resolve(answer))),
+        );
+        const d = driver();
+        d.noteNamedRooms([OTHER]);
+        const first = d.readRoomState(
+            ROOM,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        await Promise.resolve();
+        const queued = d.readRoomState(
+            OTHER,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        activeClient = new EventEmitter();
+        release();
+        await Promise.all([first, queued]);
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+        expect(fake.roomState).not.toHaveBeenCalled();
+    });
+
+    it("gives up on a full state download that hangs", async () => {
+        vi.useFakeTimers();
+        stateByRoom.set(ROOM, [
+            { type: "net.nordeck.whiteboard", state_key: "b", content: {} },
+        ]);
+        const download = fake.roomState;
+        fake.roomState = vi.fn(() => new Promise(() => {}));
+        const d = driver();
+        const hung = d.readRoomState(ROOM, "net.nordeck.whiteboard", undefined);
+        await vi.advanceTimersByTimeAsync(180_000);
+        expect(await hung).toEqual([]);
+        fake.roomState = download;
+        const again = await d.readRoomState(
+            ROOM,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        expect(again).toHaveLength(1);
     });
 
     it("answers nothing for an uncovered room's state", async () => {

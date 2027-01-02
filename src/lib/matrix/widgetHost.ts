@@ -70,6 +70,7 @@ import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { bypassProxyFor, configuredRtcFoci } from "$lib/matrix/livekitCall";
 import { readStateOnce } from "$lib/matrix/slidingSync";
 import { isSlidingSyncUnsupportedError } from "$lib/utils/slidingSyncHelpers";
+import { raceWithTimeout } from "$lib/utils/fullIndexProgress";
 import { mxcToHttp, fetchMediaBytes, uploadContent } from "$lib/matrix/media";
 import { widgetUploadBodyToFile } from "$lib/utils/widgetUpload";
 import {
@@ -223,6 +224,12 @@ export function filterStateEvents(
 const STATE_FETCH_TTL_MS = 2000;
 /** Full room states downloaded at once, when the server gives no filtered one. */
 const MAX_STATE_READS = 4;
+/**
+ * The SDK sets no limit for a full state download. One that hangs would hold
+ * its slot and every later read of its room, for all widgets. Long enough for
+ * a big room on a slow connection.
+ */
+const FULL_STATE_TIMEOUT_MS = 180_000;
 
 /**
  * Runs tasks with at most `max` in flight; the rest wait in order. Pure, so
@@ -282,7 +289,10 @@ function stateReader(client: MatrixClient): StateReader {
             fetchFull: (roomId) =>
                 limit(async () => {
                     assertInUse();
-                    return client.roomState(roomId);
+                    return raceWithTimeout(
+                        client.roomState(roomId),
+                        FULL_STATE_TIMEOUT_MS,
+                    );
                 }),
             isUnsupported: isSlidingSyncUnsupportedError,
             ttlMs: STATE_FETCH_TTL_MS,
@@ -1113,6 +1123,8 @@ export class ZamWidgetDriver extends WidgetDriver {
                 undefined,
                 reason ? { reason } : undefined,
             );
+            // The redacted event can be room state.
+            stateReader(client).forget(target);
             return { roomId: target, eventId: redacted.event_id };
         }
         const res =

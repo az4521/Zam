@@ -83,8 +83,17 @@ export function parseStateAnswer(
     )?.rooms;
     const state = rooms?.[roomId]?.required_state;
     if (!Array.isArray(state)) return null;
-    const events = state.filter((e): e is ServerStateEvent => !!e?.content);
-    return events.some((e) => e.type === "m.room.create") ? events : null;
+    // A key and "*" of one type overlap, and servers then send the event twice.
+    const events = new Map<string, ServerStateEvent>();
+    for (const e of state) {
+        if (e?.content)
+            events.set(
+                JSON.stringify([e.type, e.state_key]),
+                e as ServerStateEvent,
+            );
+    }
+    const list = [...events.values()];
+    return list.some((e) => e.type === "m.room.create") ? list : null;
 }
 
 export interface StateReader {
