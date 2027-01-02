@@ -90,9 +90,14 @@
     import { videoBoxAspect } from "$lib/utils/videoBox";
     import {
         learnImageSize,
+        learnedMediaPreview,
         learnedMediaSize,
         learnMediaSize,
     } from "$lib/utils/learnedMediaSize";
+    import { rememberImagePreview } from "$lib/utils/mediaPreview";
+    import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
+    import { placeholderStyle } from "$lib/utils/imagePlaceholder";
+    import { fadesIn, previewViewerProps } from "$lib/utils/linkPreviewImage";
     import {
         fxStatusApiUrl,
         parseFxStatusResponse,
@@ -219,6 +224,12 @@
         bundledImage = null;
     }
     $effect(() => releaseBundledImage);
+    // The ciphertext's URL while it downloads and decrypts: the preview holds
+    // the picture's box from the start, so it doesn't grow when it is in.
+    let bundledPending = $state<string | null>(null);
+    const holdsBundledBox = $derived(
+        bundledPending !== null && canLoad(bundledPending),
+    );
 
     function canLoad(mediaUrl: string | null | undefined): boolean {
         if (bundledImage && mediaUrl === bundledImage.held.url)
@@ -433,6 +444,7 @@
             }
             releaseBundledImage();
             bundledImage = { held, source };
+            bundledPending = null;
             preview = { ...base, imageUrl: held.url };
         };
         const hit = decryptedBlobs.get(file.url);
@@ -440,11 +452,13 @@
             show(hit);
             return;
         }
+        bundledPending = source;
         fetchDecryptedAttachment(file, b.imageType ?? "image/jpeg")
             .then((blob) => show(decryptedBlobs.hold(file.url, blob)))
-            .catch((err) =>
-                console.warn("Bundled preview image failed to decrypt:", err),
-            );
+            .catch((err) => {
+                console.warn("Bundled preview image failed to decrypt:", err);
+                if (!isCancelled()) bundledPending = null;
+            });
     }
 
     $effect(() => {
@@ -466,6 +480,7 @@
         youtubePlaying = false;
         youtubeResumeAt = 0;
         youtubeTitle = null;
+        bundledPending = null;
         untrack(releaseBundledImage);
 
         // A response that lands after the URL or the policy moved on must not
@@ -676,8 +691,31 @@
     // on scroll. Null when dimensions are absent → markup keeps its CSS bounds.
     // Direct embed matches uploaded-image bounds (512×384); the card thumbnail
     // uses the narrower card column (max-w-full / max-h-72 ≈ 480×288).
-    // Without og dims, the size the image loaded at earlier this session.
-    const learnedImage = $derived(learnedMediaSize(preview?.imageUrl));
+    // Without og dims, the size the image loaded at earlier.
+    //
+    // What a loaded picture is remembered under: the media it is on our
+    // homeserver, which outlives a decrypted picture's blob URL. Null for
+    // other sites' pictures, whose pixels can't be read.
+    const imageKey = $derived(
+        bundledImage?.source ??
+            bundledPending ??
+            (preview?.imageUrl && isAuthedMediaUrl(preview.imageUrl)
+                ? preview.imageUrl
+                : null),
+    );
+    const keptPreview = $derived(
+        imageKey ? mediaPreviewUrl(learnedMediaPreview(imageKey)) : null,
+    );
+    // Fills the frame the way the 32 px thumbnail does: in a card without og
+    // dims the frame's shape is not the picture's.
+    const keptStyle = $derived(
+        keptPreview
+            ? `${placeholderStyle([keptPreview])} background-size: cover; background-position: center;`
+            : "",
+    );
+    const learnedImage = $derived(
+        learnedMediaSize(imageKey ?? preview?.imageUrl),
+    );
     const embedImageBox = $derived(
         reservedMediaBox(
             preview?.imageWidth ?? learnedImage?.width,
@@ -990,6 +1028,7 @@
             poster={preview?.imageUrl && canLoad(preview.imageUrl)
                 ? preview.imageUrl
                 : undefined}
+            posterPending={holdsBundledBox}
         />
     {/key}
 {:else if directEmbed?.type === "video"}
@@ -1230,9 +1269,31 @@
                 src={preview.imageUrl}
                 alt=""
                 favourite={{ url, previewUrl: preview.imageUrl }}
+                {...previewViewerProps({
+                    shown: imgSrc,
+                    full: preview.imageUrl,
+                    kept: keptPreview,
+                    width: preview.imageWidth,
+                    height: preview.imageHeight,
+                })}
                 onClose={() => (lightboxOpen = false)}
             />
         {/if}
+    {:else if holdsBundledBox && (!hasMeta || isGifSite)}
+        <!-- Only a picture, still being decrypted: the box of the embed above. -->
+        <div
+            class="relative inline-block mt-1 rounded-lg {embedImageBox
+                ? ''
+                : 'w-full max-w-[min(100%,32rem)]'}"
+        >
+            {@render pendingImage(
+                embedImageBox
+                    ? "block w-fit max-w-full rounded-lg"
+                    : "block w-full rounded-lg",
+                embedImageBox,
+                "aspect-video",
+            )}
+        </div>
     {:else if hasMeta}
         <!-- Regular link preview card -->
         <div class="mt-2">
@@ -1325,6 +1386,12 @@
                                 true,
                             )}
                         {/if}
+                    {:else if holdsBundledBox}
+                        {@render pendingImage(
+                            cardFrameClass,
+                            cardImageBox,
+                            "aspect-[1200/630]",
+                        )}
                     {/if}
                 </div>
             </a>
@@ -1332,6 +1399,13 @@
                 <LazyLightbox
                     src={preview.imageUrl}
                     alt=""
+                    {...previewViewerProps({
+                        shown: imgSrc,
+                        full: preview.imageUrl,
+                        kept: keptPreview,
+                        width: preview.imageWidth,
+                        height: preview.imageHeight,
+                    })}
                     onClose={() => (lightboxOpen = false)}
                 />
             {/if}
@@ -1599,6 +1673,38 @@
     </button>
 {/snippet}
 
+{#snippet pendingImage(
+    frameClass: string,
+    box: { width: number; height: number } | null,
+    unsizedClass: string,
+)}
+    <!-- The space of previewImage with the same classes, while the picture is
+         being decrypted. -->
+    <span
+        class="relative overflow-hidden {frameClass}"
+        aria-hidden="true"
+        data-pending-image
+    >
+        {#if box}
+            <!-- An <img> without a source: only a replaced element shrinks
+                 with a shrink-to-fit parent, as the picture itself will. -->
+            <img
+                alt=""
+                width={box.width}
+                height={box.height}
+                class="block max-w-full h-auto bg-black/10"
+                style="aspect-ratio: {box.width} / {box.height}; {keptStyle}"
+            />
+        {:else}
+            <span
+                class="block bg-black/10 w-full {unsizedClass}"
+                style={keptStyle}
+            ></span>
+        {/if}
+        <LoadingRim progress={null} />
+    </span>
+{/snippet}
+
 {#snippet previewImage(
     frameClass: string,
     imgClass: string,
@@ -1608,10 +1714,14 @@
     onclick?: (e: MouseEvent) => void,
     rim: boolean = false,
 )}
-    <!-- A preview image in a frame sized to the image. Under it, when the
-         media is authed mxc, a blurred 32 px thumbnail; the full image fades
-         in over it, and the thumbnail is dropped once the fade has run. -->
-    <span class="relative overflow-hidden {frameClass}">
+    <!-- A preview image in a frame sized to the image. Under it the tiny copy
+         this device kept, if any, and when the media is authed mxc a blurred
+         32 px thumbnail. A fetched image fades in over them, and they are
+         dropped once the fade has run. -->
+    <span
+        class="relative overflow-hidden {frameClass}"
+        style={lqipGoneSrc === previewImageSrc ? "" : keptStyle}
+    >
         {#if showLqip && lqipSrc}
             <img
                 src={lqipSrc}
@@ -1641,7 +1751,7 @@
             {width}
             {height}
             class="embed-full {imgClass}"
-            class:embed-pending={!imageLoaded}
+            class:embed-pending={fadesIn(imgSrc, imageLoaded)}
             loading="lazy"
             referrerpolicy="no-referrer"
             data-own-retry
@@ -1650,7 +1760,11 @@
             onload={(e) => {
                 const src = previewImageSrc;
                 loadedSrc = src;
-                learnImageSize(preview?.imageUrl)(e);
+                learnImageSize(imageKey ?? preview?.imageUrl)(e);
+                rememberImagePreview(
+                    imageKey,
+                    e.currentTarget as HTMLImageElement,
+                );
                 setTimeout(() => (lqipGoneSrc = src), 160);
             }}
         />

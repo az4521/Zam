@@ -12,9 +12,18 @@
         /** A poster that may be loaded (the link preview policy is the
          *  caller's to check). */
         poster?: string;
+        /** A poster is on its way: the card takes its shape already. */
+        posterPending?: boolean;
     }
 
-    let { url, embed, title, description, poster }: Props = $props();
+    let {
+        url,
+        embed,
+        title,
+        description,
+        poster,
+        posterPending = false,
+    }: Props = $props();
 
     // Nothing is asked of the site until Play: its player is a whole page with
     // the site's own scripts and cookies.
@@ -89,7 +98,8 @@
             type="button"
             aria-label={t("linkPreview.showPostFrom", { site })}
             title={t("linkPreview.showPostFrom", { site })}
-            class="relative block w-full border-0 bg-zam-backgroundTertiary p-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zam-accent {poster &&
+            class="relative block w-full border-0 bg-zam-backgroundTertiary p-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zam-accent {(poster ||
+                posterPending) &&
             !posterFailed
                 ? ratio
                 : 'h-28'}"
