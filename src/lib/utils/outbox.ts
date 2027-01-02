@@ -14,6 +14,11 @@ export interface OutboxItem {
     readonly attempts: number;
     readonly error?: string;
     readonly seq: number;
+    /** Held until this attachment send is done (stores/attachmentSends). Not
+     *  saved: after a reload there is no send left to wait for. */
+    readonly after?: string;
+    /** Send it as the "hide edit history" setting asks. Not saved. */
+    readonly hideHistory?: boolean;
 }
 
 export interface OutboxState {
@@ -39,6 +44,8 @@ export function enqueue(
         roomId: string;
         content: Record<string, unknown>;
         seq: number;
+        after?: string;
+        hideHistory?: boolean;
     },
 ): OutboxState {
     // Dedupe: if id already exists, no-op
@@ -53,6 +60,8 @@ export function enqueue(
         status: "queued",
         attempts: 0,
         seq: item.seq,
+        after: item.after,
+        hideHistory: item.hideHistory,
     };
 
     return {
@@ -124,7 +133,8 @@ export function markFailed(
 }
 
 /**
- * Move a failed or sending item back to queued state and clear its error.
+ * Move a failed or sending item back to queued state and clear its error. A
+ * held item stops waiting: this is how the user sends it now.
  * No-op if the id is absent.
  */
 export function requeue(state: OutboxState, id: string): OutboxState {
@@ -136,6 +146,7 @@ export function requeue(state: OutboxState, id: string): OutboxState {
         ...item,
         status: "queued",
         error: undefined,
+        after: undefined,
     };
 
     return {
@@ -144,6 +155,23 @@ export function requeue(state: OutboxState, id: string): OutboxState {
             newItem,
             ...state.items.slice(index + 1),
         ],
+    };
+}
+
+/**
+ * The attachment send `after` is done: the items that waited for it may go, or
+ * wait for `next` when that is given.
+ */
+export function release(
+    state: OutboxState,
+    after: string,
+    next?: string,
+): OutboxState {
+    if (!state.items.some((i) => i.after === after)) return state;
+    return {
+        items: state.items.map((i) =>
+            i.after === after ? { ...i, after: next } : i,
+        ),
     };
 }
 
@@ -175,9 +203,10 @@ export function hasSending(state: OutboxState, roomId: string): boolean {
 /**
  * Get the next sendable item for a room. Returns null if:
  * - The room has a "sending" item (single-flight ordering guarantee)
- * - No "queued" items exist for the room
+ * - No "queued" items exist for the room that are free to go
  *
- * A "failed" item earlier in FIFO order does NOT block a later "queued" one.
+ * A "failed" or held item earlier in FIFO order does NOT block a later
+ * "queued" one.
  */
 export function nextSendable(
     state: OutboxState,
@@ -190,9 +219,46 @@ export function nextSendable(
 
     // Return the earliest queued item (FIFO)
     return (
-        state.items.find((i) => i.roomId === roomId && i.status === "queued") ??
-        null
+        state.items.find(
+            (i) => i.roomId === roomId && i.status === "queued" && !i.after,
+        ) ?? null
     );
+}
+
+/** The root of the thread this content goes to, or null for the main timeline. */
+export function outboxThreadRoot(
+    content: Readonly<Record<string, unknown>>,
+): string | null {
+    const relation = content["m.relates_to"];
+    if (typeof relation !== "object" || relation === null) return null;
+    if (!("rel_type" in relation) || relation.rel_type !== "m.thread")
+        return null;
+    return "event_id" in relation && typeof relation.event_id === "string"
+        ? relation.event_id
+        : null;
+}
+
+/** A conversation's items that are queued or sending, held ones included. */
+export function waitingFor(
+    state: OutboxState,
+    roomId: string,
+    threadRootId: string | null,
+): OutboxItem[] {
+    return state.items.filter(
+        (i) =>
+            i.roomId === roomId &&
+            i.status !== "failed" &&
+            outboxThreadRoot(i.content) === threadRootId,
+    );
+}
+
+/** The same without the held ones: what goes out as soon as it can. */
+export function pendingFor(
+    state: OutboxState,
+    roomId: string,
+    threadRootId: string | null,
+): OutboxItem[] {
+    return waitingFor(state, roomId, threadRootId).filter((i) => !i.after);
 }
 
 /**

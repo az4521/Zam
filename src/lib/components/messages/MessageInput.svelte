@@ -28,8 +28,6 @@
         sendSticker,
         sendSoundMessage,
         getRoom,
-        sendFile,
-        sendExistingMedia,
         getMediaUploadSizeLimit,
         getMemberName,
         getMemberAvatar,
@@ -61,8 +59,6 @@
         isRoomCachedOnly,
         type CustomEmoji,
         type CustomSticker,
-        type MediaCaption,
-        type MediaRelation,
     } from "$lib/matrix/client";
     import {
         filePlayAsGif,
@@ -238,20 +234,15 @@
     import type { ImageEdit } from "$lib/utils/imageEdit";
     import { SvelteMap } from "svelte/reactivity";
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
-    import { isAbortError, sendQueuedFiles } from "$lib/utils/queuedFileSend";
-    import { filesToRestoreAfterSend } from "$lib/utils/composerFileRestore";
-    import { chunkGalleryItems } from "$lib/utils/gallery";
+    import { captionRides } from "$lib/utils/attachmentSendPlan";
     import {
-        sendGallery,
-        startPreUpload,
-        detachPreUpload,
-        cancelPreUpload,
-        claimPreUpload,
-        leftFailedEcho,
-        type PreparedMedia,
-    } from "$lib/matrix/media";
+        attachmentSendsFor,
+        cancelAttachmentSend,
+        startAttachmentSend,
+        type AttachmentSendJob,
+    } from "$lib/stores/attachmentSends.svelte";
+    import { startPreUpload, detachPreUpload } from "$lib/matrix/media";
     import { preUploadFor } from "$lib/stores/preUploads.svelte";
-    import type { PreUploadEntry } from "$lib/utils/preUploadCache";
     import {
         composerTextAfterSend,
         storedDraftAfterSend,
@@ -283,7 +274,6 @@
         showToast,
         toastsState,
     } from "$lib/stores/toasts.svelte";
-    import { offerFile } from "$lib/matrix/fileTransfer";
     import { isFileTooLargeError } from "$lib/utils/uploadLimits";
     import { discardRoomSession } from "$lib/matrix/crypto";
     import { matrixErrorMessage } from "$lib/utils/knock";
@@ -445,34 +435,6 @@
     }
     function draftMentionsNow(): Map<string, string> {
         return editStash ? editStash.mentions : pendingMentions;
-    }
-    // In-flight attachment send, scoped to the room the send targeted so a
-    // room switch mid-upload doesn't show room A's "sending" note in room B.
-    let sendingFileCount = $state(0);
-    // Percent of the batch's bytes sent; null before the first progress event.
-    // Shows whether a slow send is the upload or what follows. Files upload in
-    // parallel, so this sums every file, each counted at its own size until
-    // its upload reports a real total.
-    let uploadPercent = $state<number | null>(null);
-    let uploadLoaded: number[] = [];
-    let uploadTotal: number[] = [];
-    const onUploadProgress = (i: number) => (loaded: number, total: number) => {
-        if (total <= 0) return;
-        uploadLoaded[i] = loaded;
-        uploadTotal[i] = total;
-        const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
-        const all = sum(uploadTotal);
-        if (all > 0)
-            uploadPercent = Math.floor((sum(uploadLoaded) / all) * 100);
-    };
-    let sendingRoomId = $state<string | null>(null);
-    // Cancels the attachment send in flight (the Cancel button on the sending
-    // note): uploads are aborted, events not yet posted are not, and a local
-    // echo still queued or encrypting is taken back. Nothing can then hold the
-    // composer, whatever the send was stuck on.
-    let sendAbort: AbortController | null = null;
-    function cancelAttachmentSend() {
-        sendAbort?.abort();
     }
     // Queued attachments live in a per-room store, not here: this component
     // stays mounted across room switches, so a local queue followed the user
@@ -2070,64 +2032,6 @@
     let heldUnknown: { text: string; key: string; toastId: number } | null =
         null;
 
-    // Sends one queued file as media. A starred GIF re-uses its existing media
-    // instead of uploading the bytes again; when the room can't take that media
-    // (an encrypted one in a plaintext room) the bytes are uploaded as usual.
-    async function sendQueuedMedia(
-        item: QueuedFile,
-        roomId: string,
-        caption: MediaCaption | undefined,
-        relation: MediaRelation | undefined,
-        transform:
-            | ((c: Record<string, unknown>) => Record<string, unknown>)
-            | undefined,
-        onProgress: ((loaded: number, total: number) => void) | undefined,
-        ready: () => Promise<void>,
-        pre: PreUploadEntry<PreparedMedia> | undefined,
-        signal: AbortSignal,
-    ): Promise<string> {
-        if (item.reuse) {
-            const isVideo =
-                item.file.type.startsWith("video/") ||
-                (typeof item.reuse.info.mimetype === "string" &&
-                    item.reuse.info.mimetype.startsWith("video/"));
-            const reusedId = await sendExistingMedia(
-                roomId,
-                item.reuse,
-                item.name,
-                caption,
-                relation,
-                transform,
-                ready,
-                signal,
-                isVideo ? !!item.gif : undefined,
-            );
-            if (reusedId) return reusedId;
-        }
-        // A pre-upload that is still the upload Send would make is used as is
-        // (its progress still shows); otherwise the file is uploaded now.
-        const prepared = await claimPreUpload(
-            pre,
-            roomId,
-            item.file,
-            item.name,
-            onProgress,
-            item.gif,
-        );
-        return sendFile(
-            roomId,
-            item.file,
-            caption,
-            relation,
-            transform,
-            onProgress,
-            ready,
-            prepared ?? undefined,
-            signal,
-            item.gif,
-        );
-    }
-
     // Save the edit in progress: the composer's text becomes the message's new
     // content. The caller's onCancelEdit ends edit mode (which restores the
     // draft). On failure the text stays so the user can retry.
@@ -2385,34 +2289,12 @@
         const textAtSend = text;
         const filesToSend = fileQueue.slice();
         // Pre-uploads of these files are detached before clearFileQueue (below)
-        // drops the queue's entries. Each send claims its file's pre-upload, or
-        // the leftovers are cancelled when the send ends.
-        const preUploaded = new Map<string, PreUploadEntry<PreparedMedia>>();
+        // drops the queue's entries. The attachment send owns them then.
+        const uploads: AttachmentSendJob["uploads"] = new Map();
         for (const item of filesToSend) {
             const entry = detachPreUpload(item.id);
-            if (entry) preUploaded.set(item.id, entry);
+            if (entry) uploads.set(item.id, entry);
         }
-        // Every pre-upload of this send, claimed or not, so a cancel can
-        // abort the ones still uploading.
-        const allPreUploads = [...preUploaded.values()];
-        const abort = new AbortController();
-        const signal = abort.signal;
-        signal.addEventListener("abort", () => {
-            for (const entry of allPreUploads) cancelPreUpload(entry);
-        });
-        // Files whose event is already in the timeline as a failed local echo
-        // (with its own Retry/Delete, e.g. refused by the room's policy
-        // server): they must not also come back to the drawer.
-        const echoedIds = new Set<string>();
-        const noteEcho = (item: QueuedFile) => (err: unknown) => {
-            if (leftFailedEcho(err)) echoedIds.add(item.id);
-            throw err;
-        };
-        const claimPreUploaded = (item: QueuedFile) => {
-            const entry = preUploaded.get(item.id);
-            preUploaded.delete(item.id);
-            return entry;
-        };
         // Clear the drawer up front so in-flight attachments don't look
         // attached to the next message the user starts composing. The files
         // are already snapshotted in filesToSend; a failure restores only the
@@ -2422,15 +2304,6 @@
             // Key on the COMPOSER (thread or room), matching getFileQueue above —
             // a thread send must clear the thread's drawer, not the room's.
             clearFileQueue(targetComposerKey);
-            sendAbort = abort;
-            sendingRoomId = targetComposerKey;
-            sendingFileCount = filesToSend.length;
-            uploadPercent = null;
-            uploadLoaded = filesToSend.map(() => 0);
-            // A direct file reports no upload progress, so it can't count here.
-            uploadTotal = filesToSend.map((item) =>
-                item.direct ? 0 : item.file.size,
-            );
         }
         // Resolve mentions before clearing the composer below (buildFormattedBody
         // reads pendingMentions, which we reset up front).
@@ -2440,23 +2313,15 @@
         // file as a caption (MSC2530) rather than sending it as a separate
         // message. A direct file's offer can't carry formatted text, so there
         // it does go as a message, just ahead of the offer.
-        const firstIsDirect = filesToSend[0]?.direct ?? false;
-        const useCaption =
-            !!trimmed &&
-            !!formatted &&
-            filesToSend.length > 0 &&
-            !firstIsDirect;
+        const useCaption = captionRides(filesToSend, !!trimmed);
         // A reply rides on the first file whenever no separate text message
         // carries it (caption, or attachments alone). Snapshotted so a reply
         // picked mid-upload isn't retargeted or cancelled by this send.
         const replyTarget = replyToEvent;
         const fileReplyToId =
-            replyTarget &&
-            filesToSend.length > 0 &&
-            !firstIsDirect &&
-            (useCaption || !trimmed)
-                ? (replyTarget.getId() ?? undefined)
-                : undefined;
+            replyTarget && captionRides(filesToSend, true)
+                ? (replyTarget.getId() ?? null)
+                : null;
         const captionMentions = formatted
             ? withReplyMention(
                   mentionsFromFormatted(formatted),
@@ -2464,42 +2329,6 @@
                   replyPing,
                   auth.userId,
               )
-            : undefined;
-        const fileRelation = (i: number) =>
-            isThread || (i === 0 && fileReplyToId)
-                ? {
-                      rootEventId: isThread ? threadRootId! : undefined,
-                      replyToEventId: i === 0 ? fileReplyToId : undefined,
-                  }
-                : undefined;
-
-        // MSC4274 galleries (unless the debug setting disableGallerySend is
-        // on): the files that
-        // are neither direct offers nor reused media, in queue order, chunked
-        // to the per-event limit. A gallery needs two or more files; one file
-        // goes as before. Direct and reused files are never gallery items.
-        // A "Play as GIF" video is never a gallery item: a gallery item has no
-        // per-item info, so the GIF flags would be lost.
-        const galleryCandidates = !settingsState.disableGallerySend
-            ? filesToSend.filter(
-                  (item) => !item.direct && !item.reuse && !item.gif,
-              )
-            : [];
-        const galleryChunks: QueuedFile[][] =
-            galleryCandidates.length >= 2
-                ? chunkGalleryItems(galleryCandidates)
-                : [];
-        const inGallery = galleryChunks.length > 0;
-        const galleried = new Set(galleryChunks.flat());
-        // Everything not in a gallery: the per-file path. With galleries off
-        // this is the whole queue, unchanged.
-        const rest = inGallery
-            ? filesToSend.filter((item) => !galleried.has(item))
-            : filesToSend;
-        // The thread relation alone, for a file that is not the first of a
-        // gallery's chunks (the reply rides on that first chunk only).
-        const threadOnlyRelation = isThread
-            ? { rootEventId: threadRootId!, replyToEventId: undefined }
             : undefined;
 
         // The SDK creates the local echo synchronously, so a text message shows
@@ -2510,8 +2339,6 @@
         // clears on success instead (below) and the text survives a failure.
         if (trimmed && !useCaption)
             clearComposerAfterSend(targetComposerKey, textAtSend);
-
-        const sentIds = new Set<string>();
 
         // Offline: queue the text message in the app-level outbox instead of
         // letting the SDK create a room-blocking NOT_SENT echo. Non-thread,
@@ -2565,6 +2392,7 @@
         // NOT wait for the server's ack: on a slow homeserver (matrix.org) or a
         // first send that has to share room keys, that ack takes seconds and
         // blocked the next message behind a spinner. Reported in issue #40.
+        let textSent: Promise<string | undefined> | null = null;
         if (trimmed && formatted && !useCaption) {
             const { html } = formatted;
             const mentions = withReplyMention(
@@ -2613,6 +2441,7 @@
                     },
                 );
             }
+            textSent = sent;
             if (replyToEvent) onCancelReply?.();
             sent.catch((err) => {
                 console.error("Failed to send:", err);
@@ -2631,175 +2460,40 @@
             }
         }
 
+        const job: AttachmentSendJob = {
+            composerKey: targetComposerKey,
+            roomId: targetRoomId,
+            threadRootId: threadRootId ?? null,
+            files: filesToSend,
+            uploads,
+            caption:
+                useCaption && formatted
+                    ? {
+                          body: trimmed,
+                          formattedBody: formatted.html ?? undefined,
+                          mentions: captionMentions,
+                      }
+                    : null,
+            replyToEventId: fileReplyToId,
+            galleries: !settingsState.disableGallerySend,
+            transform: transformOutgoingContent,
+        };
         try {
-            // Upload in parallel, post in queue order, and commit each file as
-            // it lands. A failed file doesn't stop the rest (their uploads
-            // would be orphaned); only the failed files are restored below,
-            // so a retry sends just those (audit MEDIA-03).
-            // Galleries first (MSC4274, when the setting is on): the gallery
-            // files go out as chunks in queue order, and the caption and reply
-            // ride on the first chunk. Every other file then takes the per-file
-            // path below, in queue order, so a direct offer or reused media
-            // posts after the galleries rather than between them. Each phase
-            // keeps its own ordering gate. A failure in one phase doesn't stop
-            // the other; the first failure (galleries first) is rethrown after
-            // both, so the restore below covers every unsent file.
-            let captionId: string | undefined;
-            let galleryFailure: { error: unknown } | null = null;
-            if (inGallery) {
-                try {
-                    await sendQueuedFiles(
-                        galleryChunks,
-                        async (chunk, i, ready) => {
-                            const prepared = await Promise.all(
-                                chunk.map((item) =>
-                                    claimPreUpload(
-                                        claimPreUploaded(item),
-                                        targetRoomId,
-                                        item.file,
-                                        item.name,
-                                        onUploadProgress(
-                                            filesToSend.indexOf(item),
-                                        ),
-                                    ),
-                                ),
-                            );
-                            const galleryId = await sendGallery(
-                                targetRoomId,
-                                chunk.map((item) => item.file),
-                                useCaption && i === 0 && formatted
-                                    ? {
-                                          body: trimmed,
-                                          formattedBody:
-                                              formatted.html ?? undefined,
-                                          mentions: captionMentions,
-                                      }
-                                    : undefined,
-                                i === 0 ? fileRelation(0) : threadOnlyRelation,
-                                transformOutgoingContent,
-                                (local, loaded, total) =>
-                                    onUploadProgress(
-                                        filesToSend.indexOf(chunk[local]),
-                                    )(loaded, total),
-                                ready,
-                                prepared,
-                                signal,
-                            ).catch((err: unknown) => {
-                                if (leftFailedEcho(err))
-                                    for (const item of chunk)
-                                        echoedIds.add(item.id);
-                                throw err;
-                            });
-                            if (i === 0) captionId = galleryId;
-                        },
-                        (chunk, i) => {
-                            for (const item of chunk) sentIds.add(item.id);
-                            // The caption and the reply both ride on the first
-                            // chunk, so they are only safely sent once it is.
-                            if (i !== 0) return;
-                            if (fileReplyToId && replyToEvent === replyTarget)
-                                onCancelReply?.();
-                            if (useCaption)
-                                clearComposerAfterSend(
-                                    targetComposerKey,
-                                    textAtSend,
-                                );
-                        },
-                        3,
-                        signal,
-                    );
-                } catch (error) {
-                    galleryFailure = { error };
-                }
+            const result = await startAttachmentSend(job).done;
+            // The caption and the reply are safely sent once their event is. As
+            // a failed echo in the timeline they stay there instead.
+            if (result.captionDone) {
+                if (fileReplyToId && replyToEvent === replyTarget)
+                    onCancelReply?.();
+                if (useCaption)
+                    clearComposerAfterSend(targetComposerKey, textAtSend);
             }
-
-            let restFailure: { error: unknown } | null = null;
-            try {
-                await sendQueuedFiles(
-                    rest,
-                    (item, i, ready) => {
-                        if (item.direct)
-                            return ready().then(() => {
-                                if (signal.aborted)
-                                    throw new DOMException(
-                                        "Send cancelled",
-                                        "AbortError",
-                                    );
-                                return offerFile(targetRoomId, item.file);
-                            });
-                        if (!inGallery && useCaption && i === 0 && formatted) {
-                            const { html } = formatted;
-                            return sendQueuedMedia(
-                                item,
-                                targetRoomId,
-                                {
-                                    body: trimmed,
-                                    formattedBody: html ?? undefined,
-                                    mentions: captionMentions,
-                                },
-                                fileRelation(i),
-                                transformOutgoingContent,
-                                onUploadProgress(filesToSend.indexOf(item)),
-                                ready,
-                                claimPreUploaded(item),
-                                signal,
-                            )
-                                .then((id) => (captionId = id))
-                                .catch(noteEcho(item));
-                        }
-                        return sendQueuedMedia(
-                            item,
-                            targetRoomId,
-                            undefined,
-                            inGallery ? threadOnlyRelation : fileRelation(i),
-                            undefined,
-                            onUploadProgress(filesToSend.indexOf(item)),
-                            ready,
-                            claimPreUploaded(item),
-                            signal,
-                        ).catch(noteEcho(item));
-                    },
-                    (item, i) => {
-                        // The drawer was already cleared optimistically; just record
-                        // the success so a later failure won't restore this file.
-                        sentIds.add(item.id);
-                        if (
-                            !inGallery &&
-                            i === 0 &&
-                            fileReplyToId &&
-                            replyToEvent === replyTarget
-                        )
-                            onCancelReply?.();
-                        // The caption rode on the first file — it's only safely
-                        // sent once that file is.
-                        if (!inGallery && useCaption && i === 0)
-                            clearComposerAfterSend(
-                                targetComposerKey,
-                                textAtSend,
-                            );
-                    },
-                    3,
-                    signal,
-                );
-            } catch (error) {
-                restFailure = { error };
-            }
-            const failure = galleryFailure ?? restFailure;
-            if (failure) throw failure.error;
-            if (!roomId)
-                onRoomSent?.(targetRoomId, trimmed, Promise.resolve(captionId));
-            // Snap scroll to bottom after input shrinks — prevents content from drifting up
-            await tick();
-            snapTimelineToBottom();
-        } catch (err) {
-            // A cancel is the user's own doing: no error toast. The unsent
-            // files still come back to the drawer below, like the caption.
-            const cancelled = signal.aborted && isAbortError(err);
-            if (!cancelled) console.error("Failed to send:", err);
-            if (!cancelled)
+            if (result.status === "failed") {
+                const err = result.error;
+                console.error("Failed to send:", err);
                 showErrorToast(
                     matrixErrorMessage(err, t("messageInput.failedToSend")),
-                    isFileTooLargeError(err) && !isThread
+                    isFileTooLargeError(err) && job.threadRootId === null
                         ? {
                               label: t("messageInput.sendDirectly"),
                               run: () =>
@@ -2810,26 +2504,12 @@
                           }
                         : undefined,
                 );
-            // Restore ONLY the files that were not successfully sent — an
-            // already-sent file must never come back (would duplicate on the
-            // next send: audit MEDIA-03). The optimistic clear revoked the
-            // originals' preview URLs, so recreate them the same way enqueueFile
-            // does. Restore targets the COMPOSER the send was for (thread or
-            // room), not the one the user may have switched to. A file whose
-            // event is in the timeline as a failed echo stays there instead,
-            // and so do the caption and reply it carried.
-            const captionCarrier = inGallery ? galleryChunks[0]?.[0] : rest[0];
-            if (captionCarrier && echoedIds.has(captionCarrier.id)) {
-                if (fileReplyToId && replyToEvent === replyTarget)
-                    onCancelReply?.();
-                if (useCaption)
-                    clearComposerAfterSend(targetComposerKey, textAtSend);
             }
-            const toRestore = filesToRestoreAfterSend(
-                filesToSend,
-                new Set([...sentIds, ...echoedIds]),
-            );
-            for (const item of toRestore) {
+            // Put back only what was not sent. The optimistic clear revoked the
+            // originals' preview URLs, so recreate them the same way
+            // enqueueFile does. This targets the COMPOSER the send was for
+            // (thread or room), not the one the user may have switched to.
+            for (const item of result.unsent) {
                 addQueuedFile(
                     targetComposerKey,
                     item.file,
@@ -2840,13 +2520,19 @@
                     item.gif,
                 );
             }
+            if (result.status === "sent") {
+                if (!roomId)
+                    onRoomSent?.(
+                        targetRoomId,
+                        trimmed,
+                        textSent ?? Promise.resolve(result.captionEventId),
+                    );
+                // Snap scroll to bottom after input shrinks — prevents content from drifting up
+                await tick();
+                snapTimelineToBottom();
+            }
         } finally {
-            for (const entry of preUploaded.values()) cancelPreUpload(entry);
-            if (sendAbort === abort) sendAbort = null;
             isSending = false;
-            sendingFileCount = 0;
-            uploadPercent = null;
-            sendingRoomId = null;
             textareaEl?.focus();
         }
     }
@@ -3715,30 +3401,30 @@
     />
 
     <!-- In-flight attachment send indicator (drawer was cleared optimistically) -->
-    {#if sendingRoomId === effComposerKey && sendingFileCount > 0}
+    {#each attachmentSendsFor(effComposerKey) as sending (sending.id)}
         <div
             class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted floating:mb-1 floating:px-2 floating:py-1 floating:rounded-lg floating:bg-zam-backgroundSecondary"
         >
             <Loader2 class="w-3.5 h-3.5 animate-spin" />
             <span
                 >{t("messageInput.sendingAttachments", {
-                    count: sendingFileCount,
+                    count: sending.count,
                 })}</span
             >
-            {#if uploadPercent !== null}
-                <span class="tabular-nums">{uploadPercent}%</span>
+            {#if sending.percent !== null}
+                <span class="tabular-nums">{sending.percent}%</span>
             {/if}
             <button
                 type="button"
                 class="font-semibold underline hover:no-underline hover:text-zam-textPrimary"
                 aria-label={t("messageInput.cancelSendingAttachments")}
                 title={t("messageInput.cancelSendingAttachments")}
-                onclick={cancelAttachmentSend}
+                onclick={() => cancelAttachmentSend(sending.id)}
             >
                 {t("common.cancel")}
             </button>
         </div>
-    {/if}
+    {/each}
     <!-- Outbox strip -->
     {#if roomId}
         <OutboxStrip {roomId} />

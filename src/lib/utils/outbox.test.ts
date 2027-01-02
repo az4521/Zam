@@ -10,7 +10,12 @@ import {
     itemsForRoom,
     hasSending,
     nextSendable,
+    outboxThreadRoot,
+    parseOutbox,
+    pendingFor,
+    release,
     roomsWithItems,
+    serializeOutbox,
     type OutboxState,
 } from "./outbox";
 
@@ -108,5 +113,85 @@ describe("outbox reducer", () => {
         expect(() =>
             (emptyOutbox as { items: unknown[] }).items.push(1),
         ).toThrow();
+    });
+});
+
+describe("items held until an attachment send is done", () => {
+    const room = "!r1";
+    const held = () =>
+        enqueue(
+            enqueue(emptyOutbox, {
+                id: "a",
+                roomId: room,
+                content: c("1"),
+                seq: 1,
+                after: "send1",
+            }),
+            { id: "b", roomId: room, content: c("2"), seq: 2 },
+        );
+
+    it("are skipped, and the next one goes", () => {
+        expect(nextSendable(held(), room)?.id).toBe("b");
+    });
+
+    it("go once released, or wait for the send named instead", () => {
+        expect(nextSendable(release(held(), "send1"), room)?.id).toBe("a");
+        const moved = release(held(), "send1", "send0");
+        expect(nextSendable(moved, room)?.id).toBe("b");
+        expect(nextSendable(release(moved, "send0"), room)?.id).toBe("a");
+    });
+
+    it("stay held when another send is done", () => {
+        const s = held();
+        expect(release(s, "send2")).toBe(s);
+    });
+
+    it("go when the user asks for it", () => {
+        expect(nextSendable(requeue(held(), "a"), room)?.id).toBe("a");
+    });
+
+    it("are saved without what they wait for", () => {
+        const [saved] = parseOutbox(serializeOutbox(held().items));
+        expect(saved).toEqual({ id: "a", roomId: room, content: c("1") });
+    });
+});
+
+describe("conversations", () => {
+    const thread = (root: string) => ({
+        body: "t",
+        "m.relates_to": { rel_type: "m.thread", event_id: root },
+    });
+
+    it("outboxThreadRoot names the thread of a content, if any", () => {
+        expect(outboxThreadRoot(thread("$root"))).toBe("$root");
+        expect(outboxThreadRoot(c("x"))).toBeNull();
+        expect(
+            outboxThreadRoot({
+                "m.relates_to": { "m.in_reply_to": { event_id: "$e" } },
+            }),
+        ).toBeNull();
+    });
+
+    it("pendingFor lists what will still go out in that conversation", () => {
+        let s = emptyOutbox;
+        const add = (
+            id: string,
+            content: Record<string, unknown>,
+            after?: string,
+        ) => {
+            s = enqueue(s, { id, roomId: "!r1", content, seq: 1, after });
+        };
+        add("sending", c("1"));
+        add("queued", c("2"));
+        add("failed", c("3"));
+        add("held", c("4"), "send1");
+        add("thread", thread("$root"));
+        s = markFailed(markSending(s, "sending"), "failed", "no");
+        const ids = (root: string | null) =>
+            pendingFor(s, "!r1", root).map((i) => i.id);
+        expect(ids(null)).toEqual(["sending", "queued"]);
+        expect(ids("$root")).toEqual(["thread"]);
+        expect(ids("$other")).toEqual([]);
+        expect(pendingFor(s, "!r2", null)).toEqual([]);
     });
 });

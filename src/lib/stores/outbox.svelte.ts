@@ -2,8 +2,9 @@
 // exposes per-room reads for the UI, and drives flushing.
 //
 // Flushing is IMPERATIVE and per-room single-flight. It runs only from event
-// triggers — `onSyncReconnected`, the window `online` event, and manual retry —
-// NEVER from a tracked `$effect` that reads outbox state. An effect that both
+// triggers — `onSyncReconnected`, the window `online` event, manual retry, and
+// the end of an attachment send a text was held for (`releaseOutbox`) — NEVER
+// from a tracked `$effect` that reads outbox state. An effect that both
 // reads and (via the flush) writes this state would retrigger itself
 // (`effect_update_depth_exceeded`, a documented CLAUDE.md landmine). The only
 // `$effect`-adjacent code is `initOutbox`, and it just wires listeners.
@@ -32,12 +33,15 @@ import {
     markSent,
     markFailed,
     requeue,
+    release,
     removeItem,
     itemsForRoom,
     nextSendable,
     parseOutbox,
+    pendingFor,
     serializeOutbox,
     roomsWithItems,
+    waitingFor,
     type OutboxItem,
     type OutboxState,
     type SavedOutboxItem,
@@ -74,6 +78,23 @@ const flushing = new Set<string>();
 /** queueMessage's `onSent`, by item id, until sent or removed. */
 const sentCallbacks = new Map<string, (eventId: string) => void>();
 
+/** Callers of whenOutboxDrained that still wait. */
+interface DrainWaiter {
+    roomId: string;
+    threadRootId: string | null;
+    resolve: () => void;
+}
+const drainWaiters = new Set<DrainWaiter>();
+
+/** Let go of the waiters that `done` matches. */
+function resolveDrained(done: (waiter: DrainWaiter) => boolean): void {
+    for (const waiter of [...drainWaiters]) {
+        if (!done(waiter)) continue;
+        drainWaiters.delete(waiter);
+        waiter.resolve();
+    }
+}
+
 const STORAGE_KEY = "zam_outbox";
 
 /** The account whose messages are in `state`. */
@@ -96,6 +117,7 @@ function takeOutbox(): void {
         flushing.clear();
         sentCallbacks.clear();
         state.s = emptyOutbox;
+        resolveDrained(() => true);
     }
     owner = userId;
     let next = state.s;
@@ -113,6 +135,10 @@ function commit(next: OutboxState): void {
     state.s = next;
     state.tick++;
     if (owner !== null) save(owner, next.items);
+    resolveDrained(
+        ({ roomId, threadRootId }) =>
+            pendingFor(next, roomId, threadRootId).length === 0,
+    );
 }
 
 /**
@@ -124,12 +150,18 @@ export function queueMessage(
     content: Record<string, unknown>,
     /** Called with the event id once the message is really sent. */
     onSent?: (eventId: string) => void,
+    opts?: {
+        /** Hold it until this attachment send is done (releaseOutbox). */
+        after?: string;
+        /** Send it as the "hide edit history" setting asks. */
+        hideHistory?: boolean;
+    },
 ): void {
     takeOutbox();
     // Also the transaction id, so unique across restarts.
     const id = `zam${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
     if (onSent) sentCallbacks.set(id, onSent);
-    commit(enqueue(state.s, { id, roomId, content, seq: ++counter }));
+    commit(enqueue(state.s, { id, roomId, content, seq: ++counter, ...opts }));
 }
 
 /** Reactive per-room read. Components pair this with `void outboxTick()`. */
@@ -140,6 +172,47 @@ export function getOutboxItems(roomId: string): OutboxItem[] {
 /** Whether any room has a message waiting. */
 export function hasOutboxItems(): boolean {
     return state.s.items.length > 0;
+}
+
+/** Whether a text of this conversation waits or is being sent, held or not. */
+export function hasOutboxWaiting(
+    roomId: string,
+    threadRootId: string | null,
+): boolean {
+    return waitingFor(state.s, roomId, threadRootId).length > 0;
+}
+
+/**
+ * Resolves once no text of this conversation is on its way out, so that what
+ * follows arrives after it. Held and failed texts do not count: those wait for
+ * something else. Rejects with an AbortError when `signal` aborts.
+ */
+export function whenOutboxDrained(
+    roomId: string,
+    threadRootId: string | null,
+    signal: AbortSignal,
+): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const onAbort = () => {
+            drainWaiters.delete(waiter);
+            reject(new DOMException("Send cancelled", "AbortError"));
+        };
+        const waiter: DrainWaiter = {
+            roomId,
+            threadRootId,
+            resolve: () => {
+                signal.removeEventListener("abort", onAbort);
+                resolve();
+            },
+        };
+        if (signal.aborted) onAbort();
+        else if (pendingFor(state.s, roomId, threadRootId).length === 0)
+            resolve();
+        else {
+            drainWaiters.add(waiter);
+            signal.addEventListener("abort", onAbort, { once: true });
+        }
+    });
 }
 
 /** Reactivity counter — bumped on every outbox transition. */
@@ -169,7 +242,7 @@ async function flushRoom(roomId: string): Promise<void> {
                 const eventId = await sendOutboxMessage(
                     roomId,
                     { ...item.content },
-                    false,
+                    item.hideHistory ?? false,
                     item.id,
                 );
                 if (owner !== account) {
@@ -221,7 +294,35 @@ export function flushOutbox(): void {
     }
 }
 
-/** Requeue one failed item, then flush its room. */
+/** Flush one room, for a text queued while nothing keeps it from going. */
+export function flushRoomOutbox(roomId: string): void {
+    void flushRoom(roomId);
+}
+
+/**
+ * The attachment send `after` is done: send the texts that waited for it. With
+ * `next` they go on waiting, for that send (a send was cancelled before its
+ * turn came, and the one ahead of it still runs).
+ */
+export function releaseOutbox(after: string, next?: string): void {
+    const rooms = new Set(
+        state.s.items.filter((i) => i.after === after).map((i) => i.roomId),
+    );
+    if (rooms.size === 0) return;
+    commit(release(state.s, after, next));
+    if (next) return;
+    for (const roomId of rooms) void flushRoom(roomId);
+}
+
+/** Let every held text go at the next flush: no attachment send is left. */
+export function releaseAllHeld(): void {
+    let next = state.s;
+    for (const { after } of state.s.items)
+        if (after) next = release(next, after);
+    if (next !== state.s) commit(next);
+}
+
+/** Requeue one failed or held item, then flush its room. */
 export function retryOutboxItem(roomId: string, id: string): void {
     commit(requeue(state.s, id));
     void flushRoom(roomId);
@@ -276,4 +377,5 @@ export function resetOutbox(): void {
     owner = null;
     flushing.clear();
     sentCallbacks.clear();
+    resolveDrained(() => true);
 }

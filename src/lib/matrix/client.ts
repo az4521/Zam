@@ -4787,20 +4787,29 @@ function ensureThread(room: Room, rootEventId: string): void {
     room.createThread(rootEventId, root, [], true);
 }
 
-export async function sendThreadReply(
+/** The content of a thread reply, ready to send. Plugin transforms have run. */
+export function buildThreadReply(
     roomId: string,
     rootEventId: string,
     text: string,
-    mentions?: { user_ids?: string[]; room?: boolean },
-    formattedText?: string, // NEW: complete formatted_body (md + mentions + emoji), pre-built by caller
-    // Plugin outgoing content transforms: run over the fully-built reply
-    // content (thread relation included), right before the send.
-    transformContent?: (
-        content: Record<string, unknown>,
-    ) => Record<string, unknown>,
-    // A specific thread message this reply quotes (is_falling_back: false).
-    replyToEventId?: string,
-): Promise<void> {
+    {
+        mentions,
+        formattedText,
+        transformContent,
+        replyToEventId,
+    }: {
+        mentions?: { user_ids?: string[]; room?: boolean };
+        /** Complete formatted_body (md + mentions + emoji), pre-built by caller. */
+        formattedText?: string;
+        /** Plugin outgoing content transforms: run over the fully-built reply
+         *  content (thread relation included). */
+        transformContent?: (
+            content: Record<string, unknown>,
+        ) => Record<string, unknown>;
+        /** A specific thread message this reply quotes (is_falling_back: false). */
+        replyToEventId?: string;
+    } = {},
+): Record<string, unknown> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     const room = matrixClient.getRoom(roomId);
     if (room) ensureThread(room, rootEventId);
@@ -4824,9 +4833,29 @@ export async function sendThreadReply(
     // bundled previews); adding one here first would make it skip them.
     const base = content as unknown as Record<string, unknown>;
     // Theme codes are hidden in sendMaybeHidden, after this transform.
-    const outgoing = transformContent
+    return transformContent
         ? transformContent(base)
         : withUrlPreviewHints(base);
+}
+
+export async function sendThreadReply(
+    roomId: string,
+    rootEventId: string,
+    text: string,
+    mentions?: { user_ids?: string[]; room?: boolean },
+    formattedText?: string,
+    transformContent?: (
+        content: Record<string, unknown>,
+    ) => Record<string, unknown>,
+    replyToEventId?: string,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const outgoing = buildThreadReply(roomId, rootEventId, text, {
+        mentions,
+        formattedText,
+        transformContent,
+        replyToEventId,
+    });
     // 2-arg form only (⚑2 — the threadId overload mangles $-prefixed strings).
     await sendMaybeHidden(
         matrixClient,
