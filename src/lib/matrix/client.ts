@@ -8932,7 +8932,7 @@ export const DEFAULT_PUSH_RULES: DefaultPushRule[] = [
  * past it. Measured from the moment that write STARTS, so it bounds one
  * write's own run rather than its wait in the line — N consecutively hung
  * writes drain in N x this, never all at once. matrix-js-sdk attaches no abort
- * signal (`localTimeoutMs` is set nowhere in `src`), so a request that never
+ * signal (`localTimeoutMs` is not set for these), so a request that never
  * settles otherwise blocks every later push-rule write until the client is
  * stopped. 30s matches the watchdog `leaveRoom` uses to stop waiting on the
  * same class of hang.

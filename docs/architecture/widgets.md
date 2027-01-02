@@ -23,8 +23,16 @@ timeline capabilities (`timeline:<roomId>` or `timeline:*`): events from every j
 to the widget API, which filters them per capability, and `*` in a request expands to the joined
 rooms. A widget's state read goes to the server only for the viewed room and rooms the request
 names or an explicit timeline capability covers; rooms reached only through `*` answer from local
-room state, with no request. Server state reads run at most four at a time per widget. Anything
-else the driver cannot do is refused.
+room state, with no request. Anything else the driver cannot do is refused.
+
+State reads from the server (`utils/widgetStateQuery.ts`) ask for the wanted types only, because
+`GET /state` returns every member of the room. The reads of one tick, from all widgets, go out as one
+sliding sync request with its own `conn_id` (`readStateOnce` in `slidingSync.ts`), on classic sync
+accounts too, and one such request runs at a time. An answer is shared for 2 s, or until a widget
+sends state to that room. Each room is also asked for its `m.room.create`: an answer without it says
+nothing about the room, and is never passed on as "no such state", which once made NeoBoard
+overwrite a board. Such a room, a failed request and a server without sliding sync fall back to
+`GET /state`, at most four at a time, and then to local state.
 
 The iframe sandbox must not get same-origin with allow-scripts. `isUnsafeWidgetUrl` refuses any
 non-http(s) URL and any URL on the app's own origin, so a widget can never run as the app.

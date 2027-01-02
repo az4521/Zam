@@ -20,10 +20,12 @@ import {
 } from "matrix-widget-api";
 
 const fakeClient = new EventEmitter();
+/** The client in use, which a test can replace (an account switch). */
+let activeClient = fakeClient;
 
 vi.mock("$lib/matrix/runtime", () => ({
     captureClient: () => ({ client: fakeClient, generation: 1 }),
-    getClient: () => fakeClient,
+    getClient: () => activeClient,
     ownedClient: () => fakeClient,
     // A test can pass another client as the owner (see the backfill cache tests).
     ownedClientOrThrow: (owner?: { client?: unknown }) =>
@@ -42,7 +44,7 @@ vi.mock("$lib/matrix/media", () => ({
 import {
     ZamWidgetDriver,
     clearWidgetHistoryCache,
-    coalescedFetch,
+    clearWidgetStateReads,
     filterStateEvents,
     isSupportedCapability,
     mountWidget,
@@ -174,40 +176,6 @@ describe("filterStateEvents", () => {
     it("treats an empty state key as a real key, not a wildcard", () => {
         const out = filterStateEvents(events, ROOM, "m.room.name", "");
         expect(out.map((e) => e.event_id)).toEqual(["$n"]);
-    });
-});
-
-describe("coalescedFetch", () => {
-    it("shares one fetch between calls inside the window", async () => {
-        let t = 1000;
-        const fetch = vi.fn(async () => "state");
-        const get = coalescedFetch(fetch, 2000, () => t);
-        await expect(get()).resolves.toBe("state");
-        t += 1500;
-        await expect(get()).resolves.toBe("state");
-        expect(fetch).toHaveBeenCalledTimes(1);
-    });
-
-    it("fetches again once the window has passed", async () => {
-        let t = 1000;
-        const fetch = vi.fn(async () => "state");
-        const get = coalescedFetch(fetch, 2000, () => t);
-        await get();
-        t += 2000;
-        await get();
-        expect(fetch).toHaveBeenCalledTimes(2);
-    });
-
-    it("forgets a failed fetch so the next call retries", async () => {
-        const t = 1000;
-        const fetch = vi
-            .fn<() => Promise<string>>()
-            .mockRejectedValueOnce(new Error("offline"))
-            .mockResolvedValueOnce("state");
-        const get = coalescedFetch(fetch, 2000, () => t);
-        await expect(get()).rejects.toThrow("offline");
-        await expect(get()).resolves.toBe("state");
-        expect(fetch).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -625,6 +593,7 @@ describe("ZamWidgetDriver across rooms", () => {
     }
 
     beforeEach(() => {
+        clearWidgetStateReads();
         timelines.clear();
         stateByRoom.clear();
         fake.getRooms = () =>
@@ -647,12 +616,16 @@ describe("ZamWidgetDriver across rooms", () => {
     });
 
     afterEach(() => {
+        activeClient = fakeClient;
+        vi.useRealTimers();
         for (const k of [
             "getRooms",
             "getRoom",
             "roomState",
             "sendEvent",
+            "sendStateEvent",
             "redactEvent",
+            "http",
         ])
             delete fake[k];
     });
@@ -822,6 +795,145 @@ describe("ZamWidgetDriver across rooms", () => {
             [ROOM, OTHER],
         );
         expect(one).toHaveLength(1);
+    });
+
+    /** A server with the filtered request: ROOM holds its create event and a board. */
+    function answerFiltered() {
+        const board = { title: "first" };
+        const authedRequest = vi.fn(async () => ({
+            pos: "1",
+            rooms: {
+                [ROOM]: {
+                    required_state: [
+                        { type: "m.room.create", state_key: "", content: {} },
+                        {
+                            type: "net.nordeck.whiteboard",
+                            state_key: "board",
+                            event_id: "$s",
+                            content: { ...board },
+                        },
+                    ],
+                },
+            },
+        }));
+        fake.http = { authedRequest };
+        return { authedRequest, board };
+    }
+
+    it("reads widget state with one filtered request", async () => {
+        const { authedRequest } = answerFiltered();
+        const d = driver();
+        const [boards, one, none] = await Promise.all([
+            d.readRoomState(ROOM, "net.nordeck.whiteboard", undefined),
+            d.readRoomState(ROOM, "net.nordeck.whiteboard", "board"),
+            d.readRoomState(ROOM, "m.room.topic", undefined),
+        ]);
+        expect(boards.map((e) => [e.room_id, e.event_id])).toEqual([
+            [ROOM, "$s"],
+        ]);
+        expect(one).toEqual(boards);
+        expect(none).toEqual([]);
+        expect(fake.roomState).not.toHaveBeenCalled();
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+        expect(authedRequest).toHaveBeenCalledWith(
+            Method.Post,
+            "/sync",
+            { timeout: 0 },
+            {
+                conn_id: "zam-widget-state",
+                lists: {},
+                room_subscriptions: {
+                    [ROOM]: {
+                        timeline_limit: 0,
+                        required_state: [
+                            ["m.room.create", ""],
+                            ["net.nordeck.whiteboard", "*"],
+                            ["m.room.topic", "*"],
+                        ],
+                    },
+                },
+            },
+            {
+                prefix: "/_matrix/client/unstable/org.matrix.simplified_msc3575",
+                localTimeoutMs: 10_000,
+            },
+        );
+    });
+
+    it("shares one reader between the widgets of a client", async () => {
+        const { authedRequest } = answerFiltered();
+        await Promise.all([
+            driver().readRoomState(ROOM, "net.nordeck.whiteboard", undefined),
+            driver().readRoomState(ROOM, "m.room.topic", undefined),
+        ]);
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads back a state event it just sent", async () => {
+        const { authedRequest, board } = answerFiltered();
+        fake.sendStateEvent = vi.fn(async () => {
+            board.title = "second";
+            return { event_id: "$sent" };
+        });
+        const d = driver();
+        const read = () =>
+            d.readRoomState(ROOM, "net.nordeck.whiteboard", "board");
+        expect((await read())[0].content).toEqual({ title: "first" });
+        await d.sendEvent(
+            "net.nordeck.whiteboard",
+            { title: "second" },
+            "board",
+        );
+        expect((await read())[0].content).toEqual({ title: "second" });
+        expect(authedRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it("sends no queued state read once the client was replaced", async () => {
+        const { authedRequest } = answerFiltered();
+        const answer = await authedRequest();
+        authedRequest.mockClear();
+        let release = () => {};
+        authedRequest.mockReturnValueOnce(
+            new Promise((resolve) => (release = () => resolve(answer))),
+        );
+        const d = driver();
+        d.noteNamedRooms([OTHER]);
+        const first = d.readRoomState(
+            ROOM,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        await Promise.resolve();
+        const queued = d.readRoomState(
+            OTHER,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        activeClient = new EventEmitter();
+        release();
+        await Promise.all([first, queued]);
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+        expect(fake.roomState).not.toHaveBeenCalled();
+    });
+
+    it("gives up on a full state download that hangs", async () => {
+        vi.useFakeTimers();
+        stateByRoom.set(ROOM, [
+            { type: "net.nordeck.whiteboard", state_key: "b", content: {} },
+        ]);
+        const download = fake.roomState;
+        fake.roomState = vi.fn(() => new Promise(() => {}));
+        const d = driver();
+        const hung = d.readRoomState(ROOM, "net.nordeck.whiteboard", undefined);
+        await vi.advanceTimersByTimeAsync(180_000);
+        expect(await hung).toEqual([]);
+        fake.roomState = download;
+        const again = await d.readRoomState(
+            ROOM,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        expect(again).toHaveLength(1);
     });
 
     it("answers nothing for an uncovered room's state", async () => {

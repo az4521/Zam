@@ -9,7 +9,7 @@
  * replaces it.
  */
 import { t } from "$lib/i18n";
-import { NotificationCountType, SlidingSyncEvent } from "matrix-js-sdk";
+import { Method, NotificationCountType, SlidingSyncEvent } from "matrix-js-sdk";
 import type { EventTimeline, MatrixClient } from "matrix-js-sdk";
 import {
     ExtensionState,
@@ -246,6 +246,30 @@ export function getSlidingSyncFallbackReason(): string | null {
 /** True while the current client is syncing over sliding sync. */
 export function isUsingSlidingSync(): boolean {
     return activeSlidingSync !== null;
+}
+
+/**
+ * One sliding sync request outside the sync loop, for state the loop does not
+ * load. `body` needs a conn_id of its own. Works on classic /sync accounts
+ * too. Not through `client.slidingSync()`: that one is wrapped for the loop
+ * (resendRoomSubscriptions adds the viewed room, adaptSlidingSyncTimeout keeps
+ * its timeouts), and it drops a zero timeout from the query, without which
+ * continuwuity holds an empty answer back for up to 30 s.
+ */
+export function readStateOnce(
+    client: MatrixClient,
+    body: object,
+): Promise<unknown> {
+    return client.http.authedRequest(
+        Method.Post,
+        "/sync",
+        { timeout: 0 },
+        body,
+        {
+            prefix: "/_matrix/client/unstable/org.matrix.simplified_msc3575",
+            localTimeoutMs: 10_000,
+        },
+    );
 }
 
 /** How much of the room list sliding sync has loaded, or null on classic /sync. */
