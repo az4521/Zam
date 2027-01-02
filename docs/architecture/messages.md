@@ -76,7 +76,8 @@ Link previews, profile banners and favourites are not limited to 800x600. Encryp
 Under all of these lies a blur of the picture, so its box is not empty before the first byte: a 10 px copy this device
 kept from an earlier load (`utils/mediaPreview.ts`), or else the blurhash that some apps put into the event
 (`info["xyz.amorgan.blurhash"]`, MSC2448). `utils/blurhash.ts` turns that untrusted text into the same kind of BMP data
-URI. The image viewer uses the blurhash too. The setting `decodeBlurhash` turns blurhashes off. Zam never sends one.
+URI. The image viewer uses the blurhash only when it has no other stand-in, as the blur would show through a transparent
+thumbnail. The setting `decodeBlurhash` turns blurhashes off. Zam never sends one.
 
 ## Live location and polls
 
