@@ -548,6 +548,9 @@
             onCancelReply={() => {
                 replyToEvent = null;
             }}
+            onRestoreReply={(eventId) => {
+                replyToEvent ??= findEventById(room, eventId);
+            }}
             composerKey={composerThreadKey(room.roomId, rootEventId)}
             onSedEdit={(cmd) =>
                 sedEditLastMessage(room, messages, auth.userId, cmd)}

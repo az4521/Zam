@@ -68,7 +68,8 @@ and is saved per account under `zam_outbox`, in plain text. It survives a reload
 goes on sign-out. An item's id is its Matrix transaction id on every try, so the server drops a repeat. An
 item that was given up on stays failed after a reload until the user retries it. An item with `after` is
 held until that attachment send is done: flushing skips it, `releaseOutbox` lets it go, and so does the
-user's retry. `after` is not saved, so a held text goes out after a reload.
+user's "Send now". `after` is not saved, so a held text goes out after a reload. `OutboxStrip.svelte` shows the
+waiting texts above the message box: in the main timeline all of the room's, in a thread only that thread's.
 
 **Attachment sends** (`attachmentSends.svelte.ts`): the composer hands a batch of files to
 `startAttachmentSend` and waits for its result, which names the files to put back and says whether the
@@ -76,7 +77,11 @@ caption was sent. There is one queue per conversation (the composer key: the roo
 Its batches go out one after the other, different conversations at the same time. Which files share a
 gallery and which event carries the caption and the reply is decided in `utils/attachmentSendPlan.ts`. A
 batch is in memory only. When the session ends every batch is abandoned and gives no file back, so one
-account's files never reach the next account's composer.
+account's files never reach the next account's composer. `AttachmentSendStrip.svelte` shows one row per batch.
+
+**Text that was not sent** goes back with `restoreComposerText` (`composerDrafts.svelte.ts`): after what is written
+in the conversation's open composer, or in its stored draft when none is open. While a message is edited there, it
+joins the draft that waits for the edit to end.
 
 **Never persist a session key by hand.** `matrix_session` (the pre-multi-account key) is read once
 at boot, migrated into the registry, and deleted. Per-account keys are namespaced `${base}:${userId}`

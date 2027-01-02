@@ -203,7 +203,6 @@
         takeQuickReplyStashes,
         deleteQuickReplyStash,
     } from "$lib/utils/notifReplyStash";
-    import { composerInsertText } from "$lib/utils/composerInsert";
     import {
         savePendingRoute,
         takePendingRoute,
@@ -218,11 +217,7 @@
         startInactiveAccountNotifier,
         type AccountNotice,
     } from "$lib/inactiveAccountNotifier";
-    import {
-        getDraft,
-        setDraft,
-        deliverToLiveComposer,
-    } from "$lib/stores/composerDrafts.svelte";
+    import { restoreComposerText } from "$lib/stores/composerDrafts.svelte";
     import { composerThreadKey } from "$lib/utils/threadContent";
     import { initFavourites } from "$lib/stores/favourites.svelte";
     import { initPrivateAccountData } from "$lib/matrix/privateAccountData.svelte";
@@ -2392,23 +2387,15 @@
         };
 
         // Put a notification reply that could not be sent back where the user
-        // can see it. The composer open for that draft key (main or thread)
-        // takes it; otherwise it merges into the draft the composer restores
-        // on mount.
+        // can see it: the message box of the room, or of the thread.
         const restoreQuickReplyDraft = (
             roomId: string,
             threadRootId: string | null,
             text: string,
         ) => {
-            const key = threadRootId
-                ? composerThreadKey(roomId, threadRootId)
-                : roomId;
-            if (deliverToLiveComposer(key, text)) return;
-            const existing = getDraft(key);
-            setDraft(
-                key,
-                composerInsertText(existing?.text ?? "", text),
-                new Map(existing?.mentions ?? []),
+            restoreComposerText(
+                threadRootId ? composerThreadKey(roomId, threadRootId) : roomId,
+                text,
             );
         };
 

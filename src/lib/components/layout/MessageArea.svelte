@@ -5254,6 +5254,9 @@
                     onCancelReply={() => {
                         replyToEvent = null;
                     }}
+                    onRestoreReply={(eventId) => {
+                        replyToEvent ??= findEventById(room, eventId);
+                    }}
                     onRequestEditLast={requestEditLastMessage}
                     onSedEdit={(cmd) =>
                         sedEditLastMessage(room, messages, auth.userId, cmd)}

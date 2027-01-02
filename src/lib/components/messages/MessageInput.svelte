@@ -214,6 +214,7 @@
         clearDraft,
         registerLiveComposer,
         registerDraftFlusher,
+        type RestoreExtra,
     } from "$lib/stores/composerDrafts.svelte";
     import {
         getFileQueue,
@@ -306,6 +307,9 @@
         disabled?: boolean;
         replyToEvent?: MatrixEvent | null;
         onCancelReply?: () => void;
+        /** A text that was not sent is back in the box and had replied to this
+         *  message. Keep a reply the user has picked since. */
+        onRestoreReply?: (eventId: string) => void;
         /** The message being edited in this composer (edit mode). Its text
          *  replaces the composer's until the edit is saved or cancelled. */
         editEvent?: MatrixEvent | null;
@@ -353,6 +357,7 @@
         disabled: disabledProp = false,
         replyToEvent = null,
         onCancelReply,
+        onRestoreReply,
         editEvent = null,
         onCancelEdit,
         onRequestEditLast,
@@ -472,10 +477,35 @@
     // effect depends only on the key.
     $effect(() => {
         const key = effComposerKey;
-        return registerLiveComposer(key, (t) =>
-            setComposerText(composerInsertText(text, t)),
-        );
+        return registerLiveComposer(key, restoreText);
     });
+
+    function restoreText(restored: string, extra?: RestoreExtra): void {
+        const mentions = extra?.mentions ?? [];
+        if (restored && editStash) {
+            // The box holds an edit: the text joins the draft that waits for
+            // the edit to end.
+            editStash.text = composerInsertText(editStash.text, restored);
+            editStash.mentions = new Map([...editStash.mentions, ...mentions]);
+        } else if (restored) {
+            pendingMentions = new Map([...pendingMentions, ...mentions]);
+            text = composerInsertText(text, restored);
+            void tick().then(() => {
+                // Setting a caret moves the focus here, so only for a user
+                // who types in this box already.
+                if (document.activeElement === textareaEl) renderComposer();
+                else drawComposer();
+            });
+        }
+        if (extra?.replyToEventId) {
+            restoringReply = true;
+            onRestoreReply?.(extra.replyToEventId);
+            void tick().then(() => (restoringReply = false));
+        }
+    }
+    // True while a restored reply comes in: only one the user picks takes the
+    // focus. Not reactive, the focus effect below just reads it.
+    let restoringReply = false;
 
     // Lets a reload the app triggers itself keep what's typed here
     // (backgroundRelease.ts). `text` is read when flushed, not now.
@@ -1371,7 +1401,7 @@
 
     // Focus textarea when reply is set
     $effect(() => {
-        if (replyToEvent) {
+        if (replyToEvent && !restoringReply) {
             textareaEl?.focus();
         }
     });

@@ -5,6 +5,9 @@ import {
     clearDraft,
     registerLiveComposer,
     deliverToLiveComposer,
+    hasLiveComposer,
+    restoreComposerText,
+    type RestoreExtra,
 } from "./composerDrafts.svelte";
 
 const A = "!a:server";
@@ -104,5 +107,54 @@ describe("live composer delivery", () => {
         expect(second).toEqual(["x"]);
         expect(first).toEqual([]);
         offSecond();
+    });
+});
+
+describe("restoreComposerText", () => {
+    const bob: [string, string] = ["@bob", "@bob:server"];
+    const alice: [string, string] = ["@alice", "@alice:server"];
+
+    it("hands text, mentions and reply to the open composer only", () => {
+        setDraft(A, "stored", new Map([alice]));
+        const got: [string, RestoreExtra | undefined][] = [];
+        const off = registerLiveComposer(A, (text, extra) =>
+            got.push([text, extra]),
+        );
+        const extra = { mentions: [bob], replyToEventId: "$r" };
+        restoreComposerText(A, "cap @bob", extra);
+        off();
+        expect(got).toEqual([["cap @bob", extra]]);
+        expect(getDraft(A)).toEqual({ text: "stored", mentions: [alice] });
+    });
+
+    it("appends to the stored draft when no composer is open", () => {
+        setDraft(A, "typed @alice", new Map([alice]));
+        setDraft(B, "other", new Map());
+        restoreComposerText(A, "cap @bob", { mentions: [bob] });
+        expect(getDraft(A)).toEqual({
+            text: "typed @alice cap @bob",
+            mentions: [alice, bob],
+        });
+        expect(getDraft(B)?.text).toBe("other");
+    });
+
+    it("starts a draft when there is none", () => {
+        restoreComposerText(A, "cap");
+        expect(getDraft(A)).toEqual({ text: "cap", mentions: [] });
+    });
+
+    it("leaves the stored draft alone when there is no text", () => {
+        setDraft(A, "typed", new Map());
+        restoreComposerText(A, "", { replyToEventId: "$r" });
+        expect(getDraft(A)?.text).toBe("typed");
+    });
+
+    it("hasLiveComposer is true only while one is registered", () => {
+        expect(hasLiveComposer(A)).toBe(false);
+        const off = registerLiveComposer(A, () => {});
+        expect(hasLiveComposer(A)).toBe(true);
+        expect(hasLiveComposer(B)).toBe(false);
+        off();
+        expect(hasLiveComposer(A)).toBe(false);
     });
 });
