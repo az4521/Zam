@@ -182,6 +182,16 @@ describe("warmPlayer and openPlayer", () => {
         expect(players.map((p) => p.destroyed)).toEqual([false, false]);
     });
 
+    it("does not keep a failed start", async () => {
+        fake.supported = false;
+        warmPlayer(A);
+        await settle();
+        fake.supported = true;
+        const player = await openPlayer(A);
+        expect(player).not.toBeNull();
+        expect(player).toBe(players[0]);
+    });
+
     it("gives null where hls.js cannot play", async () => {
         fake.supported = false;
         expect(await openPlayer(A)).toBeNull();

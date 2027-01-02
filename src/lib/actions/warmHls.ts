@@ -8,7 +8,7 @@ import {
 import { jumpIntent } from "$lib/utils/jumpIntent";
 import { isMeteredConnection } from "$lib/utils/networkMetered";
 
-/** A card that scrolls past faster than this costs nothing. */
+/** A card that is removed again within this time fetches nothing. */
 const NEAR_DELAY_MS = 300;
 
 /**
