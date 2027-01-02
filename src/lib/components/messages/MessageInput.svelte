@@ -202,6 +202,7 @@
     import { compactDateTime } from "$lib/utils/timeFormat";
     import RenameAttachmentDialog from "$lib/components/messages/RenameAttachmentDialog.svelte";
     import VoiceRecorder from "$lib/components/messages/VoiceRecorder.svelte";
+    import AttachmentSendStrip from "$lib/components/messages/AttachmentSendStrip.svelte";
     import OutboxStrip from "$lib/components/messages/OutboxStrip.svelte";
     import { pickAudioMimeType } from "$lib/utils/voiceMessage";
     import { openCreatePollDialog } from "$lib/stores/pollDialog.svelte";
@@ -213,6 +214,7 @@
         clearDraft,
         registerLiveComposer,
         registerDraftFlusher,
+        type RestoreExtra,
     } from "$lib/stores/composerDrafts.svelte";
     import {
         getFileQueue,
@@ -236,8 +238,6 @@
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
     import { captionRides } from "$lib/utils/attachmentSendPlan";
     import {
-        attachmentSendsFor,
-        cancelAttachmentSend,
         startAttachmentSend,
         type AttachmentSendJob,
     } from "$lib/stores/attachmentSends.svelte";
@@ -307,6 +307,9 @@
         disabled?: boolean;
         replyToEvent?: MatrixEvent | null;
         onCancelReply?: () => void;
+        /** A text that was not sent is back in the box and had replied to this
+         *  message. Keep a reply the user has picked since. */
+        onRestoreReply?: (eventId: string) => void;
         /** The message being edited in this composer (edit mode). Its text
          *  replaces the composer's until the edit is saved or cancelled. */
         editEvent?: MatrixEvent | null;
@@ -354,6 +357,7 @@
         disabled: disabledProp = false,
         replyToEvent = null,
         onCancelReply,
+        onRestoreReply,
         editEvent = null,
         onCancelEdit,
         onRequestEditLast,
@@ -457,7 +461,13 @@
     // focus this composer. Only the main composer claims the global hook.
     $effect(() => {
         if (!isThread) {
-            interfaceState.focusComposer = () => textareaEl?.focus();
+            interfaceState.focusComposer = () => {
+                // Read before focusing: the browser may set a caret of its own.
+                // A text that was put back has none yet: type after it.
+                const caret = insertionSelection()?.end ?? text.length;
+                textareaEl?.focus();
+                setCaretOffset(caret);
+            };
             interfaceState.composerUpload = () => fileInputEl?.click();
             return () => {
                 if (interfaceState.focusComposer)
@@ -473,10 +483,35 @@
     // effect depends only on the key.
     $effect(() => {
         const key = effComposerKey;
-        return registerLiveComposer(key, (t) =>
-            setComposerText(composerInsertText(text, t)),
-        );
+        return registerLiveComposer(key, restoreText);
     });
+
+    function restoreText(restored: string, extra?: RestoreExtra): void {
+        const mentions = extra?.mentions ?? [];
+        if (restored && editStash) {
+            // The box holds an edit: the text joins the draft that waits for
+            // the edit to end.
+            editStash.text = composerInsertText(editStash.text, restored);
+            editStash.mentions = new Map([...editStash.mentions, ...mentions]);
+        } else if (restored) {
+            pendingMentions = new Map([...pendingMentions, ...mentions]);
+            text = composerInsertText(text, restored);
+            void tick().then(() => {
+                // Setting a caret moves the focus here, so only for a user
+                // who types in this box already.
+                if (document.activeElement === textareaEl) renderComposer();
+                else drawComposer();
+            });
+        }
+        if (extra?.replyToEventId) {
+            restoringReply = true;
+            onRestoreReply?.(extra.replyToEventId);
+            void tick().then(() => (restoringReply = false));
+        }
+    }
+    // True while a restored reply comes in: only one the user picks takes the
+    // focus. Not reactive, the focus effect below just reads it.
+    let restoringReply = false;
 
     // Lets a reload the app triggers itself keep what's typed here
     // (backgroundRelease.ts). `text` is read when flushed, not now.
@@ -1372,7 +1407,7 @@
 
     // Focus textarea when reply is set
     $effect(() => {
-        if (replyToEvent) {
+        if (replyToEvent && !restoringReply) {
             textareaEl?.focus();
         }
     });
@@ -1454,6 +1489,17 @@
         drawComposer();
         setCaretOffset(caretOffset);
     }
+
+    // The voice recorder takes the message box's place, and a new, empty box
+    // comes after it. Show the text in it, or the first key would replace it.
+    $effect(() => {
+        if (!textareaEl) return;
+        untrack(() => {
+            if (document.activeElement === textareaEl)
+                renderComposer(text.length);
+            else drawComposer();
+        });
+    });
 
     // Redraw a draft when "Hide emoji codes" changes. The caret is left alone:
     // focus is in the settings then.
@@ -3401,33 +3447,10 @@
     />
 
     <!-- In-flight attachment send indicator (drawer was cleared optimistically) -->
-    {#each attachmentSendsFor(effComposerKey) as sending (sending.id)}
-        <div
-            class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted floating:mb-1 floating:px-2 floating:py-1 floating:rounded-lg floating:bg-zam-backgroundSecondary"
-        >
-            <Loader2 class="w-3.5 h-3.5 animate-spin" />
-            <span
-                >{t("messageInput.sendingAttachments", {
-                    count: sending.count,
-                })}</span
-            >
-            {#if sending.percent !== null}
-                <span class="tabular-nums">{sending.percent}%</span>
-            {/if}
-            <button
-                type="button"
-                class="font-semibold underline hover:no-underline hover:text-zam-textPrimary"
-                aria-label={t("messageInput.cancelSendingAttachments")}
-                title={t("messageInput.cancelSendingAttachments")}
-                onclick={() => cancelAttachmentSend(sending.id)}
-            >
-                {t("common.cancel")}
-            </button>
-        </div>
-    {/each}
+    <AttachmentSendStrip composerKey={effComposerKey} />
     <!-- Outbox strip -->
     {#if roomId}
-        <OutboxStrip {roomId} />
+        <OutboxStrip {roomId} {threadRootId} />
     {/if}
     <!-- File queue preview -->
     {#if fileQueue.length > 0}

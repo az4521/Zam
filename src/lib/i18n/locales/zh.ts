@@ -2201,6 +2201,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "排队中",
     "outboxStrip.sending": "正在发送…",
     "outboxStrip.failed": "失败",
+    "outboxStrip.sendNow": "立即发送",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "选择状态表情",

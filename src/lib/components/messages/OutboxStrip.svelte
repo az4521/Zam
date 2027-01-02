@@ -7,14 +7,24 @@
         retryOutboxItem,
         removeOutboxItem,
     } from "$lib/stores/outbox.svelte";
+    import { outboxThreadRoot } from "$lib/utils/outbox";
 
     interface Props {
         roomId: string;
+        /** Show only this thread's texts. Without it, all of the room's. */
+        threadRootId?: string | null;
     }
 
-    const { roomId }: Props = $props();
+    const { roomId, threadRootId = null }: Props = $props();
 
-    const items = $derived((void outboxTick(), getOutboxItems(roomId)));
+    const roomItems = $derived((void outboxTick(), getOutboxItems(roomId)));
+    const items = $derived(
+        threadRootId === null
+            ? roomItems
+            : roomItems.filter(
+                  (item) => outboxThreadRoot(item.content) === threadRootId,
+              ),
+    );
 </script>
 
 {#if items.length > 0}
@@ -52,7 +62,9 @@
                         onclick={() => retryOutboxItem(roomId, item.id)}
                         class="px-2 py-0.5 rounded bg-zam-backgroundTertiary hover:bg-hover text-zam-text text-xs font-medium transition-colors flex-shrink-0"
                     >
-                        {t("common.retry")}
+                        {item.after
+                            ? t("outboxStrip.sendNow")
+                            : t("common.retry")}
                     </button>
                     <button
                         type="button"
