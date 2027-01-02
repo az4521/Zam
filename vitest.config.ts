@@ -13,6 +13,7 @@ export default defineConfig({
         // The full suite fills every core, so a test that loads big modules can
         // need far longer than vitest's 5 s. This only has to catch a hang.
         testTimeout: 120_000,
+        hookTimeout: 120_000,
     },
     resolve: {
         // Runes modules pull in svelte's client runtime; the browser condition
