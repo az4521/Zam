@@ -6,6 +6,9 @@
  * message. Instead the timeline keeps a buffer of visible messages above the
  * viewport, and each request is sized from how many events have recently
  * turned out visible, so every page shows about the same amount.
+ *
+ * Towards older messages the buffer and page sizes here are minimums:
+ * utils/backfillPace raises them while the user scrolls fast or pages are slow.
  */
 
 /** Visible messages to keep loaded above the viewport while scrolling up. */
@@ -16,7 +19,8 @@ export const BACKFILL_BUFFER_ROWS = 30;
  *  flick on iOS. */
 export const BACKFILL_BUFFER_ROWS_SPACER = 90;
 /** Visible messages one page aims to add: each lands in one frame, and ~28
- *  rows measured as a ~50ms frame, so pages stay below that. */
+ *  rows measured as a ~50ms frame, so pages stay below that unless the user
+ *  would otherwise run out of messages. */
 export const BACKFILL_ROWS_PER_PAGE = 15;
 /** The same for the larger spacer buffer, which 15 at a time doesn't refill
  *  between two flicks. Rows outside the window aren't mounted, so a page this
