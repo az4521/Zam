@@ -111,6 +111,15 @@ describe("LinkPreview with a video", () => {
         expect(host.querySelector("video")).toBeNull();
     });
 
+    it("keeps a failed thumbnail that is being fetched again", async () => {
+        await show({ videoThumbnailUrl: THUMB });
+        const img = playButton()!.querySelector("img")!;
+        img.dataset.mediaHealing = "1";
+        img.dispatchEvent(new Event("error"));
+        flushSync();
+        expect(playButton()!.querySelector("img")).toBe(img);
+    });
+
     it("keeps the play button when the thumbnail fails", async () => {
         await show({ videoThumbnailUrl: THUMB });
         playButton()!.querySelector("img")!.dispatchEvent(new Event("error"));

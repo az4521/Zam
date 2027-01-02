@@ -62,6 +62,7 @@
         authedMediaBlobUrl,
         fallbackDecodedUrl,
         isAuthedMediaUrl,
+        isImageHealing,
         thumbnailUrl,
         videoFrameUrl,
         holdMediaUrl,
@@ -1564,7 +1565,12 @@
                                     img.naturalHeight,
                                 );
                             }}
-                            onerror={() => (videoThumbError = true)}
+                            onerror={(e) => {
+                                // Being fetched again or converted: keep the
+                                // element for the result.
+                                if (!isImageHealing(e.currentTarget))
+                                    videoThumbError = true;
+                            }}
                         />
                     {/if}
                     <div
