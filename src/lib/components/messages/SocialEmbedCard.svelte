@@ -78,7 +78,10 @@
         {/if}
     </a>
     {#if playing}
-        <!-- TikTok won't play when it is told which site it is on. -->
+        <!-- TikTok's player failed more often when told which site it is on,
+             so it isn't. "Watch this video on TikTok" in place of the player
+             means TikTok is limiting requests (HTTP 429), not that this page
+             may not embed it: it plays on local addresses too. -->
         <iframe
             bind:this={frame}
             referrerpolicy={embed.site === "tiktok"

@@ -2626,7 +2626,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Приховані відправники стікерів",
     "privacySafetySettings.all": "Усі",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Також завантажувати вбудовування YouTube, X/Twitter, Bluesky і GIF безпосередньо з тих сайтів",
+        "Також завантажувати вбудовування YouTube, X/Twitter, Bluesky, Instagram, TikTok і GIF безпосередньо з тих сайтів",
     "privacySafetySettings.homeserverOnly": "Лише домашній сервер",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Завантажувати лише медіа попереднього перегляду, які віддає ваш власний домашній сервер",

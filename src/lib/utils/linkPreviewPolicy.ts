@@ -64,11 +64,11 @@ export function allowsMediaAutoLoad(
 }
 
 /**
- * True when we may contact a third-party service DIRECTLY — the YouTube embed
- * iframe, the fxtwitter JSON API, and GIF sites whose links the homeserver
- * couldn't preview. These bypass the homeserver entirely, so
- * unlike preview media there is no proxied variant to fall back to: they are
- * either allowed or they are not.
+ * True when we may contact a third-party service DIRECTLY — the YouTube,
+ * Instagram and TikTok players, the fxtwitter JSON API, and GIF sites whose
+ * links the homeserver couldn't preview. These bypass the homeserver entirely,
+ * so unlike preview media there is no proxied variant to fall back to: they
+ * are either allowed or they are not.
  */
 export function allowsThirdPartyEmbed(policy: LinkPreviewMedia): boolean {
     return policy === "all";

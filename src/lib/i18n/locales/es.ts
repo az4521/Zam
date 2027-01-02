@@ -2501,7 +2501,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Remitentes de stickers ocultos",
     "privacySafetySettings.all": "Todo",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Cargar también los contenidos insertados de YouTube, X/Twitter, Bluesky y GIF directamente desde esos sitios",
+        "Cargar también los contenidos insertados de YouTube, X/Twitter, Bluesky, Instagram, TikTok y GIF directamente desde esos sitios",
     "privacySafetySettings.homeserverOnly": "Solo el servidor base",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Cargar solo el contenido de las vistas previas que sirve tu propio servidor base",

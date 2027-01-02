@@ -2600,7 +2600,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Скрытые отправители стикеров",
     "privacySafetySettings.all": "Все",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Также загружать вставки YouTube, X/Twitter, Bluesky и GIF прямо с этих сайтов",
+        "Также загружать вставки YouTube, X/Twitter, Bluesky, Instagram, TikTok и GIF прямо с этих сайтов",
     "privacySafetySettings.homeserverOnly": "Только домашний сервер",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Загружать только то медиа предпросмотра, которое отдаёт ваш домашний сервер",

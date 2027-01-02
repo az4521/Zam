@@ -2456,7 +2456,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ausgeblendete Sticker-Absender",
     "privacySafetySettings.all": "Alle",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "YouTube-, X/Twitter-, Bluesky- und GIF-Einbettungen zusätzlich direkt von diesen Seiten laden",
+        "YouTube-, X/Twitter-, Bluesky-, Instagram-, TikTok- und GIF-Einbettungen zusätzlich direkt von diesen Seiten laden",
     "privacySafetySettings.homeserverOnly": "Nur Heimserver",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Nur Vorschaumedien laden, die dein eigener Heimserver bereitstellt",

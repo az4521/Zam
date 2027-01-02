@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSocialEmbed, socialEmbedPlaysOn } from "./socialEmbed";
+import { parseSocialEmbed } from "./socialEmbed";
 
 const player = (url: string) => parseSocialEmbed(url)?.playerUrl ?? null;
 
@@ -45,28 +45,5 @@ describe("parseSocialEmbed", () => {
             "nonsense",
         ])
             expect(player(url), url).toBeNull();
-    });
-});
-
-describe("socialEmbedPlaysOn", () => {
-    it("keeps TikTok's player to real sites", () => {
-        const tiktok = parseSocialEmbed(
-            "https://www.tiktok.com/@a/video/7301234567890123456",
-        )!;
-        const instagram = parseSocialEmbed(
-            "https://www.instagram.com/p/Cabc_-12345/",
-        )!;
-        expect(socialEmbedPlaysOn(tiktok, "https://zam.example")).toBe(true);
-        for (const page of [
-            "https://localhost",
-            "http://127.0.0.1:4100",
-            "https://127.0.0.1",
-            "https://[::1]:5443",
-            "capacitor://localhost",
-            "null",
-        ]) {
-            expect(socialEmbedPlaysOn(tiktok, page), page).toBe(false);
-            expect(socialEmbedPlaysOn(instagram, page), page).toBe(true);
-        }
     });
 });

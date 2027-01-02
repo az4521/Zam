@@ -21,26 +21,6 @@ const TIKTOK_HOSTS = new Set(["tiktok.com", "m.tiktok.com"]);
 const TIKTOK_ID = /^\d{8,25}$/;
 
 /**
- * Whether the site lets its player run in a page on `page` (an origin). On a
- * local address, which the desktop and phone apps have, TikTok shows an advert
- * for its app in place of the player; the ordinary preview is better there.
- */
-export function socialEmbedPlaysOn(embed: SocialEmbed, page: string): boolean {
-    if (embed.site !== "tiktok") return true;
-    let u: URL;
-    try {
-        u = new URL(page);
-    } catch {
-        return false;
-    }
-    return (
-        u.protocol === "https:" &&
-        u.hostname !== "localhost" &&
-        !/^[\d.]+$|^\[/.test(u.hostname)
-    );
-}
-
-/**
  * The player for an Instagram or TikTok link, or null. TikTok's short links
  * (vm.tiktok.com) don't hold the video's id, so they aren't players until
  * something has resolved them: pass the preview's canonical link then.

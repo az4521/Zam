@@ -2605,7 +2605,7 @@ export const en = {
     "privacySafetySettings.hiddenStickerSenders": "Hidden sticker senders",
     "privacySafetySettings.all": "All",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Also load YouTube, X/Twitter, Bluesky and GIF embeds straight from those sites",
+        "Also load YouTube, X/Twitter, Bluesky, Instagram, TikTok and GIF embeds straight from those sites",
     "privacySafetySettings.homeserverOnly": "Homeserver only",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Only load preview media your own homeserver serves",

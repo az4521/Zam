@@ -2330,7 +2330,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "スタンプを非表示にしたユーザー",
     "privacySafetySettings.all": "すべて",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "プレビューのメディアをホスト元から読み込む",
+        "YouTube、X/Twitter、Bluesky、Instagram、TikTok、GIFの埋め込みも各サイトから直接読み込む",
     "privacySafetySettings.homeserverOnly": "ホームサーバーのみ",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "自分のホームサーバーが配信するプレビューメディアのみ読み込む",

@@ -117,10 +117,7 @@
         shouldShowMediaInRoom,
     } from "$lib/stores/mediaPreview.svelte";
     import { isInstagramUrl } from "$lib/utils/instagramUrl";
-    import {
-        parseSocialEmbed,
-        socialEmbedPlaysOn,
-    } from "$lib/utils/socialEmbed";
+    import { parseSocialEmbed } from "$lib/utils/socialEmbed";
     import SocialEmbedCard from "./SocialEmbedCard.svelte";
     import { linkPreviewFavourite } from "$lib/utils/linkPreviewFavourite";
     import { pluginRegistry } from "$lib/stores/plugins.svelte";
@@ -973,24 +970,24 @@
     // short links only name the video once the homeserver has followed them.
     // A preview that brought its own video (a mirror set up in the link preview
     // rewriter) plays that instead.
-    const socialEmbed = $derived.by(() => {
-        if (!embedsAllowed || pending || preview?.videoUrl) return null;
-        const embed =
+    const socialPost = $derived.by(() => {
+        if (pending || preview?.videoUrl) return null;
+        return (
             parseSocialEmbed(url) ??
             (preview?.canonicalUrl
                 ? parseSocialEmbed(preview.canonicalUrl)
-                : null);
-        return embed && socialEmbedPlaysOn(embed, location.origin)
-            ? embed
-            : null;
+                : null)
+        );
     });
+    const socialEmbed = $derived(embedsAllowed ? socialPost : null);
 
-    // A direct embed we declined to mount (YouTube/X/Bluesky) — known without
-    // fetching anything, so the button can appear immediately.
+    // A direct embed we declined to mount. YouTube, X and Bluesky are known
+    // without fetching anything, so their button can appear immediately.
     const blockedEmbed = $derived(
         !embedsAllowed &&
             (getYoutubeEmbedUrl(url) !== null ||
                 postApiUrl !== null ||
+                socialPost !== null ||
                 isDirectPbsImageUrl(url)),
     );
     // Preview media the policy suppressed. `preview` is homeserver-sourced, so
