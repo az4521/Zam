@@ -11,6 +11,7 @@ import {
     opusFeatures,
     availableOutgoingBitrate,
     localRouteKey,
+    outgoingAudioRtt,
     outgoingVideoLoss,
     diagnoseVideo,
     type RawStat,
@@ -509,6 +510,27 @@ describe("availableOutgoingBitrate", () => {
                 { id: "T", type: "transport", selectedCandidatePairId: "P" },
                 { id: "P", type: "candidate-pair", state: "succeeded" },
             ]),
+        ).toBeNull();
+    });
+});
+
+describe("outgoingAudioRtt", () => {
+    const report = (kind: string, roundTripTime?: number) => ({
+        id: kind,
+        type: "remote-inbound-rtp",
+        kind,
+        roundTripTime,
+    });
+
+    it("reads the audio's round trip, not a stopped camera's last one", () => {
+        expect(
+            outgoingAudioRtt([report("audio", 0.04), report("video", 0.6)]),
+        ).toBe(40);
+    });
+
+    it("is null without an audio report", () => {
+        expect(
+            outgoingAudioRtt([report("audio"), report("video", 0.6)]),
         ).toBeNull();
     });
 });

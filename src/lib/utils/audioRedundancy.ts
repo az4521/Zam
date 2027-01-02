@@ -74,3 +74,75 @@ export class RedundancyController {
         return false;
     }
 }
+
+/** Round trip above its recent lowest that means the copies fill a queue on
+ *  the way out (as UPLINK_QUEUE_MS in uplinkTracker). */
+export const CONGESTION_RISE_MS = 150;
+/** Below this the queue is gone. */
+export const CONGESTION_CALM_MS = 75;
+/** How long a round trip counts for the lowest. */
+export const CONGESTION_FLOOR_MS = 120_000;
+/** How long the link must be calm before a copy is allowed again. */
+export const CONGESTION_HOLD_MS = 30_000;
+export const CONGESTION_HOLD_MAX_MS = 240_000;
+
+/**
+ * How many copies the uplink has room for. Loss asks for copies, but on a
+ * full uplink they only make the queue longer, and everyone hears us later.
+ * The cap falls by one with every sample that shows a queue and rises by one
+ * once the link has been calm for a while. That wait doubles each time the
+ * queue comes back soon after a rise.
+ */
+export class CongestionCap {
+    private cap: 0 | 1 | 2 = 2;
+    private route: string | null = null;
+    private roundTrips: { ms: number; at: number }[] = [];
+    private hold = CONGESTION_HOLD_MS;
+    private calmSince: number | null = null;
+    private raisedAt: number | null = null;
+
+    /**
+     * Feed one publisher round trip (null when the stats had none) and the
+     * network it was measured on (callStats localRouteKey). Returns how many
+     * copies may be sent.
+     */
+    sample(rttMs: number | null, route: string | null, now: number): 0 | 1 | 2 {
+        if (route !== null && route !== this.route) {
+            this.route = route;
+            this.roundTrips = [];
+            this.cap = 2;
+            this.hold = CONGESTION_HOLD_MS;
+            this.calmSince = null;
+            this.raisedAt = null;
+        }
+        if (rttMs === null || !Number.isFinite(rttMs) || rttMs <= 0)
+            return this.cap;
+        while (
+            this.roundTrips.length &&
+            now - this.roundTrips[0].at > CONGESTION_FLOOR_MS
+        )
+            this.roundTrips.shift();
+        this.roundTrips.push({ ms: rttMs, at: now });
+        let lowest = rttMs;
+        for (const r of this.roundTrips) lowest = Math.min(lowest, r.ms);
+        const rise = rttMs - lowest;
+        if (rise >= CONGESTION_RISE_MS) {
+            this.calmSince = null;
+            if (this.raisedAt !== null && now - this.raisedAt <= this.hold)
+                this.hold = Math.min(this.hold * 2, CONGESTION_HOLD_MAX_MS);
+            // One relapse counts once, however many samples it lasts.
+            this.raisedAt = null;
+            if (this.cap > 0) this.cap = this.cap === 2 ? 1 : 0;
+        } else if (rise < CONGESTION_CALM_MS) {
+            this.calmSince ??= now;
+            if (this.cap < 2 && now - this.calmSince >= this.hold) {
+                this.cap = this.cap === 0 ? 1 : 2;
+                this.calmSince = now;
+                this.raisedAt = now;
+            }
+        } else {
+            this.calmSince = null;
+        }
+        return this.cap;
+    }
+}

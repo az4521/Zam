@@ -192,7 +192,10 @@ import {
     setBlockedDecodeCodecs,
 } from "$lib/stores/settings.svelte";
 import { lazyModule } from "$lib/utils/lazyModule";
-import { RedundancyController } from "$lib/utils/audioRedundancy";
+import {
+    CongestionCap,
+    RedundancyController,
+} from "$lib/utils/audioRedundancy";
 import { deadTransceivers } from "$lib/utils/deadTransceivers";
 import { ShareLayerHold } from "$lib/utils/shareLayerHold";
 import { ShareLayerMemory } from "$lib/utils/shareLayerMemory";
@@ -216,6 +219,7 @@ import {
 import {
     availableOutgoingBitrate,
     localRouteKey,
+    outgoingAudioRtt,
     outgoingVideoLoss,
     summarizeTransport,
     type TransportSummary,
@@ -8327,6 +8331,7 @@ function applyShareRateCap(call: ActiveVoiceCall): void {
 }
 const reportedLoss = new WeakMap<ActiveVoiceCall, ReportedLoss>();
 const redundancyDepth = new WeakMap<ActiveVoiceCall, number>();
+const congestionCaps = new WeakMap<ActiveVoiceCall, CongestionCap>();
 const lastSubscriberSample = new WeakMap<LivekitRoom, TransportSummary>();
 const lastLossReport = new WeakMap<
     ActiveVoiceCall,
@@ -8340,6 +8345,15 @@ function reportedLossOf(call: ActiveVoiceCall): ReportedLoss {
         reportedLoss.set(call, r);
     }
     return r;
+}
+
+function congestionCapOf(call: ActiveVoiceCall): CongestionCap {
+    let c = congestionCaps.get(call);
+    if (!c) {
+        c = new CongestionCap();
+        congestionCaps.set(call, c);
+    }
+    return c;
 }
 
 /** The worst share of audio packets lost on the way in over the last sample,
@@ -8390,10 +8404,12 @@ function reportListeningLoss(call: ActiveVoiceCall, loss: number | null): void {
 /**
  * Send audio with redundancy while anyone in the call loses packets (ours
  * on the way out, or a listener's, which they report to us) and stop once
- * the call is clean again (utils/audioRedundancy). Encrypted calls repeat the
- * earlier frames inside each packet (audio/redundancy), which costs nothing
- * to switch. The others turn RED on by republishing the mic, which briefly
- * cuts the other end's audio, so they never turn it back off: at most one
+ * the call is clean again (utils/audioRedundancy). The copies are held down
+ * while the round trip shows a queue on our uplink: there they only add delay.
+ * Encrypted calls repeat the earlier frames inside each packet
+ * (audio/redundancy), which costs nothing to switch. The others turn RED on by
+ * republishing the mic, which briefly cuts the other end's audio, so they wait
+ * for the queue to go before they do, and never turn it back off: at most one
  * switch per call. A muted mic waits and picks the change up on a later
  * sample.
  */
@@ -8422,6 +8438,11 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     const route = stats && localRouteKey(stats);
     if (route) publisherRoute.set(call, route);
     const sending = stats ? summarizeTransport(stats, now).outgoingLoss : null;
+    const cap = congestionCapOf(call).sample(
+        stats && outgoingAudioRtt(stats),
+        route,
+        now,
+    );
     // Nothing sampled on our uplink yet says nothing, but listeners' reports
     // still count.
     const loss = Math.max(sending ?? 0, reportedLossOf(call).worst(now));
@@ -8433,7 +8454,7 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     }
     const change = controller.push(loss, now);
     if (call.e2ee) {
-        const depth = controller.depth();
+        const depth = Math.min(controller.depth(), cap);
         if (redundancyDepth.get(call) !== depth) {
             redundancyDepth.set(call, depth);
             call.e2ee.setAudioRedundancy(depth);
@@ -8442,7 +8463,7 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     }
     if (change === null) return;
     const pub = lp.getTrackPublication(source);
-    if (!pub?.track || pub.isMuted || micCreation) {
+    if (!pub?.track || pub.isMuted || micCreation || (change && cap < 2)) {
         // Not now: the next sample decides again.
         controller.undo(change);
         return;
