@@ -34,6 +34,9 @@ export type ProbeClient = Pick<
 /** The probe's own connection key, distinct from the real sync's (which has none). */
 const PROBE_CONN_ID = "zam-probe";
 
+/** 1 ms, not 0: the SDK drops a zero from the URL, and continuwuity then waits up to 30 s. */
+const PROBE_TIMEOUT_MS = 1;
+
 /** Probes keyed by the client that sent them, so a stale client's is never used. */
 const pending = new WeakMap<object, Promise<SlidingProbe>>();
 
@@ -60,7 +63,7 @@ export function startSlidingProbe(client: ProbeClient): Promise<SlidingProbe> {
                 // object as the body, so the server receives it.
                 {
                     lists: {},
-                    timeout: 0,
+                    timeout: PROBE_TIMEOUT_MS,
                     clientTimeout: 10000,
                     conn_id: PROBE_CONN_ID,
                 } as MSC3575SlidingSyncRequest,
