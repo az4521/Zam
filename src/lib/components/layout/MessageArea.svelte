@@ -1051,8 +1051,11 @@
             block: "center",
         });
         // A room that fits the screen does not scroll, so no scroll event says
-        // that it is at its bottom.
-        if (opening) isAtBottom = measureAtBottom();
+        // that it is at its bottom, or reads it.
+        if (opening) {
+            isAtBottom = measureAtBottom();
+            if (isAtBottom && atLiveEdge()) markAsReadIfDisplayable();
+        }
         // Keep it centred while things around it settle (images, previews,
         // rows mounting), but only re-aim when it actually moved in the list:
         // re-issuing a smooth scroll every 50ms restarted the animation each
