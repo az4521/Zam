@@ -3714,9 +3714,11 @@
         return getLiveRoom(id) ?? getRoom(id);
     });
 
-    // Subtle room-switch fade. A WAAPI opacity animation on the (stable) room-pane
-    // wrapper — NOT a {#key} remount, which would tear down and rebuild MessageArea
-    // on every switch (see the activeRoom-derived comment above). WAAPI is not
+    // Subtle room-switch fade of the call view and the popped-out notice. In the
+    // chat only the messages fade (MessageArea): its header answers the tap at
+    // once. A WAAPI opacity animation on the (stable) room-pane wrapper — NOT a
+    // {#key} remount, which would tear down and rebuild MessageArea on every
+    // switch (see the activeRoom-derived comment above). WAAPI is not
     // suppressed by the app.css reduce-motion rule, so motionOK() is the real gate;
     // it is read inside untrack() so toggling reduce-motion never fires a fade, and
     // .animate() is a DOM call (not an SDK send) so it is safe inside the effect.
@@ -3739,7 +3741,10 @@
         const el = roomPaneEl;
         if (!rid || !el) return;
         untrack(() => {
-            if (!motionOK()) return;
+            const showsCall =
+                interfaceState.callViewRoomId === rid ||
+                (callPopoutState.open && callPopoutState.roomId === rid);
+            if (!showsCall || !motionOK()) return;
             el.animate([{ opacity: 0 }, { opacity: 1 }], {
                 duration: ROOM_FADE_MS,
                 easing: "ease-out",
