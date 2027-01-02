@@ -1,5 +1,13 @@
 import { EventEmitter } from "node:events";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    onTestFinished,
+    vi,
+} from "vitest";
 import { ClientEvent } from "matrix-js-sdk";
 import type { CompactEntry } from "$lib/utils/indexBlock";
 import {
@@ -310,6 +318,8 @@ describe("peerSearch requester", () => {
     });
 
     it("reassembles multi-chunk results, extends timeout on ACK, and emits onPartial", async () => {
+        vi.useFakeTimers();
+        onTestFinished(() => void vi.useRealTimers());
         startPeerSearch();
         const onAck = vi.fn();
         const onPartial = vi.fn();
@@ -320,16 +330,18 @@ describe("peerSearch requester", () => {
             scanTimeoutMs: 500,
         });
 
-        await vi.waitFor(() => expect(client.sent).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(10);
+        expect(client.sent).toHaveLength(1);
         const sentQuery = client.sent[0];
         expect(sentQuery.type).toBe(PEER_SEARCH_QUERY);
         const queryId = sentQuery.content.id as string;
 
         client.deliver("DESKTOP", PEER_SEARCH_ACK, { id: queryId });
-        await vi.waitFor(() => expect(onAck).toHaveBeenCalledTimes(1));
+        await vi.advanceTimersByTimeAsync(10);
+        expect(onAck).toHaveBeenCalledTimes(1);
 
         // Wait past firstResponseTimeoutMs (60 ms) to verify ACK extended it.
-        await new Promise((r) => setTimeout(r, 90));
+        await vi.advanceTimersByTimeAsync(90);
 
         client.deliver("DESKTOP", PEER_SEARCH_RESULT, {
             id: queryId,
@@ -395,10 +407,7 @@ describe("peerSearch requester", () => {
         client.verifiedDevices.add("LAPTOP");
         startPeerSearch();
 
-        const promise = searchPeerIndex(["!enc:x"], "hello", {
-            firstResponseTimeoutMs: 200,
-            scanTimeoutMs: 500,
-        });
+        const promise = searchPeerIndex(["!enc:x"], "hello");
         await vi.waitFor(() => expect(client.sent).toHaveLength(2));
         const queryId = client.sent[0].content.id as string;
 
