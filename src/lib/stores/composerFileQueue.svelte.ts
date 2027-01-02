@@ -5,8 +5,9 @@
 // user had landed on (audit UX-01). Keying the queue by room is the same shape
 // composerDrafts already uses for text, for the same reason.
 //
-// Session-scoped by design: an account switch does a full page reload, so
-// there's no cross-account keying, serialization, or stale-queue cleanup.
+// Session-scoped by design: an account switch does a full page reload, and a
+// session that expires without one empties every queue, so one account's files
+// never turn up in the next account's composer.
 //
 // The store owns object-URL revocation: every path that drops an item goes
 // through here, so a preview URL can't be leaked by a caller that forgets.
@@ -18,6 +19,7 @@ import {
     THUMBNAIL_MIN_SOURCE_BYTES,
 } from "$lib/utils/imageThumbnail";
 import type { ImageEdit } from "$lib/utils/imageEdit";
+import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import { preUploads } from "./preUploads.svelte";
 
 /** A crop/rotate/flip applied to a photo. `source` is the untouched original, so
@@ -322,3 +324,7 @@ export function clearFileQueue(roomId: string): void {
     delete queues[roomId];
     queueState.queues = queues;
 }
+
+onSessionTeardown(() => {
+    for (const roomId of Object.keys(queueState.queues)) clearFileQueue(roomId);
+});
