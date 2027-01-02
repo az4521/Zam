@@ -4,7 +4,7 @@
  */
 
 export interface LaunchPictureState {
-    /** The signed-in app is on screen, not the login or the splash. */
+    /** The signed-in app's first screen is up, not the login or the splash. */
     shellShown: boolean;
     /** A dialog, also one that asks for consent. */
     modal: boolean;

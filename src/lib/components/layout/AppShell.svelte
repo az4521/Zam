@@ -3643,6 +3643,9 @@
     // (or the other first screen) is up. A chat without messages never gets
     // there, hence the limit.
     const FIRST_SCREEN_WAIT_MS = 2500;
+    // Until then there is nothing worth a new picture either: a permission
+    // dialog over the fading splash pauses the app, too.
+    let firstScreenUp = $state(false);
     onMount(() => {
         if (!launchPictureAvailable()) return;
         startLaunchPicture();
@@ -3654,9 +3657,10 @@
                 !interfaceState.globalSearchOpen &&
                 !roomsState.showInbox &&
                 !roomsState.draftDm;
-            if (firstScreenShown(expectsChat) || performance.now() > deadline)
+            if (firstScreenShown(expectsChat) || performance.now() > deadline) {
+                firstScreenUp = true;
                 launchPageReady();
-            else frame = requestAnimationFrame(check);
+            } else frame = requestAnimationFrame(check);
         });
         return () => {
             cancelAnimationFrame(frame);
@@ -3666,7 +3670,7 @@
     $effect(() => {
         setLaunchPictureAllowed(
             launchPictureAllowed({
-                shellShown: auth.isAuthenticated,
+                shellShown: auth.isAuthenticated && firstScreenUp,
                 modal:
                     interfaceState.modal !== null ||
                     showWhatsNew ||
