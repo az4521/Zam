@@ -2859,18 +2859,19 @@
     // thumbnail in the tile, and behind the full image in the lightbox. The
     // poster helper is not video-specific: it reads the same thumbnail fields.
     // An image with a prefix thumbnail (utils/thumbnailPrefix.ts) is its own
-    // stand-in, so its sender thumbnail is not fetched a second time.
+    // stand-in, so its sender thumbnail is not fetched a second time. The card
+    // of an oversized image leaves it out as well: it has the photo's full size.
     const prefixedImage = $derived(
         msgtype === "m.image" &&
-            !!content?.file &&
+            (!!content?.file || oversizedTile) &&
             thumbnailPrefixLength(content?.info) !== null,
     );
-    // An unencrypted tile or card that shows the server's thumbnail or a small
-    // original. Not one that loads a file of any size: an animation, or a
-    // format the server can't thumbnail.
+    // An unencrypted tile that shows the server's thumbnail or a small original.
+    // Not one that loads a file of any size: an animation, or a format the
+    // server can't thumbnail. Nor the card of an oversized image: it shows one
+    // picture, and the server often can't make one from a photo that big.
     const serverCopyShown = $derived.by(() => {
         if (content?.file) return false;
-        if (oversizedServerThumb !== null) return true;
         const shown = imageThumbUrl();
         if (shown === null) return false;
         return (
