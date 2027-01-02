@@ -159,12 +159,14 @@ describe("which profile is fetched first", () => {
     /**
      * A store of its own per test (hence the dynamic imports: requests that
      * hang would hold places in the next test), a server that answers on
-     * demand, and an empty disk cache whose reads end within one `flush`.
+     * demand, and an empty disk cache whose reads end within one `flush`
+     * unless a test replaces `disk.read`.
      */
     async function setup() {
         vi.resetModules();
+        const disk = { read: async (): Promise<null> => null };
         vi.doMock("$lib/matrix/profileCacheStore", () => ({
-            readProfileRecord: async () => null,
+            readProfileRecord: () => disk.read(),
             writeProfileRecord: async () => {},
             touchProfileRecord: async () => {},
             deleteProfileRecord: async () => {},
@@ -184,7 +186,7 @@ describe("which profile is fetched first", () => {
             answers.get(userId)!();
             await flush();
         };
-        return { ...store, runSessionTeardown, started, answer };
+        return { ...store, runSessionTeardown, started, answer, disk };
     }
 
     it("fetches a card at once, as a fifth request", async () => {
@@ -264,5 +266,29 @@ describe("which profile is fetched first", () => {
         s.requestProfile("@loading:example.org");
         for (const id of s.started.slice(0, 4)) await s.answer(id);
         expect(s.started.slice(4)).toEqual(["@loading:example.org"]);
+    });
+
+    it("a read of the last session does not end one of this session", async () => {
+        const s = await setup();
+        const user = "@loading:example.org";
+        const reads: (() => void)[] = [];
+        s.disk.read = () =>
+            new Promise((resolve) => reads.push(() => resolve(null)));
+        s.requestProfile(user);
+        s.runSessionTeardown();
+        owner.current = {
+            client: {},
+            generation: owner.current.generation + 1,
+        };
+        s.requestProfile(user);
+        reads[0]();
+        await flush();
+        // Still being read: joins that read instead of starting another.
+        s.requestProfile(user, 60_000, "card");
+        expect(reads).toHaveLength(2);
+        expect(s.started).toEqual([]);
+        reads[1]();
+        await flush();
+        expect(s.started).toEqual([user]);
     });
 });

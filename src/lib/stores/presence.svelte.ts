@@ -157,7 +157,8 @@ function requestProfilePresence(userId: string): void {
             homeserverOf(userId) !== homeserverOf(auth.userId))
     ) {
         // A member list row also asks here, through its dot. That must not
-        // keep the request waiting after the row has scrolled away.
+        // keep the request waiting after the row has scrolled away. If another
+        // dot still shows the user then, refreshWatched asks again.
         requestProfile(
             userId,
             PROFILE_PRESENCE_HEARTBEAT_MS / 2,
