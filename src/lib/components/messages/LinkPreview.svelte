@@ -881,9 +881,6 @@
     // resumes from where it was.
     let videoResumeAt = 0;
 
-    // The picture on the play button that has loaded. Until one has, nothing in
-    // the card has a width of its own, and a spacer gives it one.
-    let loadedPoster = $state<string | null>(null);
     let videoFrame = $state<string | null>(null);
     // Size of the grabbed frame, for a video whose preview gave no dimensions
     // (the poster would otherwise be cropped into a guessed 16/9 box).
@@ -1470,10 +1467,11 @@
                 : ''}"
             use:touchReveal
         >
-            {#if !isGifSite && (!posterUrl || loadedPoster !== posterUrl || videoThumbError)}
+            {#if !isGifSite}
                 <!-- Spreads the box to 32rem, or to the column where that is
                      narrower. A width on the box itself would not shrink: only
-                     a replaced element with a percentage cap does. -->
+                     a replaced element with a percentage cap does. It stays
+                     once the picture is in: WebKit takes no width from that. -->
                 <svg class="block w-[32rem] max-w-full h-0" aria-hidden="true"
                 ></svg>
             {/if}
@@ -1563,7 +1561,6 @@
                                 const img = e.currentTarget as HTMLImageElement;
                                 if (!img.naturalWidth || !img.naturalHeight)
                                     return;
-                                loadedPoster = posterUrl;
                                 if (preview?.videoThumbnailUrl === posterUrl)
                                     return;
                                 frameSize = {
