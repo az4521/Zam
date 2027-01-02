@@ -52,7 +52,7 @@ with a PNG, which is often bigger than a small photo, and with the original when
 no request goes over 800x600. The sender's thumbnail is not loaded as a stand-in behind such a copy when its stated
 size is over 40 KB, and never when it is a prefix of the photo (`utils/thumbnailPrefix.ts`), which can be 1 MB.
 Animations and formats the server can't thumbnail load the original, with any sender thumbnail behind it. The
-download card of an oversized image shows the sender's thumbnail, or the server's when there is only a prefix.
+download card of an oversized image shows the sender's thumbnail, or else the server's; it does not use a prefix.
 Link previews, profile banners and favourites are not limited to 800x600. Encrypted photos: see `encryption.md`.
 
 ## Live location and polls

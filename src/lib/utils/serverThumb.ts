@@ -64,10 +64,13 @@ export function senderStandInPays(info: unknown, serverCopy: boolean): boolean {
     return !(typeof size === "number" && size > STAND_IN_MAX_BYTES);
 }
 
-/** The thumbnail to request for a tile that needs a `box` px square. */
+/**
+ * The thumbnail to request for a tile that needs a `box` px square. Servers
+ * keep copies of 640x480 and 800x600, so over 480 px the answer is the bigger
+ * one anyway: asked for by its own size, the viewer finds it in the cache.
+ */
 export function serverThumbBox(box: number): { width: number; height: number } {
-    return {
-        width: Math.min(box, SERVER_THUMB_MAX_W),
-        height: Math.min(box, SERVER_THUMB_MAX_H),
-    };
+    return box > 480
+        ? { width: SERVER_THUMB_MAX_W, height: SERVER_THUMB_MAX_H }
+        : { width: box, height: box };
 }

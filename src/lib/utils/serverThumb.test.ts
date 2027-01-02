@@ -72,9 +72,10 @@ describe("senderStandInPays", () => {
 });
 
 describe("serverThumbBox", () => {
-    it("never asks for more than 800x600", () => {
+    it("never asks for more than 800x600, and for that by its own size", () => {
         expect(serverThumbBox(96)).toEqual({ width: 96, height: 96 });
-        expect(serverThumbBox(640)).toEqual({ width: 640, height: 600 });
+        expect(serverThumbBox(320)).toEqual({ width: 320, height: 320 });
+        expect(serverThumbBox(640)).toEqual({ width: 800, height: 600 });
         expect(serverThumbBox(800)).toEqual({ width: 800, height: 600 });
         expect(serverThumbBox(2000)).toEqual({ width: 800, height: 600 });
     });
