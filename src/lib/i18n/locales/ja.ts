@@ -2149,6 +2149,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "送信待ち",
     "outboxStrip.sending": "送信中…",
     "outboxStrip.failed": "失敗",
+    "outboxStrip.sendNow": "今すぐ送信",
     "ownStatusEditor.pickAStatusEmoji": "ステータス絵文字を選択",
     "ownStatusEditor.whatSHappening": "いまどうしてる？",
     "ownStatusEditor.statusText": "ステータステキスト",

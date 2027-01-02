@@ -2280,6 +2280,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "In Warteschlange",
     "outboxStrip.sending": "Wird gesendet…",
     "outboxStrip.failed": "Fehlgeschlagen",
+    "outboxStrip.sendNow": "Jetzt senden",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Status-Emoji wählen",

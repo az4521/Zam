@@ -2426,6 +2426,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "У черзі",
     "outboxStrip.sending": "Надсилання…",
     "outboxStrip.failed": "Не вдалося",
+    "outboxStrip.sendNow": "Надіслати зараз",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Виберіть емодзі статусу",

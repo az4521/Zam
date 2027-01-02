@@ -2375,6 +2375,7 @@ export const en = {
     "outboxStrip.queued": "Queued",
     "outboxStrip.sending": "Sending…",
     "outboxStrip.failed": "Failed",
+    "outboxStrip.sendNow": "Send now",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Pick a status emoji",

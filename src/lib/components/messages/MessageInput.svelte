@@ -202,6 +202,7 @@
     import { compactDateTime } from "$lib/utils/timeFormat";
     import RenameAttachmentDialog from "$lib/components/messages/RenameAttachmentDialog.svelte";
     import VoiceRecorder from "$lib/components/messages/VoiceRecorder.svelte";
+    import AttachmentSendStrip from "$lib/components/messages/AttachmentSendStrip.svelte";
     import OutboxStrip from "$lib/components/messages/OutboxStrip.svelte";
     import { pickAudioMimeType } from "$lib/utils/voiceMessage";
     import { openCreatePollDialog } from "$lib/stores/pollDialog.svelte";
@@ -236,8 +237,6 @@
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
     import { captionRides } from "$lib/utils/attachmentSendPlan";
     import {
-        attachmentSendsFor,
-        cancelAttachmentSend,
         startAttachmentSend,
         type AttachmentSendJob,
     } from "$lib/stores/attachmentSends.svelte";
@@ -3401,33 +3400,10 @@
     />
 
     <!-- In-flight attachment send indicator (drawer was cleared optimistically) -->
-    {#each attachmentSendsFor(effComposerKey) as sending (sending.id)}
-        <div
-            class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted floating:mb-1 floating:px-2 floating:py-1 floating:rounded-lg floating:bg-zam-backgroundSecondary"
-        >
-            <Loader2 class="w-3.5 h-3.5 animate-spin" />
-            <span
-                >{t("messageInput.sendingAttachments", {
-                    count: sending.count,
-                })}</span
-            >
-            {#if sending.percent !== null}
-                <span class="tabular-nums">{sending.percent}%</span>
-            {/if}
-            <button
-                type="button"
-                class="font-semibold underline hover:no-underline hover:text-zam-textPrimary"
-                aria-label={t("messageInput.cancelSendingAttachments")}
-                title={t("messageInput.cancelSendingAttachments")}
-                onclick={() => cancelAttachmentSend(sending.id)}
-            >
-                {t("common.cancel")}
-            </button>
-        </div>
-    {/each}
+    <AttachmentSendStrip composerKey={effComposerKey} />
     <!-- Outbox strip -->
     {#if roomId}
-        <OutboxStrip {roomId} />
+        <OutboxStrip {roomId} {threadRootId} />
     {/if}
     <!-- File queue preview -->
     {#if fileQueue.length > 0}
