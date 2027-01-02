@@ -25,9 +25,9 @@ rather than fall back to the shared connection. The push worker does the same ov
 browser remembers a CORS preflight per exact URL. Every sync (`pos`), sent message and receipt has a new
 URL, so each cost two round trips. On the desktop `nativeApiFetch.ts` sends `/_matrix/client/` requests
 (not media) through the `pluginFetch.cjs` bridge, which has no preflights and uses the same session and
-proxy. On Android `PreflightAnswer.java` answers the page's own preflights inside the app; the real
-answer is still checked. iOS and the web still pay for them, unless the web app is on the homeserver's
-own origin.
+proxy. Sync is sent there at the highest priority, so that it does not wait behind other requests. On
+Android `PreflightAnswer.java` answers the page's own preflights inside the app; the real answer is
+still checked. iOS and the web still pay for them, unless the web app is on the homeserver's own origin.
 
 **GPU experiments** (`gpuDebug.cjs`, bottom of Settings > Debug) are switches a tester can try without a
 new release. They are saved as `debugOptions` in `gpu-prefs.json` and apply on the next start: Chromium

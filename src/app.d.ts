@@ -814,6 +814,8 @@ declare global {
                     headers: [string, string][];
                     body: Uint8Array | null;
                     cache?: RequestCache;
+                    /** Electron's names. An older desktop shell ignores it. */
+                    priority?: "lowest" | "low" | "medium" | "highest";
                 }) => Promise<{
                     ok: boolean;
                     status?: number;

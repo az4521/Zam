@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { withSyncPriorityFetch } from "$lib/utils/requestLanes";
 import {
     createNativeApiFetch,
     goesNative,
+    nativePriority,
     type NativeApiBridge,
 } from "./nativeApiFetch";
 
@@ -46,6 +48,15 @@ describe("goesNative", () => {
     });
 });
 
+describe("nativePriority", () => {
+    it("gives Electron's name for a fetch priority", () => {
+        expect(nativePriority("high")).toBe("highest");
+        expect(nativePriority("low")).toBe("lowest");
+        expect(nativePriority("auto")).toBe("medium");
+        expect(nativePriority(undefined)).toBe("medium");
+    });
+});
+
 describe("createNativeApiFetch", () => {
     it("is the ordinary fetch without a bridge", () => {
         const ordinary = vi.fn();
@@ -77,6 +88,23 @@ describe("createNativeApiFetch", () => {
         expect(sent.method).toBe("POST");
         expect(new Headers(sent.headers).get("authorization")).toBe("Bearer t");
         expect(new TextDecoder().decode(sent.body)).toBe('{"x":"é"}');
+    });
+
+    it("sends sync at the highest priority", async () => {
+        const bridge = fakeBridge();
+        const f = withSyncPriorityFetch(
+            createNativeApiFetch(bridge, vi.fn(), PAGE),
+        );
+        await f(SYNC);
+        await f("https://hs.example/_matrix/client/v3/rooms/!r/messages?dir=b");
+        expect(bridge.open).toHaveBeenNthCalledWith(
+            1,
+            expect.objectContaining({ priority: "highest" }),
+        );
+        expect(bridge.open).toHaveBeenNthCalledWith(
+            2,
+            expect.objectContaining({ priority: "medium" }),
+        );
     });
 
     it("aborts a request still waiting for its answer", async () => {

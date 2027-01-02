@@ -22,6 +22,8 @@ const CACHE_MODES = new Set([
     "force-cache",
     "only-if-cached",
 ]);
+// Electron's names. A request without one is sent as "idle".
+const PRIORITIES = new Set(["lowest", "low", "medium", "highest"]);
 
 const errorText = (err) => String(err?.message ?? err);
 
@@ -46,6 +48,8 @@ function badRequest(r) {
         return "bad headers";
     if (r.body != null && !(r.body instanceof Uint8Array)) return "bad body";
     if (r.cache !== undefined && !CACHE_MODES.has(r.cache)) return "bad cache";
+    if (r.priority !== undefined && !PRIORITIES.has(r.priority))
+        return "bad priority";
     return null;
 }
 
@@ -114,6 +118,7 @@ function registerPluginFetch(ipcMain, electronNet) {
                     credentials: "omit",
                     useSessionCookies: false,
                     cache: r.cache ?? "default",
+                    ...(r.priority && { priority: r.priority }),
                 });
                 for (const [name, value] of r.headers)
                     req.setHeader(name, value);
