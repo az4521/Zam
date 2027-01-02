@@ -467,6 +467,8 @@ const widgetHistory = new WidgetHistoryCache<CachedTimelineEvent, MatrixClient>(
  * the last to finish would throw away what the other found.
  */
 let historyQueues = new WeakMap<MatrixClient, Map<string, SerialQueue>>();
+/** Reads under way: a live redaction has to reach what they have fetched. */
+const openReads = new Set<BackfillCtx>();
 
 /** Cap per room on live redactions remembered outside the loaded timeline. */
 const DROPPED_REDACTION_LIMIT = 400;
@@ -505,7 +507,7 @@ function redactionTargetId(event: MatrixEvent): string | undefined {
         : undefined;
 }
 
-/** Applies a redaction to every cached event it targets in `roomId`. */
+/** Applies a redaction to every cached or just fetched event it targets in `roomId`. */
 function applyRedactionToHistory(
     client: MatrixClient,
     roomId: string,
@@ -514,14 +516,14 @@ function applyRedactionToHistory(
 ): void {
     const targetId = redactionTargetId(redaction);
     if (!targetId) return;
-    widgetHistory.forEachItem(
-        roomHistoryPrefix(client, roomId),
-        client,
-        (item) => {
-            if (item.id !== targetId || item.event.isRedacted()) return;
-            item.event.makeRedacted(redaction, room);
-        },
-    );
+    const apply = (item: CachedTimelineEvent) => {
+        if (item.id !== targetId || item.event.isRedacted()) return;
+        item.event.makeRedacted(redaction, room);
+    };
+    widgetHistory.forEachItem(roomHistoryPrefix(client, roomId), client, apply);
+    for (const read of openReads)
+        if (read.client === client && read.room.roomId === roomId)
+            read.fetched.forEach(apply);
 }
 
 /**
@@ -644,6 +646,8 @@ interface BackfillCtx {
     need: number;
     deadline: number;
     mapper: ReturnType<MatrixClient["getEventMapper"]>;
+    /** Every event received by this read. The cache gets them at its end. */
+    fetched: CachedTimelineEvent[];
     /** Matches found so far, newest first. */
     matches: MatrixEvent[];
     /** Match ids taken, loaded events included, so none is taken twice. */
@@ -713,17 +717,24 @@ async function takeMatches(
 ): Promise<void> {
     const inTime = Date.now() < ctx.deadline;
     if (inTime) {
+        const pending: MatrixEvent[] = [];
+        for (const { event } of items)
+            // The server sends the last edit along, encrypted as well.
+            for (const e of [event, event.replacingEvent()])
+                if (e && (awaitsDecryption(e) || e.isBeingDecrypted()))
+                    pending.push(e);
         // Together, not one by one.
         await Promise.all(
-            items
-                .filter((it) => awaitsDecryption(it.event))
-                .map((it) => ctx.client.decryptEventIfNeeded(it.event)),
+            pending.map((e) => ctx.client.decryptEventIfNeeded(e)),
         );
     }
     for (const { id, event } of items) {
         if (
             (ctx.q.since && id === ctx.q.since) ||
-            (!inTime && awaitsDecryption(event))
+            (!inTime &&
+                [event, event.replacingEvent()].some(
+                    (e) => e && awaitsDecryption(e),
+                ))
         ) {
             ctx.closed = true;
             return;
@@ -806,11 +817,13 @@ async function walkServer(
             }
             if (raw.type === "m.room.encryption" && "state_key" in raw)
                 encryptedHere = true;
-            batch.push({
+            const item: CachedTimelineEvent = {
                 id: raw.event_id,
                 event: ctx.mapper({ ...raw, room_id: ctx.room.roomId }),
                 page,
-            });
+            };
+            batch.push(item);
+            ctx.fetched.push(item);
         }
         await takeMatches(ctx, batch);
         for (const item of batch) {
@@ -1003,8 +1016,10 @@ async function backfillTimeline(
         need: q.since ? Number.POSITIVE_INFINITY : cap - local.matched.length,
         deadline,
         // Not re-emitted: these old events must not reach the app's own
-        // decryption listeners (unread counts and the like).
-        mapper: client.getEventMapper({ preventReEmit: true }),
+        // decryption listeners (unread counts and the like). Not decrypted
+        // either: takeMatches does that while there is time.
+        mapper: client.getEventMapper({ preventReEmit: true, decrypt: false }),
+        fetched: [],
         matches: [],
         seen: new Set(local.matched.map((e) => e.getId() ?? "")),
         pages: 0,
@@ -1019,6 +1034,7 @@ async function backfillTimeline(
     const encrypted = client.isRoomEncrypted(room.roomId);
     if (encrypted && q.eventType !== "m.room.redaction")
         types.push("m.room.encrypted");
+    openReads.add(ctx);
     try {
         let from: string | null = start;
         if (encrypted && !SHARED_HISTORY_SKIPS.includes(q.eventType))
@@ -1031,6 +1047,8 @@ async function backfillTimeline(
             e,
         );
         return [];
+    } finally {
+        openReads.delete(ctx);
     }
     return ctx.matches.slice(0, ctx.need).reverse();
 }

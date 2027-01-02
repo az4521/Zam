@@ -39,8 +39,11 @@ export interface HistoryEntry<T extends HistoryItem> {
     headToken: string | null;
     /** When that check was stored, in the order of `mark()`. */
     checkedSeq: number;
-    /** Events held that could not be decrypted, when others like them were dropped. */
-    unreadable: number;
+    /**
+     * Dropped events that could not be decrypted. The client keeps such events
+     * anyway, until their key arrives.
+     */
+    readonly dropped: readonly T[];
     /** Last stored or read; the least recently used entry is evicted first. */
     updatedAt: number;
 }
@@ -233,16 +236,16 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
 
     /**
      * The entry under `key`, when `owner` made it. An entry of another owner
-     * (another client) is dropped, never reused. So is one that dropped
-     * undecryptable events when such an event has become readable: the keys
-     * that came may open the dropped ones too. Marks the entry as used.
+     * (another client) is dropped, never reused. So is one that dropped an
+     * event which has become readable since: its key arrived late, and nothing
+     * tells where it belongs. Marks the entry as used.
      */
     get(key: string, owner: O): HistoryEntry<T> | undefined {
         const slot = this.slots.get(key);
         if (!slot) return undefined;
         if (
             slot.owner !== owner ||
-            this.countUnreadable(slot.entry) < slot.entry.unreadable
+            slot.entry.dropped.some((it) => !this.isUnreadable(it))
         ) {
             this.slots.delete(key);
             return undefined;
@@ -257,7 +260,7 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
      * replaces an entry. Returns whether it stored the scan.
      */
     putIfLarger(key: string, owner: O, scan: HistoryScan<T>): boolean {
-        const entry = this.build(joinNewestFirst(scan.events), new Map(), {
+        const entry = this.build(joinNewestFirst(scan.events), new Map(), [], {
             olderToken: scan.olderToken,
             boundary: scan.boundary ?? null,
             headToken: scan.headToken ?? null,
@@ -297,7 +300,6 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
             base.boundary = boundary;
             base.headToken = headToken;
             base.checkedSeq = this.mark();
-            base.unreadable = this.countUnreadable(base);
             this.insert(key, owner, base);
             return;
         }
@@ -323,6 +325,11 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
             this.build(
                 joinNewestFirst(newer, base.events.slice(from), older),
                 floors,
+                floors.has(UNREADABLE_BUCKET)
+                    ? base.dropped.concat(
+                          update.older.filter((it) => this.isUnreadable(it)),
+                      )
+                    : base.dropped,
                 { olderToken, boundary, headToken },
             ),
         );
@@ -360,6 +367,7 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
     private build(
         all: readonly T[],
         heldFloors: ReadonlyMap<string, HistoryFloor>,
+        dropped: readonly T[],
         rest: Pick<HistoryEntry<T>, "olderToken" | "boundary" | "headToken">,
     ): HistoryEntry<T> {
         const { events, floors } = evictHistory(
@@ -368,26 +376,28 @@ export class WidgetHistoryCache<T extends HistoryItem, O extends object> {
             this.maxEvents,
             this.bucketOf,
         );
-        const entry: HistoryEntry<T> = {
+        const idSet = new Set(events.map((e) => e.id));
+        return {
             ...rest,
             events,
-            idSet: new Set(events.map((e) => e.id)),
+            idSet,
             floors,
+            dropped:
+                events === all
+                    ? dropped
+                    : dropped.concat(
+                          all.filter(
+                              (it) =>
+                                  !idSet.has(it.id) && this.isUnreadable(it),
+                          ),
+                      ),
             checkedSeq: this.mark(),
-            unreadable: 0,
             updatedAt: 0,
         };
-        entry.unreadable = this.countUnreadable(entry);
-        return entry;
     }
 
-    /** 0 unless some were dropped: only then does the count matter. */
-    private countUnreadable(entry: HistoryEntry<T>): number {
-        if (!entry.floors.has(UNREADABLE_BUCKET)) return 0;
-        let n = 0;
-        for (const item of entry.events)
-            if (this.bucketOf(item) === UNREADABLE_BUCKET) n++;
-        return n;
+    private isUnreadable(item: T): boolean {
+        return this.bucketOf(item) === UNREADABLE_BUCKET;
     }
 
     /** Puts the entry in, and drops the least recently used others over the limits. */

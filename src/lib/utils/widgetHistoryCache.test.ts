@@ -429,21 +429,38 @@ describe("store", () => {
 });
 
 describe("undecryptable events", () => {
-    it("starts again when keys arrive after some were dropped", () => {
+    const lost = (n: number, from = 0) => run(UNREADABLE_BUCKET, n, from);
+
+    it("starts again when the key of a dropped one arrives", () => {
         const cache = clockCache(20, 100);
-        const lost = run(UNREADABLE_BUCKET, 200);
-        put(cache, KEY, owner, { events: lost, olderToken: "t" });
-        expect(cache.get(KEY, owner)?.unreadable).toBe(100);
-        lost[0].bucket = "game";
+        const events = lost(200);
+        put(cache, KEY, owner, { events, olderToken: "t" });
+        // One that is held shows up where it belongs.
+        events[50].bucket = "game";
+        expect(cache.get(KEY, owner)?.events).toHaveLength(100);
+        events[150].bucket = "game";
         expect(cache.get(KEY, owner)).toBeUndefined();
     });
 
-    it("keeps the entry when all of them are still held", () => {
+    it("remembers those a later read had no room for", () => {
         const cache = clockCache(20, 100);
-        const lost = run(UNREADABLE_BUCKET, 50);
-        put(cache, KEY, owner, { events: lost, olderToken: "t" });
-        lost[0].bucket = "game";
-        expect(cache.get(KEY, owner)?.events).toHaveLength(50);
+        const base = put(cache, KEY, owner, {
+            events: lost(200),
+            olderToken: "t",
+        });
+        const older = lost(5, 200);
+        cache.store(KEY, owner, base, {
+            at: 0,
+            overlapPage: "p",
+            newer: run("game", 2),
+            older,
+            olderToken: null,
+            boundary: null,
+            headToken: "h",
+        });
+        expect(cache.get(KEY, owner)?.dropped).toHaveLength(107);
+        older[4].bucket = "game";
+        expect(cache.get(KEY, owner)).toBeUndefined();
     });
 
     it("counts as chat when room is needed", () => {

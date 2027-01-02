@@ -1937,6 +1937,8 @@ describe("ZamWidgetDriver reads of a long history", () => {
     let pageCap: number;
     /** The `from` and `limit` of every request. */
     let requests: { from: string; limit: number; filter: object }[];
+    /** The events that were tried without a key. */
+    let undecryptable: Set<MatrixEvent>;
     /** Runs before the server answers. */
     let onRequest: () => Promise<void> | void;
 
@@ -2028,6 +2030,7 @@ describe("ZamWidgetDriver reads of a long history", () => {
         loaded = 20;
         pageCap = 1000;
         requests = [];
+        undecryptable = new Set();
         onRequest = () => {};
         const byId = new Map<string, ModelEvent>();
         const live = new Map<string, MatrixEvent>();
@@ -2068,6 +2071,7 @@ describe("ZamWidgetDriver reads of a long history", () => {
             const id = ev.getId()!;
             if (!byId.has(id)) for (const e of history) byId.set(e.id, e);
             const e = byId.get(id)!;
+            if (e.lost) undecryptable.add(ev);
             Object.assign(
                 ev,
                 e.lost
@@ -2247,6 +2251,59 @@ describe("ZamWidgetDriver reads of a long history", () => {
         expect(await read(GAME)).toEqual(matches(GAME));
         expect(requests).toHaveLength(1);
         expect(await read("m.room.message")).toEqual([]);
+    });
+
+    it("finds events whose keys arrive late, held or dropped", async () => {
+        freezeClock();
+        history = chatWithGames(12_000);
+        const keysFor = (part: ModelEvent[]) => {
+            for (const e of part) e.lost = false;
+            // As the SDK does it: it decrypts the events it could not before.
+            for (const ev of undecryptable) {
+                const e = history.find((h) => h.id === ev.getId())!;
+                if (!e.lost)
+                    Object.assign(ev, {
+                        clearEvent: { type: e.type, content: e.content },
+                        _decryptionFailureReason: null,
+                    });
+            }
+        };
+        for (const e of history.slice(0, 11_900)) e.lost = true;
+        await read(GAME);
+        expect(await read(GAME)).toEqual(matches(GAME));
+        // Only for events the cache has dropped.
+        keysFor(history.slice(0, 1000));
+        expect(await read(GAME)).toEqual(matches(GAME));
+        // For all, while a read waits for the server.
+        onRequest = () => keysFor(history);
+        await read(GAME);
+        onRequest = () => {};
+        expect(await read(GAME)).toEqual(matches(GAME));
+    }, 60_000);
+
+    it("a message redacted during the read stays redacted", async () => {
+        freezeClock();
+        history = chatWithGames(5000);
+        const target = history[4900].id;
+        onRequest = () => {
+            if (requests.length !== 3) return;
+            fakeClient.emit(
+                ClientEvent.Event,
+                new MatrixEvent({
+                    type: "m.room.redaction",
+                    event_id: "$redaction",
+                    room_id: ROOM,
+                    sender: "@me:example.org",
+                    origin_server_ts: 9000,
+                    redacts: target,
+                    content: {},
+                }),
+            );
+        };
+        await read(GAME);
+        expect(await read(GAME)).toEqual(
+            matches(GAME).filter((id) => id !== target),
+        );
     });
 
     it("a request that hangs does not block the next read for more than 10 s", async () => {
