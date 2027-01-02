@@ -45,9 +45,13 @@ export function afterPaint(env: PaintEnv = browserEnv()): Promise<void> {
                 resolve();
             }),
         );
-        const timer = env.setTimer(() => {
-            env.caf(frame);
-            resolve();
-        }, FRAME_WAIT_MS);
+        // Counted from the end of this task: the update that asked for the
+        // paint can itself take longer than the limit on a slow processor.
+        let timer = env.setTimer(() => {
+            timer = env.setTimer(() => {
+                env.caf(frame);
+                resolve();
+            }, FRAME_WAIT_MS);
+        }, 0);
     });
 }

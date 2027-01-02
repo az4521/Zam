@@ -954,8 +954,9 @@
                 return;
             }
         }
-        // The room may still be waiting for its read position. Show what is
-        // loaded, so that a loaded target is found.
+        // The room may still be waiting for its first paint or its read
+        // position. Show what is loaded, so that a loaded target is found.
+        const opening = heldRoomId !== null;
         heldRoomId = null;
         const query = () => revealRow(eventId);
         let el: Element | null = await query();
@@ -1026,7 +1027,7 @@
         // away, the animation ran through spacer where no rows are mounted
         // (window updates wait for the jump), so it showed blank space for
         // most of the way. Land there at once with its neighbours mounted.
-        const far = isFarFromView(target);
+        const far = opening || isFarFromView(target);
         if (far) {
             const i = messages.findIndex((e) => e.getId() === eventId);
             if (i >= 0) {
@@ -1049,6 +1050,9 @@
             behavior: far ? "instant" : scrollBehavior(),
             block: "center",
         });
+        // A room that fits the screen does not scroll, so no scroll event says
+        // that it is at its bottom.
+        if (opening) isAtBottom = measureAtBottom();
         // Keep it centred while things around it settle (images, previews,
         // rows mounting), but only re-aim when it actually moved in the list:
         // re-issuing a smooth scroll every 50ms restarted the animation each
@@ -2565,7 +2569,7 @@
         // A jump shows the rows itself and may have them on screen already.
         if (heldRoomId !== null) {
             heldRoomId = null;
-            if (motionOK())
+            if (motionOK() && !jumpLanded)
                 scrollEl?.animate([{ opacity: 0 }, { opacity: 1 }], {
                     duration: ROWS_FADE_MS,
                     easing: "ease-out",
@@ -3109,7 +3113,13 @@
             bump();
             // The room was opened before it was known what is unread. Open it
             // again at the right place, unless the user is somewhere already.
-            if (isAtBottom && !isContextView && !loadingJump && !jumpLanded)
+            // While its rows are held, isAtBottom is still the last room's.
+            if (
+                (isAtBottom || rowsHeld) &&
+                !isContextView &&
+                !loadingJump &&
+                !jumpLanded
+            )
                 reopenTick++;
             // A jump that let go of the view before this could not read it.
             else if (jumpLanded && intervalId === undefined) settleAtPosition();
@@ -5044,8 +5054,8 @@
                 </div>
             {/if}
 
-            <!-- Room upgrade tombstone banner -->
-            {#if tombstone}
+            <!-- Room upgrade tombstone banner. Comes with the rows. -->
+            {#if tombstone && !rowsHeld}
                 <div
                     class="mx-4 mt-2 mb-4 p-3 rounded-lg bg-zam-backgroundTertiary border border-zam-warning flex items-center gap-3"
                 >

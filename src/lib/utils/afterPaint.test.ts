@@ -67,6 +67,18 @@ describe("afterPaint", () => {
         expect(page.timers.size).toBe(0);
     });
 
+    it("does not count a long update before the frame against it", async () => {
+        const page = fakePage();
+        const p = afterPaint(page.env);
+        // Only the zero timer is due after the update, whatever it took.
+        expect([...page.timers.values()].map((t) => t.ms)).toEqual([0]);
+        page.timer(0);
+        page.frame();
+        page.message();
+        expect(await settled(p)).toBe(true);
+        expect(page.timers.size).toBe(0);
+    });
+
     it("uses a zero timer in a hidden page, which draws no frames", async () => {
         const page = fakePage(true);
         const p = afterPaint(page.env);
@@ -80,6 +92,8 @@ describe("afterPaint", () => {
     it("gives up on a frame that never comes, and cancels it", async () => {
         const page = fakePage();
         const p = afterPaint(page.env);
+        page.timer(0);
+        expect(await settled(p)).toBe(false);
         page.timer(100);
         expect(await settled(p)).toBe(true);
         expect(page.frames.size).toBe(0);
@@ -89,6 +103,7 @@ describe("afterPaint", () => {
     it("still gives up when the frame came but its message did not", async () => {
         const page = fakePage();
         const p = afterPaint(page.env);
+        page.timer(0);
         page.frame();
         expect(await settled(p)).toBe(false);
         page.timer(100);
