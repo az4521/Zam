@@ -939,7 +939,7 @@
                         {t("callStats.softwareEncodeHint")}
                     </p>
                 {/if}
-                {#if mic?.engine}
+                {#if mic && (mic.engine || mic.incomingOff)}
                     <section
                         class="rounded-lg border border-zam-divider p-3 space-y-1"
                     >
@@ -947,12 +947,14 @@
                             {t("callStats.micTitle")}
                         </h3>
                         <dl>
-                            {@render row(
-                                t("callStats.micFilter"),
-                                mic.backend
-                                    ? `${micFilterName(mic.engine)} · ${backendName(mic.backend)}`
-                                    : micFilterName(mic.engine),
-                            )}
+                            {#if mic.engine}
+                                {@render row(
+                                    t("callStats.micFilter"),
+                                    mic.backend
+                                        ? `${micFilterName(mic.engine)} · ${backendName(mic.backend)}`
+                                        : micFilterName(mic.engine),
+                                )}
+                            {/if}
                             {#if mic.ratio !== null}
                                 {@render row(
                                     t("callStats.micSpeed"),
@@ -966,6 +968,11 @@
                         {#if mic.steppedDown}
                             <p class="text-xs text-zam-warning">
                                 {t("callStats.micSteppedDown")}
+                            </p>
+                        {/if}
+                        {#if mic.incomingOff}
+                            <p class="text-xs text-zam-warning">
+                                {t("callStats.incomingFilterOff")}
                             </p>
                         {/if}
                     </section>

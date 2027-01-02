@@ -3805,6 +3805,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callStats.micSpeed": "处理速度",
     "callStats.micSteppedDown":
         "此设备运行所选降噪时速度跟不上，已改用更轻量的降噪。",
+    "callStats.incomingFilterOff":
+        "此设备来不及为其他人的声音降噪，你听到的是未经处理的声音。",
     "callStats.backendCpu": "CPU",
     "callStats.backendGpu": "GPU",
     "callStats.backendNpu": "NPU",

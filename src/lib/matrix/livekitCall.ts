@@ -849,6 +849,28 @@ function userIdFromIdentity(identity: string): string {
     return identity.slice(0, identity.lastIndexOf(":"));
 }
 
+// Whether the filters on other people's voices are off because this device was
+// too slow for them (stopIncomingDenoise). For the life of the page; the saved
+// switches per person stay as they are.
+let incomingDenoiseOff = false;
+
+/** Re-apply every voice's level and filter. */
+function applyVoiceVolumes(call: ActiveVoiceCall): void {
+    for (const [identity, els] of call.elsByIdentity)
+        for (const el of els)
+            if (elKind.get(el) === "voice") applyElementVolume(el, identity);
+}
+
+/** Take the filters off other people's voices: this device can't keep up with
+ *  them. They go before our own mic's filter does, so its clock starts over. */
+function stopIncomingDenoise(call: ActiveVoiceCall): void {
+    if (activeVoice !== call || incomingDenoiseOff) return;
+    console.warn("Noise suppression of others is too slow here: off");
+    incomingDenoiseOff = true;
+    applyVoiceVolumes(call);
+    micWithProcessor(call).processor?.resetClock();
+}
+
 function ensureAudioGraph(call: ActiveVoiceCall): CallAudioGraph | null {
     if (call.audioGraph === null) {
         call.audioGraph =
@@ -858,6 +880,7 @@ function ensureAudioGraph(call: ActiveVoiceCall): CallAudioGraph | null {
                 normalize: voiceNormalize,
                 normalizeSounds: soundNormalize,
                 onSuspendedChange: () => refreshPlaybackBlocked(call),
+                onDenoiseBehind: () => stopIncomingDenoise(call),
             }) ?? false;
         if (call.audioGraph) call.audioGraph.setVocalCutMode(shareVocalCut);
     }
@@ -901,6 +924,7 @@ function applyElementVolume(el: HTMLAudioElement, identity: string): void {
     const denoise =
         kind === "voice" &&
         !!call &&
+        !incomingDenoiseOff &&
         voiceDenoiseSupported() &&
         shouldDenoise(
             participantAudio.get(userIdFromIdentity(identity)),
@@ -976,10 +1000,16 @@ export function setParticipantLocalMute(userId: string, muted: boolean): void {
     applyVolumeForUser(userId);
 }
 
-/** Run noise suppression on someone's voice here, unless they already do. */
+/** Run noise suppression on someone's voice here, unless they already do.
+ *  Asking for it gives all the filters a new chance where they were too slow. */
 export function setParticipantDenoise(userId: string, denoise: boolean): void {
     const current = participantAudio.get(userId) ?? DEFAULT_PARTICIPANT_AUDIO;
     participantAudio.set(userId, withDenoise(current, denoise));
+    if (denoise && incomingDenoiseOff) {
+        incomingDenoiseOff = false;
+        if (activeVoice) applyVoiceVolumes(activeVoice);
+        return;
+    }
     applyVolumeForUser(userId);
 }
 
@@ -6537,9 +6567,14 @@ function micWithProcessor(call: ActiveVoiceCall): {
 }
 
 /** Our mic's chain has been too slow for real time for several seconds, so
- *  what we send has gaps: move it to a lighter filter. */
+ *  what we send has gaps. Free some CPU: first the filters on other people's
+ *  voices, which are optional, then a lighter filter for the mic itself. */
 async function onMicBehind(call: ActiveVoiceCall): Promise<void> {
     if (activeVoice !== call || micStep) return;
+    if (call.audioGraph && call.audioGraph.denoising) {
+        stopIncomingDenoise(call);
+        return;
+    }
     const { track, processor } = micWithProcessor(call);
     if (!track || !processor) return;
     const { engine, backend } = processor.debug();
@@ -8543,6 +8578,8 @@ export interface CallMicDebug {
     ratio: number | null;
     /** Whether the chosen filter was too slow here and a lighter one runs. */
     steppedDown: boolean;
+    /** Whether the filters on other people's voices were too slow here. */
+    incomingOff: boolean;
 }
 
 /** For the debug panel. Null when not in a call. */
@@ -8564,6 +8601,7 @@ export function getCallMicDebug(): CallMicDebug | null {
         backend,
         ratio,
         steppedDown: steppedDown !== null,
+        incomingOff: incomingDenoiseOff,
     };
 }
 

@@ -4203,6 +4203,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callStats.micSpeed": "Velocidade de processamento",
     "callStats.micSteppedDown":
         "Este dispositivo era lento demais para a supressão de ruído escolhida. Uma mais leve está em uso.",
+    "callStats.incomingFilterOff":
+        "Este dispositivo era lento demais para filtrar as vozes dos outros. Você as ouve sem filtro.",
     "callStats.backendCpu": "CPU",
     "callStats.backendGpu": "GPU",
     "callStats.backendNpu": "NPU",

@@ -61,7 +61,16 @@ the next when it can't start, fails its self-test against the CPU engine, or can
    Elsewhere WebNN runs on the CPU and costs more than our own CPU engine. A page can't tell which
    device a WebNN context really uses.
 2. WebGPU (`fastenhancerGpuEngine.ts`), by default for the Base model, but not while a game runs.
-3. The CPU, in the audio worklet.
+3. The CPU, in the audio worklet. A phone runs the Tiny model there instead of Base, unless the user
+   picked Base on the CPU by turning its GPU off (`cpuFastEnhancerModel`).
+
+**When the device is too slow.** An audio worklet that takes longer than the audio it makes reports
+nothing: the context's clock falls behind real time, and the same share of the voice is lost.
+`audioClockWatch.ts` compares the two clocks once a second. After six slow seconds `onMicBehind`
+(`livekitCall.ts`) moves the microphone to a lighter filter (`stepDownNoiseMode`): Base to Tiny, then to the
+browser's own filter. DeepFilterNet3 and plugin filters stay. This lasts for the life of the page, never
+changes the setting, and ends when the user changes a voice setting. The call statistics show the filter
+that runs and its speed.
 
 ### Noise suppression on other people
 
@@ -71,6 +80,10 @@ user). The voice is routed through `callAudioGraph.ts`, which puts a `voiceDenoi
 each client announces `zam.denoised` in the `moe.crafty.attributes` data message while a noise model
 is really running on its own mic, and a voice announced that way is not filtered again. Other apps, older
 versions of Zam and people on the mesh or a plugin transport announce nothing and are filtered when asked.
+
+Each filtered voice is one more model, in the playback context, so that context's clock is watched too.
+When it or the microphone's falls behind, all these filters go first (`stopIncomingDenoise`), until the
+user turns one on again. The saved switches stay as they are.
 
 ### While a game runs
 

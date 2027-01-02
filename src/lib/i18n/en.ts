@@ -4141,6 +4141,8 @@ export const en = {
     "callStats.micSpeed": "Processing speed",
     "callStats.micSteppedDown":
         "This device was too slow for the chosen noise suppression. A lighter one is running.",
+    "callStats.incomingFilterOff":
+        "This device was too slow to filter other people's voices. You hear them unfiltered.",
     "callStats.backendCpu": "CPU",
     "callStats.backendGpu": "GPU",
     "callStats.backendNpu": "NPU",
