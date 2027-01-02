@@ -1587,8 +1587,11 @@ self.addEventListener("fetch", (event) => {
 		return;
 	}
 
-	// No-referrer proxy for Twitter/twimg video CDN — no fallback to avoid leaking Referer
-	if (parsedUrl.hostname === "video.twimg.com") {
+	// No-referrer proxy for X's and Bluesky's video servers — no fallback to avoid leaking Referer
+	if (
+		parsedUrl.hostname === "video.twimg.com" ||
+		parsedUrl.hostname === "video.bsky.app"
+	) {
 		event.respondWith(
 			fetch(
 				new Request(url, {

@@ -1350,6 +1350,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube 视频",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "加载时会连接托管它的网站，这会暴露你的 IP 地址",
     "linkPreview.loadPreviewMedia": "加载预览媒体",
@@ -2379,7 +2380,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.hiddenStickerSenders": "已隐藏贴纸的发送者",
     "privacySafetySettings.all": "全部",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "同时直接从 YouTube、X/Twitter 和 GIF 网站加载嵌入内容",
+        "同时直接从 YouTube、X/Twitter、Bluesky 和 GIF 网站加载嵌入内容",
     "privacySafetySettings.homeserverOnly": "仅主服务器",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "仅加载你自己的主服务器提供的预览媒体",

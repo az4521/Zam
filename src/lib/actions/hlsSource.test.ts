@@ -61,7 +61,11 @@ interface Frag {
 }
 
 /** Reports a segment of 1 MB that took 100 ms to start and 200 ms to load. */
-function loaded(player: FakePlayer, frag: Partial<Frag>) {
+function loaded(
+    player: FakePlayer,
+    frag: Partial<Frag>,
+    responseURL = frag.url ?? `${CDN}/1.ts`,
+) {
     player.handlers.get("fragLoaded")!("fragLoaded", {
         frag: {
             type: "main",
@@ -74,6 +78,7 @@ function loaded(player: FakePlayer, frag: Partial<Frag>) {
             },
             ...frag,
         },
+        networkDetails: { responseURL },
     });
 }
 
@@ -116,6 +121,17 @@ describe("hlsSource", () => {
         const first = await play("one");
         loaded(first.player, { type: "audio" });
         loaded(first.player, { sn: "initSegment", url: `${CDN}/init.mp4` });
+        const second = await play("two");
+        expect(second.player.config.abrEwmaDefaultEstimate).toBe(2_000_000);
+    });
+
+    it("does not measure a segment that came through a redirect", async () => {
+        const first = await play("one");
+        loaded(
+            first.player,
+            { url: `${CDN}/1.ts?session_id=a` },
+            "https://cdn.example/1.ts",
+        );
         const second = await play("two");
         expect(second.player.config.abrEwmaDefaultEstimate).toBe(2_000_000);
     });

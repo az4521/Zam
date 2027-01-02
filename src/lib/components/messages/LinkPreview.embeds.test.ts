@@ -2,6 +2,10 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
 import LinkPreview from "./LinkPreview.svelte";
 import { settingsState } from "$lib/stores/settings.svelte";
+import { pluginRegistry } from "$lib/stores/plugins.svelte";
+import { BSKY_API } from "$lib/utils/bskyEmbed";
+import { t } from "$lib/i18n";
+import bskyVideo from "$lib/utils/__fixtures__/bsky-video.json";
 
 let instance: Record<string, unknown> | null = null;
 let host: HTMLElement | null = null;
@@ -30,6 +34,14 @@ class FakeObserver {
     unobserve() {}
     disconnect() {}
 }
+
+const homeserver = vi.hoisted(() => ({
+    getUrlPreview: vi.fn(async (): Promise<unknown> => null),
+}));
+vi.mock("$lib/matrix/client", async (original) => ({
+    ...(await original<object>()),
+    getUrlPreview: homeserver.getUrlPreview,
+}));
 
 describe("LinkPreview embeds", () => {
     beforeEach(() => {
@@ -133,6 +145,7 @@ describe("LinkPreview embeds", () => {
         vi.stubGlobal(
             "fetch",
             vi.fn(async () => ({
+                ok: true,
                 json: async () => ({
                     status: {
                         type: "status",
@@ -171,6 +184,102 @@ describe("LinkPreview embeds", () => {
         expect(host.querySelector("video")?.getAttribute("src")).toBe(
             "https://video.example/v.mp4",
         );
+    });
+
+    describe("a Bluesky post", () => {
+        const calls = () =>
+            vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+        function answer(ok: boolean, body: unknown) {
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(async () => ({ ok, json: async () => body })),
+            );
+        }
+        // Each test has its own post: an answer is remembered by its link.
+        function open(rkey: string) {
+            host = document.createElement("div");
+            document.body.appendChild(host);
+            instance = mount(LinkPreview, {
+                target: host,
+                props: {
+                    url: `https://bsky.app/profile/bsky.app/post/${rkey}`,
+                },
+            });
+            flushSync();
+        }
+
+        it("is drawn from Bluesky's API", async () => {
+            answer(true, bskyVideo);
+            open("one");
+            await vi.waitFor(() => {
+                flushSync();
+                expect(host!.textContent).toContain(
+                    "Post editing is here in beta!",
+                );
+            });
+            expect(calls()).toHaveLength(1);
+            expect(calls()[0].startsWith(BSKY_API)).toBe(true);
+            expect(host!.textContent).toContain(t("linkPreview.bluesky"));
+            expect(host!.textContent).not.toContain(t("linkPreview.xTwitter"));
+            expect(
+                host!.querySelector('img[src$="/thumbnail.jpg"]'),
+            ).not.toBeNull();
+            expect(host!.querySelector("video")).toBeNull();
+        });
+
+        it("gets the homeserver's preview when the API has no post", async () => {
+            homeserver.getUrlPreview.mockResolvedValue({
+                title: "From the homeserver",
+            });
+            answer(false, { error: "NotFound" });
+            open("two");
+            await vi.waitFor(() => {
+                flushSync();
+                expect(host!.textContent).toContain("From the homeserver");
+            });
+        });
+
+        it("asks nobody until the reader agrees", async () => {
+            settingsState.linkPreviewMedia = "proxied";
+            answer(true, bskyVideo);
+            open("three");
+            await vi.waitFor(() => {
+                flushSync();
+                expect(host!.querySelector("button")).not.toBeNull();
+            });
+            expect(calls()).toEqual([]);
+            host!.querySelector<HTMLButtonElement>("button")!.click();
+            await vi.waitFor(() => {
+                flushSync();
+                expect(host!.textContent).toContain(t("linkPreview.bluesky"));
+            });
+        });
+
+        it("leaves the link to a plugin's own embed", async () => {
+            answer(true, bskyVideo);
+            pluginRegistry.embeds.push({
+                pluginId: "p",
+                entryId: -1,
+                value: {
+                    match: (url) => url.includes("bsky.app"),
+                    render: (el) => {
+                        el.textContent = "From the plugin";
+                    },
+                },
+            });
+            pluginRegistry.tick++;
+            try {
+                open("four");
+                await vi.waitFor(() => {
+                    flushSync();
+                    expect(host!.textContent).toContain("From the plugin");
+                });
+                expect(calls()).toEqual([]);
+            } finally {
+                pluginRegistry.embeds.pop();
+                pluginRegistry.tick++;
+            }
+        });
     });
 
     it("shows bundled title immediately and keeps it when oEmbed returns 401", async () => {

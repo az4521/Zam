@@ -1,0 +1,60 @@
+{
+    "thread": {
+        "post": {
+            "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3mjmlrpvc7c25",
+            "author": {
+                "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+                "handle": "bsky.app",
+                "displayName": "Bluesky",
+                "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+                "labels": []
+            },
+            "record": {
+                "$type": "app.bsky.feed.post",
+                "createdAt": "2026-04-16T14:13:22.425Z",
+                "langs": ["en"],
+                "text": "We are experiencing some service interruptions and our team is working on the issue. You can find the latest updates at status.bsky.app or follow @status.bsky.app.",
+                "facets": [
+                    {
+                        "features": [
+                            {
+                                "$type": "app.bsky.richtext.facet#link",
+                                "uri": "https://status.bsky.app"
+                            }
+                        ],
+                        "index": {
+                            "byteEnd": 135,
+                            "byteStart": 120
+                        }
+                    },
+                    {
+                        "$type": "app.bsky.richtext.facet",
+                        "features": [
+                            {
+                                "$type": "app.bsky.richtext.facet#mention",
+                                "did": "did:plc:4dtbz2ivhp5app3sbntcccxc"
+                            }
+                        ],
+                        "index": {
+                            "byteEnd": 162,
+                            "byteStart": 146
+                        }
+                    }
+                ]
+            },
+            "embed": {
+                "external": {
+                    "uri": "https://status.bsky.app",
+                    "title": "Bluesky",
+                    "description": ""
+                },
+                "$type": "app.bsky.embed.external#view"
+            },
+            "replyCount": 841,
+            "repostCount": 1714,
+            "likeCount": 8284,
+            "labels": []
+        },
+        "$type": "app.bsky.feed.defs#threadViewPost"
+    }
+}

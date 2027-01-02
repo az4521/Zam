@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
 import TweetCard from "./TweetCard.svelte";
 import { t } from "$lib/i18n";
 import type { TweetEmbed, TweetMedia } from "$lib/utils/tweetEmbed";
@@ -107,5 +108,89 @@ describe("TweetCard", () => {
     it("puts no rounded clip around a quoted post's GIF", () => {
         render(tweet({ quote: tweet({ media: [media("gif")] }) }));
         expect(roundedClips()).toEqual([]);
+    });
+
+    describe("sensitive media", () => {
+        const avatarUrl = "https://a.example/avatar.jpg";
+        const images = () =>
+            [...host.querySelectorAll("img, video")].map(
+                (el) => el.getAttribute("src") ?? el.getAttribute("poster"),
+            );
+        const show = () =>
+            host.querySelector<HTMLButtonElement>(
+                `button[aria-label="${t("mediaPreview.show")}"]`,
+            );
+
+        it("loads only when asked", () => {
+            render(
+                tweet({
+                    avatarUrl,
+                    sensitive: true,
+                    media: [
+                        { ...media("video"), thumbnail: "https://a.example/p" },
+                        {
+                            kind: "photo",
+                            url: "https://a.example/large",
+                            thumbnail: "https://a.example/small",
+                        },
+                        {
+                            ...media("gif"),
+                            thumbnail: "https://a.example/gif",
+                        },
+                    ],
+                }),
+            );
+            expect(images()).toEqual([avatarUrl]);
+            show()!.click();
+            flushSync();
+            expect(show()).toBeNull();
+            expect(images()).toContain("https://a.example/p");
+            expect(images()).toContain("https://a.example/small");
+            expect(images()).toHaveLength(4);
+        });
+
+        it("holds a link's picture back, but not its title", () => {
+            render(
+                tweet({
+                    sensitive: true,
+                    card: {
+                        image: "https://a.example/card",
+                        title: "A link",
+                        url: "https://b.example",
+                        external: true,
+                    },
+                }),
+            );
+            expect(images()).toEqual([]);
+            expect(host.textContent).toContain("A link");
+            show()!.click();
+            flushSync();
+            expect(images()).toEqual(["https://a.example/card"]);
+        });
+
+        it("asks again for another post in the same card", () => {
+            const post = tweet({ sensitive: true, media: [media("video")] });
+            const shown = new SvelteMap([["tweet", post]]);
+            instance = mount(TweetCard, {
+                target: host,
+                props: {
+                    get tweet() {
+                        return shown.get("tweet")!;
+                    },
+                },
+            });
+            flushSync();
+            show()!.click();
+            flushSync();
+            expect(show()).toBeNull();
+            shown.set("tweet", { ...post, url: "https://x.com/a/status/2" });
+            flushSync();
+            expect(show()).not.toBeNull();
+        });
+
+        it("has nothing to hold back in a post without media", () => {
+            render(tweet({ sensitive: true }));
+            expect(show()).toBeNull();
+        });
     });
 });

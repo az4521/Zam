@@ -1,9 +1,11 @@
 <script lang="ts">
     // An X/Twitter post as a card, from FxTwitter's status API
-    // (utils/tweetEmbed). Renders itself again, `nested`, for a quoted post.
+    // (utils/tweetEmbed), or a Bluesky one (utils/bskyEmbed). Renders itself
+    // again, `nested`, for a quoted post.
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import TweetCard from "./TweetCard.svelte";
     import { t, intlLocale } from "$lib/i18n";
+    import HiddenMediaPlaceholder from "./HiddenMediaPlaceholder.svelte";
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import { settingsState } from "$lib/stores/settings.svelte";
     import { pauseOffscreen } from "$lib/actions/pauseOffscreen";
@@ -25,7 +27,7 @@
     import {
         compactCount,
         isQuoteTombstone,
-        tweetPhotoThumb,
+        photoThumb,
         type TweetEmbed,
         type TweetMedia,
         type TweetSegment,
@@ -62,6 +64,12 @@
         ro.observe(node);
         return { destroy: () => ro.disconnect() };
     }
+
+    // Adult or graphic media waits for its "Show" button: until then nothing of
+    // it is requested. Held against the post it was pressed for, so that another
+    // post in the same card starts hidden.
+    let shownFor = $state<string | null>(null);
+    const mediaHidden = $derived(!!tweet.sensitive && shownFor !== tweet.url);
 
     // Videos, by URL, that the user has played. The rest show their
     // thumbnail: a mounted <video>, even unplayed, holds a decoder. A played
@@ -149,7 +157,7 @@
     function viewerItem(p: (typeof photos)[number]) {
         return {
             src: p.url,
-            placeholders: [tweetPhotoThumb(p.url)],
+            placeholders: [photoThumb(p)],
             dims: p.width && p.height ? { w: p.width, h: p.height } : null,
         };
     }
@@ -363,7 +371,12 @@
         </div>
     {/if}
 
-    {#if tweet.media.length > 0}
+    {#if mediaHidden && (tweet.media.length > 0 || tweet.card)}
+        <HiddenMediaPlaceholder
+            kind="link"
+            onreveal={() => (shownFor = tweet.url)}
+        />
+    {:else if tweet.media.length > 0}
         <div
             class="grid gap-1"
             style="grid-template-columns: repeat({mediaColumns}, minmax(0, 1fr))"
@@ -492,10 +505,8 @@
                             }}
                         >
                             <img
-                                src={tweetPhotoThumb(item.url)}
-                                use:cancelOffscreenImage={tweetPhotoThumb(
-                                    item.url,
-                                )}
+                                src={photoThumb(item)}
+                                use:cancelOffscreenImage={photoThumb(item)}
                                 alt={item.alt ?? ""}
                                 title={item.alt}
                                 width={denseMedia ? undefined : box?.width}
@@ -522,7 +533,9 @@
         <!-- No media of the post's own: the card's picture (a link card, a
              video's thumbnail or an article cover). -->
         <div class="flex flex-col gap-1 min-w-0">
-            {#if card.external && card.url}
+            {#if mediaHidden}
+                <!-- The placeholder above stands in for the picture. -->
+            {:else if card.external && card.url}
                 <a
                     href={card.url}
                     target="_blank"
@@ -659,7 +672,11 @@
                     >
                     <span aria-hidden="true">·</span>
                 {/if}
-                <span>{t("linkPreview.xTwitter")}</span>
+                <span
+                    >{tweet.source === "bluesky"
+                        ? t("linkPreview.bluesky")
+                        : t("linkPreview.xTwitter")}</span
+                >
             </span>
         {:else if tweet.createdAt}
             <span class="ms-auto" title={fullTimestamp(tweet.createdAt)}
