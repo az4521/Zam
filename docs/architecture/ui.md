@@ -34,6 +34,15 @@ their associated data (coordinates, target room) local, set just before calling 
 `close` function you pass is what resets that local data, so dismissal works no matter who
 triggered it.
 
+**Loading views.** Settings, room settings and the side panels are fetched when they first open. Their
+loaders are in `components/layout/viewLoaders.ts`. A button that opens one of them starts the load early
+with `use:jumpIntent={() => warmView(loadX)}`: when a mouse or pen rests on it or presses it, and never on a
+metered connection. A new view with a button needs both.
+
+**Lists that load more.** `utils/loadAhead.ts` says how far before its end a list loads its next part. An
+`IntersectionObserver` needs the element that scrolls as its `root`, or its margin does nothing. `onceNear` and
+`observeShared` take care of that.
+
 ## Phone and desktop layout
 
 `interfaceState.isMobile` (narrow screen) decides the layout and `isTouchscreen` decides the input.
