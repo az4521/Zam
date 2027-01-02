@@ -50,6 +50,13 @@ on any device to 80% of an uplink measured in the last ten minutes on the same n
 WebRTC reads the rate from the answer, where LiveKit's server loses it for H.264, so `patchAnswerStartHint`
 puts a low one back.
 
+**Repeated audio.** While anyone in the call loses packets, the voice carries copies of its last one or two
+frames (`sampleAudioRedundancy`, `audioRedundancy.ts`). Encrypted calls put them in each packet's padding
+(`audio/redundancy/`); the others republish the mic with RED once and keep it on, because a republish cuts the
+audio. On a full uplink the copies only add delay, so `CongestionCap` holds them down while the round trip is
+150 ms or more above its lowest of the last two minutes, and gives them back one at a time once it is calm. On a
+full uplink that also loses packets, about 3% lost speech is the accepted price for over a second less delay.
+
 ### Noise suppression engines
 
 FastEnhancer runs in one of three places, tried in this order (`micChain.ts`), each falling back to
