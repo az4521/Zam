@@ -219,6 +219,7 @@
         clearDraft,
         registerLiveComposer,
         registerDraftFlusher,
+        restoreComposerText,
         type RestoreExtra,
     } from "$lib/stores/composerDrafts.svelte";
     import {
@@ -440,7 +441,8 @@
     // editing, so an edit never overwrites the real draft.
     function draftTextNow(): string {
         return heldRestores.reduce(
-            (draft, held) => composerInsertText(draft, held.text),
+            (draft, held) =>
+                held.text ? composerInsertText(draft, held.text) : draft,
             editStash ? editStash.text : text,
         );
     }
@@ -530,7 +532,8 @@
             });
         }
         if (extra?.replyToEventId) {
-            restoringReply = { ping: extra.replyPing };
+            // The first of several wins, as it does in onRestoreReply.
+            restoringReply ??= { ping: extra.replyPing };
             onRestoreReply?.(extra.replyToEventId);
             void tick().then(() => (restoringReply = null));
         }
@@ -2143,6 +2146,32 @@
         return (await ensureRoom?.()) ?? null;
     }
 
+    /** The user left a draft DM before its room existed. This composer shows
+     *  something else by now, so what was written there can't be sent from it. It
+     *  waits in the new room: the draft itself is never offered again. */
+    function moveDraftTo(newRoomId: string, draftKey: string): void {
+        const draft = getDraft(draftKey);
+        const files = getFileQueue(draftKey).slice();
+        if (!draft && files.length === 0) return;
+        if (draft)
+            restoreComposerText(newRoomId, draft.text, {
+                mentions: draft.mentions,
+            });
+        clearDraft(draftKey);
+        for (const { file, name, direct, reuse, gif } of files)
+            addQueuedFile(
+                newRoomId,
+                file,
+                name,
+                previewUrlFor(file),
+                direct,
+                reuse,
+                gif,
+            );
+        clearFileQueue(draftKey);
+        showErrorToast(t("messageInput.failedToSend"));
+    }
+
     /** Hold a text message for the server to send at `at` (scheduled send).
      *  The composer keeps its text until the server accepts the schedule, so a
      *  failure loses nothing, and the schedule stays set so the user can retry. */
@@ -2329,11 +2358,14 @@
         // draft write.
         const targetComposerKey = effComposerKey;
         const isDraftRoom = !roomId;
+        const draftPeer = draftPeerUserId;
         const targetRoomId = await resolveTargetRoomId();
-        // The draft pane can show someone else by the time the room exists. What
-        // was written is that other draft's then; this one is kept under its key.
-        const movedOn = !destroyed && effComposerKey !== targetComposerKey;
-        if (!targetRoomId || movedOn) {
+        if (!targetRoomId) {
+            isSending = false;
+            return;
+        }
+        if (isDraftRoom && roomsState.draftDm?.userId !== draftPeer) {
+            moveDraftTo(targetRoomId, targetComposerKey);
             isSending = false;
             return;
         }
