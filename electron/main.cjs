@@ -4162,15 +4162,10 @@ function createTray() {
 }
 
 // Single-instance: focus the existing window instead of launching a second copy.
-// Chromium ships a JPEG XL decoder (jxl-rs) but keeps it behind a feature
-// flag; switch it on so `<img>` renders image/jxl natively. Must be set before
-// the app is ready. Other platforms fall back to src/lib/utils/jxl.ts.
 // appendSwitch replaces an existing value, so merge with any --enable-features
-// the user launched with instead of dropping it.
-const features = [
-    app.commandLine.getSwitchValue("enable-features"),
-    "JXLImageFormat",
-];
+// the user launched with instead of dropping it. Must be set before the app is
+// ready.
+const features = [app.commandLine.getSwitchValue("enable-features")];
 // Chromium skips NVIDIA render nodes for VA-API video decode unless this is on,
 // because nvidia-vaapi-driver releases before 0.0.18 handed it surfaces it
 // couldn't import. The Flatpak bundles 0.0.18 (flatpak/moe.crafty.matrix.yml),
