@@ -292,6 +292,7 @@
     import {
         hasSharpSenderThumb,
         placeholderStyle,
+        withBlurhash,
     } from "$lib/utils/imagePlaceholder";
     import { whenDecoded } from "$lib/utils/whenDecoded";
     import {
@@ -984,6 +985,13 @@
         if (c?.file) return false;
         // Paging must never show a spoiler its reader hasn't revealed.
         if (isSpoilerMedia(c)) return false;
+        // Nor media this room holds back (see mediaHidden).
+        if (
+            e.getSender() !== auth.userId &&
+            !shouldShowMediaInRoom(room.roomId) &&
+            !isMediaRevealed(e.getId() ?? "")
+        )
+            return false;
         if (typeof c?.url !== "string" || (c.url as string).length === 0)
             return false;
         // Must resolve to a real http URL: a non-mxc/malformed url yields null
@@ -1023,22 +1031,26 @@
             (c.filename ?? c.body) as string | undefined,
         );
         const small = originalBeatsServerThumb(c.info);
+        const original = mxcToHttp(c.url as string) ?? "";
         return {
-            src: mxcToHttp(c.url as string) ?? "",
+            src: original,
             alt: (c.filename ?? c.body ?? "") as string,
-            placeholders: [
-                standIn ??
-                    (isGifUpload || skipThumb || small
-                        ? null
-                        : mxcToHttp(c.url as string, 800, 600, "scale")),
-                sender?.kind === "plain" &&
-                senderStandInPays(c.info, !isGifUpload && !skipThumb)
-                    ? mxcToHttp(sender.mxc)
-                    : null,
+            placeholders: withBlurhash(
+                [
+                    standIn ??
+                        (isGifUpload || skipThumb || small
+                            ? null
+                            : mxcToHttp(c.url as string, 800, 600, "scale")),
+                    sender?.kind === "plain" &&
+                    senderStandInPays(c.info, !isGifUpload && !skipThumb)
+                        ? mxcToHttp(sender.mxc)
+                        : null,
+                ],
+                original,
                 isSvg(c.info?.mimetype, c.filename ?? c.body)
                     ? null
                     : blurhashStandIn(c.info, c.info?.w, c.info?.h),
-            ],
+            ),
             dims: { w: c.info?.w, h: c.info?.h },
             mimetype: c.info?.mimetype,
         };
@@ -3001,23 +3013,29 @@
     // server's thumbnail, over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
     // decrypted again), then the sender's. A GIF's tile already loads the
-    // original, so it adds nothing. Last, the blurhash: a small photo is often
-    // downloaded again for the viewer and has nothing else to show meanwhile.
+    // original, so it adds nothing. With none of these, the blurhash: a small
+    // photo is often downloaded again for the viewer.
     const lightboxPlaceholders = $derived.by(() => {
         if (content?.file)
-            return [
-                encryptedImageThumbUrl !== encryptedImageFullUrl
-                    ? encryptedImageThumbUrl
-                    : null,
-                senderThumbUrl,
+            return withBlurhash(
+                [
+                    encryptedImageThumbUrl !== encryptedImageFullUrl
+                        ? encryptedImageThumbUrl
+                        : null,
+                    senderThumbUrl,
+                ],
+                encryptedImageFullUrl,
                 blurhashUrl,
-            ];
+            );
         const server = imageThumbUrl() ?? oversizedServerThumb;
-        return [
-            tileStandIn ?? (server !== imageFullUrl() ? server : null),
-            senderThumbUrl,
+        return withBlurhash(
+            [
+                tileStandIn ?? (server !== imageFullUrl() ? server : null),
+                senderThumbUrl,
+            ],
+            imageFullUrl(),
             blurhashUrl,
-        ];
+        );
     });
 
     /** The original behind the image tile, for the desktop right-click

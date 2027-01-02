@@ -54,6 +54,21 @@ export function placeholderStyle(
     );
 }
 
+/**
+ * The viewer's stand-ins with the event's blurhash below them, but only when
+ * none of them is a picture of its own (`original` is the file the viewer waits
+ * for). The blur is opaque, so it would show through a transparent thumbnail.
+ */
+export function withBlurhash(
+    standIns: readonly (string | null)[],
+    original: string | null,
+    blurhash: string | null,
+): (string | null)[] {
+    return standIns.some((url) => url && url !== original)
+        ? [...standIns]
+        : [...standIns, blurhash];
+}
+
 /** Longest side from which a sender thumbnail looks sharp in a tile. */
 const SHARP_THUMB_EDGE = 600;
 
