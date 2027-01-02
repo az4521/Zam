@@ -132,7 +132,7 @@ export function applyPreset(
     base: Theme,
     colors: Partial<ThemeColors> | null,
 ): void {
-    const preset = JSON.stringify([base, colors]);
+    const preset = base + themeColorsToCssText(colors);
     // The app's next start must not open with a picture in the old colours.
     if (appliedPreset !== null && preset !== appliedPreset)
         clearLaunchPicture();

@@ -6,12 +6,14 @@
 export interface LaunchPictureState {
     /** The signed-in app is on screen, not the login or the splash. */
     shellShown: boolean;
+    /** A dialog, also one that asks for consent. */
     modal: boolean;
+    sheet: boolean;
     subPage: boolean;
     sidebar: boolean;
     lightbox: boolean;
     debugPanel: boolean;
-    /** A call on screen, or one ringing. */
+    /** A call on screen, its video over the app, or one ringing. */
     call: boolean;
     /** A device verification, or a request for one. */
     verification: boolean;

@@ -2,7 +2,11 @@
     import { tForPlatform } from "$lib/i18n/appText";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
-    import { forgetLaunchPicture, launchPageReady } from "$lib/launchPicture";
+    import {
+        forgetLaunchPicture,
+        launchPageReady,
+        setLaunchPictureAllowed,
+    } from "$lib/launchPicture";
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
     import {
@@ -198,6 +202,10 @@
     // takes it down; where no app follows, it must not hide what is here.
     $effect(() => {
         if (view === "login" || sessionInUse) launchPageReady();
+    });
+    // The app keeps what the page before a reload had allowed.
+    $effect(() => {
+        if (view !== "shell") setLaunchPictureAllowed(false);
     });
 
     // Startup is ONE transaction (audit AUTH-01): a login or restore only

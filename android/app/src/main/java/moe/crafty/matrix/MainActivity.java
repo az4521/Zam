@@ -108,7 +108,9 @@ public class MainActivity extends BridgeActivity {
         // Decide which web UI the WebView serves (a downloaded web bundle or
         // the one packed in the APK) before the bridge reads it.
         WebBundleHost.prepareLaunch(this);
-        launchPicture.load(savedInstanceState, getIntent());
+        // A saved state also comes with a start after Android ended the process.
+        // Only a new activity in a running one has nothing to cover.
+        if (savedInstanceState == null || !bridgeStarted) launchPicture.load(getIntent());
         // Register custom plugins BEFORE the Capacitor bridge is created in
         // super.onCreate — plugins added afterwards are not picked up.
         registerPlugin(WebBundlePlugin.class);
@@ -209,6 +211,7 @@ public class MainActivity extends BridgeActivity {
             super.onNewIntent(intent);
             return;
         }
+        launchPicture.onNewIntent(intent);
         super.onNewIntent(intent);
         setIntent(intent);
         handleRoomIntent(intent);

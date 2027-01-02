@@ -21,6 +21,7 @@
     import {
         forgetLaunchPicture,
         launchPageReady,
+        launchPictureAvailable,
         setLaunchPictureAllowed,
         startLaunchPicture,
     } from "$lib/launchPicture";
@@ -195,6 +196,8 @@
         closeGlobalSearch,
     } from "$lib/stores/interface.svelte";
     import { messageSelection } from "$lib/stores/messageSelection.svelte";
+    import { joinConsentState } from "$lib/stores/joinConsent.svelte";
+    import { meshConsentState } from "$lib/stores/meshConsent.svelte";
     import { inviteDialogState } from "$lib/stores/inviteDialog.svelte";
     import { pollDialogState } from "$lib/stores/pollDialog.svelte";
     import { packImageCreatorState } from "$lib/stores/packImageCreator.svelte";
@@ -3641,6 +3644,7 @@
     // there, hence the limit.
     const FIRST_SCREEN_WAIT_MS = 2500;
     onMount(() => {
+        if (!launchPictureAvailable()) return;
         startLaunchPicture();
         const deadline = performance.now() + FIRST_SCREEN_WAIT_MS;
         let frame = requestAnimationFrame(function check() {
@@ -3663,13 +3667,19 @@
         setLaunchPictureAllowed(
             launchPictureAllowed({
                 shellShown: auth.isAuthenticated,
-                modal: interfaceState.modal !== null || showWhatsNew,
+                modal:
+                    interfaceState.modal !== null ||
+                    showWhatsNew ||
+                    joinConsentState.pending !== null ||
+                    meshConsentState.pending !== null,
+                sheet: interfaceState.sheetClose !== null,
                 subPage: interfaceState.subPageClose !== null,
                 sidebar: interfaceState.sidebar !== null,
                 lightbox: interfaceState.lightboxOpen,
                 debugPanel: interfaceState.debugOpen,
                 call:
                     interfaceState.callViewRoomId !== null ||
+                    voiceCallState.videoTiles.length > 0 ||
                     incomingCallsState.ringing.length > 0,
                 verification:
                     verificationState.active !== null ||

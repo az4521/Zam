@@ -19,7 +19,8 @@ let started = false;
 /** What the app was told last; null before the first time. */
 let sent: boolean | null = null;
 
-function available(): boolean {
+/** Whether this is the Android app, in a version that has the picture. */
+export function launchPictureAvailable(): boolean {
     return (
         Capacitor.getPlatform() === "android" &&
         Capacitor.isPluginAvailable("LaunchPicture")
@@ -34,19 +35,19 @@ export function startLaunchPicture(): void {
 /** Whether leaving the app now may save a picture of the screen. */
 export function setLaunchPictureAllowed(allowed: boolean): void {
     if (allowed && !started) return;
-    if (allowed === sent || !available()) return;
+    if (allowed === sent || !launchPictureAvailable()) return;
     sent = allowed;
     LaunchPicture.setAllowed({ allowed }).catch(() => {});
 }
 
 /** The page shows its first screen, so the picture can go. */
 export function launchPageReady(): void {
-    if (available()) LaunchPicture.pageReady().catch(() => {});
+    if (launchPictureAvailable()) LaunchPicture.pageReady().catch(() => {});
 }
 
 /** Delete the saved picture, because the app no longer looks like it. */
 export function clearLaunchPicture(): void {
-    if (!available()) return;
+    if (!launchPictureAvailable()) return;
     const allowed = sent;
     // Clearing also forbids new pictures.
     sent = false;

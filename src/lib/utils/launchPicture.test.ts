@@ -8,6 +8,7 @@ import {
 const plain: LaunchPictureState = {
     shellShown: true,
     modal: false,
+    sheet: false,
     subPage: false,
     sidebar: false,
     lightbox: false,

@@ -9,7 +9,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -52,7 +51,7 @@ final class LaunchPicture {
 
     private final Activity activity;
 
-    // What the page said last. A new page, and so a new activity, starts at no.
+    // What the page said last.
     private volatile boolean allowed = false;
 
     // UI thread only.
@@ -70,6 +69,7 @@ final class LaunchPicture {
 
     /** Forget the saved picture, take a shown one down, and save no other one. */
     void clear() {
+        // In this order: capture() reads them the other way round.
         allowed = false;
         discard();
         hide("clear");
@@ -81,17 +81,21 @@ final class LaunchPicture {
     }
 
     /**
-     * Start reading the picture, for an opened app only: a notification tap, a
-     * share or a sign-in link leads somewhere else. Before super.onCreate, which
-     * takes longer than the reading.
+     * Whether the user only opens the app. A notification tap, a share or a
+     * sign-in link leads somewhere else than the screen that was left.
      */
-    void load(Bundle savedInstanceState, Intent intent) {
-        if (
-            savedInstanceState != null ||
-            intent == null ||
-            !Intent.ACTION_MAIN.equals(intent.getAction()) ||
-            intent.hasExtra("room_id")
-        ) return;
+    private static boolean opensApp(Intent intent) {
+        return intent != null
+            && Intent.ACTION_MAIN.equals(intent.getAction())
+            && !intent.hasExtra("room_id");
+    }
+
+    /**
+     * Start reading the picture. Before super.onCreate, which takes longer than
+     * the reading.
+     */
+    void load(Intent intent) {
+        if (!opensApp(intent)) return;
         String key = key(activity);
         loading = new FutureTask<>(() -> {
             byte[] jpeg = store(activity).take(key, System.currentTimeMillis());
@@ -130,20 +134,32 @@ final class LaunchPicture {
         new Handler(Looper.getMainLooper()).postDelayed(() -> hide("timeout"), MAX_SHOW_MS);
     }
 
+    /**
+     * A tap or a share for an app whose process Android had ended comes right
+     * after the start, before anything is drawn: no old chat for it.
+     */
+    void onNewIntent(Intent intent) {
+        if (image != null && !opensApp(intent)) remove("intent");
+    }
+
     /** Fade the picture out (at once when the system's animations are off). */
     void hide(String reason) {
         activity.runOnUiThread(() -> {
             if (image == null || hiding) return;
             hiding = true;
-            Bitmap bitmap = ((BitmapDrawable) image.getDrawable()).getBitmap();
-            image.animate().alpha(0f).setDuration(FADE_MS).withEndAction(() -> {
-                ((ViewGroup) image.getParent()).removeView(image);
-                image.setImageDrawable(null);
-                image = null;
-                bitmap.recycle();
-                Log.i(TAG, "hidden at=" + sinceStart() + " reason=" + reason);
-            });
+            image.animate().alpha(0f).setDuration(FADE_MS).withEndAction(() -> remove(reason));
         });
+    }
+
+    private void remove(String reason) {
+        if (image == null) return;
+        ImageView view = image;
+        image = null;
+        Bitmap bitmap = ((BitmapDrawable) view.getDrawable()).getBitmap();
+        ((ViewGroup) view.getParent()).removeView(view);
+        view.setImageDrawable(null);
+        bitmap.recycle();
+        Log.i(TAG, "hidden at=" + sinceStart() + " reason=" + reason);
     }
 
     /** Save a picture of the window, which the user is leaving. */
@@ -151,6 +167,10 @@ final class LaunchPicture {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         Window window = activity.getWindow();
         View decor = window.getDecorView();
+        // Before anything is looked at, so that a sign-out from here on is
+        // noticed, whichever thread is first.
+        LaunchPictureStore target = store(activity);
+        long gen = target.begin();
         if (!allowed || keyboardVisible(decor)) {
             discard();
             return;
@@ -160,9 +180,6 @@ final class LaunchPicture {
         int height = decor.getHeight();
         if (width <= 0 || height <= 0) return;
         String key = key(activity);
-        LaunchPictureStore target = store(activity);
-        // Before the thread runs, so that a sign-out from here on is noticed.
-        long gen = target.begin();
         Handler handler = worker();
         handler.post(() -> copy(window, width, height, handler, (jpeg) ->
             target.commit(gen, jpeg, key, System.currentTimeMillis())));
@@ -179,15 +196,20 @@ final class LaunchPicture {
             bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             Bitmap target = bitmap;
             PixelCopy.request(window, target, (result) -> {
-                if (result == PixelCopy.SUCCESS) {
-                    ByteArrayOutputStream out = new ByteArrayOutputStream(512 * 1024);
-                    if (target.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) {
-                        done.accept(out.toByteArray());
+                try {
+                    if (result == PixelCopy.SUCCESS) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream(512 * 1024);
+                        if (target.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) {
+                            done.accept(out.toByteArray());
+                        }
+                    } else {
+                        Log.w(TAG, "not saved: copy result " + result);
                     }
-                } else {
-                    Log.w(TAG, "not saved: copy result " + result);
+                } catch (OutOfMemoryError e) {
+                    Log.w(TAG, "not saved: " + e);
+                } finally {
+                    target.recycle();
                 }
-                target.recycle();
             }, handler);
         } catch (IllegalArgumentException | OutOfMemoryError e) {
             // The window has no surface any more, or there is no room for a copy.

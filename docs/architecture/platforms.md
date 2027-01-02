@@ -70,6 +70,7 @@ picture of the screen the user left.
   runs.
 - **Showing.** Once, at most three days later, and only if the app version, window size, font size,
   language and night mode are the same. A notification tap, a share or a sign-in link shows none.
+  A start after Android ended the process brings a saved state, and shows it too.
 - **Taking it down.** The page calls `pageReady` (`src/lib/launchPicture.ts`) when its first screen
   is up and its fades are over. Without that call it goes after five seconds.
 
