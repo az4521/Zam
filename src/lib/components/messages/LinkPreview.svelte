@@ -80,6 +80,7 @@
         allowsMediaAutoLoad,
         allowsThirdPartyEmbed,
     } from "$lib/utils/linkPreviewPolicy";
+    import { isMeteredConnection } from "$lib/utils/networkMetered";
     import { isGifHostMediaUrl } from "$lib/utils/gifEmbed";
     import { isDirectPbsImageUrl } from "$lib/utils/pbsTwimgUrl";
     import {
@@ -475,7 +476,6 @@
         directEmbed = null;
         tweetEmbed = null;
         videoPlaying = false;
-        videoParked = false;
         videoThumbError = false;
         youtubePlaying = false;
         youtubeResumeAt = 0;
@@ -870,19 +870,17 @@
             lqipGoneSrc !== previewImageSrc,
     );
 
-    // A video preview with no poster used to mount its <video> unplayed to
-    // show the first frame, which holds a decoder and buffered frames in
-    // video memory for as long as the row exists. Its first frame is grabbed
-    // once instead and shown on the play button; the <video> only mounts on
-    // play (or if no frame could be had).
+    // The <video> only mounts on play: one mounted unplayed downloads many
+    // megabytes from a server that ignores Range, and holds a decoder and its
+    // buffered frames for as long as the row exists. A preview with no poster
+    // shows the video's first frame on the play button when the start of the
+    // file gives one, else a plain play card.
     // A played preview video that is paused and scrolled well away goes back
     // to its play button, freeing its decoder (actions/parkOffscreen), and
     // resumes from where it was.
-    let videoParked = $state(false);
     let videoResumeAt = 0;
 
     let videoFrame = $state<string | null>(null);
-    let videoFrameDone = $state(false);
     // Size of the grabbed frame, for a video whose preview gave no dimensions
     // (the poster would otherwise be cropped into a guessed 16/9 box).
     let frameSize = $state<{ width: number; height: number } | null>(null);
@@ -901,10 +899,10 @@
             !!src &&
             !isGifSite &&
             !canLoad(preview?.videoThumbnailUrl) &&
-            canLoad(src);
+            canLoad(src) &&
+            !isMeteredConnection();
         videoFrame = null;
         frameSize = learnedMediaSize(src) ?? null;
-        videoFrameDone = !needsFrame;
         if (!needsFrame || !src) return;
         let live = true;
         let release = () => {};
@@ -912,7 +910,6 @@
             if (!live) return;
             release = holdMediaUrl(url);
             videoFrame = url;
-            videoFrameDone = true;
         });
         return () => {
             live = false;
@@ -1504,9 +1501,7 @@
                     }}
                 ></button>
                 {@render gifSiteOverlays(preview.videoUrl)}
-            {:else if videoPlaying || (!posterUrl && videoFrameDone && !videoParked) || videoThumbError}
-                <!-- No usable thumbnail (or the user clicked play): show the video
-                     itself rather than a placeholder card. -->
+            {:else if videoPlaying}
                 <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                     src={videoAuthedParams.url ? undefined : preview.videoUrl}
@@ -1521,15 +1516,13 @@
                     use:rememberVolume
                     controls
                     controlsList="nodownload"
-                    autoplay={videoPlaying}
-                    preload={videoPlaying ? "auto" : "metadata"}
+                    autoplay
+                    preload="auto"
                     use:pauseOffscreen={{
                         enabled: settingsState.pauseVideoOnScrollOff,
                     }}
                     use:parkOffscreen={(at) => {
-                        if (!videoPlaying) return;
                         videoResumeAt = at;
-                        videoParked = true;
                         videoPlaying = false;
                     }}
                     onloadedmetadata={(e) => {
@@ -1547,30 +1540,33 @@
                     style={`aspect-ratio: ${videoAspect}; max-height: 24rem;`}
                     onclick={() => (videoPlaying = true)}
                 >
-                    <img
-                        src={posterUrl ?? null}
-                        use:cancelOffscreenImage={posterUrl ?? null}
-                        alt=""
-                        class="w-full h-full object-cover"
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        onload={(e) => {
-                            const img = e.currentTarget as HTMLImageElement;
-                            if (!img.naturalWidth || !img.naturalHeight) return;
-                            if (preview?.videoThumbnailUrl === posterUrl)
-                                return;
-                            frameSize = {
-                                width: img.naturalWidth,
-                                height: img.naturalHeight,
-                            };
-                            learnMediaSize(
-                                preview?.videoUrl,
-                                img.naturalWidth,
-                                img.naturalHeight,
-                            );
-                        }}
-                        onerror={() => (videoThumbError = true)}
-                    />
+                    {#if posterUrl && !videoThumbError}
+                        <img
+                            src={posterUrl}
+                            use:cancelOffscreenImage={posterUrl}
+                            alt=""
+                            class="w-full h-full object-cover"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onload={(e) => {
+                                const img = e.currentTarget as HTMLImageElement;
+                                if (!img.naturalWidth || !img.naturalHeight)
+                                    return;
+                                if (preview?.videoThumbnailUrl === posterUrl)
+                                    return;
+                                frameSize = {
+                                    width: img.naturalWidth,
+                                    height: img.naturalHeight,
+                                };
+                                learnMediaSize(
+                                    preview?.videoUrl,
+                                    img.naturalWidth,
+                                    img.naturalHeight,
+                                );
+                            }}
+                            onerror={() => (videoThumbError = true)}
+                        />
+                    {/if}
                     <div
                         class="absolute inset-0 flex items-center justify-center bg-black/30 group-hover/media:bg-black/40 transition-colors"
                     >

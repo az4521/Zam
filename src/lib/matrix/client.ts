@@ -6554,7 +6554,7 @@ export async function getUrlPreview(
         // /media/thumbnail for a video with the ORIGINAL file (200 video/mp4),
         // so the <img>/poster would download the whole video and the element's
         // onerror fires far too late to prevent it. With no poster the preview
-        // renders the <video> itself at preload="metadata", which is cheap.
+        // draws one from the start of the file (videoFrameUrl).
         const videoThumbnailUrl = videoUrl ? imageUrl : undefined;
         const parseDim = (v: unknown): number | undefined => {
             const n = Number(v);
