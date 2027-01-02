@@ -31,6 +31,11 @@
     import { jumpIntent } from "$lib/utils/jumpIntent";
     import { saveErrorText } from "$lib/utils/saveFile";
     import { fullImage, type FullImageSource } from "$lib/actions/fullImage";
+    import { onceNear } from "$lib/actions/cancelOffscreenImage";
+    import { scrollParent } from "$lib/actions/unloadOffscreen";
+    import { aheadMargin, mayAutoLoad } from "$lib/utils/loadAhead";
+    import { isMeteredConnection } from "$lib/utils/networkMetered";
+    import { observeShared } from "$lib/utils/sharedIntersection";
     import {
         mergeMediaPages,
         splitMediaItems,
@@ -138,10 +143,19 @@
     // register a dependency that pull's own `++` immediately invalidates.
     let pullGen = 0;
 
+    // What limits the loads that start on their own (see mayAutoLoad).
+    let lastGain = $state<number | null>(null);
+    let autoSinceScroll = $state(0);
+    function resetAutoLoad(): void {
+        lastGain = null;
+        autoSinceScroll = 0;
+    }
+
     async function pull(reset: boolean): Promise<void> {
         const gen = ++pullGen;
         loadMoreError = null;
         if (reset) {
+            resetAutoLoad();
             items = [];
             nextToken = null;
             exhausted = false;
@@ -178,6 +192,7 @@
                     reset = false;
                 }
             }
+            const startTab = tab;
             const startCount = tabCount();
             for (let page = 0; page < MAX_PAGES_PER_LOAD; page++) {
                 const res: RoomMediaPage = await fetchRoomMediaPage(
@@ -200,6 +215,8 @@
                 // the other tab's items don't fill the screen.
                 if (tabCount() - startCount >= FILL_TARGET) break;
             }
+            // The counts of two tabs do not compare.
+            lastGain = tab === startTab ? tabCount() - startCount : null;
         } catch (e) {
             // SDK errors read like `MatrixError: [403] …` — log the real one,
             // show the user something they can act on.
@@ -233,17 +250,37 @@
         return (tab === "media" ? s.visual : s.files).length;
     }
 
-    // Load more on its own when the end of the list scrolls into view.
+    function showTab(next: typeof tab): void {
+        if (tab === next) return;
+        tab = next;
+        resetAutoLoad();
+    }
+
+    // Load more on its own while the end of the list is still below the view.
+    // An observer reports only changes, and after a load the end is often still
+    // near: the effect runs again after every load, and the new observer starts
+    // with the state it finds. Without IntersectionObserver the button remains.
     let loadMoreEl = $state<HTMLElement | null>(null);
     $effect(() => {
         const el = loadMoreEl;
-        if (!el) return;
-        const observer = new IntersectionObserver((entries) => {
-            if (entries.some((e) => e.isIntersecting) && !loadingMore)
-                void pull(false);
+        const allowed = mayAutoLoad({
+            hasMore,
+            loading: loading || loadingMore,
+            failed: !!loadMoreError,
+            lastGain,
+            autoSinceScroll,
         });
-        observer.observe(el);
-        return () => observer.disconnect();
+        if (!el || !allowed || typeof IntersectionObserver !== "function")
+            return;
+        const margin = aheadMargin(isMeteredConnection());
+        return observeShared(el, scrollParent(el), margin, (entry) => {
+            untrack(() => {
+                // A second report can arrive before this effect has stopped it.
+                if (!entry.isIntersecting || loadingMore) return;
+                autoSinceScroll++;
+                void pull(false);
+            });
+        });
     });
 
     // Reload from scratch whenever the panel is pointed at a different room.
@@ -358,19 +395,15 @@
         pullGen++;
     });
 
-    /** Marks an encrypted tile as near the viewport, which lets it decrypt. Once
+    /** Marks an encrypted tile as near the view, which lets it decrypt. Once
      *  near it stays marked: a tile is a small copy, not the full file. */
     function nearViewport(node: HTMLElement, id: string) {
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (!entries.some((e) => e.isIntersecting)) return;
-                nearIds[id] = true;
-                observer.disconnect();
-            },
-            { rootMargin: "300px" },
+        const destroy = onceNear(
+            node,
+            () => (nearIds[id] = true),
+            aheadMargin(isMeteredConnection()),
         );
-        observer.observe(node);
-        return { destroy: () => observer.disconnect() };
+        return { destroy };
     }
 
     /** The decrypted full image of an encrypted item: held from the shared
@@ -709,7 +742,7 @@
                 role="tab"
                 aria-selected={tab === "media"}
                 aria-controls="room-media-tabpanel"
-                onclick={() => (tab = "media")}
+                onclick={() => showTab("media")}
                 class="flex-1 py-1 text-xs rounded transition-colors {tab ===
                 'media'
                     ? 'bg-zam-messageHover text-zam-textPrimary'
@@ -725,7 +758,7 @@
                 role="tab"
                 aria-selected={tab === "files"}
                 aria-controls="room-media-tabpanel"
-                onclick={() => (tab = "files")}
+                onclick={() => showTab("files")}
                 class="flex-1 py-1 text-xs rounded transition-colors {tab ===
                 'files'
                     ? 'bg-zam-messageHover text-zam-textPrimary'
@@ -764,6 +797,9 @@
         aria-labelledby={tab === "media"
             ? "room-media-tab-media"
             : "room-media-tab-files"}
+        onscroll={() => {
+            if (autoSinceScroll !== 0) autoSinceScroll = 0;
+        }}
         class="flex-1 overflow-y-auto"
     >
         {#if loading}

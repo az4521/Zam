@@ -2,6 +2,9 @@
     import { onMount } from "svelte";
     import { Check, Loader2, Play } from "lucide-svelte";
     import { t } from "$lib/i18n";
+    import { onceNear } from "$lib/actions/cancelOffscreenImage";
+    import { aheadMargin } from "$lib/utils/loadAhead";
+    import { isMeteredConnection } from "$lib/utils/networkMetered";
     import { formatMediaDuration } from "$lib/utils/roomMedia";
     import {
         appendGalleryPage,
@@ -109,23 +112,21 @@
             void loadMore();
     }
 
-    /** Load the tile's thumbnail once it comes near the screen. */
+    /** Load the tile's thumbnail once it comes near the view. */
     function lazyThumbnail(node: HTMLElement, uri: string) {
         if (thumbnails[uri]) return;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (!entries.some((entry) => entry.isIntersecting)) return;
-                observer.disconnect();
+        const destroy = onceNear(
+            node,
+            () => {
                 galleryThumbnail(uri).then(
                     (url) => (thumbnails[uri] = url),
                     // The tile stays empty; its name is still read out.
                     () => {},
                 );
             },
-            { rootMargin: "300px" },
+            aheadMargin(isMeteredConnection()),
         );
-        observer.observe(node);
-        return { destroy: () => observer.disconnect() };
+        return { destroy };
     }
 </script>
 
