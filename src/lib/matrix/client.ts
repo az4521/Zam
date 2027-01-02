@@ -99,6 +99,7 @@ import {
     isLargeRoomCount,
     missingMemberIds,
 } from "$lib/utils/largeRoomMembers";
+import { MemberRequestQueue } from "$lib/utils/memberRequestQueue";
 import {
     isSlidingSyncEnabled,
     isSlidingSyncKnownSupported,
@@ -7955,6 +7956,7 @@ export function getRoomDisplayName(room: Room): string {
 
 export function getMemberName(room: Room, userId: string): string {
     const member = room.getMember(userId);
+    if (!member) requestRoomMember(room, userId);
     return resolveDisplayName(
         {
             userId,
@@ -7977,8 +7979,9 @@ export function memberDisplayName(member: RoomMember): string {
 }
 
 export function getMemberAvatar(room: Room, userId: string): string | null {
-    const mxc = room.getMember(userId)?.getMxcAvatarUrl();
-    return mxcToHttp(mxc);
+    const member = room.getMember(userId);
+    if (!member) requestRoomMember(room, userId);
+    return mxcToHttp(member?.getMxcAvatarUrl());
 }
 
 /** A user's avatar from any room the SDK has seen them in, or null. */
@@ -8177,9 +8180,47 @@ function releaseMemberFetchSlot(): void {
 /**
  * Per Room object: user id → the one fetch for that member. A 404/403 (not a
  * member, or not visible) is remembered and never retried for this Room; other
- * failures drop out of the map so a later call can retry.
+ * failures drop out of the map after a pause so a later call can retry.
  */
 const roomMemberFetches = new WeakMap<Room, Map<string, Promise<void>>>();
+
+/** Rendering asks again on every tick, so a failing server gets this pause. */
+const MEMBER_RETRY_DELAY_MS = 30_000;
+
+const memberRequests = new MemberRequestQueue<Room>((room, userIds) => {
+    void ensureRoomMembers(room, userIds);
+});
+onSessionTeardown(() => memberRequests.clear());
+
+/**
+ * Ask for one member a large room has not loaded. Called wherever a name or
+ * avatar is shown, so every view (timeline, jump view, search, pins, threads,
+ * replies) fills in, not only senders in the live timeline. Small rooms load
+ * their full roster instead. Safe during render: the work is deferred, and
+ * onRoomMembersFetched reports the result.
+ */
+export function requestRoomMember(room: Room, userId: string): void {
+    if (!userId.startsWith("@")) return;
+    if (roomMemberFetches.get(room)?.has(userId)) return;
+    if (room.getMyMembership() !== "join" || !isLargeRoom(room)) return;
+    memberRequests.request(room, userId);
+}
+
+const memberFetchListeners = new Set<() => void>();
+let memberFetchNotice: ReturnType<typeof setTimeout> | null = null;
+
+/** Runs `callback` after individually fetched members arrive, coalesced. */
+export function onRoomMembersFetched(callback: () => void): () => void {
+    memberFetchListeners.add(callback);
+    return () => memberFetchListeners.delete(callback);
+}
+
+function noticeMemberFetched(): void {
+    memberFetchNotice ??= setTimeout(() => {
+        memberFetchNotice = null;
+        for (const cb of memberFetchListeners) cb();
+    }, 150);
+}
 
 async function fetchOneRoomMember(
     room: Room,
@@ -8217,6 +8258,7 @@ async function fetchOneRoomMember(
         const state = room.getLiveTimeline().getState(EventTimeline.FORWARDS);
         if (state && !state.getStateEvents("m.room.member", userId)) {
             state.setStateEvents([ev]);
+            noticeMemberFetched();
         }
         return false;
     } catch {
@@ -8255,7 +8297,8 @@ export async function ensureRoomMembers(
         );
         const work = ids.map((id) => {
             const p = fetchOneRoomMember(room, id, owner).then((retry) => {
-                if (retry) pending.delete(id);
+                if (retry)
+                    setTimeout(() => pending.delete(id), MEMBER_RETRY_DELAY_MS);
             });
             pending.set(id, p);
             return p;

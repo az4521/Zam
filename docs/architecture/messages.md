@@ -79,6 +79,14 @@ kept from an earlier load (`utils/mediaPreview.ts`), or else the blurhash that s
 URI. The image viewer has it under its other stand-ins too, except where a thumbnail can be transparent: behind a picture
 that is not a JPEG it only fills an empty box. The setting `decodeBlurhash` turns blurhashes off. Zam never sends one.
 
+## Names and avatars in large rooms
+
+A room with 500 or more members never loads its full roster (`utils/largeRoomMembers.ts`). Role
+holders and recent senders are fetched on open; anyone else is fetched the first time
+`getMemberName` or `getMemberAvatar` is asked for them (`requestRoomMember`, batched by
+`utils/memberRequestQueue.ts`). `onRoomMembersFetched` then bumps `roomsTick`, so a view that shows
+names must read that tick. Code that checks `room.getMember` itself must call `requestRoomMember`.
+
 ## Live location and polls
 
 Live location is MSC3672 beacons with throttled publishes and expiry timers

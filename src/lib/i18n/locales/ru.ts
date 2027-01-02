@@ -2927,6 +2927,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.saveChanges": "Сохранить изменения",
     "roomSettings.advanced": "Дополнительно",
     "roomSettings.spaceId": "ID пространства",
+    "roomSettings.publicAddress": "Публичный адрес",
     "roomSettings.roomId": "ID комнаты",
     "roomSettings.copied": "Скопировано!",
     "roomSettings.roomVersionV": "Версия комнаты: v{getVersion}",

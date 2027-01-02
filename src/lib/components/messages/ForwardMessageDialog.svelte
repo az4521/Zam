@@ -21,10 +21,12 @@
     import { showErrorToast, showToast } from "$lib/stores/toasts.svelte";
 
     interface Props {
-        event: MatrixEvent;
+        /** The message to forward, or `text` to send as a new one. */
+        event?: MatrixEvent;
+        text?: string;
     }
 
-    let { event }: Props = $props();
+    let { event, text }: Props = $props();
     let selected = $state<string[]>([]);
     let note = $state("");
     let isSending = $state(false);
@@ -41,12 +43,13 @@
         return room ? getRoomDisplayName(room) : roomId;
     };
 
-    async function sendTo(roomId: string, text: string) {
+    async function sendTo(roomId: string, comment: string) {
         if (!forwarded.has(roomId)) {
-            await forwardMessage(roomId, event);
+            if (event) await forwardMessage(roomId, event);
+            else await sendTextMessage(roomId, text!);
             forwarded.add(roomId);
         }
-        if (text) await sendTextMessage(roomId, text);
+        if (comment) await sendTextMessage(roomId, comment);
         forwarded.delete(roomId);
     }
 
@@ -54,9 +57,9 @@
         if (!selected.length || isSending) return;
         isSending = true;
         const ids = [...selected];
-        const text = note.trim();
+        const comment = note.trim();
         const results = await Promise.allSettled(
-            ids.map((id) => sendTo(id, text)),
+            ids.map((id) => sendTo(id, comment)),
         );
         isSending = false;
         const failures = results.filter((r) => r.status === "rejected");
@@ -177,9 +180,10 @@
 <Portal>
     {#if interfaceState.isMobile}
         <BottomSheet onClose={closeModal}>
-            <!-- The list scrolls on its own, so Forward stays in view. -->
+            <!-- The list scrolls on its own, so Forward stays in view. The
+                 height leaves out the sheet's handle and its bottom inset. -->
             <div
-                class="flex flex-col h-[calc(min(85vh,100dvh_-_var(--keyboard-inset,0px)_-_2rem)_-_1.5rem)]"
+                class="flex flex-col h-[calc(min(85vh,100dvh_-_var(--keyboard-inset,0px)_-_2rem)_-_1.5rem_-_var(--safe-bottom))]"
             >
                 <h2
                     id="forward-title"

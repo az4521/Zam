@@ -2624,6 +2624,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "roomSettings.saveChanges": "変更を保存",
     "roomSettings.advanced": "詳細設定",
     "roomSettings.spaceId": "スペースID",
+    "roomSettings.publicAddress": "公開アドレス",
     "roomSettings.roomId": "ルームID",
     "roomSettings.copied": "コピーしました",
     "roomSettings.roomVersionV": "ルームバージョン: v{getVersion}",

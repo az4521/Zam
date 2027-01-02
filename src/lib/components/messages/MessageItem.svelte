@@ -165,6 +165,7 @@
     import LazyLightbox from "$lib/components/ui/LazyLightbox.svelte";
     import {
         getMemberName,
+        requestRoomMember,
         getKnownUserDisplayName,
         getMemberAvatar,
         mxcToHttp,
@@ -3623,6 +3624,7 @@
     // then the forwarded message's own room, then any room the user is in.
     function mentionName(userId: string): string | null {
         if (room.getMember(userId)) return getMemberName(room, userId);
+        requestRoomMember(room, userId);
         const source = forward?.roomId ? getRoom(forward.roomId) : null;
         if (source?.getMember(userId)) return getMemberName(source, userId);
         if (settingsState.showMatrixIds) return null;
