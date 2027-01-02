@@ -45,8 +45,15 @@ async function createPlayer(url: string): Promise<Hls | null> {
         // video opens at the right quality.
         abrEwmaDefaultEstimate: hlsStartBandwidth(networkEstimate(url, "down")),
     });
-    player.on(HlsCtor.Events.FRAG_LOADED, (_event, { frag }) => {
+    player.on(HlsCtor.Events.FRAG_LOADED, (_event, data) => {
+        const { frag } = data;
         if (frag.type !== "main" || frag.sn === "initSegment") return;
+        // A redirect (Bluesky) makes the first byte slow even when the segment
+        // itself then comes from the browser's cache, and after a reload
+        // nothing else tells the two apart. So none of them count.
+        const xhr = data.networkDetails as XMLHttpRequest | null | undefined;
+        if (xhr?.responseURL && xhr.responseURL !== new URL(frag.url).href)
+            return;
         const { loaded, loading } = frag.stats;
         // One file can hold every segment, each a byte range of it.
         const range = frag.byteRange.length ? `#${frag.byteRange[0]}` : "";
