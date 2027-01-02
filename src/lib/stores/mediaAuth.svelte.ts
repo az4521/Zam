@@ -637,6 +637,9 @@ function firstFrameUrl(
         signal.addEventListener("abort", giveUp);
         video.onerror = giveUp;
         video.onloadeddata = () => {
+            // The frame is there. An error after it, where the file is cut
+            // off, must not lose the picture.
+            video.onerror = null;
             try {
                 const w = video.videoWidth;
                 const h = video.videoHeight;

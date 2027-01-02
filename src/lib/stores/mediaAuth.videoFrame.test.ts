@@ -22,6 +22,7 @@ const SRC = "https://hs.example/_matrix/client/v1/media/download/hs.example/v";
 
 /** What the next <video> does with its source. */
 let outcome: "loadeddata" | "error" | "nothing";
+let player: HTMLMediaElement;
 let live: Set<string>;
 
 describe("videoFrameUrl", () => {
@@ -42,6 +43,7 @@ describe("videoFrameUrl", () => {
         vi.spyOn(proto, "src", "set").mockImplementation(function (
             this: HTMLMediaElement,
         ) {
+            player = this;
             if (outcome === "nothing") return;
             queueMicrotask(() => this.dispatchEvent(new Event(outcome)));
         });
@@ -100,6 +102,18 @@ describe("videoFrameUrl", () => {
         outcome = "error";
         expect(await videoFrameUrl(SRC, 1024, 768)).toBeNull();
         expect(live.size).toBe(0);
+    });
+
+    it("keeps the picture when the cut-off file fails after its first frame", async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+            (cb) => {
+                player.dispatchEvent(new Event("error"));
+                cb(new Blob(["x"], { type: "image/webp" }));
+            },
+        );
+        const url = await videoFrameUrl(SRC, 1024, 768);
+        expect(url).toMatch(/^blob:image\/webp/);
+        expect([...live]).toEqual([url]);
     });
 
     it("gives up after 15 seconds, in the download and in the decoder", async () => {
