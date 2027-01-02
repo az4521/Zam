@@ -150,6 +150,14 @@
         lastGain = null;
         autoSinceScroll = 0;
     }
+    // Only scrolling down counts. The browser moves the list up by itself when
+    // a shorter tab replaces a longer one.
+    let lastScrollTop = 0;
+    function onPanelScroll(e: Event & { currentTarget: HTMLElement }): void {
+        const top = e.currentTarget.scrollTop;
+        if (top > lastScrollTop && autoSinceScroll !== 0) autoSinceScroll = 0;
+        lastScrollTop = top;
+    }
 
     async function pull(reset: boolean): Promise<void> {
         const gen = ++pullGen;
@@ -797,9 +805,7 @@
         aria-labelledby={tab === "media"
             ? "room-media-tab-media"
             : "room-media-tab-files"}
-        onscroll={() => {
-            if (autoSinceScroll !== 0) autoSinceScroll = 0;
-        }}
+        onscroll={onPanelScroll}
         class="flex-1 overflow-y-auto"
     >
         {#if loading}
