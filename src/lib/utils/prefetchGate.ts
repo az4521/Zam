@@ -74,3 +74,13 @@ export function createPrefetchGate(): PrefetchGate {
 
 /** The gate of this app: rooms being opened hold it, the room prefetch asks it. */
 export const prefetchGate = createPrefetchGate();
+
+/** Keeps the room prefetch waiting until `work`, which has just started, is done. */
+export async function holdPrefetchWhile<T>(work: Promise<T>): Promise<T> {
+    const release = prefetchGate.hold(Date.now());
+    try {
+        return await work;
+    } finally {
+        release();
+    }
+}

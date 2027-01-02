@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { createPrefetchGate } from "./prefetchGate";
+import {
+    createPrefetchGate,
+    holdPrefetchWhile,
+    prefetchGate,
+} from "./prefetchGate";
 
 describe("prefetchGate holds", () => {
     it("stays held until every hold is released", () => {
@@ -109,6 +113,19 @@ describe("prefetchGate onOpen", () => {
         expect(opened).not.toHaveBeenCalled();
     });
 });
+
+it.each([
+    ["done", () => Promise.resolve("page"), "page"],
+    ["failed", () => Promise.reject("offline"), "offline"],
+])(
+    "holdPrefetchWhile lets go once the work is %s",
+    async (_name, work, result) => {
+        const held = holdPrefetchWhile(work());
+        expect(prefetchGate.held(Date.now())).toBe(true);
+        expect(await held.catch((err) => err)).toBe(result);
+        expect(prefetchGate.held(Date.now())).toBe(false);
+    },
+);
 
 it("reset drops holds and pauses, and their late release does nothing", () => {
     const gate = createPrefetchGate();

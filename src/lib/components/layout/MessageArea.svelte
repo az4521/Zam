@@ -184,7 +184,7 @@
     import { dividerRow, planRoomOpen } from "$lib/utils/roomOpenPlan";
     import { settleWithin, type Settled } from "$lib/utils/settleWithin";
     import { afterPaint } from "$lib/utils/afterPaint";
-    import { prefetchGate } from "$lib/utils/prefetchGate";
+    import { holdPrefetchWhile } from "$lib/utils/prefetchGate";
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -921,12 +921,10 @@
         // An older jump still loading leaves its spinner for this one to clear.
         jumpingToEventId = null;
         const stale = () => seq !== jumpSeq || room.roomId !== rid;
-        const releasePrefetch = prefetchGate.hold(Date.now());
         try {
-            await runJump(eventId, stale, seq);
+            await holdPrefetchWhile(runJump(eventId, stale, seq));
         } finally {
             if (seq === jumpSeq) loadingJump = null;
-            releasePrefetch();
         }
     }
 
@@ -2509,8 +2507,6 @@
                 plan.kind === "window" || !sameRoom || heldRoomId === id;
             heldRoomId = hold ? id : null;
             const painted = hold ? afterPaint() : null;
-            // positionOpenedRoom releases it.
-            const releasePrefetch = prefetchGate.hold(Date.now());
             let opening: Promise<Settled<TimelineWindow>> | null = null;
             if (plan.kind === "window") {
                 // The read position isn't loaded (under sliding sync a room
@@ -2525,12 +2521,14 @@
                     READ_POSITION_WAIT_MS,
                 );
             }
-            void positionOpenedRoom(
-                unread !== null,
-                painted,
-                opening,
-                () => stale,
-            ).finally(releasePrefetch);
+            void holdPrefetchWhile(
+                positionOpenedRoom(
+                    unread !== null,
+                    painted,
+                    opening,
+                    () => stale,
+                ),
+            );
         });
         return () => {
             stale = true;
@@ -2627,8 +2625,7 @@
             markAsReadIfDisplayable();
         }
         backfillFromTop();
-        // Awaited so that the room prefetch waits for this page too.
-        if (isContextView && needsNewerMessages()) await maybeLoadNewer();
+        if (isContextView && needsNewerMessages()) void maybeLoadNewer();
     }
 
     // Reload the timeline when the "show all events" debug toggle flips so the
@@ -2781,7 +2778,6 @@
         // interleave — and so a fill request swallowed during this recovery is
         // re-run once we're done instead of being lost.
         if (!backfillGate.tryEnter()) return;
-        const releasePrefetch = prefetchGate.hold(Date.now());
         try {
             for (let i = 0; i < RECOVERY_MAX_BATCHES; i++) {
                 if (
@@ -2790,7 +2786,9 @@
                     )
                 )
                     break;
-                const hasMore = await loadPreviousMessages(currentRoom);
+                const hasMore = await holdPrefetchWhile(
+                    loadPreviousMessages(currentRoom),
+                );
                 if (!hasMore) {
                     setCanLoadMore(currentRoomId, false);
                     break;
@@ -2808,7 +2806,6 @@
             }
         } finally {
             if (backfillGate.exit()) void backfillFromTop();
-            releasePrefetch();
         }
     }
 
@@ -3926,7 +3923,9 @@
                 );
                 const prevList = contextMessages ?? [];
                 const prevCount = prevList.length;
-                grew = await paginateContextWindow(win, true, limit);
+                grew = await holdPrefetchWhile(
+                    paginateContextWindow(win, true, limit),
+                );
                 if (contextWindow !== win) return; // left the view mid-load
                 const next = getContextWindowEvents(win);
                 const gained = Math.max(0, next.length - prevCount);
@@ -4096,9 +4095,8 @@
                 !hasAnchor && canLoadMore(rid) && tries < 5;
                 tries++
             ) {
-                const loaded = await loadPreviousMessages(
-                    room,
-                    BACKFILL_MIN_EVENTS * 2,
+                const loaded = await holdPrefetchWhile(
+                    loadPreviousMessages(room, BACKFILL_MIN_EVENTS * 2),
                 );
                 if (room.roomId !== rid || contextWindow !== startWin) return;
                 live = getTimelineMessages(room);
@@ -4316,7 +4314,6 @@
     async function backfillFromTop() {
         // An opening room asks again once it has rows to fill above.
         if (rowsHeld || !backfillGate.tryEnter()) return;
-        const releasePrefetch = prefetchGate.hold(Date.now());
         try {
             await tick();
             let guard = 0;
@@ -4326,7 +4323,7 @@
                 needsOlderMessages() &&
                 guard++ < 50
             ) {
-                await loadOlderMessages();
+                await holdPrefetchWhile(loadOlderMessages());
                 await tick();
             }
         } catch (err) {
@@ -4345,7 +4342,6 @@
             // A request arrived while we held the gate (typically this room's
             // own first fill, swallowed by the previous room's loop): serve it.
             if (backfillGate.exit()) void backfillFromTop();
-            releasePrefetch();
         }
     }
 
