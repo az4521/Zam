@@ -881,6 +881,9 @@
     // resumes from where it was.
     let videoResumeAt = 0;
 
+    // The picture on the play button that has loaded. Until one has, nothing in
+    // the card has a width of its own, so the card takes the full one.
+    let loadedPoster = $state<string | null>(null);
     let videoFrame = $state<string | null>(null);
     // Size of the grabbed frame, for a video whose preview gave no dimensions
     // (the poster would otherwise be cropped into a guessed 16/9 box).
@@ -1464,7 +1467,9 @@
         <div
             class="relative inline-block group/media mt-1 {isGifSite
                 ? 'max-w-[min(100%,32rem)]'
-                : ''}"
+                : posterUrl && loadedPoster === posterUrl && !videoThumbError
+                  ? ''
+                  : 'w-[32rem] max-w-full'}"
             use:touchReveal
         >
             {#if isGifSite}
@@ -1553,6 +1558,7 @@
                                 const img = e.currentTarget as HTMLImageElement;
                                 if (!img.naturalWidth || !img.naturalHeight)
                                     return;
+                                loadedPoster = posterUrl;
                                 if (preview?.videoThumbnailUrl === posterUrl)
                                     return;
                                 frameSize = {
