@@ -2,7 +2,7 @@
     import { hiddenSender } from "$lib/stores/softIgnore.svelte";
     import { untrack } from "svelte";
     import SoundConfetti from "./SoundConfetti.svelte";
-    import { roomPrefetchRow } from "$lib/actions/roomPrefetchRow";
+    import { roomIntent, roomPrefetchRow } from "$lib/actions/roomPrefetchRow";
     import { HIERARCHY_TTL_MS } from "$lib/utils/hierarchyRefresh";
     import PingBadge from "$lib/components/ui/PingBadge.svelte";
     import { t } from "$lib/i18n";
@@ -2216,6 +2216,7 @@
                     </span>
                 {/if}
                 <button
+                    use:roomIntent={reorderMode ? null : room.roomId}
                     onclick={() => {
                         if (reorderMode) return;
                         setActiveRoom(room.roomId);
@@ -2442,6 +2443,7 @@
                         </span>
                     {/if}
                     <button
+                        use:roomIntent={reorderMode ? null : room.roomId}
                         onclick={() => {
                             if (reorderMode) return;
                             setActiveRoom(room.roomId);

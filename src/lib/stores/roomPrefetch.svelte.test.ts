@@ -5,11 +5,13 @@ const sdk = vi.hoisted(() => ({
     synced: true,
     /** Rooms whose prefetch started, in order. */
     started: [] as string[],
+    /** Rooms whose prefetch brought messages. */
+    loaded: new Set<string>(),
     settle: new Map<string, { resolve(): void; reject(err: unknown): void }>(),
 }));
 
 vi.mock("$lib/matrix/client", () => ({
-    getLoadedEventCount: () => 0,
+    getLoadedEventCount: (roomId: string) => (sdk.loaded.has(roomId) ? 20 : 0),
     getPrefetchedAnchor: () => null,
     getUnreadAnchor: () => null,
     isInitialSyncComplete: () => sdk.synced,
@@ -18,7 +20,13 @@ vi.mock("$lib/matrix/client", () => ({
     prefetchRoomTimeline: (roomId: string) => {
         sdk.started.push(roomId);
         return new Promise<void>((resolve, reject) =>
-            sdk.settle.set(roomId, { resolve, reject }),
+            sdk.settle.set(roomId, {
+                resolve() {
+                    sdk.loaded.add(roomId);
+                    resolve();
+                },
+                reject,
+            }),
         );
     },
 }));
@@ -71,6 +79,7 @@ beforeEach(() => {
     sdk.client = {};
     sdk.synced = true;
     sdk.started = [];
+    sdk.loaded.clear();
     sdk.settle.clear();
     prefetchGate.reset();
     cleanups = [startRoomPrefetch()];
@@ -92,6 +101,16 @@ describe("visible rooms", () => {
         expect(sdk.started).toEqual(["!a", "!b"]);
         sdk.settle.get("!a")!.resolve();
         await flush();
+        expect(sdk.started).toEqual(["!a", "!b", "!c"]);
+    });
+
+    it("waits before the next room after a failure", async () => {
+        report(["!a", "!b", "!c"].map(addRow), true);
+        await vi.advanceTimersByTimeAsync(PREFETCH_SETTLE_MS);
+        sdk.settle.get("!a")!.reject(new TypeError("Failed to fetch"));
+        await vi.advanceTimersByTimeAsync(PREFETCH_SETTLE_MS - 1);
+        expect(sdk.started).toEqual(["!a", "!b"]);
+        await vi.advanceTimersByTimeAsync(1);
         expect(sdk.started).toEqual(["!a", "!b", "!c"]);
     });
 

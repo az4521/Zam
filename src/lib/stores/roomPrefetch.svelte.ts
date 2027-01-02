@@ -4,8 +4,9 @@
 // position, so that window is built ahead (prefetchContextWindow, handed over
 // by createContextWindow); any other room opens at its newest messages, which
 // prefetchRoomTimeline pages into the live timeline the room view reads.
-// The room the user points at or presses goes first, and all of it waits while
-// a room is being opened or the server asked for a pause (utils/prefetchGate.ts).
+// The room the user points at or presses goes first. While a room is being
+// opened only a pressed one starts, and nothing does while the server asked for
+// a pause (utils/prefetchGate.ts).
 // Pure rules live in utils/roomPrefetch.ts.
 //
 // Not reactive: nothing renders from this state, so plain module state is used.
@@ -219,9 +220,14 @@ async function prefetchOne(
     { roomId, anchor }: PrefetchPick,
     loaded: number,
 ): Promise<void> {
+    let gained = false;
     try {
         if (anchor) await prefetchContextWindow(roomId, anchor);
         else await prefetchRoomTimeline(roomId, prefetchPageSize(loaded));
+        // Both can fail without an error.
+        gained = anchor
+            ? getPrefetchedAnchor(roomId) === anchor
+            : getLoadedEventCount(roomId) > loaded;
     } catch (err) {
         console.debug("[room-prefetch] failed", roomId, err);
         // The fetch watcher in client.ts has started the pause the server asked
@@ -236,8 +242,13 @@ async function prefetchOne(
     } finally {
         if (inFlight.get(roomId) === owner.client) inFlight.delete(roomId);
         // Start the next queued room, if the client is still the live one. A
-        // pending timer means the list still moves, or has to wait.
-        if (ownedClient(owner) && settleTimer === undefined) run();
+        // pending timer means the list still moves, or has to wait. After a
+        // failure the next one waits as well, or a short outage would use up
+        // the attempts of the whole list.
+        if (ownedClient(owner) && settleTimer === undefined) {
+            if (gained) run();
+            else scheduleRun();
+        }
     }
 }
 

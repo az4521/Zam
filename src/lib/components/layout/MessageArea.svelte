@@ -2781,6 +2781,7 @@
         // interleave — and so a fill request swallowed during this recovery is
         // re-run once we're done instead of being lost.
         if (!backfillGate.tryEnter()) return;
+        const releasePrefetch = prefetchGate.hold(Date.now());
         try {
             for (let i = 0; i < RECOVERY_MAX_BATCHES; i++) {
                 if (
@@ -2807,6 +2808,7 @@
             }
         } finally {
             if (backfillGate.exit()) void backfillFromTop();
+            releasePrefetch();
         }
     }
 
