@@ -1264,6 +1264,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "画像ビューアで小さい画像を拡大",
     "linkPreview.youtubeVideo": "YouTube 動画",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "読み込むと配信元のサイトに接続するため、あなたの IP アドレスが伝わります",
     "linkPreview.loadPreviewMedia": "プレビューを読み込む",

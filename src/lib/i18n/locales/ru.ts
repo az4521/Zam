@@ -1454,6 +1454,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Видео YouTube",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Загрузка обращается к сайту, на котором оно размещено, и раскрывает ваш IP-адрес",
     "linkPreview.loadPreviewMedia": "Загрузить медиа предпросмотра",
@@ -2596,7 +2597,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Скрытые отправители стикеров",
     "privacySafetySettings.all": "Все",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Также загружать вставки YouTube, X/Twitter и GIF прямо с этих сайтов",
+        "Также загружать вставки YouTube, X/Twitter, Bluesky и GIF прямо с этих сайтов",
     "privacySafetySettings.homeserverOnly": "Только домашний сервер",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Загружать только то медиа предпросмотра, которое отдаёт ваш домашний сервер",

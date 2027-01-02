@@ -1315,6 +1315,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube-Video",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Beim Laden wird die hostende Website kontaktiert, die dadurch deine IP-Adresse erfährt",
     "linkPreview.loadPreviewMedia": "Vorschaumedien laden",
@@ -2452,7 +2453,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ausgeblendete Sticker-Absender",
     "privacySafetySettings.all": "Alle",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "YouTube-, X/Twitter- und GIF-Einbettungen zusätzlich direkt von diesen Seiten laden",
+        "YouTube-, X/Twitter-, Bluesky- und GIF-Einbettungen zusätzlich direkt von diesen Seiten laden",
     "privacySafetySettings.homeserverOnly": "Nur Heimserver",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Nur Vorschaumedien laden, die dein eigener Heimserver bereitstellt",

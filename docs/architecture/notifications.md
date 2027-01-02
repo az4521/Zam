@@ -198,7 +198,7 @@ worker has four jobs:
    send, so the worker injects it. Deliberately narrow: only pathnames under
    `/_matrix/client/v1/media/`, only element-initiated requests, and only when no `Authorization`
    header is already present, so the token can't leak onto other homeserver APIs.
-3. **A no-referrer proxy** for `video.twimg.com`.
+3. **A no-referrer proxy** for `video.twimg.com` and `video.bsky.app`.
 4. **Web push** — receives `event_id_only` payloads, re-fetches the event to build a real
    notification, honours the mirrored "hide message text" privacy flag, and clears a room's
    notification when the unread count reaches zero. iOS Home Screen apps ask the relay for event pushes

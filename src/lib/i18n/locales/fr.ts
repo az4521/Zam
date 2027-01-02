@@ -1312,6 +1312,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Vidéo YouTube",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Le charger contacte le site qui l'héberge, ce qui révèle votre adresse IP",
     "linkPreview.loadPreviewMedia": "Charger le média de l'aperçu",
@@ -2434,7 +2435,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Expéditeurs d'autocollants masqués",
     "privacySafetySettings.all": "Tous",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Charger aussi les intégrations YouTube, X/Twitter et GIF directement depuis ces sites",
+        "Charger aussi les intégrations YouTube, X/Twitter, Bluesky et GIF directement depuis ces sites",
     "privacySafetySettings.homeserverOnly": "Serveur d'accueil uniquement",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Ne charger que les médias servis par votre propre serveur d'accueil",

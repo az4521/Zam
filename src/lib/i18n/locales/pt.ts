@@ -1445,6 +1445,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Vídeo do YouTube",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Carregar isso contata o site que o hospeda, o que revela seu endereço IP",
     "linkPreview.loadPreviewMedia": "Carregar mídia da prévia",
@@ -2593,7 +2594,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Remetentes com figurinhas ocultas",
     "privacySafetySettings.all": "Tudo",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Também carregar incorporações do YouTube, X/Twitter e GIFs diretamente desses sites",
+        "Também carregar incorporações do YouTube, X/Twitter, Bluesky e GIFs diretamente desses sites",
     "privacySafetySettings.homeserverOnly": "Somente servidor doméstico",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Carregar somente a mídia de prévia fornecida pelo seu próprio servidor doméstico",

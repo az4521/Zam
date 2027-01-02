@@ -105,6 +105,10 @@
         parseFxStatusResponse,
         type TweetEmbed,
     } from "$lib/utils/tweetEmbed";
+    import {
+        bskyPostApiUrl,
+        parseBskyThreadResponse,
+    } from "$lib/utils/bskyEmbed";
     import TweetCard from "./TweetCard.svelte";
     import HiddenMediaPlaceholder from "./HiddenMediaPlaceholder.svelte";
     import {
@@ -217,6 +221,9 @@
             pluginRegistry.tweetHosts.flatMap((e) => e.value),
         );
     });
+    // The same for a Bluesky post. A plugin's own embed for the link stays.
+    const bskyApiUrl = $derived(matchedEmbed ? null : bskyPostApiUrl(url));
+    const postApiUrl = $derived(tweetApiUrl ?? bskyApiUrl);
 
     // A bundled encrypted image, decrypted into an object URL. It is loaded
     // under the same rule as its ciphertext on the homeserver.
@@ -625,15 +632,20 @@
             });
         };
 
-        // Twitter/X: built from FxTwitter's status API (it sends CORS
-        // headers; see utils/tweetEmbed). This is a request straight to a
-        // third party, so it needs the same consent as the media itself.
-        // When FxTwitter fails or gives nothing usable, the homeserver's
-        // preview is used instead. A failure is cached under the same key a
-        // success is, so it is not asked for again on every mount.
-        const twitterApiUrl = allowEmbeds ? tweetApiUrl : null;
-        if (twitterApiUrl) {
-            const known = resolvedPreviews.get(twitterApiUrl);
+        // Twitter/X and Bluesky: built from FxTwitter's status API and from
+        // Bluesky's own (both send CORS headers; see utils/tweetEmbed and
+        // utils/bskyEmbed). This is a request straight to a third party, so
+        // it needs the same consent as the media itself. When it fails or
+        // gives nothing usable, the homeserver's preview is used instead. A
+        // failure is cached under the same key a success is, so it is not
+        // asked for again on every mount.
+        const apiUrl = allowEmbeds ? postApiUrl : null;
+        if (apiUrl) {
+            const parse =
+                apiUrl === tweetApiUrl
+                    ? parseFxStatusResponse
+                    : parseBskyThreadResponse;
+            const known = resolvedPreviews.get(apiUrl);
             if (known?.tweet) {
                 tweetEmbed = known.tweet as TweetEmbed;
                 pending = false;
@@ -645,21 +657,21 @@
                 return teardown;
             }
             whenRowNear(() => {
-                fetch(twitterApiUrl, {
+                fetch(apiUrl, {
                     headers: { Accept: "application/json" },
                     referrerPolicy: "no-referrer",
                     signal: ac.signal,
                 })
-                    .then((r) => r.json())
-                    .then((data: unknown) => parseFxStatusResponse(data))
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((data: unknown) => parse(data))
                     .catch((err) => {
                         if (ac.signal.aborted) return null;
-                        console.error("Twitter preview fetch failed:", err);
+                        console.error("Post preview fetch failed:", err);
                         return null;
                     })
                     .then((embed) => {
                         if (cancelled) return;
-                        rememberPreview(twitterApiUrl, {
+                        rememberPreview(apiUrl, {
                             preview: null,
                             tweet: embed,
                             gifHostHeld: false,
@@ -973,12 +985,12 @@
             : null;
     });
 
-    // A direct embed we declined to mount (YouTube/X) — known without fetching
-    // anything, so the button can appear immediately.
+    // A direct embed we declined to mount (YouTube/X/Bluesky) — known without
+    // fetching anything, so the button can appear immediately.
     const blockedEmbed = $derived(
         !embedsAllowed &&
             (getYoutubeEmbedUrl(url) !== null ||
-                tweetApiUrl !== null ||
+                postApiUrl !== null ||
                 isDirectPbsImageUrl(url)),
     );
     // Preview media the policy suppressed. `preview` is homeserver-sourced, so

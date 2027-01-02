@@ -1432,6 +1432,7 @@ export const en = {
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube video",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Loading it contacts the site hosting it, which reveals your IP address",
     "linkPreview.loadPreviewMedia": "Load preview media",
@@ -2601,7 +2602,7 @@ export const en = {
     "privacySafetySettings.hiddenStickerSenders": "Hidden sticker senders",
     "privacySafetySettings.all": "All",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Also load YouTube, X/Twitter and GIF embeds straight from those sites",
+        "Also load YouTube, X/Twitter, Bluesky and GIF embeds straight from those sites",
     "privacySafetySettings.homeserverOnly": "Homeserver only",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Only load preview media your own homeserver serves",
