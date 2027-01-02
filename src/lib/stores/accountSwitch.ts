@@ -1,6 +1,7 @@
 // Switching the active account: shared by the account switcher and by a
 // notification tapped for an account that isn't the active one.
 
+import { forgetLaunchPicture } from "$lib/launchPicture";
 import { leaveVoiceCall } from "$lib/matrix/client";
 import { settleTokenRefreshes } from "$lib/inactiveAccountTokens";
 import { switchActive } from "$lib/stores/accounts.svelte";
@@ -41,6 +42,7 @@ export async function switchToAccount(userId: string): Promise<void> {
     // bounded leave below, so a hung leave cannot leave them up for three
     // seconds and then across the reload.
     clearAllNotificationSurfaces();
+    forgetLaunchPicture();
     // A hard reload would strand our MatrixRTC membership as a ghost
     // participant (up to 4h — no MSC4140 on continuwuity). Leave first,
     // bounded so a hung leave can't block the switch.

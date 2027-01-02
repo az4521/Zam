@@ -4,6 +4,7 @@ import {
     SystemBars,
     SystemBarsStyle,
 } from "@capacitor/core";
+import { clearLaunchPicture } from "$lib/launchPicture";
 import { contrastRatio, parseHexColor } from "./contrast";
 import {
     DEFAULT_THEME_COLORS,
@@ -118,6 +119,9 @@ export function applyThemeColors(colors: ThemeColors | null): void {
     }
 }
 
+/** The preset on screen, to notice a real change; null before the first one. */
+let appliedPreset: string | null = null;
+
 /**
  * Apply a theme preset = base theme + optional color overrides.
  * Sets the data-theme attribute and theme-color meta tag, then applies
@@ -128,6 +132,11 @@ export function applyPreset(
     base: Theme,
     colors: Partial<ThemeColors> | null,
 ): void {
+    const preset = base + themeColorsToCssText(colors);
+    // The app's next start must not open with a picture in the old colours.
+    if (appliedPreset !== null && preset !== appliedPreset)
+        clearLaunchPicture();
+    appliedPreset = preset;
     applyTheme(base);
     applyThemeColors(colors);
     const background = colors?.background;

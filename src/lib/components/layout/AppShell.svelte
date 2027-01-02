@@ -18,6 +18,17 @@
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
     import { bootMark } from "$lib/utils/bootTiming";
+    import {
+        forgetLaunchPicture,
+        launchPageReady,
+        launchPictureAvailable,
+        setLaunchPictureAllowed,
+        startLaunchPicture,
+    } from "$lib/launchPicture";
+    import {
+        firstScreenShown,
+        launchPictureAllowed,
+    } from "$lib/utils/launchPicture";
     // Modal-only components are fetched on first open. The promise is cached
     // so reopening does not re-enter the loader; a failed load is retried.
     function lazy<T>(load: () => Promise<T>): () => Promise<T> {
@@ -185,6 +196,8 @@
         closeGlobalSearch,
     } from "$lib/stores/interface.svelte";
     import { messageSelection } from "$lib/stores/messageSelection.svelte";
+    import { joinConsentState } from "$lib/stores/joinConsent.svelte";
+    import { meshConsentState } from "$lib/stores/meshConsent.svelte";
     import { inviteDialogState } from "$lib/stores/inviteDialog.svelte";
     import { pollDialogState } from "$lib/stores/pollDialog.svelte";
     import { packImageCreatorState } from "$lib/stores/packImageCreator.svelte";
@@ -3626,6 +3639,62 @@
         };
     });
 
+    // Android: a picture of the last screen covers a cold start until the chat
+    // (or the other first screen) is up. A chat without messages never gets
+    // there, hence the limit.
+    const FIRST_SCREEN_WAIT_MS = 2500;
+    // Until then there is nothing worth a new picture either: a permission
+    // dialog over the fading splash pauses the app, too.
+    let firstScreenUp = $state(false);
+    onMount(() => {
+        if (!launchPictureAvailable()) return;
+        startLaunchPicture();
+        const deadline = performance.now() + FIRST_SCREEN_WAIT_MS;
+        let frame = requestAnimationFrame(function check() {
+            const expectsChat =
+                roomsState.activeRoomId !== null &&
+                interfaceState.callViewRoomId !== roomsState.activeRoomId &&
+                !interfaceState.globalSearchOpen &&
+                !roomsState.showInbox &&
+                !roomsState.draftDm;
+            if (firstScreenShown(expectsChat) || performance.now() > deadline) {
+                firstScreenUp = true;
+                launchPageReady();
+            } else frame = requestAnimationFrame(check);
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            setLaunchPictureAllowed(false);
+        };
+    });
+    $effect(() => {
+        setLaunchPictureAllowed(
+            launchPictureAllowed({
+                shellShown: auth.isAuthenticated && firstScreenUp,
+                modal:
+                    interfaceState.modal !== null ||
+                    showWhatsNew ||
+                    joinConsentState.pending !== null ||
+                    meshConsentState.pending !== null,
+                sheet: interfaceState.sheetClose !== null,
+                subPage: interfaceState.subPageClose !== null,
+                sidebar: interfaceState.sidebar !== null,
+                lightbox: interfaceState.lightboxOpen,
+                debugPanel: interfaceState.debugOpen,
+                call:
+                    interfaceState.callViewRoomId !== null ||
+                    voiceCallState.videoTiles.length > 0 ||
+                    incomingCallsState.ringing.length > 0,
+                verification:
+                    verificationState.active !== null ||
+                    verificationState.incoming.length > 0,
+                encryptionSetup: onboardingState.encryptionSetupOpen,
+                messageSelection: messageSelection.active,
+                streamerMode: settingsState.streamerMode,
+            }),
+        );
+    });
+
     // Update rooms list and fetch full hierarchy when selected space changes
     $effect(() => {
         const spaceId = roomsState.activeSpaceId; // only dependency we want
@@ -3656,6 +3725,7 @@
     async function handleLogout() {
         if (loggingOut) return;
         loggingOut = true;
+        forgetLaunchPicture();
         // A live call must not survive logout.
         leaveCall();
         // Take the notifications down FIRST: everything below is bounded by a
