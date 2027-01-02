@@ -2,7 +2,7 @@
     import { renderPlainTextWithTwemoji } from "$lib/utils/twemojiText";
     import { auth } from "$lib/stores/auth.svelte";
     import { t } from "$lib/i18n";
-    import { untrack } from "svelte";
+    import { onDestroy, untrack } from "svelte";
     import type { Room, RoomMember } from "matrix-js-sdk";
     import Avatar from "$lib/components/ui/Avatar.svelte";
     import SkeletonRows from "$lib/components/ui/SkeletonRows.svelte";
@@ -26,7 +26,7 @@
     import {
         cachedNameColourFor,
         getCachedProfile,
-        requestProfile,
+        requestVisibleProfiles,
     } from "$lib/stores/profileFields.svelte";
     import {
         presenceDot,
@@ -462,16 +462,16 @@
 
     // Rich presence (MSC4544) is only known from profiles some view has
     // loaded, so rows on screen ask for theirs. It goes stale in minutes, hence
-    // the max age. Idempotent: requestProfile skips users that are fresh, in
-    // flight or queued. Untracked so the fetches can't re-enter this effect.
+    // the max age. Idempotent: users that are fresh, in flight or queued are
+    // skipped, and waiting rows that scrolled away are dropped. Untracked so
+    // the fetches can't re-enter this effect.
     $effect(() => {
         const ids = visibleRows.flatMap((row) =>
             row.kind === "member" ? [row.member.userId] : [],
         );
-        untrack(() => {
-            for (const id of ids) requestProfile(id, PROFILE_MAX_AGE_MS);
-        });
+        untrack(() => requestVisibleProfiles(ids, PROFILE_MAX_AGE_MS));
     });
+    onDestroy(() => requestVisibleProfiles([], PROFILE_MAX_AGE_MS));
 </script>
 
 {#snippet memberRow(

@@ -37,7 +37,9 @@ shows the disk copy at once (`expires: 0`, so it is still revalidated) and the r
 fields whole, so a deleted field disappears. A failed refresh keeps the cached value, and only a changed
 or first-seen profile is written. Own edits go through `setCachedProfile`. Sign-out and removing an
 account delete that account's records (`logout`, `deleteStoredAccountData`). Cached content is read
-through the same accessors as fresh content.
+through the same accessors as fresh content. Refreshes wait in three lanes (`utils/profileQueue.ts`):
+an opened card first, then everyone else, then member list rows. Four run at once, five when a card is
+next, and a waiting row is dropped when it scrolls out of the list.
 
 **Favourite GIF stills.** A small still of each starred GIF is kept in IndexedDB `zam-favourite-stills`
 (`matrix/favouriteStillStore.ts`, caps and eviction in `utils/favouriteStillRules.ts`): at most 200 stills
