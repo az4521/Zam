@@ -44,6 +44,17 @@ match `.m.rule.encrypted` and notify everyone, so `ensureThreadNamePushRule` add
 (matching the relation) to the user's own rules until servers ship it. Names sent before this are
 still cleartext and read the same way. Other clients ignore them.
 
+## Which copy of a photo loads
+
+In a room without encryption the timeline asks the server for an 800x600 thumbnail. tuwunel and continuwuity answer
+with a PNG, which is often bigger than a small photo, and with the original when asked for more than 800 wide or
+600 high. So `utils/serverThumb.ts` decides: a JPEG or WebP of up to 500 KB and 2.1 megapixels loads as it is, and
+no request goes over 800x600. The sender's thumbnail is not loaded as a stand-in behind such a copy when its stated
+size is over 40 KB, and never when it is a prefix of the photo (`utils/thumbnailPrefix.ts`), which can be 1 MB.
+Animations and formats the server can't thumbnail load the original, with any sender thumbnail behind it. The
+download card of an oversized image shows the sender's thumbnail, or else the server's; it does not use a prefix.
+Link previews, profile banners and favourites are not limited to 800x600. Encrypted photos: see `encryption.md`.
+
 ## Live location and polls
 
 Live location is MSC3672 beacons with throttled publishes and expiry timers

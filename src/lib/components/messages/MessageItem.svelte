@@ -89,6 +89,10 @@
     } from "$lib/utils/mediaFailure";
     import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
     import {
+        originalBeatsServerThumb,
+        senderStandInPays,
+    } from "$lib/utils/serverThumb";
+    import {
         DownloadSizeError,
         type DownloadProgress,
     } from "$lib/utils/downloadProgress";
@@ -986,7 +990,11 @@
         return mxcToHttp(c.url as string) != null;
     }
 
-    function uploadImageOf(e: MatrixEvent): GalleryImage {
+    /** `standIn`: what this message's tile shows, when `e` is this message. */
+    function uploadImageOf(
+        e: MatrixEvent,
+        standIn: string | null,
+    ): GalleryImage {
         const c = displayContent(e) as {
             url?: string;
             filename?: string;
@@ -1003,14 +1011,19 @@
             c.info?.mimetype,
             (c.filename ?? c.body) as string | undefined,
         );
+        const small = originalBeatsServerThumb(c.info);
         return {
             src: mxcToHttp(c.url as string) ?? "",
             alt: (c.filename ?? c.body ?? "") as string,
             placeholders: [
-                isGifUpload || skipThumb
-                    ? null
-                    : mxcToHttp(c.url as string, 800, 600, "scale"),
-                sender?.kind === "plain" ? mxcToHttp(sender.mxc) : null,
+                standIn ??
+                    (isGifUpload || skipThumb || small
+                        ? null
+                        : mxcToHttp(c.url as string, 800, 600, "scale")),
+                sender?.kind === "plain" &&
+                senderStandInPays(c.info, !isGifUpload && !skipThumb)
+                    ? mxcToHttp(sender.mxc)
+                    : null,
             ],
             dims: { w: c.info?.w, h: c.info?.h },
             mimetype: c.info?.mimetype,
@@ -1033,7 +1046,12 @@
             const indices = siblingUploadIndices(events, pageable, idx);
             if (indices.length > 1) {
                 uploadGallery = {
-                    images: indices.map((i) => uploadImageOf(events[i])),
+                    images: indices.map((i) =>
+                        uploadImageOf(
+                            events[i],
+                            i === idx ? tileStandIn : null,
+                        ),
+                    ),
                     index: indices.indexOf(idx),
                 };
                 return;
@@ -2280,8 +2298,9 @@
     });
 
     // Image conversion.
-    // In chat we show a server-scaled 800x600 thumbnail to save bandwidth; the
-    // full-resolution image is only requested when opened in the lightbox.
+    // In chat we show a server-scaled 800x600 thumbnail to save bandwidth, or a
+    // small photo as it is (utils/serverThumb); any other full-resolution image
+    // is only requested when opened in the lightbox.
     const imageFullUrl = $derived(() => {
         if (msgtype !== "m.image") return null;
         return mxcToHttp(content?.url as string);
@@ -2304,6 +2323,8 @@
                 mediaFilename || (content?.body as string | undefined),
             )
         )
+            return mxcToHttp(content?.url as string);
+        if (originalBeatsServerThumb(content?.info))
             return mxcToHttp(content?.url as string);
         return (
             mxcToHttp(content?.url as string, 800, 600, "scale") ??
@@ -2847,14 +2868,33 @@
     // thumbnail in the tile, and behind the full image in the lightbox. The
     // poster helper is not video-specific: it reads the same thumbnail fields.
     // An image with a prefix thumbnail (utils/thumbnailPrefix.ts) is its own
-    // stand-in, so its sender thumbnail is not fetched a second time.
+    // stand-in, so its sender thumbnail is not fetched a second time. The card
+    // of an oversized image leaves it out as well: it has the photo's full size.
     const prefixedImage = $derived(
         msgtype === "m.image" &&
-            !!content?.file &&
+            (!!content?.file || oversizedTile) &&
             thumbnailPrefixLength(content?.info) !== null,
     );
+    // An unencrypted tile that shows the server's thumbnail or a small original.
+    // Not one that loads a file of any size: an animation, or a format the
+    // server can't thumbnail. Nor the card of an oversized image: it shows one
+    // picture, and the server often can't make one from a photo that big.
+    const serverCopyShown = $derived.by(() => {
+        if (content?.file) return false;
+        const shown = imageThumbUrl();
+        if (shown === null) return false;
+        return (
+            shown !== imageFullUrl() ||
+            (originalBeatsServerThumb(content?.info) &&
+                !isGif &&
+                !isAnimatedImageInfo(content?.info))
+        );
+    });
     const senderThumbSrc = $derived(
-        msgtype === "m.image" && !prefixedImage && !mediaHidden
+        msgtype === "m.image" &&
+            !prefixedImage &&
+            !mediaHidden &&
+            (content?.file || senderStandInPays(content?.info, serverCopyShown))
             ? videoPoster(content)
             : null,
     );
@@ -2929,8 +2969,14 @@
             ? undefined
             : placeholderStyle([senderThumbUrl, cachedPreview]),
     );
-    // Lightbox stand-ins, best first. Unencrypted: the server's thumbnail (most
-    // likely cached from the tile) over the sender's. Encrypted: the tile's
+    // What an unencrypted tile really shows, for the viewer. Until the service
+    // worker adds the token that is a blob (createMediaRetry), and the address
+    // of the picture would be downloaded again.
+    const tileStandIn = $derived(
+        serverCopyShown ? (mediaImgRetry.src ?? null) : null,
+    );
+    // Lightbox stand-ins, best first. Unencrypted: what the tile shows, or the
+    // server's thumbnail, over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
     // decrypted again), then the sender's. A GIF's tile already loads the
     // original, so it adds nothing.
@@ -2943,7 +2989,10 @@
                 senderThumbUrl,
             ];
         const server = imageThumbUrl() ?? oversizedServerThumb;
-        return [server !== imageFullUrl() ? server : null, senderThumbUrl];
+        return [
+            tileStandIn ?? (server !== imageFullUrl() ? server : null),
+            senderThumbUrl,
+        ];
     });
 
     /** The original behind the image tile, for the desktop right-click
