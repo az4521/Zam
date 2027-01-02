@@ -15,7 +15,10 @@
  * answers the preflight itself (PreflightAnswer.java).
  */
 import { isMediaDownloadUrl } from "$lib/utils/usageLimits";
-import { requestUrlOf } from "$lib/utils/requestLanes";
+import {
+    requestUrlOf,
+    type PriorityRequestInit,
+} from "$lib/utils/requestLanes";
 
 export type NativeApiBridge = NonNullable<
     NonNullable<Window["desktop"]>["pluginFetch"]
@@ -54,6 +57,16 @@ export function goesNative(
     if (isMediaDownloadUrl(url)) return false;
     if (init?.keepalive) return false;
     return init?.body == null || typeof init.body === "string";
+}
+
+/** Electron's priority for a fetch priority. Without one Electron would send
+ *  the request as "idle", behind everything else. */
+export function nativePriority(
+    priority: PriorityRequestInit["priority"],
+): "lowest" | "medium" | "highest" {
+    if (priority === "high") return "highest";
+    if (priority === "low") return "lowest";
+    return "medium"; // what the page's own fetch gets
 }
 
 function toHeaders(list: [string, string][] | undefined): Headers {
@@ -126,6 +139,9 @@ export function createNativeApiFetch(
                     headers: [...headers] as [string, string][],
                     body: body === null ? null : new TextEncoder().encode(body),
                     cache: init?.cache,
+                    priority: nativePriority(
+                        (init as PriorityRequestInit | undefined)?.priority,
+                    ),
                 }),
                 aborted,
             ]);
