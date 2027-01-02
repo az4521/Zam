@@ -1279,7 +1279,7 @@
                 onClose={() => (lightboxOpen = false)}
             />
         {/if}
-    {:else if holdsBundledBox && !hasMeta}
+    {:else if holdsBundledBox && (!hasMeta || isGifSite)}
         <!-- Only a picture, still being decrypted: the box of the embed above. -->
         <div
             class="relative inline-block mt-1 rounded-lg {embedImageBox
@@ -1685,12 +1685,22 @@
         aria-hidden="true"
         data-pending-image
     >
-        <span
-            class="block bg-black/10 {box ? '' : `w-full ${unsizedClass}`}"
-            style={(box
-                ? `width: ${box.width}px; max-width: 100%; aspect-ratio: ${box.width} / ${box.height}; `
-                : "") + keptStyle}
-        ></span>
+        {#if box}
+            <!-- An <img> without a source: only a replaced element shrinks
+                 with a shrink-to-fit parent, as the picture itself will. -->
+            <img
+                alt=""
+                width={box.width}
+                height={box.height}
+                class="block max-w-full h-auto bg-black/10"
+                style="aspect-ratio: {box.width} / {box.height}; {keptStyle}"
+            />
+        {:else}
+            <span
+                class="block bg-black/10 w-full {unsizedClass}"
+                style={keptStyle}
+            ></span>
+        {/if}
         <LoadingRim progress={null} />
     </span>
 {/snippet}

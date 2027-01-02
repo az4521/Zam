@@ -22,6 +22,11 @@ vi.mock("$lib/matrix/media", async (original) => ({
         }),
 }));
 
+vi.mock("$lib/matrix/client", async (original) => ({
+    ...(await original<object>()),
+    getHomeserverBaseUrl: () => "https://hs.example",
+}));
+
 import LinkPreview from "./LinkPreview.svelte";
 import { settingsState } from "$lib/stores/settings.svelte";
 import { decryptedBlobs } from "$lib/utils/decryptedBlobCache";
@@ -93,7 +98,14 @@ describe("LinkPreview placeholders", () => {
     }
     /** The box held for a picture that is still being decrypted. */
     const box = () => host.querySelector<HTMLElement>("[data-pending-image]");
-    const pictures = () => [...host.querySelectorAll("img")];
+    const boxSize = () => {
+        const held = box()!.firstElementChild!;
+        return [held.getAttribute("width"), held.getAttribute("height")];
+    };
+    const pictures = () =>
+        [...host.querySelectorAll("img")].filter(
+            (img) => !img.closest("[data-pending-image]"),
+        );
 
     beforeEach(() => {
         vi.stubGlobal("IntersectionObserver", NearObserver);
@@ -115,9 +127,7 @@ describe("LinkPreview placeholders", () => {
 
     it("holds the picture's box while it decrypts", async () => {
         await show(bundle({ title: "A page" }));
-        const shape = box()!.firstElementChild!.getAttribute("style")!;
-        expect(shape).toContain("width: 480px");
-        expect(shape).toMatch(/aspect-ratio: 480 \/ 252/);
+        expect(boxSize()).toEqual(["480", "252"]);
         expect(pictures()).toHaveLength(0);
 
         decrypts[0].resolve(new Blob(["x"]));
@@ -129,13 +139,25 @@ describe("LinkPreview placeholders", () => {
 
     it("shows a box for a preview with only a picture", async () => {
         await show(bundle());
-        expect(box()!.firstElementChild!.getAttribute("style")).toMatch(
-            /aspect-ratio: 512 \/ 269/,
-        );
+        expect(boxSize()).toEqual(["512", "269"]);
         decrypts[0].resolve(new Blob(["x"]));
         await vi.waitFor(() => expect(pictures()).toHaveLength(1));
         expect(pictures()[0].getAttribute("width")).toBe("512");
         expect(box()).toBeNull();
+    });
+
+    it("holds the box of a GIF link, which shows its picture without text", async () => {
+        settingsState.linkPreviewMedia = "proxied";
+        await show(
+            bundle({ title: "A GIF" }),
+            "https://tenor.com/view/wave-123456",
+        );
+        expect(boxSize()).toEqual(["512", "269"]);
+        expect(host.textContent).not.toContain("A GIF");
+        decrypts[0].resolve(new Blob(["x"]));
+        await vi.waitFor(() => expect(pictures()).toHaveLength(1));
+        expect(pictures()[0].getAttribute("width")).toBe("512");
+        expect(host.textContent).not.toContain("A GIF");
     });
 
     it("drops the box when decrypting fails", async () => {
@@ -149,7 +171,7 @@ describe("LinkPreview placeholders", () => {
     });
 
     it("drops the box when the setting is tightened meanwhile", async () => {
-        settingsState.linkPreviewMedia = "all";
+        settingsState.linkPreviewMedia = "proxied";
         await show(bundle({ title: "A page" }));
         expect(box()).not.toBeNull();
         settingsState.linkPreviewMedia = "none";
