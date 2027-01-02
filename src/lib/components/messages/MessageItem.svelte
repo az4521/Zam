@@ -1050,6 +1050,7 @@
                 isSvg(c.info?.mimetype, c.filename ?? c.body)
                     ? null
                     : blurhashStandIn(c.info, c.info?.w, c.info?.h),
+                c.info?.mimetype,
             ),
             dims: { w: c.info?.w, h: c.info?.h },
             mimetype: c.info?.mimetype,
@@ -3013,9 +3014,11 @@
     // server's thumbnail, over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
     // decrypted again), then the sender's. A GIF's tile already loads the
-    // original, so it adds nothing. With none of these, the blurhash: a small
-    // photo is often downloaded again for the viewer.
+    // original, so it adds nothing. The blurhash comes last: the browser often
+    // downloads the tile's picture again for the viewer.
     const lightboxPlaceholders = $derived.by(() => {
+        const mime = (content?.info as { mimetype?: unknown } | undefined)
+            ?.mimetype;
         if (content?.file)
             return withBlurhash(
                 [
@@ -3026,6 +3029,7 @@
                 ],
                 encryptedImageFullUrl,
                 blurhashUrl,
+                mime,
             );
         const server = imageThumbUrl() ?? oversizedServerThumb;
         return withBlurhash(
@@ -3035,6 +3039,7 @@
             ],
             imageFullUrl(),
             blurhashUrl,
+            mime,
         );
     });
 

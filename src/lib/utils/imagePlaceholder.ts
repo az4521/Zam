@@ -55,16 +55,19 @@ export function placeholderStyle(
 }
 
 /**
- * The viewer's stand-ins with the event's blurhash below them, but only when
- * none of them is a picture of its own (`original` is the file the viewer waits
- * for). The blur is opaque, so it would show through a transparent thumbnail.
+ * The viewer's stand-ins with the event's blurhash below them. The blur is
+ * opaque and would show through a transparent thumbnail, so it stays out when
+ * there is one (an address other than `original`, the file the viewer waits
+ * for), unless `mimetype` says that the image is a JPEG.
  */
 export function withBlurhash(
     standIns: readonly (string | null)[],
     original: string | null,
     blurhash: string | null,
+    mimetype: unknown,
 ): (string | null)[] {
-    return standIns.some((url) => url && url !== original)
+    return mimetype !== "image/jpeg" &&
+        standIns.some((url) => url && url !== original)
         ? [...standIns]
         : [...standIns, blurhash];
 }
