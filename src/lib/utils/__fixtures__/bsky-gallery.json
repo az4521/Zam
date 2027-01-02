@@ -1,0 +1,80 @@
+{
+    "thread": {
+        "post": {
+            "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3mnslrkd6ok2g",
+            "author": {
+                "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+                "handle": "bsky.app",
+                "displayName": "Bluesky",
+                "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+                "labels": []
+            },
+            "record": {
+                "$type": "app.bsky.feed.post",
+                "createdAt": "2026-06-08T21:10:01.530Z",
+                "langs": ["en"],
+                "text": "v1.123 is live! You can now attach up to 10 photos in posts. \n\nWe listened to your feedback and redesigned the photo carousel. It only appears for posts with at least 5 photos. \n\nSwipe through to learn more."
+            },
+            "embed": {
+                "items": [
+                    {
+                        "thumbnail": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreibmn42rzhlqwv2mkw3owiqy4nnnsvxjxpin2jfahze3ugwx3g5o7y",
+                        "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreibmn42rzhlqwv2mkw3owiqy4nnnsvxjxpin2jfahze3ugwx3g5o7y",
+                        "alt": "We've increased the number of photos you can attach to a post from 4 to 10. That's why we're adding a carousel.",
+                        "aspectRatio": {
+                            "height": 1000,
+                            "width": 1000
+                        },
+                        "$type": "app.bsky.embed.gallery#viewImage"
+                    },
+                    {
+                        "thumbnail": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreigbqt7wvn2eekgtzut7kjwss6phxz5llyamplvm4iweyb6rp2nucy",
+                        "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreigbqt7wvn2eekgtzut7kjwss6phxz5llyamplvm4iweyb6rp2nucy",
+                        "alt": "The carousel only shows for posts with at least 5 photos.\nOld posts with photos will continue to show the regular grid layout.",
+                        "aspectRatio": {
+                            "height": 1000,
+                            "width": 1000
+                        },
+                        "$type": "app.bsky.embed.gallery#viewImage"
+                    },
+                    {
+                        "thumbnail": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreid3dxu5yyb3xpfbrq2grskp2ma32zszwg6u7pnwsjwd5dwi7ci4bi",
+                        "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreid3dxu5yyb3xpfbrq2grskp2ma32zszwg6u7pnwsjwd5dwi7ci4bi",
+                        "alt": "Each photo displays a numbered badge to make it super clear there are more photos to browse.",
+                        "aspectRatio": {
+                            "height": 1000,
+                            "width": 1000
+                        },
+                        "$type": "app.bsky.embed.gallery#viewImage"
+                    },
+                    {
+                        "thumbnail": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreibm5edsjc46wqjkp6jhldam2ot42tsmebmo6qybk7vvaf6sjgx32q",
+                        "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreibm5edsjc46wqjkp6jhldam2ot42tsmebmo6qybk7vvaf6sjgx32q",
+                        "alt": "We've improved the gesture handling so you don't accidentally open the drawer menu or go back/forward in your browser while swiping.",
+                        "aspectRatio": {
+                            "height": 1000,
+                            "width": 1000
+                        },
+                        "$type": "app.bsky.embed.gallery#viewImage"
+                    },
+                    {
+                        "thumbnail": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreib2gw2f2pliv5oxeq5pyb43xwlma6zizcfqokviwvym2i33vyhaxe",
+                        "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreib2gw2f2pliv5oxeq5pyb43xwlma6zizcfqokviwvym2i33vyhaxe",
+                        "alt": "We're always eager to hear your feedback. Let us know your thoughts about the new carousel!",
+                        "aspectRatio": {
+                            "height": 1000,
+                            "width": 1000
+                        },
+                        "$type": "app.bsky.embed.gallery#viewImage"
+                    }
+                ],
+                "$type": "app.bsky.embed.gallery#view"
+            },
+            "replyCount": 733,
+            "repostCount": 2177,
+            "likeCount": 11190,
+            "labels": []
+        },
+        "$type": "app.bsky.feed.defs#threadViewPost"
+    }
+}

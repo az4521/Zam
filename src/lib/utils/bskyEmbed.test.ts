@@ -249,6 +249,38 @@ describe("parseBskyThreadResponse", () => {
         });
     });
 
+    it("keeps the size of a small picture", () => {
+        const body = changed("images", (p) => {
+            const [image] = (p.embed as unknown as { images: object[] }).images;
+            Object.assign(image, { aspectRatio: { width: 600, height: 400 } });
+        });
+        expect(parseBskyThreadResponse(body)!.media[0]).toMatchObject({
+            width: 600,
+            height: 400,
+        });
+    });
+
+    it("reads a gallery", () => {
+        const { media } = parseBskyThreadResponse(fixture("gallery"))!;
+        expect(media.length).toBeGreaterThan(4);
+        for (const item of media) {
+            expect(item.kind).toBe("photo");
+            expect(item.url).toContain("/feed_fullsize/");
+            expect(item.thumbnail).toContain("/feed_thumbnail/");
+        }
+    });
+
+    it("links to the DID of an author whose handle is broken", () => {
+        const body = changed("reply", (p) => {
+            p.author.handle = "handle.invalid";
+        });
+        expect(parseBskyThreadResponse(body)).toMatchObject({
+            authorHandle: "handle.invalid",
+            authorUrl: `https://bsky.app/profile/${DID}`,
+            url: `https://bsky.app/profile/${DID}/post/3n4va3utq242r`,
+        });
+    });
+
     it("shows a link's picture as the card", () => {
         const embed = parseBskyThreadResponse(fixture("external"))!;
         expect(embed.media).toEqual([]);
@@ -372,8 +404,10 @@ describe("parseBskyThreadResponse", () => {
             "porn",
             "sexual",
             "nudity",
+            "sexual-figurative",
             "graphic-media",
             "gore",
+            "self-harm",
         ]) {
             const sensitive = (label: object) =>
                 parseBskyThreadResponse(

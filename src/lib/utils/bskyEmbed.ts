@@ -128,15 +128,15 @@ export function bskySegments(text: string, facets: unknown): TweetSegment[] {
     return out;
 }
 
-/** The size in an `aspectRatio`. It may be only a ratio (9 by 16), and the card
- *  never draws media larger than the size it is given. */
+/** The size in an `aspectRatio`, in pixels. It may be only a ratio (9 by 16),
+ *  which is scaled up: nothing is drawn larger than the size it is given. */
 function mediaSize(v: unknown): { width?: number; height?: number } {
     const ratio = obj(v);
     const width = num(ratio?.width);
     const height = num(ratio?.height);
     if (!width || !height || width < 0 || height < 0) return {};
     const longer = Math.max(width, height);
-    const scale = longer < 1000 ? 1280 / longer : 1;
+    const scale = longer < 100 ? 1280 / longer : 1;
     return {
         width: Math.round(width * scale),
         height: Math.round(height * scale),
@@ -152,7 +152,8 @@ function parseImages(v: unknown): TweetMedia[] {
         out.push({
             kind: "photo",
             url,
-            thumbnail: httpsUrl(image.thumb),
+            // A gallery has another name for it.
+            thumbnail: httpsUrl(image.thumb) ?? httpsUrl(image.thumbnail),
             alt: str(image.alt) || undefined,
             ...mediaSize(image.aspectRatio),
         });
@@ -167,8 +168,10 @@ const SENSITIVE_LABELS = new Set([
     "porn",
     "sexual",
     "nudity",
+    "sexual-figurative",
     "graphic-media",
     "gore",
+    "self-harm",
 ]);
 
 /** The labels in these lists. One with `neg` takes a label back. */
@@ -193,6 +196,14 @@ function parseQuote(v: unknown): TweetEmbed["quote"] {
             // A list, a feed or a starter pack.
             return null;
     }
+}
+
+/** A profile's address. By DID when the handle no longer names anyone. */
+function profileUrl(handle: string, did: unknown): string {
+    const id = str(did);
+    const who =
+        handle === "handle.invalid" && id && DID_RE.test(id) ? id : handle;
+    return `https://bsky.app/profile/${who}`;
 }
 
 /** A card from a post, or from the record of a quoted one. Null when it can't
@@ -222,6 +233,8 @@ function parsePost(post: Record<string, unknown>, quoted = false) {
     }
     if (shown?.$type === "app.bsky.embed.images#view") {
         media = parseImages(shown.images);
+    } else if (shown?.$type === "app.bsky.embed.gallery#view") {
+        media = parseImages(shown.items);
     } else if (shown?.$type === "app.bsky.embed.video#view") {
         const url = httpsUrl(shown.playlist);
         if (url)
@@ -264,7 +277,7 @@ function parsePost(post: Record<string, unknown>, quoted = false) {
     }
 
     const created = Date.parse(str(record?.createdAt) ?? "");
-    const authorUrl = `https://bsky.app/profile/${handle}`;
+    const authorUrl = profileUrl(handle, author.did);
     const result: TweetEmbed = {
         source: "bluesky",
         url: `${authorUrl}/post/${rkey}`,
@@ -304,7 +317,7 @@ export function parseBskyThreadResponse(body: unknown): TweetEmbed | null {
     if (handle && HANDLE_RE.test(handle))
         embed.replyingTo = {
             handle,
-            url: `https://bsky.app/profile/${handle}`,
+            url: profileUrl(handle, parent?.did),
         };
     return embed;
 }
