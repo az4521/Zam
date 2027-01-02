@@ -1608,6 +1608,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, other {#件の添付ファイルを送信中…}}",
     "messageInput.cancelSendingAttachments": "送信をキャンセル",
+    "attachmentSend.failedIn":
+        "{room} への添付ファイルは送信されませんでした。そのチャットの入力欄に戻しました。",
     "messageItem.viewProfile": "プロフィールを表示",
     "messageItem.jumpToTheRepliedToMessage": "返信元のメッセージへ移動:",
     "messageItem.originalMessageNotLoaded":

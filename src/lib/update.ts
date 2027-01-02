@@ -20,6 +20,7 @@ import {
     stripDownloadTable,
     type ChangelogRelease,
 } from "$lib/utils/changelog";
+import { stopAskingBeforeLeaving } from "$lib/utils/leaveQuestion";
 import { isIos } from "$lib/utils/mobileNative";
 import { rememberCallForUpdate } from "$lib/updateRejoin";
 import { runtimeConfig } from "$lib/runtimeConfig";
@@ -395,5 +396,6 @@ export async function reloadToLatest(): Promise<void> {
     if (fresh) await dropServiceWorkerCaches();
     // Mid-call, the reloaded page rejoins the call (utils/updateRejoin).
     rememberCallForUpdate();
+    stopAskingBeforeLeaving();
     location.reload();
 }

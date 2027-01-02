@@ -83,6 +83,8 @@ export interface RestoreExtra {
     /** The message it replied to. Only an open composer can take it: a stored
      *  draft has no reply. */
     replyToEventId?: string;
+    /** Whether that reply was to ping its author. */
+    replyPing?: boolean;
 }
 
 /** Register the composer that is open for `key`. Returns the unregister fn. */

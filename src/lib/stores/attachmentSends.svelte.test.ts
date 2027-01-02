@@ -8,12 +8,31 @@ const h = vi.hoisted(() => ({
     claimPreUpload: vi.fn(),
     cancelPreUpload: vi.fn(),
     echoes: new WeakSet<object>(),
+    sendOutboxMessage: vi.fn(),
+    native: false,
 }));
 
 vi.mock("$lib/matrix/client", () => ({
     sendFile: h.sendFile,
     sendExistingMedia: h.sendExistingMedia,
+    sendOutboxMessage: h.sendOutboxMessage,
+    isRoomReadyToSend: () => true,
+    onSyncReconnected: () => () => {},
+    onRoomsMayBeReady: () => () => {},
+    getRoom: (roomId: string) => ({ roomId, name: "General" }),
+    getDirectRoomIds: () => new Set(["!dm:server"]),
 }));
+vi.mock("@capacitor/core", async (original) => {
+    const actual = await original<typeof import("@capacitor/core")>();
+    return {
+        ...actual,
+        Capacitor: {
+            ...actual.Capacitor,
+            isNativePlatform: () => h.native,
+            getPlatform: () => "web",
+        },
+    };
+});
 vi.mock("$lib/matrix/media", () => ({
     sendGallery: h.sendGallery,
     claimPreUpload: h.claimPreUpload,
@@ -31,12 +50,29 @@ import {
     startAttachmentSend,
     type AttachmentSendJob,
 } from "./attachmentSends.svelte";
-import type { QueuedFile } from "./composerFileQueue.svelte";
+import {
+    clearDraft,
+    getDraft,
+    registerLiveComposer,
+    setDraft,
+    type RestoreExtra,
+} from "./composerDrafts.svelte";
+import {
+    addQueuedFile,
+    clearFileQueue,
+    getFileQueue,
+    type QueuedFile,
+} from "./composerFileQueue.svelte";
+import { getOutboxItems, queueMessage, resetOutbox } from "./outbox.svelte";
+import { settingsState } from "./settings.svelte";
+import { toastsState } from "./toasts.svelte";
+import { FileTooLargeError } from "$lib/utils/uploadLimits";
 import { pageKeepAliveHolds } from "./pageKeepAlive";
 import { runSessionTeardown } from "$lib/utils/sessionCleanup";
 
 const ROOM = "!room:server";
 const OTHER = "!other:server";
+const DM = "!dm:server";
 
 function deferred<T = unknown>() {
     let resolve!: (v: T) => void;
@@ -76,7 +112,9 @@ function job(
         files,
         uploads: new Map(),
         caption: null,
+        source: null,
         replyToEventId: null,
+        replyPing: true,
         galleries: false,
         transform: (c) => c,
         ...extra,
@@ -91,10 +129,20 @@ beforeEach(() => {
     h.claimPreUpload.mockResolvedValue(null);
     h.sendFile.mockImplementation(async (_room, f: File) => `$${f.name}`);
     h.sendGallery.mockResolvedValue("$gallery");
+    h.sendOutboxMessage.mockResolvedValue("$text");
+    h.native = false;
+    resetOutbox();
+    toastsState.toasts = [];
+    for (const key of [ROOM, OTHER, DM]) {
+        clearDraft(key);
+        clearFileQueue(key);
+    }
 });
 
 afterEach(() => {
     abandonAttachmentSends();
+    delete window.desktop;
+    settingsState.streamerMode = false;
 });
 
 describe("order", () => {
@@ -354,6 +402,14 @@ describe("cancel", () => {
 });
 
 describe("the session ends", () => {
+    it("empties every attachment drawer", () => {
+        addQueuedFile(ROOM, new File(["x"], "a"), "a", null);
+        addQueuedFile(OTHER, new File(["x"], "b"), "b", null);
+        runSessionTeardown();
+        expect(getFileQueue(ROOM)).toEqual([]);
+        expect(getFileQueue(OTHER)).toEqual([]);
+    });
+
     it("abandons every send and gives no file back", async () => {
         h.sendFile.mockReturnValue(new Promise(() => {}));
         const sends = [
@@ -425,5 +481,234 @@ describe("while it runs", () => {
         await done;
         expect(h.claimPreUpload.mock.calls[0][0]).toBe(claimed);
         expect(h.cancelPreUpload.mock.calls).toEqual([[unclaimed]]);
+    });
+});
+
+describe("what was not sent goes back", () => {
+    const caption = { body: "cap" };
+    const source = {
+        text: "cap @bob",
+        mentions: [["@bob", "@bob:server"]] as [string, string][],
+    };
+    const drawer = (key: string) => getFileQueue(key).map((q) => q.name);
+    const messages = () => toastsState.toasts.map((toast) => toast.message);
+
+    it("to the conversation it was sent in, before a held text goes", async () => {
+        const upload = deferred<string>();
+        h.sendFile.mockReturnValueOnce(upload.promise);
+        setDraft(ROOM, "typed", new Map());
+        setDraft(OTHER, "elsewhere", new Map());
+        const { id, done } = startAttachmentSend(
+            job([file("a", { gif: true })], { caption, source }),
+        );
+        let atRelease: unknown;
+        h.sendOutboxMessage.mockImplementation(async () => {
+            atRelease = [drawer(ROOM), getDraft(ROOM)?.text];
+            return "$text";
+        });
+        queueMessage(ROOM, { body: "held" }, undefined, { after: id });
+        await flush();
+        upload.reject(new Error("no"));
+        await done;
+        await flush();
+        expect(atRelease).toEqual([["a"], "typed cap @bob"]);
+        expect(getFileQueue(ROOM)[0].gif).toBe(true);
+        expect(getDraft(ROOM)?.mentions).toEqual(source.mentions);
+        expect(getDraft(OTHER)?.text).toBe("elsewhere");
+        expect(getFileQueue(OTHER)).toEqual([]);
+        expect(h.sendOutboxMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it("with the reply and its ping choice, also without a caption", async () => {
+        const got: [string, RestoreExtra | undefined][] = [];
+        const off = registerLiveComposer(ROOM, (text, extra) =>
+            got.push([text, extra]),
+        );
+        h.sendFile.mockRejectedValue(new Error("no"));
+        await startAttachmentSend(
+            job([file("a")], { replyToEventId: "$r", replyPing: false }),
+        ).done;
+        off();
+        expect(got).toEqual([
+            [
+                "",
+                {
+                    mentions: undefined,
+                    replyToEventId: "$r",
+                    replyPing: false,
+                },
+            ],
+        ]);
+    });
+
+    it("but not a caption that was sent", async () => {
+        h.sendFile.mockImplementation(async (_room, f: File) => {
+            if (f.name === "b") throw new Error("no");
+            return "$a";
+        });
+        await startAttachmentSend(
+            job([file("a"), file("b")], { caption, source }),
+        ).done;
+        expect(drawer(ROOM)).toEqual(["b"]);
+        expect(getDraft(ROOM)).toBeNull();
+    });
+
+    it("without a toast after a cancel", async () => {
+        h.sendFile.mockReturnValue(new Promise(() => {}));
+        const a = startAttachmentSend(job([file("a")], { caption, source }));
+        const b = startAttachmentSend(job([file("b")]));
+        await flush();
+        cancelAttachmentSend(b.id);
+        cancelAttachmentSend(a.id);
+        await a.done;
+        expect(drawer(ROOM)).toEqual(["b", "a"]);
+        expect(getDraft(ROOM)?.text).toBe("cap @bob");
+        expect(toastsState.toasts).toEqual([]);
+    });
+
+    it("names the room when its message box is not open", async () => {
+        h.sendFile.mockRejectedValue(new Error("no"));
+        const off = registerLiveComposer(ROOM, () => {});
+        await startAttachmentSend(job([file("a")])).done;
+        off();
+        expect(messages()).toEqual(["no"]);
+        toastsState.toasts = [];
+        await startAttachmentSend(job([file("a")])).done;
+        expect(messages()[0]).toContain("#General");
+        toastsState.toasts = [];
+        settingsState.streamerMode = true;
+        await startAttachmentSend(
+            job([file("a")], { composerKey: DM, roomId: DM }),
+        ).done;
+        expect(messages()[0]).not.toContain("General");
+    });
+
+    it("offers to send a too large file directly, not in a thread", async () => {
+        h.sendFile.mockRejectedValue(new FileTooLargeError("big", 9, 5));
+        const big = () =>
+            file("big", { file: new File([new Uint8Array(9)], "big") });
+        await startAttachmentSend(job([big()])).done;
+        toastsState.toasts[0].action?.run();
+        expect(getFileQueue(ROOM)[0].direct).toBe(true);
+        toastsState.toasts = [];
+        await startAttachmentSend(job([big()], { threadRootId: "$t" })).done;
+        expect(toastsState.toasts).toHaveLength(1);
+        expect(toastsState.toasts[0].action).toBeUndefined();
+    });
+});
+
+describe("texts between the sends", () => {
+    const order: string[] = [];
+    beforeEach(() => {
+        order.length = 0;
+        h.sendOutboxMessage.mockImplementation(async (_room, content) => {
+            order.push(content.body);
+            return "$text";
+        });
+        h.sendFile.mockImplementation(async (_room, f: File) => {
+            order.push(f.name);
+            return `$${f.name}`;
+        });
+    });
+
+    it("keeps file, text, file in order", async () => {
+        const text = deferred<string>();
+        h.sendOutboxMessage.mockImplementation((_room, content) => {
+            order.push(content.body);
+            return text.promise;
+        });
+        const a = startAttachmentSend(job([file("a")]));
+        queueMessage(ROOM, { body: "text" }, undefined, { after: a.id });
+        const b = startAttachmentSend(job([file("b")]));
+        await a.done;
+        await flush();
+        expect(order).toEqual(["a", "text"]);
+        expect(attachmentSendsFor(ROOM)).toMatchObject([
+            { id: b.id, status: "waiting" },
+        ]);
+        text.resolve("$text");
+        expect((await b.done).status).toBe("sent");
+        expect(order).toEqual(["a", "text", "b"]);
+    });
+
+    it("waits for a text that is on its way when nothing else is sent", async () => {
+        queueMessage(ROOM, { body: "offline" });
+        queueMessage(OTHER, { body: "other room" });
+        const { id, done } = startAttachmentSend(job([file("a")]));
+        await flush();
+        expect(order).toEqual([]);
+        expect(attachmentSendsFor(ROOM)[0].status).toBe("waiting");
+        cancelAttachmentSend(id);
+        expect(await done).toMatchObject({ status: "cancelled" });
+        await flush();
+        expect(order).toEqual([]);
+        expect(hasAttachmentSends()).toBe(false);
+    });
+
+    it("lets a text of a cancelled send wait for the one before it", async () => {
+        const upload = deferred<string>();
+        h.sendFile.mockReturnValueOnce(upload.promise);
+        const a = startAttachmentSend(job([file("a")]));
+        const b = startAttachmentSend(job([file("b")]));
+        queueMessage(ROOM, { body: "text" }, undefined, { after: b.id });
+        await flush();
+        cancelAttachmentSend(b.id);
+        await flush();
+        expect(order).toEqual([]);
+        expect(getOutboxItems(ROOM)[0].after).toBe(a.id);
+        upload.resolve("$a");
+        await a.done;
+        await flush();
+        expect(order).toEqual(["text"]);
+    });
+
+    it("holds no text for a send that was abandoned", async () => {
+        h.sendFile.mockReturnValue(new Promise(() => {}));
+        const a = startAttachmentSend(
+            job([file("a")], { source: { text: "cap", mentions: [] } }),
+        );
+        queueMessage(ROOM, { body: "text" }, undefined, { after: a.id });
+        await flush();
+        abandonAttachmentSends();
+        expect(getOutboxItems(ROOM)[0].after).toBeUndefined();
+        expect(order).toEqual([]);
+        expect(getFileQueue(ROOM)).toEqual([]);
+        expect(getDraft(ROOM)).toBeNull();
+    });
+});
+
+describe("leaving the page", () => {
+    /** Whether the browser would ask. */
+    const asks = () => {
+        const event = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+
+    it("asks in a browser until the last send is over", async () => {
+        expect(asks()).toBe(false);
+        h.sendFile.mockReturnValue(new Promise(() => {}));
+        const a = startAttachmentSend(job([file("a")]));
+        startAttachmentSend(
+            job([file("b")], { composerKey: OTHER, roomId: OTHER }),
+        );
+        await flush();
+        cancelAttachmentSend(a.id);
+        await a.done;
+        expect(asks()).toBe(true);
+        abandonAttachmentSends();
+        expect(asks()).toBe(false);
+    });
+
+    it("never asks in the desktop or the phone app", () => {
+        h.sendFile.mockReturnValue(new Promise(() => {}));
+        window.desktop = {} as typeof window.desktop;
+        startAttachmentSend(job([file("a")]));
+        expect(asks()).toBe(false);
+        abandonAttachmentSends();
+        delete window.desktop;
+        h.native = true;
+        startAttachmentSend(job([file("a")]));
+        expect(asks()).toBe(false);
     });
 });

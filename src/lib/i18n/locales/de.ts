@@ -1694,6 +1694,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {# Anhang wird gesendet…} other {# Anhänge werden gesendet…}}",
     "messageInput.cancelSendingAttachments": "Senden abbrechen",
+    "attachmentSend.failedIn":
+        "Anhänge an {room} wurden nicht gesendet. Sie sind wieder im Eingabefeld dieses Chats.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Profil anzeigen",

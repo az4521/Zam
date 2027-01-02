@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => {
     let resolveReleaseClient: ((v: boolean) => void) | null = null;
     const replaceMock = vi.fn();
     const reloadMock = vi.fn();
+    const abandonMock = vi.fn();
     return {
         getResolveBackupRead: () => resolveBackupRead,
         setResolveBackupRead: (fn: ((v: string | null) => void) | null) => {
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => {
         },
         replaceMock,
         reloadMock,
+        abandonMock,
     };
 });
 
@@ -88,6 +90,9 @@ vi.mock("$lib/stores/liveLocation.svelte", () => ({
 vi.mock("$lib/stores/outbox.svelte", () => ({
     hasOutboxItems: () => false,
 }));
+vi.mock("$lib/stores/attachmentSends.svelte", () => ({
+    abandonAttachmentSends: mocks.abandonMock,
+}));
 vi.mock("$lib/stores/pageKeepAlive", () => ({
     pageKeepAliveHolds: () => 0,
 }));
@@ -151,6 +156,7 @@ describe("accountSwitch and registry races", () => {
         mocks.setResolveReleaseClient(null);
         mocks.replaceMock.mockReset();
         mocks.reloadMock.mockReset();
+        mocks.abandonMock.mockReset();
         vi.stubGlobal("location", {
             ...window.location,
             replace: mocks.replaceMock,
@@ -259,10 +265,16 @@ describe("accountSwitch and registry races", () => {
         await Promise.resolve();
 
         expect(mocks.reloadMock).not.toHaveBeenCalled();
+        // Files go on uploading until the page really goes.
+        expect(mocks.abandonMock).not.toHaveBeenCalled();
 
         mocks.getResolveLeaveCall()?.();
         await switchPromise;
         expect(mocks.replaceMock).toHaveBeenCalledWith("/");
+        // First, or the browser would ask before it leaves.
+        expect(mocks.abandonMock.mock.invocationCallOrder[0]).toBeLessThan(
+            mocks.replaceMock.mock.invocationCallOrder[0],
+        );
 
         teardown();
         switchMod.resetAccountSwitchForTests();

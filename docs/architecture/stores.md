@@ -74,16 +74,27 @@ user's "Send now". `after` is not saved, so a held text goes out after a reload.
 waiting texts above the message box: in the main timeline all of the room's, in a thread only that thread's.
 
 **Attachment sends** (`attachmentSends.svelte.ts`): the composer hands a batch of files to
-`startAttachmentSend` and waits for its result, which names the files to put back and says whether the
-caption was sent. There is one queue per conversation (the composer key: the room id, or the thread key).
-Its batches go out one after the other, different conversations at the same time. Which files share a
-gallery and which event carries the caption and the reply is decided in `utils/attachmentSendPlan.ts`. A
-batch is in memory only. When the session ends every batch is abandoned and gives no file back, so one
-account's files never reach the next account's composer. `AttachmentSendStrip.svelte` shows one row per batch.
+`startAttachmentSend` and is free at once. There is one queue per conversation (the composer key: the room id,
+or the thread key). Its batches go out one after the other, different conversations at the same time. Which
+files share a gallery and which event carries the caption and the reply is decided in
+`utils/attachmentSendPlan.ts`. `AttachmentSendStrip.svelte` shows one row per batch.
+
+- _Texts keep their place._ A text written while a batch of its conversation is under way goes to the outbox with
+  `after` set to the newest batch, and `releaseOutbox` lets it go when that batch is over. A batch in turn waits
+  for the conversation's texts that are on their way (`whenOutboxDrained`). "Send now" in `OutboxStrip.svelte` lets
+  one text skip the wait. Commands, stickers, sounds, voice messages and edits never wait.
+- _What was not sent goes back_ when a batch fails or is cancelled, before the next batch or text goes: the files
+  into the conversation's drawer, the caption and the reply with `restoreComposerText`. This happens in the
+  store, because the composer may show another chat or be closed by then. The toast then names the room.
+- A batch is in memory only. A browser asks before it leaves the page while one runs (never in the desktop and phone
+  apps). When the session ends or the account is switched, every batch is abandoned and gives nothing back, and
+  the drawers are emptied, so one account's files never reach the next account's composer. Texts that waited stay
+  in the outbox, which is saved per account.
 
 **Text that was not sent** goes back with `restoreComposerText` (`composerDrafts.svelte.ts`): after what is written
 in the conversation's open composer, or in its stored draft when none is open. While a message is edited there, it
-joins the draft that waits for the edit to end.
+joins the draft that waits for the edit to end. While a word is being composed (IME, Android keyboards), it waits
+for the end of that word.
 
 **Never persist a session key by hand.** `matrix_session` (the pre-multi-account key) is read once
 at boot, migrated into the registry, and deleted. Per-account keys are namespaced `${base}:${userId}`
