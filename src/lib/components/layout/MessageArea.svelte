@@ -183,6 +183,7 @@
     } from "$lib/utils/timelineDisplay";
     import { dividerRow, planRoomOpen } from "$lib/utils/roomOpenPlan";
     import { settleWithin, type Settled } from "$lib/utils/settleWithin";
+    import { afterPaint } from "$lib/utils/afterPaint";
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -1731,8 +1732,9 @@
     // the room is read and the unread bar goes away.
     let contextAtReadPosition = $state(false);
     let loadingNewer = $state(false);
-    // The room being opened whose read position is still loading. It shows no
-    // rows until then, so its timeline is built once, where the user will be.
+    // The room being opened. It shows no rows until the browser has painted its
+    // header and the highlight in the room list, and until its read position is
+    // loaded. Its timeline is then built once, where the user will be.
     let heldRoomId = $state<string | null>(null);
     const NO_ROWS: MatrixEvent[] = [];
     const messages = $derived(
@@ -2413,6 +2415,7 @@
     /** A read position that was prefetched shows before this, so the skeleton
      *  doesn't flash. */
     const OPEN_SKELETON_DELAY_MS = 100;
+    const ROWS_FADE_MS = 120;
     let showOpenSkeleton = $state(false);
     // The read position did not load in time, so the room shows its newest
     // messages and the user has not seen the unread ones above them. Until
@@ -2449,13 +2452,13 @@
     $effect.pre(() => {
         const id = room.roomId; // track room changes
         void reopenTick;
+        const sameRoom = openedRoom?.roomId === id;
         openedRoom = room;
         jumpLanded = false;
         openedPastUnread = false;
         showOpenSkeleton = false;
         keepUnreadHere = false;
         let stale = false;
-        let skeletonTimer: ReturnType<typeof setTimeout> | undefined;
         untrack(() => {
             const events = getTimelineMessages(room);
             setMessages(id, events);
@@ -2479,7 +2482,12 @@
             unreadDividerEventId = unread?.readUpTo ?? null;
             unreadReadTs = plan.readTs;
             unreadFromFirst = unread?.fromFirst ?? false;
-            heldRoomId = plan.kind === "window" ? id : null;
+            // Opened again (the live room replaced the saved one), its rows are
+            // on screen already: leave them there, unless it opens elsewhere.
+            const hold =
+                plan.kind === "window" || !sameRoom || heldRoomId === id;
+            heldRoomId = hold ? id : null;
+            const painted = hold ? afterPaint() : null;
             let opening: Promise<Settled<TimelineWindow>> | null = null;
             if (plan.kind === "window") {
                 // The read position isn't loaded (under sliding sync a room
@@ -2489,33 +2497,43 @@
                 // are slow. Scrolling down pages the window forward; jumping
                 // to the present goes straight to the live timeline.
                 isAtBottom = false;
-                skeletonTimer = setTimeout(
-                    () => (showOpenSkeleton = true),
-                    OPEN_SKELETON_DELAY_MS,
-                );
                 opening = settleWithin(
                     createContextWindow(room, plan.readUpTo),
                     READ_POSITION_WAIT_MS,
                 );
             }
-            void positionOpenedRoom(unread !== null, opening, () => stale);
+            void positionOpenedRoom(
+                unread !== null,
+                painted,
+                opening,
+                () => stale,
+            );
         });
         return () => {
             stale = true;
-            clearTimeout(skeletonTimer);
         };
     });
 
     /** Puts a room that was just opened where the user will read: near the
-     *  unread divider, or at the newest message. `opening` is the window at the
-     *  read position, when that isn't loaded. */
+     *  unread divider, or at the newest message. `painted` is the paint its rows
+     *  wait for, when they are held. `opening` is the window at the read
+     *  position, when that isn't loaded. */
     async function positionOpenedRoom(
         unread: boolean,
+        painted: Promise<void> | null,
         opening: Promise<Settled<TimelineWindow>> | null,
         stale: () => boolean,
     ) {
+        if (painted) {
+            await painted;
+            if (stale()) return;
+        }
         if (opening) {
+            const skeletonTimer = setTimeout(() => {
+                if (!stale()) showOpenSkeleton = true;
+            }, OPEN_SKELETON_DELAY_MS);
             const result = await opening;
+            clearTimeout(skeletonTimer);
             if (stale()) return;
             // A jump (a notification tap) that landed first owns the view.
             if (jumpLanded) {
@@ -2543,7 +2561,15 @@
                 logSync(`read position not shown: ${result.status}`);
                 openedPastUnread = true;
             }
+        }
+        // A jump shows the rows itself and may have them on screen already.
+        if (heldRoomId !== null) {
             heldRoomId = null;
+            if (motionOK())
+                scrollEl?.animate([{ opacity: 0 }, { opacity: 1 }], {
+                    duration: ROWS_FADE_MS,
+                    easing: "ease-out",
+                });
         }
         await tick();
         if (stale()) return;
