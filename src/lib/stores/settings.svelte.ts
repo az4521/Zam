@@ -730,6 +730,11 @@ export const settingsState = $state({
      *  screen enlarged to fill it, instead of at their own size. The viewer's
      *  fit button flips it for the image being viewed. Default ON. */
     lightboxFitToScreen: readBool("lightboxFitToScreen", true),
+    /** Device-global: an image shows a blurred version of itself while it
+     *  loads, when the sender's app put a blurhash into the event (see
+     *  utils/blurhash). Default ON: it costs no request and only fills a box
+     *  that would be empty. */
+    decodeBlurhash: readBool("decodeBlurhash", true),
     /** Device-global: whether a new reply pings the author of the message
      *  it answers (adds them to `m.mentions`). The reply bar's toggle
      *  overrides it per reply. Default ON, like Discord. */
@@ -2070,6 +2075,11 @@ export function setHideRecentEmoji(value: boolean): void {
 export function setLightboxFitToScreen(value: boolean): void {
     settingsState.lightboxFitToScreen = value;
     writeBool("lightboxFitToScreen", value);
+}
+
+export function setDecodeBlurhash(value: boolean): void {
+    settingsState.decodeBlurhash = value;
+    writeBool("decodeBlurhash", value);
 }
 
 export function setReplyPingDefault(value: boolean): void {

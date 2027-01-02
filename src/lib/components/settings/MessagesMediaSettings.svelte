@@ -35,6 +35,7 @@
         setRecentEmojiCount,
         setQuickReactionCount,
         setLightboxFitToScreen,
+        setDecodeBlurhash,
         setReplyPingDefault,
         setGifDefaultTab,
         setDiscordRefreshServiceUrl,
@@ -772,6 +773,16 @@
                 checked={settingsState.lightboxFitToScreen}
                 onChange={setLightboxFitToScreen}
                 label={t("messagesMediaSettings.fitImagesToScreen")}
+            />
+        </SettingRow>
+        <SettingRow
+            title={t("messagesMediaSettings.blurredPreviews")}
+            hint={t("messagesMediaSettings.blurredPreviewsDescription")}
+        >
+            <ToggleSwitch
+                checked={settingsState.decodeBlurhash}
+                onChange={setDecodeBlurhash}
+                label={t("messagesMediaSettings.blurredPreviews")}
             />
         </SettingRow>
     </section>

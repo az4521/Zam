@@ -1308,6 +1308,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen": "Ajuster les images à l'écran",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Agrandir les petites images dans la visionneuse",
+    "messagesMediaSettings.blurredPreviews": "Aperçus flous",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Affiche une version floue de l'image pendant son chargement, si l'application de l'expéditeur en a inclus une.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Vidéo YouTube",

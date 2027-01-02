@@ -73,6 +73,12 @@ Animations and formats the server can't thumbnail load the original, with any se
 download card of an oversized image shows the sender's thumbnail, or else the server's; it does not use a prefix.
 Link previews, profile banners and favourites are not limited to 800x600. Encrypted photos: see `encryption.md`.
 
+Under all of these lies a blur of the picture, so its box is not empty before the first byte: a 10 px copy this device
+kept from an earlier load (`utils/mediaPreview.ts`), or else the blurhash that some apps put into the event
+(`info["xyz.amorgan.blurhash"]`, MSC2448). `utils/blurhash.ts` turns that untrusted text into the same kind of BMP data
+URI. The image viewer has it under its other stand-ins too, except where a thumbnail can be transparent: behind a picture
+that is not a JPEG it only fills an empty box. The setting `decodeBlurhash` turns blurhashes off. Zam never sends one.
+
 ## Live location and polls
 
 Live location is MSC3672 beacons with throttled publishes and expiry timers

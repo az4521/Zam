@@ -1428,6 +1428,9 @@ export const en = {
     "messagesMediaSettings.fitImagesToScreen": "Fit images to the screen",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Enlarge small images in the image viewer",
+    "messagesMediaSettings.blurredPreviews": "Blurred previews",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Show a blurred version of an image while it loads, when the sender's app included one.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube video",

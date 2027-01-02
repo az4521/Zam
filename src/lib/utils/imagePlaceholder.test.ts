@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { hasSharpSenderThumb, placeholderStyle } from "./imagePlaceholder";
+import {
+    hasSharpSenderThumb,
+    placeholderStyle,
+    withBlurhash,
+} from "./imagePlaceholder";
 
 describe("placeholderStyle", () => {
     it("layers the URLs best first", () => {
@@ -56,5 +60,37 @@ describe("hasSharpSenderThumb", () => {
         expect(hasSharpSenderThumb({ thumbnail_info: null })).toBe(false);
         expect(hasSharpSenderThumb({})).toBe(false);
         expect(hasSharpSenderThumb(null)).toBe(false);
+    });
+});
+
+describe("withBlurhash", () => {
+    const FULL = "https://hs/full";
+    const BLUR = "data:image/bmp;base64,AAAA";
+
+    it("puts the blur under a viewer that has nothing else to show", () => {
+        expect(withBlurhash([null, null], FULL, BLUR, undefined)).toContain(
+            BLUR,
+        );
+        // The tile of a small photo is the original itself.
+        expect(withBlurhash([FULL, null], FULL, BLUR, "image/webp")).toEqual([
+            FULL,
+            null,
+            BLUR,
+        ]);
+    });
+
+    it("leaves it out below a thumbnail, which can be transparent", () => {
+        expect(
+            withBlurhash([null, "https://hs/thumb"], FULL, BLUR, "image/png"),
+        ).toEqual([null, "https://hs/thumb"]);
+        expect(
+            withBlurhash(["blob:tile", null], null, BLUR, undefined),
+        ).not.toContain(BLUR);
+    });
+
+    it("keeps it below the thumbnail of a JPEG, which may still be loading", () => {
+        expect(
+            withBlurhash(["https://hs/thumb", null], FULL, BLUR, "image/jpeg"),
+        ).toEqual(["https://hs/thumb", null, BLUR]);
     });
 });

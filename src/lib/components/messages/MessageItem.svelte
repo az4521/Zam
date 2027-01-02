@@ -286,11 +286,13 @@
     import { rememberImagePreview } from "$lib/utils/mediaPreview";
     import { isOversizedImage } from "$lib/utils/oversizedImage";
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
+    import { blurhashOf, blurhashPreviewUrl } from "$lib/utils/blurhash";
     import { isGifVideoInfo, isSequenceContent } from "$lib/utils/gifVideo";
     import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
     import {
         hasSharpSenderThumb,
         placeholderStyle,
+        withBlurhash,
     } from "$lib/utils/imagePlaceholder";
     import { whenDecoded } from "$lib/utils/whenDecoded";
     import {
@@ -983,11 +985,28 @@
         if (c?.file) return false;
         // Paging must never show a spoiler its reader hasn't revealed.
         if (isSpoilerMedia(c)) return false;
+        // Nor media this room holds back (see mediaHidden).
+        if (
+            e.getSender() !== auth.userId &&
+            !shouldShowMediaInRoom(room.roomId) &&
+            !isMediaRevealed(e.getId() ?? "")
+        )
+            return false;
         if (typeof c?.url !== "string" || (c.url as string).length === 0)
             return false;
         // Must resolve to a real http URL: a non-mxc/malformed url yields null
         // from mxcToHttp and would otherwise page as a broken empty-src image.
         return mxcToHttp(c.url as string) != null;
+    }
+
+    /** The blur that another app put into an image event (utils/blurhash). */
+    function blurhashStandIn(
+        info: unknown,
+        w: unknown,
+        h: unknown,
+    ): string | null {
+        if (!settingsState.decodeBlurhash) return null;
+        return blurhashPreviewUrl(blurhashOf(info), w, h);
     }
 
     /** `standIn`: what this message's tile shows, when `e` is this message. */
@@ -1012,19 +1031,27 @@
             (c.filename ?? c.body) as string | undefined,
         );
         const small = originalBeatsServerThumb(c.info);
+        const original = mxcToHttp(c.url as string) ?? "";
         return {
-            src: mxcToHttp(c.url as string) ?? "",
+            src: original,
             alt: (c.filename ?? c.body ?? "") as string,
-            placeholders: [
-                standIn ??
-                    (isGifUpload || skipThumb || small
-                        ? null
-                        : mxcToHttp(c.url as string, 800, 600, "scale")),
-                sender?.kind === "plain" &&
-                senderStandInPays(c.info, !isGifUpload && !skipThumb)
-                    ? mxcToHttp(sender.mxc)
-                    : null,
-            ],
+            placeholders: withBlurhash(
+                [
+                    standIn ??
+                        (isGifUpload || skipThumb || small
+                            ? null
+                            : mxcToHttp(c.url as string, 800, 600, "scale")),
+                    sender?.kind === "plain" &&
+                    senderStandInPays(c.info, !isGifUpload && !skipThumb)
+                        ? mxcToHttp(sender.mxc)
+                        : null,
+                ],
+                original,
+                isSvg(c.info?.mimetype, c.filename ?? c.body)
+                    ? null
+                    : blurhashStandIn(c.info, c.info?.w, c.info?.h),
+                c.info?.mimetype,
+            ),
             dims: { w: c.info?.w, h: c.info?.h },
             mimetype: c.info?.mimetype,
         };
@@ -2429,6 +2456,14 @@
             : reservedMediaBox(imgInfoW, imgInfoH, 512, 384),
     );
     const stickerBox = $derived(reservedMediaBox(imgInfoW, imgInfoH, 192, 192));
+    const blurhashUrl = $derived(
+        msgtype === "m.image" && !isSvgImage && !mediaHidden
+            ? blurhashStandIn(content?.info, imgInfoW, imgInfoH)
+            : null,
+    );
+    // What the tile shows before anything has arrived. The kept copy first: it
+    // is made from the picture itself.
+    const lowestStandIn = $derived(cachedPreview ?? blurhashUrl);
 
     // Encrypted image: decrypt on mount when content.file is present
     let encryptedImageThumbUrl = $state<string | null>(null);
@@ -2967,7 +3002,7 @@
     const imageTilePlaceholder = $derived(
         imageTileLoaded
             ? undefined
-            : placeholderStyle([senderThumbUrl, cachedPreview]),
+            : placeholderStyle([senderThumbUrl, lowestStandIn]),
     );
     // What an unencrypted tile really shows, for the viewer. Until the service
     // worker adds the token that is a blob (createMediaRetry), and the address
@@ -2979,20 +3014,33 @@
     // server's thumbnail, over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
     // decrypted again), then the sender's. A GIF's tile already loads the
-    // original, so it adds nothing.
+    // original, so it adds nothing. The blurhash comes last: the browser often
+    // downloads the tile's picture again for the viewer.
     const lightboxPlaceholders = $derived.by(() => {
+        const mime = (content?.info as { mimetype?: unknown } | undefined)
+            ?.mimetype;
         if (content?.file)
-            return [
-                encryptedImageThumbUrl !== encryptedImageFullUrl
-                    ? encryptedImageThumbUrl
-                    : null,
-                senderThumbUrl,
-            ];
+            return withBlurhash(
+                [
+                    encryptedImageThumbUrl !== encryptedImageFullUrl
+                        ? encryptedImageThumbUrl
+                        : null,
+                    senderThumbUrl,
+                ],
+                encryptedImageFullUrl,
+                blurhashUrl,
+                mime,
+            );
         const server = imageThumbUrl() ?? oversizedServerThumb;
-        return [
-            tileStandIn ?? (server !== imageFullUrl() ? server : null),
-            senderThumbUrl,
-        ];
+        return withBlurhash(
+            [
+                tileStandIn ?? (server !== imageFullUrl() ? server : null),
+                senderThumbUrl,
+            ],
+            imageFullUrl(),
+            blurhashUrl,
+            mime,
+        );
     });
 
     /** The original behind the image tile, for the desktop right-click
@@ -4603,9 +4651,9 @@
                                                 : undefined}
                                             aria-busy="true"
                                         >
-                                            {#if imageBox && cachedPreview}
+                                            {#if imageBox && lowestStandIn}
                                                 <img
-                                                    src={cachedPreview}
+                                                    src={lowestStandIn}
                                                     alt=""
                                                     aria-hidden="true"
                                                     class="absolute inset-0 w-full h-full object-cover scale-110 blur-lg pointer-events-none"

@@ -1346,6 +1346,9 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen": "图片适应屏幕",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "在图片查看器中放大小图",
+    "messagesMediaSettings.blurredPreviews": "模糊预览",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "图片加载时显示其模糊版本（需发送者的应用附带该版本）。",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube 视频",
