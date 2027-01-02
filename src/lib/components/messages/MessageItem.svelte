@@ -990,7 +990,11 @@
         return mxcToHttp(c.url as string) != null;
     }
 
-    function uploadImageOf(e: MatrixEvent): GalleryImage {
+    /** `standIn`: what this message's tile shows, when `e` is this message. */
+    function uploadImageOf(
+        e: MatrixEvent,
+        standIn: string | null,
+    ): GalleryImage {
         const c = displayContent(e) as {
             url?: string;
             filename?: string;
@@ -1007,15 +1011,15 @@
             c.info?.mimetype,
             (c.filename ?? c.body) as string | undefined,
         );
+        const small = originalBeatsServerThumb(c.info);
         return {
             src: mxcToHttp(c.url as string) ?? "",
             alt: (c.filename ?? c.body ?? "") as string,
             placeholders: [
-                isGifUpload || skipThumb
-                    ? null
-                    : originalBeatsServerThumb(c.info)
-                      ? mxcToHttp(c.url as string)
-                      : mxcToHttp(c.url as string, 800, 600, "scale"),
+                standIn ??
+                    (isGifUpload || skipThumb || small
+                        ? null
+                        : mxcToHttp(c.url as string, 800, 600, "scale")),
                 sender?.kind === "plain" &&
                 senderStandInPays(c.info, !isGifUpload && !skipThumb)
                     ? mxcToHttp(sender.mxc)
@@ -1042,7 +1046,12 @@
             const indices = siblingUploadIndices(events, pageable, idx);
             if (indices.length > 1) {
                 uploadGallery = {
-                    images: indices.map((i) => uploadImageOf(events[i])),
+                    images: indices.map((i) =>
+                        uploadImageOf(
+                            events[i],
+                            i === idx ? tileStandIn : null,
+                        ),
+                    ),
                     index: indices.indexOf(idx),
                 };
                 return;
@@ -2877,6 +2886,7 @@
         return (
             shown !== imageFullUrl() ||
             (originalBeatsServerThumb(content?.info) &&
+                !isGif &&
                 !isAnimatedImageInfo(content?.info))
         );
     });
@@ -2959,13 +2969,17 @@
             ? undefined
             : placeholderStyle([senderThumbUrl, cachedPreview]),
     );
-    // Lightbox stand-ins, best first. Unencrypted: the server's thumbnail (most
-    // likely cached from the tile) over the sender's. Encrypted: the tile's
+    // What an unencrypted tile really shows, for the viewer. Until the service
+    // worker adds the token that is a blob (createMediaRetry), and the address
+    // of the picture would be downloaded again.
+    const tileStandIn = $derived(
+        serverCopyShown ? (mediaImgRetry.src ?? null) : null,
+    );
+    // Lightbox stand-ins, best first. Unencrypted: what the tile shows, or the
+    // server's thumbnail, over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
-    // decrypted again), then the sender's. A small photo is its own stand-in:
-    // without cache headers from the server the viewer's <img> loads the file
-    // again, while a background shows the copy the tile has in memory. A GIF's
-    // tile loads the original too, but would play twice.
+    // decrypted again), then the sender's. A GIF's tile already loads the
+    // original, so it adds nothing.
     const lightboxPlaceholders = $derived.by(() => {
         if (content?.file)
             return [
@@ -2976,7 +2990,7 @@
             ];
         const server = imageThumbUrl() ?? oversizedServerThumb;
         return [
-            server !== imageFullUrl() || serverCopyShown ? server : null,
+            tileStandIn ?? (server !== imageFullUrl() ? server : null),
             senderThumbUrl,
         ];
     });
