@@ -7,6 +7,7 @@ const players = vi.hoisted(() => [] as FakePlayer[]);
 interface FakePlayer {
     config: { abrEwmaDefaultEstimate: number };
     handlers: Map<string, Handler>;
+    attached: boolean;
     destroyed: boolean;
 }
 
@@ -15,6 +16,7 @@ vi.mock("hls.js", () => ({
         static Events = { ERROR: "error", FRAG_LOADED: "fragLoaded" };
         static isSupported = () => true;
         handlers = new Map<string, Handler>();
+        attached = false;
         destroyed = false;
         constructor(public config: FakePlayer["config"]) {
             players.push(this);
@@ -23,7 +25,9 @@ vi.mock("hls.js", () => ({
             this.handlers.set(event, handler);
         }
         loadSource() {}
-        attachMedia() {}
+        attachMedia() {
+            this.attached = true;
+        }
         destroy() {
             this.destroyed = true;
         }
@@ -31,6 +35,7 @@ vi.mock("hls.js", () => ({
 }));
 
 import { resetNetworkEstimates } from "$lib/stores/networkEstimate";
+import { warmPlayer } from "$lib/utils/hlsPlayer";
 import { hlsSource } from "./hlsSource";
 
 const CDN = "https://video.example";
@@ -113,6 +118,21 @@ describe("hlsSource", () => {
         loaded(first.player, { sn: "initSegment", url: `${CDN}/init.mp4` });
         const second = await play("two");
         expect(second.player.config.abrEwmaDefaultEstimate).toBe(2_000_000);
+    });
+
+    it("keeps one player alive when the video comes back at once", async () => {
+        const node = document.createElement("video");
+        const source = { url: `${CDN}/one.m3u8`, fallback: null };
+        warmPlayer(source.url);
+        await vi.waitFor(() => expect(players.length).toBe(1));
+        hlsSource(node, source).destroy();
+        mounted.push(hlsSource(node, source));
+        await vi.waitFor(() => expect(players.length).toBe(2));
+        await vi.waitFor(() =>
+            expect(players.map((p) => p.destroyed)).toEqual([true, false]),
+        );
+        expect(players[0].attached).toBe(false);
+        expect(players[1].attached).toBe(true);
     });
 
     it("plays the plain file after a fatal error", async () => {
