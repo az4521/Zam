@@ -23,6 +23,17 @@ While the app starts, the room on screen can be the saved one, which has no rece
 the live one gets them a moment later. No room is read until they are there (`markAsReadIfDisplayable`), and a
 room that was opened before is opened again once they are.
 
+## Loading older messages
+
+`MessageArea.svelte` keeps a buffer of messages loaded above the view (`backfillFromTop`). Each page needs the token
+of the one before, so pages load one at a time. `utils/backfillPace.ts` decides how large the buffer and the next page
+are, from how fast the user scrolls up and how long a page takes. At rest on a fast connection it asks for the minimums
+in `utils/backfillSizing.ts`, which also turns messages into events for rooms where many events show nothing. On a
+metered connection nothing extra is kept at rest. `onScroll` measures the speed as growth of the distance to the
+bottom, because a page that loads moves `scrollTop` too. It starts again when the newest message changes, since messages
+added below change that distance. Emptying and filling a room that opens, a jump and the recovery after a timeline reset
+don't count as scrolling.
+
 ## Threads
 
 Real SDK threads. **`threadSupport: true` belongs in `startClient()`, not `createClient()`** — the

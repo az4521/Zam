@@ -199,9 +199,6 @@
     } from "$lib/utils/historyEdge";
     import {
         BACKFILL_BUFFER_ROWS,
-        BACKFILL_BUFFER_ROWS_SPACER,
-        BACKFILL_ROWS_PER_PAGE,
-        BACKFILL_ROWS_PER_PAGE_SPACER,
         BACKFILL_MIN_EVENTS,
         INITIAL_VISIBLE_RATIO,
         countRowsAbove,
@@ -210,6 +207,8 @@
         shouldTryIndexJump,
         updateVisibleRatio,
     } from "$lib/utils/backfillSizing";
+    import { createBackfillPace } from "$lib/utils/backfillPace";
+    import { isMeteredConnection } from "$lib/utils/networkMetered";
     import { isWebKitEngine } from "$lib/utils/webmPlayback";
     import {
         DEFAULT_ROW_HEIGHT,
@@ -2416,6 +2415,16 @@
     let contextFwdRatio = INITIAL_VISIBLE_RATIO;
     let contextFwdEmptyStreak = 0;
 
+    // How far ahead older messages load (utils/backfillPace), and what onScroll
+    // needs to measure the scroll speed: the list it last measured, that list's
+    // newest message, its distance to the bottom and its scrollTop. Plain and up
+    // here for the same reasons as above.
+    const pace = createBackfillPace({ spacer: !nativeAnchoring });
+    let paceList: object | null = null;
+    let paceNewest: MatrixEvent | undefined;
+    let paceGap: number | null = null;
+    let paceTop = 0;
+
     /** How long an unread room waits for its read position before it shows
      *  its newest messages instead. */
     const READ_POSITION_WAIT_MS = 2500;
@@ -2461,6 +2470,8 @@
         void reopenTick;
         const sameRoom = openedRoom?.roomId === id;
         openedRoom = room;
+        paceList = null;
+        pace.stop();
         jumpLanded = false;
         openedPastUnread = false;
         showOpenSkeleton = false;
@@ -2786,6 +2797,7 @@
             if (el) {
                 scrollEl.scrollTop +=
                     el.getBoundingClientRect().top - anchor.top;
+                paceList = null; // moved by us, not scrolled
             }
         } finally {
             if (backfillGate.exit()) void backfillFromTop();
@@ -3523,6 +3535,7 @@
         lastScrollHeight = scrollHeight;
         lastBottomGap =
             scrollEl.scrollHeight - scrollEl.scrollTop - clientHeight;
+        notePace();
         if (!touching && lastBottomGap < 2) userScrolled = false;
         // Scrolled there in one go (scrollbar, End key).
         if (nowAtBottom && !wasAtBottom) moveWindowToTail();
@@ -3563,6 +3576,44 @@
         // jumped-to context view, approaching the bottom (or having fewer than
         // BACKFILL_BUFFER_ROWS rows below the viewport) pages forward seamlessly.
         if (needsNewerMessages()) void maybeLoadNewer();
+    }
+
+    /** Measures how fast the user scrolls up, as growth of the distance to the
+     *  bottom: a page of history moves scrollTop by its height but leaves that
+     *  distance alone. Messages added or dropped below do change it, so then the
+     *  measurement starts again. So it does in another list. A room that is
+     *  opening has no rows yet, and emptying and filling it isn't scrolling. */
+    function notePace() {
+        if (!scrollEl) return;
+        if (rowsHeld) {
+            paceList = null;
+            return;
+        }
+        const list = contextWindow ?? room;
+        if (list !== paceList) {
+            paceList = list;
+            paceGap = null;
+            pace.stop();
+        }
+        const newest = messages[messages.length - 1];
+        if (newest !== paceNewest) {
+            paceNewest = newest;
+            paceGap = null;
+        }
+        const { scrollTop } = scrollEl;
+        if (
+            paceGap !== null &&
+            scrollTop !== paceTop &&
+            intervalId === undefined &&
+            jumpingToEventId === null
+        )
+            pace.scrolled(
+                lastBottomGap - paceGap,
+                estimatedRowHeight(),
+                performance.now(),
+            );
+        paceGap = lastBottomGap;
+        paceTop = scrollTop;
     }
 
     // When a touch selection appears, remember where the timeline was; clear the
@@ -3648,6 +3699,24 @@
         return first;
     }
 
+    /** Waits for a page from the server and notes how long it took. */
+    async function timedPage<T>(load: Promise<T>): Promise<T> {
+        const start = performance.now();
+        // In the background timers run late and a phone pauses the app.
+        let wasHidden = document.hidden;
+        const onVisibility = () => {
+            wasHidden = true;
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        try {
+            const result = await load;
+            if (!wasHidden) pace.pageTook(performance.now() - start);
+            return result;
+        } finally {
+            document.removeEventListener("visibilitychange", onVisibility);
+        }
+    }
+
     async function loadOlderMessages() {
         if (loadingOlder) return;
         // Context view paginates the jumped-to window; the live view paginates
@@ -3685,17 +3754,20 @@
         // sub-frame gap, so the correction cancels the prepend and nothing else.
         let refId: string | undefined;
         let prevTop: number | undefined;
+        const { buffer, page } = olderTarget();
 
         try {
             if (isContextView && contextWindow) {
                 const limit = nextBackfillLimit(
-                    olderBufferRows - rowsAboveViewport(),
+                    buffer - rowsAboveViewport(),
                     contextBackRatio,
                     contextBackEmptyStreak,
-                    olderPageRows,
+                    page,
                 );
                 const prevCount = contextMessages?.length ?? 0;
-                await paginateContextWindow(contextWindow, false, limit);
+                await timedPage(
+                    paginateContextWindow(contextWindow, false, limit),
+                );
                 if (room.roomId !== rid) return;
                 const next = getContextWindowEvents(contextWindow);
                 const gained = Math.max(0, next.length - prevCount);
@@ -3732,25 +3804,26 @@
                         eventsRequested = 30;
                     } else {
                         eventsRequested = nextBackfillLimit(
-                            olderBufferRows - rowsAboveViewport(),
+                            buffer - rowsAboveViewport(),
                             visibleRatio,
                             emptyStreak,
-                            olderPageRows,
+                            page,
                         );
-                        hasMore = await loadPreviousMessages(
-                            room,
-                            eventsRequested,
+                        hasMore = await timedPage(
+                            loadPreviousMessages(room, eventsRequested),
                         );
                         if (room.roomId !== rid) return;
                     }
                 } else {
                     eventsRequested = nextBackfillLimit(
-                        olderBufferRows - rowsAboveViewport(),
+                        buffer - rowsAboveViewport(),
                         visibleRatio,
                         emptyStreak,
-                        olderPageRows,
+                        page,
                     );
-                    hasMore = await loadPreviousMessages(room, eventsRequested);
+                    hasMore = await timedPage(
+                        loadPreviousMessages(room, eventsRequested),
+                    );
                     if (room.roomId !== rid) return;
                 }
                 if (!hasMore) {
@@ -4120,12 +4193,22 @@
             : canLoadMore(roomId);
     }
 
-    const olderBufferRows = nativeAnchoring
-        ? BACKFILL_BUFFER_ROWS
-        : BACKFILL_BUFFER_ROWS_SPACER;
-    const olderPageRows = nativeAnchoring
-        ? BACKFILL_ROWS_PER_PAGE
-        : BACKFILL_ROWS_PER_PAGE_SPACER;
+    // A context window holds 1000 events (TimelineWindow) and drops its newest
+    // ones beyond that. Where few events show, a large buffer of rows would
+    // push out the messages on screen, so it gets about half of them.
+    const CONTEXT_EVENTS_AHEAD = 500;
+
+    /** How many older messages to keep loaded right now, and how many the next
+     *  page should add. */
+    function olderTarget() {
+        return pace.target(performance.now(), {
+            metered: isMeteredConnection(),
+            rowsLoaded: messages.length,
+            maxBuffer: isContextView
+                ? Math.floor(CONTEXT_EVENTS_AHEAD * contextBackRatio)
+                : undefined,
+        });
+    }
 
     // Messages loaded above the viewport, i.e. what the user can scroll up
     // into without waiting.
@@ -4168,7 +4251,8 @@
     // joins the old rule stopped after a single visible message.
     function needsOlderMessages(): boolean {
         return (
-            isTopSentinelNearViewport() || rowsAboveViewport() < olderBufferRows
+            isTopSentinelNearViewport() ||
+            rowsAboveViewport() < olderTarget().buffer
         );
     }
 
