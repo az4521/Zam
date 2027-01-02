@@ -84,6 +84,13 @@ public class MainActivity extends BridgeActivity {
         return leftForAnotherScreen;
     }
 
+    // Covers the empty window of a cold start with the screen that was left.
+    private final LaunchPicture launchPicture = new LaunchPicture(this);
+
+    LaunchPicture launchPicture() {
+        return launchPicture;
+    }
+
     @Override
     public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
         leftForAnotherScreen = true;
@@ -101,6 +108,7 @@ public class MainActivity extends BridgeActivity {
         // Decide which web UI the WebView serves (a downloaded web bundle or
         // the one packed in the APK) before the bridge reads it.
         WebBundleHost.prepareLaunch(this);
+        launchPicture.load(savedInstanceState, getIntent());
         // Register custom plugins BEFORE the Capacitor bridge is created in
         // super.onCreate — plugins added afterwards are not picked up.
         registerPlugin(WebBundlePlugin.class);
@@ -123,6 +131,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeVaultPlugin.class);
         registerPlugin(FolderPickerPlugin.class);
         registerPlugin(GalleryPlugin.class);
+        registerPlugin(LaunchPicturePlugin.class);
         bridgeStarted = true;
         inOnCreate = true;
         try {
@@ -136,6 +145,7 @@ public class MainActivity extends BridgeActivity {
         // which replaces the launch theme: enabling it creates the window's view,
         // and with the launch theme that has a title bar.
         EdgeToEdge.enable(this);
+        launchPicture.show();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Without this, three-button navigation gets a translucent strip.
             getWindow().setNavigationBarContrastEnforced(false);
@@ -179,12 +189,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        // It pictures the time in the background; what is done from here on
+        // (streamer mode, another room) must not bring it back after a crash.
+        launchPicture.discard();
         inForeground = true;
         leftForAnotherScreen = false;
     }
 
     @Override
     public void onPause() {
+        launchPicture.capture();
         super.onPause();
         inForeground = false;
     }

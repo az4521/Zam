@@ -2,6 +2,7 @@
     import { tForPlatform } from "$lib/i18n/appText";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
+    import { forgetLaunchPicture, launchPageReady } from "$lib/launchPicture";
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
     import {
@@ -193,6 +194,12 @@
               }),
     );
 
+    // Android starts with a picture of the last screen over the page. AppShell
+    // takes it down; where no app follows, it must not hide what is here.
+    $effect(() => {
+        if (view === "login" || sessionInUse) launchPageReady();
+    });
+
     // Startup is ONE transaction (audit AUTH-01): a login or restore only
     // becomes observable — AppShell mounted, account persisted — once sync is
     // actually running, and an attempt the app has moved past (expiry, or a
@@ -331,6 +338,7 @@
     // the reactive {#if} swaps AppShell → LoginView, and LoginView surfaces
     // auth.error on mount. Stays SYNCHRONOUS: nothing here may be awaited.
     function handleSessionExpired() {
+        forgetLaunchPicture();
         // Before anything tears down: the popups on screen belong to a session
         // that no longer exists, and expiry returns to login IN PLACE — the
         // next account signs in with them still up. First, too, because
@@ -697,7 +705,11 @@
     <!-- Fixed over whatever replaces it, so when the app mounts the skeleton
          fades out while the app fades in (AppShell's animate-fade-in) instead
          of one vanishing before the other appears. -->
-    <div class="fixed inset-0 z-[200]" out:fade={{ duration: splashFadeMs }}>
+    <div
+        data-splash
+        class="fixed inset-0 z-[200]"
+        out:fade={{ duration: splashFadeMs }}
+    >
         <Splash
             message={sessionInUse
                 ? tForPlatform("rootPage.sessionOpenInAnotherTab")

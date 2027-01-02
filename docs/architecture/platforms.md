@@ -56,6 +56,25 @@ which shows on WebViews before 140: Capacitor keeps the page clear of the bars t
 `MainActivity.java` registers the plugin and routes notification
 taps into the web layer.
 
+### The picture of the last screen
+
+The window is empty for about two seconds of a cold start. `LaunchPicture.java` covers it with a
+picture of the screen the user left.
+
+- **Saving.** `onPause` copies the window into `launch-picture.bin` in the private cache
+  (`LaunchPictureStore.java`), unencrypted. Only while the page allows it: `AppShell.svelte` says no
+  in streamer mode and while anything is open over the app (`utils/launchPicture.ts`). Nothing is
+  saved with the keyboard up, when Zam opened another screen, or before Android 8.
+- **Deleting.** `onResume` deletes it, so it exists only while Zam is in the background. Sign-out,
+  an account switch, an expired session and a new theme delete it too, and stop a save that still
+  runs.
+- **Showing.** Once, at most three days later, and only if the app version, window size, font size,
+  language and night mode are the same. A notification tap, a share or a sign-in link shows none.
+- **Taking it down.** The page calls `pageReady` (`src/lib/launchPicture.ts`) when its first screen
+  is up and its fades are over. Without that call it goes after five seconds.
+
+`adb logcat -s ZamLaunchPicture` shows when it came and went, in ms since the process started.
+
 ## iOS (`ios/`)
 
 A Capacitor 8 project built with Swift Package Manager (no CocoaPods). It has three targets: `App`,
