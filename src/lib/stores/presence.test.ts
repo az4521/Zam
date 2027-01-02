@@ -38,6 +38,17 @@ vi.mock("$lib/matrix/client", async (importOriginal) => ({
     setAccountNotificationsDisabled: vi.fn(),
 }));
 
+vi.mock("$lib/stores/profileFields.svelte", async (importOriginal) => {
+    const original =
+        await importOriginal<
+            typeof import("$lib/stores/profileFields.svelte")
+        >();
+    return {
+        ...original,
+        requestProfile: vi.fn(original.requestProfile),
+    };
+});
+
 import {
     getPresence,
     refreshUserPresence,
@@ -51,7 +62,11 @@ import {
     presenceFor,
     watchedPresenceUsers,
 } from "$lib/stores/presence.svelte";
-import { setCachedProfile } from "$lib/stores/profileFields.svelte";
+import {
+    requestProfile,
+    requestVisibleProfiles,
+    setCachedProfile,
+} from "$lib/stores/profileFields.svelte";
 import PresenceProbe from "./__fixtures__/PresenceProbe.svelte";
 
 const refreshMock = vi.mocked(refreshUserPresence);
@@ -111,6 +126,25 @@ describe("presence watching", () => {
         instance = null;
         await settle();
         expect(refreshMock).not.toHaveBeenCalled();
+    });
+
+    it("leaves a visible member list row in the droppable lane", async () => {
+        requestVisibleProfiles(["@row:x"], 60_000);
+        mountProbe(["@row:x", "@dm:x"], () => {});
+        await vi.waitFor(
+            () =>
+                expect(
+                    vi
+                        .mocked(requestProfile)
+                        .mock.calls.filter(([id]) => /^@(row|dm):x$/.test(id))
+                        .map(([id, , lane]) => [id, lane]),
+                ).toEqual([
+                    ["@row:x", "row"],
+                    ["@dm:x", "normal"],
+                ]),
+            4_000,
+        );
+        requestVisibleProfiles([], 60_000);
     });
 
     it("re-renders only the user whose presence changed", () => {

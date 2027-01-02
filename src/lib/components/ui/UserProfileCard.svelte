@@ -241,7 +241,7 @@
     // MSC4440 recommends, so a ban also silences their self-description.
     // A minute is as stale as rich presence may be when a card opens.
     $effect(() => {
-        if (userId) requestProfile(userId, 60_000);
+        if (userId) requestProfile(userId, 60_000, "card");
     });
     const extended = $derived(
         preview
@@ -314,7 +314,7 @@
         const timer = setTimeout(
             () => {
                 rpcNow = Date.now();
-                requestProfile(target, 0);
+                requestProfile(target, 0, "card");
             },
             Math.max(1000, next - Date.now() + 500),
         );

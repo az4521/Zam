@@ -25,16 +25,24 @@ import {
     refreshedProfile,
 } from "$lib/utils/profileCache";
 import { pickNameColour } from "$lib/utils/nameColour";
+import {
+    createProfileQueue,
+    higherLane,
+    type ProfileLane,
+} from "$lib/utils/profileQueue";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import { resolveEffectiveColors } from "$lib/utils/themePalette";
 
 // Other users' extended profiles (pronouns, bio, name colour...), fetched
 // lazily and cached. The timeline asks for every sender it draws, so requests
-// are de-duplicated and capped rather than fired all at once.
+// are de-duplicated and capped rather than fired all at once. An opened card
+// goes first and may use one request more; member list rows go last and are
+// dropped once scrolled away.
 
 const TTL_MS = 10 * 60 * 1000;
 const FAILURE_TTL_MS = 60 * 1000;
 const MAX_CONCURRENT = 4;
+const MAX_CONCURRENT_CARD = MAX_CONCURRENT + 1;
 
 interface Entry {
     profile: ExtendedProfile;
@@ -50,10 +58,12 @@ class ProfileFieldsState {
 export const profileFieldsState = new ProfileFieldsState();
 
 const cache = new Map<string, Entry>();
-const queued: string[] = [];
+const queue = createProfileQueue();
 const inFlight = new Set<string>();
 /** Users whose disk copy is still being read before their refresh queues. */
-const loading = new Set<string>();
+const loading = new Map<string, { lane: ProfileLane }>();
+/** Users the member list shows now. */
+let visibleRows: ReadonlySet<string> = new Set();
 
 /** Generous: a normal session never reaches it, so no profile is refetched. */
 const PROFILE_CACHE_MAX = 3000;
@@ -88,7 +98,9 @@ function notifyChange(userId: string): void {
 
 onSessionTeardown(() => {
     cache.clear();
-    queued.length = 0;
+    queue.clear();
+    loading.clear();
+    visibleRows = new Set();
     profileFieldsState.tick++;
 });
 
@@ -149,9 +161,15 @@ export function colourForPreference(
 /**
  * Ask for a profile to be (re)loaded if it is missing or stale. With
  * `maxAgeMs`, also if it was fetched longer ago than that: for fields that
- * go stale in minutes, like rich presence.
+ * go stale in minutes, like rich presence. Asking again in a more urgent
+ * `lane` moves a waiting request up. A `"row"` request lasts only while
+ * `requestVisibleProfiles` lists the user.
  */
-export function requestProfile(userId: string, maxAgeMs?: number): void {
+export function requestProfile(
+    userId: string,
+    maxAgeMs?: number,
+    lane: ProfileLane = "normal",
+): void {
     if (!userId) return;
     const key = cacheKey(userId);
     const hit = cache.get(key);
@@ -160,14 +178,33 @@ export function requestProfile(userId: string, maxAgeMs?: number): void {
         hit.expires > Date.now() &&
         (maxAgeMs === undefined || Date.now() - hit.fetched < maxAgeMs);
     if (fresh) return;
-    if (inFlight.has(key) || queued.includes(userId) || loading.has(key))
-        return;
-    if (!hit) {
-        loadThenQueue(userId, key);
+    if (inFlight.has(key)) return;
+    const read = loading.get(key);
+    if (read) {
+        read.lane = higherLane(read.lane, lane);
         return;
     }
-    queued.push(userId);
+    if (!hit && !queue.has(userId)) {
+        loadThenQueue(userId, key, lane);
+        return;
+    }
+    queue.add(userId, lane);
     pump();
+}
+
+/**
+ * Ask for the profiles of the rows the member list shows now, and forget the
+ * waiting rows it no longer shows. Pass `[]` when the list goes away.
+ */
+export function requestVisibleProfiles(ids: string[], maxAgeMs: number): void {
+    visibleRows = new Set(ids);
+    queue.keepRows(visibleRows);
+    for (const id of ids) requestProfile(id, maxAgeMs, "row");
+}
+
+/** Whether the member list shows this user now. Not reactive. */
+export function isVisibleRow(userId: string): boolean {
+    return visibleRows.has(userId);
 }
 
 /** The runtime owner now, or null when no client is signed in. */
@@ -185,11 +222,12 @@ function currentOwner(): ReturnType<typeof captureClient> | null {
  * refresh. The copy is marked stale, so the refresh still runs. A copy read
  * after the account changed is dropped.
  */
-function loadThenQueue(userId: string, key: string): void {
+function loadThenQueue(userId: string, key: string, lane: ProfileLane): void {
     const owner = currentOwner();
     const account = auth.userId;
     if (!owner || !account) return;
-    loading.add(key);
+    const read = { lane };
+    loading.set(key, read);
     void readProfileRecord(account, userId)
         .then((record) => {
             if (!ownedClient(owner) || cacheKey(userId) !== key) return;
@@ -205,9 +243,12 @@ function loadThenQueue(userId: string, key: string): void {
                 void touchProfileRecord(account, userId, Date.now());
         })
         .finally(() => {
-            loading.delete(key);
+            // A later session may be reading the same user by now.
+            if (loading.get(key) === read) loading.delete(key);
             if (!ownedClient(owner)) return;
-            queued.push(userId);
+            // Scrolled away meanwhile.
+            if (read.lane === "row" && !visibleRows.has(userId)) return;
+            queue.add(userId, read.lane);
             pump();
         });
 }
@@ -239,8 +280,12 @@ export function setCachedProfile(
 }
 
 function pump(): void {
-    while (inFlight.size < MAX_CONCURRENT && queued.length > 0) {
-        const userId = queued.shift()!;
+    for (;;) {
+        const limit =
+            queue.nextLane() === "card" ? MAX_CONCURRENT_CARD : MAX_CONCURRENT;
+        if (inFlight.size >= limit) return;
+        const userId = queue.next();
+        if (userId === undefined) return;
         const key = cacheKey(userId);
         const owner = currentOwner();
         // Signed out: nothing to fetch for.
