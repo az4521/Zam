@@ -1,0 +1,48 @@
+{
+    "thread": {
+        "post": {
+            "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n4nsllwo622v",
+            "author": {
+                "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+                "handle": "bsky.app",
+                "displayName": "Bluesky",
+                "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+                "labels": []
+            },
+            "record": {
+                "$type": "app.bsky.feed.post",
+                "createdAt": "2026-12-14T20:46:33.809Z",
+                "langs": ["en"],
+                "text": "This week we're obsessed with atmochi.pet, a little friend who eats your posts and likes.\n\nHatch your own blob, earn points by interacting on Bluesky, and exchange your points to decorate its house. You can also visit your friends' blobs and bring them gifts.",
+                "facets": [
+                    {
+                        "features": [
+                            {
+                                "$type": "app.bsky.richtext.facet#link",
+                                "uri": "https://atmochi.pet"
+                            }
+                        ],
+                        "index": {
+                            "byteEnd": 41,
+                            "byteStart": 30
+                        }
+                    }
+                ]
+            },
+            "embed": {
+                "external": {
+                    "uri": "https://atmochi.pet",
+                    "title": "Atmochi",
+                    "description": "A tiny pet that grows by eating your records from other Atmosphere apps. Post, listen, code and write to feed it, then trade its points for surprises for its room.",
+                    "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreie76hdtxuy4lxskdegw6j7esffjhjwvfrclyxerjua4fbxjqtoliu"
+                },
+                "$type": "app.bsky.embed.external#view"
+            },
+            "replyCount": 97,
+            "repostCount": 161,
+            "likeCount": 1029,
+            "labels": []
+        },
+        "$type": "app.bsky.feed.defs#threadViewPost"
+    }
+}

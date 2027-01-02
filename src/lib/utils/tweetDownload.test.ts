@@ -49,6 +49,11 @@ describe("tweetStatusId", () => {
             tweetStatusId("https://x.com/someone/status/1234567890123456789"),
         ).toBe("1234567890123456789");
         expect(tweetStatusId("https://x.com/someone")).toBe("tweet");
+        expect(
+            tweetStatusId(
+                "https://bsky.app/profile/bsky.app/post/3n2m24be4e223",
+            ),
+        ).toBe("3n2m24be4e223");
     });
 });
 
@@ -64,6 +69,18 @@ describe("tweetMediaFileName", () => {
                 url: "https://pbs.twimg.com/media/abc.png",
             }),
         ).toBe("someone_42_3.png");
+    });
+
+    it("keeps the letters of a Bluesky post's id", () => {
+        expect(
+            tweetMediaFileName({
+                handle: "bsky.app",
+                statusId: "3n2m24be4e223",
+                index: 1,
+                kind: "photo",
+                url: "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:a/b",
+            }),
+        ).toBe("bskyapp_3n2m24be4e223_1.jpg");
     });
 
     it("takes the extension from a format query", () => {
@@ -106,7 +123,7 @@ describe("tweetMediaFileName", () => {
         expect(
             tweetMediaFileName({
                 handle: "a/b..c",
-                statusId: "x",
+                statusId: "-",
                 index: 2,
                 kind: "photo",
                 url: "https://pbs.twimg.com/media/abc.jpg",

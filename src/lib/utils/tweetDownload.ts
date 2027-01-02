@@ -22,9 +22,12 @@ export function tweetMediaDownloadUrl(
     return bestMp4(item);
 }
 
-/** The status id in a post's link, or "tweet" when the link has none. */
+/** The id in a post's link, on X or Bluesky, or "tweet" when the link has none. */
 export function tweetStatusId(url: string): string {
-    return /\/status\/(\d+)/.exec(url)?.[1] ?? "tweet";
+    return (
+        (/\/status\/(\d+)/.exec(url) ?? /\/post\/([^/?#]+)/.exec(url))?.[1] ??
+        "tweet"
+    );
 }
 
 /** `<handle>_<statusId>_<n>.<ext>`. The extension comes from the file's URL
@@ -39,7 +42,7 @@ export function tweetMediaFileName(opts: {
     url: string;
 }): string {
     const handle = opts.handle.replace(/[^A-Za-z0-9_]/g, "") || "tweet";
-    const statusId = opts.statusId.replace(/[^0-9]/g, "") || "tweet";
+    const statusId = opts.statusId.replace(/[^A-Za-z0-9]/g, "") || "tweet";
     return `${handle}_${statusId}_${opts.index}.${extensionFor(opts.url, opts.kind)}`;
 }
 
