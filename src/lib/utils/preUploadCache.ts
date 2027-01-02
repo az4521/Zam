@@ -33,6 +33,7 @@ export interface PreUploadEntry<T> {
     status: PreUploadStatus;
     progress: { loaded: number; total: number } | null;
     listeners: Set<PreUploadProgress>;
+    readonly onClaim?: () => void;
 }
 
 export function sameFingerprint(
@@ -50,11 +51,13 @@ export function sameFingerprint(
 
 export interface PreUploadCache<T> {
     /** Start an upload for `id`. A running entry with the same fingerprint is
-     *  kept; any other entry for `id` is discarded (and aborted) first. */
+     *  kept; any other entry for `id` is discarded (and aborted) first.
+     *  `onClaim` is called when a send takes the upload over. */
     start(
         id: string,
         fingerprint: PreUploadFingerprint,
         run: PreUploadRun<T>,
+        onClaim?: () => void,
     ): void;
     /** Take the entry out of the cache without judging it. The caller now owns
      *  it and must claim it or cancel it. */
@@ -108,6 +111,7 @@ export function createPreUploadCache<T>(
         id: string,
         fingerprint: PreUploadFingerprint,
         run: PreUploadRun<T>,
+        onClaim?: () => void,
     ): void {
         const existing = entries.get(id);
         if (existing && sameFingerprint(existing.fingerprint, fingerprint)) {
@@ -156,6 +160,7 @@ export function createPreUploadCache<T>(
             status: "uploading",
             progress: null,
             listeners,
+            onClaim,
         };
         state.entry = entry;
         entries.set(id, entry);
@@ -174,6 +179,7 @@ export function createPreUploadCache<T>(
             cancel(entry);
             return null;
         }
+        entry.onClaim?.();
         if (onProgress) {
             entry.listeners.add(onProgress);
             if (entry.progress)

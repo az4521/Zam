@@ -16,6 +16,8 @@
     import { isOversizedImage } from "$lib/utils/oversizedImage";
     import { currentImageLimits } from "$lib/stores/settings.svelte";
     import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
+    import { originalBeatsServerThumb } from "$lib/utils/serverThumb";
+    import { createTileImage } from "$lib/utils/tileImage";
     import {
         encryptedFileRef,
         videoPoster,
@@ -30,9 +32,11 @@
     let { event }: Props = $props();
 
     // Reads timelineTick: an encrypted image decrypts in place on the same
-    // MatrixEvent, and the decryption bumps the tick.
+    // MatrixEvent, and the decryption bumps the tick. An edit that comes after
+    // the message bumps only reactionTick.
     const content = $derived.by((): Record<string, unknown> => {
         void messagesState.timelineTick;
+        void messagesState.reactionTick;
         return (event.getContent() ?? {}) as Record<string, unknown>;
     });
 
@@ -129,13 +133,19 @@
         if (s?.kind !== "encrypted") return;
         const file = s.file;
         const mimetype = s.mimetype ?? undefined;
+        const isImage = untrack(() => kind) === "image";
         decryptFailed = false;
         const ac = new AbortController();
         let url: string | null = null;
         fetchDecryptedAttachment(file, mimetype, { signal: ac.signal })
-            .then((blob) => {
+            .then(async (blob) => {
+                // A photo, or its prefix thumbnail (utils/thumbnailPrefix), has
+                // the camera's full size. The row is at most 200 px high.
+                const tile = isImage
+                    ? await createTileImage(blob, ac.signal)
+                    : null;
                 if (ac.signal.aborted) return;
-                url = URL.createObjectURL(blob);
+                url = URL.createObjectURL(tile ?? blob);
                 decryptedThumb = url;
             })
             .catch(() => {
@@ -173,7 +183,9 @@
             kind === "image" &&
             !isGif &&
             !isAnimatedImageInfo(contentInfo) &&
-            !shouldSkipServerThumbnail(mediaMime, mediaName)
+            !shouldSkipServerThumbnail(mediaMime, mediaName) &&
+            (!originalBeatsServerThumb(contentInfo) ||
+                isOversizedImage(contentInfo, currentImageLimits()))
         ) {
             return (
                 mxcToHttp(s.mxc, 800, 600, "scale") ?? mxcToHttp(s.mxc) ?? null

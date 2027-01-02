@@ -13,6 +13,7 @@ import { isSvgMimeType, safeMediaBlob } from "$lib/utils/attachmentMime";
 import { downscaleImage } from "$lib/utils/tileImage";
 import { BlobUrlCache } from "$lib/utils/blobUrlCache";
 import { fetchLaneBlob } from "$lib/matrix/mediaLane";
+import { fetchVideoHead } from "$lib/matrix/videoHead";
 import { onSessionTeardown } from "$lib/utils/sessionCleanup";
 import { parseRetryAfter } from "$lib/utils/usageLimits";
 import { BLANK_GIF, DEFERRED_SRC_ATTR } from "$lib/utils/sanitizeHtml";
@@ -606,13 +607,75 @@ export function holdMediaUrl(url: string | null | undefined): () => void {
     };
 }
 
+const FRAME_TIMEOUT_MS = 15_000;
+
 /**
- * A blob URL of the first frame of the video at `src`, fitted in a
- * `maxW`×`maxH` box, or null if it can't be had (no CORS, undecodable,
- * nothing within 15 s). A `<video>` left mounted to show that frame keeps a
- * decoder and its frame buffers in video memory until it is removed, even
- * paused and scrolled far away; this one is emptied as soon as the frame is
- * drawn.
+ * The first frame of a video whose start is `head`, as a blob URL, or null if
+ * it doesn't decode or `signal` aborts first. A `<video>` left mounted to show
+ * that frame keeps a decoder and its frame buffers in video memory until it is
+ * removed, even paused and scrolled far away; this one is emptied as soon as
+ * the frame is drawn.
+ */
+function firstFrameUrl(
+    head: Blob,
+    maxW: number,
+    maxH: number,
+    signal: AbortSignal,
+): Promise<string | null> {
+    return new Promise((resolve) => {
+        const video = document.createElement("video");
+        const headUrl = URL.createObjectURL(head);
+        const finish = (url: string | null) => {
+            signal.removeEventListener("abort", giveUp);
+            video.onloadeddata = video.onerror = null;
+            video.removeAttribute("src");
+            video.load();
+            URL.revokeObjectURL(headUrl);
+            resolve(url);
+        };
+        const giveUp = () => finish(null);
+        signal.addEventListener("abort", giveUp);
+        video.onerror = giveUp;
+        video.onloadeddata = () => {
+            // The frame is there. An error after it, where the file is cut
+            // off, must not lose the picture.
+            video.onerror = null;
+            try {
+                const w = video.videoWidth;
+                const h = video.videoHeight;
+                if (!w || !h) return finish(null);
+                const scale = Math.min(1, maxW / w, maxH / h);
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(w * scale));
+                canvas.height = Math.max(1, Math.round(h * scale));
+                canvas
+                    .getContext("2d")!
+                    .drawImage(video, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob(
+                    (blob) =>
+                        finish(
+                            blob && !signal.aborted
+                                ? URL.createObjectURL(blob)
+                                : null,
+                        ),
+                    "image/webp",
+                    0.85,
+                );
+            } catch {
+                finish(null);
+            }
+        };
+        video.muted = true;
+        video.preload = "auto";
+        video.src = headUrl;
+    });
+}
+
+/**
+ * A blob URL of the first frame of the homeserver video at `src`, fitted in a
+ * `maxW`×`maxH` box, or null if it can't be had cheaply: only the start of the
+ * file is downloaded (see utils/videoHead.ts), so a file with its index at the
+ * end gives none. Neither does one that takes longer than 15 s.
  */
 export function videoFrameUrl(
     src: string,
@@ -620,58 +683,35 @@ export function videoFrameUrl(
     maxH: number,
 ): Promise<string | null> {
     const key = `${maxW}x${maxH} ${src}`;
-    return frames.get(key, () =>
-        shrinkSlot(
-            () =>
-                new Promise<string | null>((resolve) => {
-                    const video = document.createElement("video");
-                    let timer = 0;
-                    const finish = (url: string | null) => {
+    return (
+        frames
+            .get(key, () =>
+                shrinkSlot(async () => {
+                    if (!isAuthedMediaUrl(src)) return null;
+                    const limit = new AbortController();
+                    const timer = setTimeout(
+                        () => limit.abort(),
+                        FRAME_TIMEOUT_MS,
+                    );
+                    try {
+                        const head = await fetchVideoHead(src, limit.signal);
+                        return (
+                            head &&
+                            (await firstFrameUrl(
+                                head,
+                                maxW,
+                                maxH,
+                                limit.signal,
+                            ))
+                        );
+                    } finally {
                         clearTimeout(timer);
-                        video.onloadeddata = video.onerror = null;
-                        video.removeAttribute("src");
-                        video.load();
-                        resolve(url);
-                    };
-                    timer = window.setTimeout(() => finish(null), 15_000);
-                    video.onerror = () => finish(null);
-                    video.onloadeddata = () => {
-                        try {
-                            const w = video.videoWidth;
-                            const h = video.videoHeight;
-                            if (!w || !h) return finish(null);
-                            const scale = Math.min(1, maxW / w, maxH / h);
-                            const canvas = document.createElement("canvas");
-                            canvas.width = Math.max(1, Math.round(w * scale));
-                            canvas.height = Math.max(1, Math.round(h * scale));
-                            canvas
-                                .getContext("2d")!
-                                .drawImage(
-                                    video,
-                                    0,
-                                    0,
-                                    canvas.width,
-                                    canvas.height,
-                                );
-                            // Throws if the frame is cross-origin without CORS.
-                            canvas.toBlob(
-                                (blob) =>
-                                    finish(
-                                        blob ? URL.createObjectURL(blob) : null,
-                                    ),
-                                "image/webp",
-                                0.85,
-                            );
-                        } catch {
-                            finish(null);
-                        }
-                    };
-                    video.crossOrigin = "anonymous";
-                    video.muted = true;
-                    video.preload = "auto";
-                    video.src = src;
+                    }
                 }),
-        ),
+            )
+            // A failed download is tried again next time; only "no picture can
+            // come from this file" is remembered.
+            .catch(() => null)
     );
 }
 

@@ -52,6 +52,26 @@ describe("preUploadCache", () => {
         expect(signal.aborted).toBe(true);
     });
 
+    it("tells a claimed upload once that it was claimed", async () => {
+        const cache = createPreUploadCache<string>();
+        const f = fp();
+        const onClaim = vi.fn();
+        cache.start("q1", f, async () => "uploaded", onClaim);
+        const entry = cache.detach("q1")!;
+        expect(onClaim).not.toHaveBeenCalled();
+        await cache.claim(entry, f);
+        expect(onClaim).toHaveBeenCalledOnce();
+    });
+
+    it("does not call onClaim when the fingerprint mismatches", async () => {
+        const cache = createPreUploadCache<string>();
+        const onClaim = vi.fn();
+        cache.start("q1", fp(), async () => "uploaded", onClaim);
+        const entry = cache.detach("q1")!;
+        await cache.claim(entry, fp({ name: "renamed.txt" }));
+        expect(onClaim).not.toHaveBeenCalled();
+    });
+
     it("treats a changed encryption state as a mismatch", async () => {
         const cache = createPreUploadCache<string>();
         cache.start("q1", fp({ encrypted: false }), async () => "plain");

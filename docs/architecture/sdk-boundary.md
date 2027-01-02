@@ -15,6 +15,15 @@ Sanctioned exceptions, all deliberate:
 - **`src/lib/matrix/media.ts`** — media upload (including encrypt-on-upload), `sendFile` and
   `sendVoiceMessage`, `mxcToHttp`, authenticated and decrypting media fetch, and room media gallery
   paging. `client.ts` re-exports these names so most callers import from `client.ts` unchanged.
+  At most three attached files upload at once (`mediaLane.ts`); a sent file goes ahead of files that
+  are only attached and may be the fourth. Thumbnails upload beside the files, one at a time. If only
+  the thumbnail fails, the file is sent without it. A finished upload is kept until its event is sent,
+  so a send that failed or was cancelled does not upload the file again.
+- **`src/lib/matrix/mediaUpload.ts`** — `uploadToMediaRepo`, the request behind every upload the app
+  makes (the SDK's crypto uploads key bundles itself). It copies the SDK's `uploadContent`, token
+  refresh included, but waits up to 10 minutes for the answer once all bytes are sent, where the SDK
+  aborts after 30 seconds. `mediaUploadsInFlight()` counts its uploads, because the SDK's
+  `getCurrentUploads()` does not see them. Never call `client.uploadContent` directly.
 - **`src/lib/matrix/livekitCall.ts`** — the LiveKit side of calls: joining and leaving, SFU
   connections, local mic/camera/screen-share tracks, remote audio and per-participant volume,
   device switching, and the `on*` hooks the call UI binds to. The MatrixRTC membership side (who
@@ -27,6 +36,10 @@ Sanctioned exceptions, all deliberate:
   seeded from `/rooms/{id}/state` and backfilled, and rooms the server lists as joined but the
   store lacks are materialized in place after the first live sync (a cache-wipe reload is the
   last resort, at most once per room). It pings room lists through `notifyRoomUpdate()`.
+- **`src/lib/matrix/contextTimeline.ts`** — puts a `/context` response into a private timeline set
+  and builds the window on it. `loadContextWindow` in `client.ts` sends the request: one per jump
+  or unread room, where the SDK's own would fetch the target alone. Threads in the window start
+  only once it is shown (`showContextWindow`), because each start sends further requests.
 - **`src/lib/matrix/widgetHost.ts`** — the Matrix widget host. It runs the matrix-widget-api
   `ClientWidgetApi` for one room's widget, feeds it live events, and reads and writes the
   `im.vector.modular.widgets` / `m.widget` room state. See [Widgets](widgets.md).

@@ -297,6 +297,24 @@ describe("sendLinkPreviews", () => {
     });
 });
 
+describe("decodeBlurhash", () => {
+    const KEY = "settings:decodeBlurhash";
+
+    afterEach(() => localStorage.removeItem(KEY));
+
+    it("decodeBlurhash is on by default and remembered", async () => {
+        localStorage.removeItem(KEY);
+        vi.resetModules();
+        const first = await import("./settings.svelte");
+        expect(first.settingsState.decodeBlurhash).toBe(true);
+        first.setDecodeBlurhash(false);
+        expect(first.settingsState.decodeBlurhash).toBe(false);
+        vi.resetModules();
+        const second = await import("./settings.svelte");
+        expect(second.settingsState.decodeBlurhash).toBe(false);
+    });
+});
+
 const ENCRYPT_DMS_KEY = "settings:encryptNewDms";
 // Distinct from the SCOPED_USER above (R7's link-preview suite): both suites
 // landed in this file from different branches and each asserts on its own

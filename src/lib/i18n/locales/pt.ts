@@ -1441,10 +1441,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen": "Ajustar imagens à tela",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Amplia imagens pequenas no visualizador",
+    "messagesMediaSettings.blurredPreviews": "Pré-visualizações desfocadas",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Mostra uma versão desfocada da imagem enquanto ela carrega, quando o aplicativo do remetente a incluiu.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Vídeo do YouTube",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Carregar isso contata o site que o hospeda, o que revela seu endereço IP",
     "linkPreview.loadPreviewMedia": "Carregar mídia da prévia",
@@ -1823,6 +1827,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Enviando # anexo…} other {Enviando # anexos…}}",
     "messageInput.cancelSendingAttachments": "Cancelar envio",
+    "attachmentSend.failedIn":
+        "Os anexos para {room} não foram enviados. Eles voltaram para a caixa de mensagem dessa conversa.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Ver perfil",
@@ -2396,6 +2402,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "Na fila",
     "outboxStrip.sending": "Enviando…",
     "outboxStrip.failed": "Falhou",
+    "outboxStrip.sendNow": "Enviar agora",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Escolha um emoji de status",
@@ -2590,7 +2597,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Remetentes com figurinhas ocultas",
     "privacySafetySettings.all": "Tudo",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Também carregar incorporações do YouTube, X/Twitter e GIFs diretamente desses sites",
+        "Também carregar incorporações do YouTube, X/Twitter, Bluesky e GIFs diretamente desses sites",
     "privacySafetySettings.homeserverOnly": "Somente servidor doméstico",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Carregar somente a mídia de prévia fornecida pelo seu próprio servidor doméstico",
@@ -4198,6 +4205,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Seu vídeo é codificado por software, o que consome CPU e pode descartar quadros sob carga. Configurações > Depuração mostra se a codificação de vídeo por hardware está disponível (video_encode em Status dos recursos).",
     "callStats.cpuLimitHint":
         "O codificador de vídeo está reduzindo a qualidade porque a CPU não dá conta.",
+    "callStats.micTitle": "Seu microfone",
+    "callStats.micFilter": "Supressão de ruído",
+    "callStats.micSpeed": "Velocidade de processamento",
+    "callStats.micSteppedDown":
+        "Este dispositivo era lento demais para a supressão de ruído escolhida. Uma mais leve está em uso.",
+    "callStats.incomingFilterOff":
+        "Este dispositivo era lento demais para filtrar as vozes dos outros. Você as ouve sem filtro.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Reativar microfone",
     "voiceCallPanel.undeafen": "Desensurdecer",
     "voiceCallPanel.deafen": "Ensurdecer",
@@ -4515,6 +4532,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "O anexo criptografado tem uma URL inválida",
     "media.failedToFetchEncryptedAttachment":
         "Falha ao buscar o anexo criptografado: {status}",
+    "media.uploadInterrupted":
+        "O envio foi interrompido. Verifique sua conexão e tente novamente.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

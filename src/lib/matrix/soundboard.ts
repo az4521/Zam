@@ -11,6 +11,7 @@ import { EventTimeline, type MatrixClient, type Room } from "matrix-js-sdk";
 import { matrixClient, ownedClientOrThrow } from "./runtime";
 import type { ClientOwnership } from "$lib/utils/clientGeneration";
 import { getParentSpaceIds } from "./client";
+import { uploadToMediaRepo } from "./mediaUpload";
 import { faststartMp4 } from "$lib/utils/mp4Faststart";
 import { decodeSoundFile, processSoundFile } from "$lib/audio/soundEncode";
 import { measureLoudness, normalizeGain } from "$lib/audio/soundLoudness";
@@ -437,7 +438,7 @@ export async function uploadSoundFile(
     // Listeners stream a clip while it downloads, which an MP4 with its index
     // at the end cannot do: move the index to the front, as for chat videos.
     const upload = isMp4Audio(file) ? await faststartMp4(file) : file;
-    const { content_uri } = await client.uploadContent(upload, {
+    const { content_uri } = await uploadToMediaRepo(client, upload, {
         name: upload.name,
     });
     return {

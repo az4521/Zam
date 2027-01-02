@@ -20,10 +20,12 @@ import {
 } from "matrix-widget-api";
 
 const fakeClient = new EventEmitter();
+/** The client in use, which a test can replace (an account switch). */
+let activeClient = fakeClient;
 
 vi.mock("$lib/matrix/runtime", () => ({
     captureClient: () => ({ client: fakeClient, generation: 1 }),
-    getClient: () => fakeClient,
+    getClient: () => activeClient,
     ownedClient: () => fakeClient,
     // A test can pass another client as the owner (see the backfill cache tests).
     ownedClientOrThrow: (owner?: { client?: unknown }) =>
@@ -42,7 +44,7 @@ vi.mock("$lib/matrix/media", () => ({
 import {
     ZamWidgetDriver,
     clearWidgetHistoryCache,
-    coalescedFetch,
+    clearWidgetStateReads,
     filterStateEvents,
     isSupportedCapability,
     mountWidget,
@@ -174,40 +176,6 @@ describe("filterStateEvents", () => {
     it("treats an empty state key as a real key, not a wildcard", () => {
         const out = filterStateEvents(events, ROOM, "m.room.name", "");
         expect(out.map((e) => e.event_id)).toEqual(["$n"]);
-    });
-});
-
-describe("coalescedFetch", () => {
-    it("shares one fetch between calls inside the window", async () => {
-        let t = 1000;
-        const fetch = vi.fn(async () => "state");
-        const get = coalescedFetch(fetch, 2000, () => t);
-        await expect(get()).resolves.toBe("state");
-        t += 1500;
-        await expect(get()).resolves.toBe("state");
-        expect(fetch).toHaveBeenCalledTimes(1);
-    });
-
-    it("fetches again once the window has passed", async () => {
-        let t = 1000;
-        const fetch = vi.fn(async () => "state");
-        const get = coalescedFetch(fetch, 2000, () => t);
-        await get();
-        t += 2000;
-        await get();
-        expect(fetch).toHaveBeenCalledTimes(2);
-    });
-
-    it("forgets a failed fetch so the next call retries", async () => {
-        const t = 1000;
-        const fetch = vi
-            .fn<() => Promise<string>>()
-            .mockRejectedValueOnce(new Error("offline"))
-            .mockResolvedValueOnce("state");
-        const get = coalescedFetch(fetch, 2000, () => t);
-        await expect(get()).rejects.toThrow("offline");
-        await expect(get()).resolves.toBe("state");
-        expect(fetch).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -625,6 +593,7 @@ describe("ZamWidgetDriver across rooms", () => {
     }
 
     beforeEach(() => {
+        clearWidgetStateReads();
         timelines.clear();
         stateByRoom.clear();
         fake.getRooms = () =>
@@ -647,12 +616,16 @@ describe("ZamWidgetDriver across rooms", () => {
     });
 
     afterEach(() => {
+        activeClient = fakeClient;
+        vi.useRealTimers();
         for (const k of [
             "getRooms",
             "getRoom",
             "roomState",
             "sendEvent",
+            "sendStateEvent",
             "redactEvent",
+            "http",
         ])
             delete fake[k];
     });
@@ -822,6 +795,145 @@ describe("ZamWidgetDriver across rooms", () => {
             [ROOM, OTHER],
         );
         expect(one).toHaveLength(1);
+    });
+
+    /** A server with the filtered request: ROOM holds its create event and a board. */
+    function answerFiltered() {
+        const board = { title: "first" };
+        const authedRequest = vi.fn(async () => ({
+            pos: "1",
+            rooms: {
+                [ROOM]: {
+                    required_state: [
+                        { type: "m.room.create", state_key: "", content: {} },
+                        {
+                            type: "net.nordeck.whiteboard",
+                            state_key: "board",
+                            event_id: "$s",
+                            content: { ...board },
+                        },
+                    ],
+                },
+            },
+        }));
+        fake.http = { authedRequest };
+        return { authedRequest, board };
+    }
+
+    it("reads widget state with one filtered request", async () => {
+        const { authedRequest } = answerFiltered();
+        const d = driver();
+        const [boards, one, none] = await Promise.all([
+            d.readRoomState(ROOM, "net.nordeck.whiteboard", undefined),
+            d.readRoomState(ROOM, "net.nordeck.whiteboard", "board"),
+            d.readRoomState(ROOM, "m.room.topic", undefined),
+        ]);
+        expect(boards.map((e) => [e.room_id, e.event_id])).toEqual([
+            [ROOM, "$s"],
+        ]);
+        expect(one).toEqual(boards);
+        expect(none).toEqual([]);
+        expect(fake.roomState).not.toHaveBeenCalled();
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+        expect(authedRequest).toHaveBeenCalledWith(
+            Method.Post,
+            "/sync",
+            { timeout: 0 },
+            {
+                conn_id: "zam-widget-state",
+                lists: {},
+                room_subscriptions: {
+                    [ROOM]: {
+                        timeline_limit: 0,
+                        required_state: [
+                            ["m.room.create", ""],
+                            ["net.nordeck.whiteboard", "*"],
+                            ["m.room.topic", "*"],
+                        ],
+                    },
+                },
+            },
+            {
+                prefix: "/_matrix/client/unstable/org.matrix.simplified_msc3575",
+                localTimeoutMs: 10_000,
+            },
+        );
+    });
+
+    it("shares one reader between the widgets of a client", async () => {
+        const { authedRequest } = answerFiltered();
+        await Promise.all([
+            driver().readRoomState(ROOM, "net.nordeck.whiteboard", undefined),
+            driver().readRoomState(ROOM, "m.room.topic", undefined),
+        ]);
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads back a state event it just sent", async () => {
+        const { authedRequest, board } = answerFiltered();
+        fake.sendStateEvent = vi.fn(async () => {
+            board.title = "second";
+            return { event_id: "$sent" };
+        });
+        const d = driver();
+        const read = () =>
+            d.readRoomState(ROOM, "net.nordeck.whiteboard", "board");
+        expect((await read())[0].content).toEqual({ title: "first" });
+        await d.sendEvent(
+            "net.nordeck.whiteboard",
+            { title: "second" },
+            "board",
+        );
+        expect((await read())[0].content).toEqual({ title: "second" });
+        expect(authedRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it("sends no queued state read once the client was replaced", async () => {
+        const { authedRequest } = answerFiltered();
+        const answer = await authedRequest();
+        authedRequest.mockClear();
+        let release = () => {};
+        authedRequest.mockReturnValueOnce(
+            new Promise((resolve) => (release = () => resolve(answer))),
+        );
+        const d = driver();
+        d.noteNamedRooms([OTHER]);
+        const first = d.readRoomState(
+            ROOM,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        await Promise.resolve();
+        const queued = d.readRoomState(
+            OTHER,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        activeClient = new EventEmitter();
+        release();
+        await Promise.all([first, queued]);
+        expect(authedRequest).toHaveBeenCalledTimes(1);
+        expect(fake.roomState).not.toHaveBeenCalled();
+    });
+
+    it("gives up on a full state download that hangs", async () => {
+        vi.useFakeTimers();
+        stateByRoom.set(ROOM, [
+            { type: "net.nordeck.whiteboard", state_key: "b", content: {} },
+        ]);
+        const download = fake.roomState;
+        fake.roomState = vi.fn(() => new Promise(() => {}));
+        const d = driver();
+        const hung = d.readRoomState(ROOM, "net.nordeck.whiteboard", undefined);
+        await vi.advanceTimersByTimeAsync(180_000);
+        expect(await hung).toEqual([]);
+        fake.roomState = download;
+        const again = await d.readRoomState(
+            ROOM,
+            "net.nordeck.whiteboard",
+            undefined,
+        );
+        expect(again).toHaveLength(1);
     });
 
     it("answers nothing for an uncovered room's state", async () => {
@@ -1314,7 +1426,8 @@ describe("ZamWidgetDriver timeline backfill", () => {
         expect(requested[0].slice(0, 4)).toEqual([
             ROOM,
             "tok1",
-            500,
+            // Two are wanted, and every event of the page is one.
+            100,
             Direction.Backward,
         ]);
     });
@@ -1339,25 +1452,41 @@ describe("ZamWidgetDriver timeline backfill", () => {
         ]);
     });
 
-    it("filters the server request by the requested type, and adds encrypted events in an encrypted room", async () => {
+    it("asks for every type but the frequent plain ones in an encrypted room", async () => {
         encrypted = true;
-        await driver().readRoomTimeline(
-            ROOM,
-            "m.room.message",
-            undefined,
-            undefined,
-            5,
-            undefined,
-        );
-        const filter = requested[0][4] as unknown as {
-            getRoomTimelineFilterComponent(): {
-                toJSON(): { types?: string[] };
-            };
-        };
-        expect(filter.getRoomTimelineFilterComponent().toJSON().types).toEqual([
-            "m.room.message",
-            "m.room.encrypted",
-        ]);
+        const timelineFilter = (call: unknown[]) =>
+            (
+                call[4] as {
+                    getRoomTimelineFilterComponent(): { toJSON(): object };
+                }
+            )
+                .getRoomTimelineFilterComponent()
+                .toJSON();
+        const read = (type: string) =>
+            driver().readRoomTimeline(
+                ROOM,
+                type,
+                undefined,
+                undefined,
+                5,
+                undefined,
+            );
+        await read("m.room.message");
+        expect(timelineFilter(requested[0])).toEqual({
+            not_types: [
+                "m.room.member",
+                "m.reaction",
+                "m.room.redaction",
+                "m.call.member",
+                "org.matrix.msc3401.call.member",
+                "m.room.server_acl",
+            ],
+        });
+        // One of those is asked for by its type.
+        await read("m.reaction");
+        expect(timelineFilter(requested[1])).toEqual({
+            types: ["m.reaction", "m.room.encrypted"],
+        });
     });
 
     it("does not page when the start of the room is already loaded", async () => {
@@ -1437,6 +1566,35 @@ describe("ZamWidgetDriver timeline backfill", () => {
             undefined,
         );
         expect(events.map((e) => e.event_id)).toEqual(["$m2"]);
+    });
+
+    it("leaves out an event that could not be decrypted", async () => {
+        encrypted = true;
+        pages.set("tok1", {
+            chunk: [
+                serverMsg("$enc", 1500, "m.room.encrypted"),
+                serverMsg("$m1", 1400),
+            ],
+        });
+        // As the SDK does it: a message with an error text.
+        fake.decryptEventIfNeeded = vi.fn(async (ev: MatrixEvent) => {
+            Object.assign(ev, {
+                clearEvent: {
+                    type: "m.room.message",
+                    content: { msgtype: "m.bad.encrypted", body: "error" },
+                },
+                _decryptionFailureReason: "UNKNOWN_ERROR",
+            });
+        });
+        const events = await driver().readRoomTimeline(
+            ROOM,
+            "m.room.message",
+            undefined,
+            undefined,
+            5,
+            undefined,
+        );
+        expect(events.map((e) => e.event_id)).toEqual(["$m1", "$m2"]);
     });
 
     it("returns the loaded timeline when the backfill request fails", async () => {
@@ -1754,6 +1912,525 @@ describe("ZamWidgetDriver timeline backfill", () => {
     });
 });
 
+/**
+ * Widget reads against a server with a long history. Each test compares what a
+ * read returns with the whole room: it must be the newest matches, without a
+ * gap.
+ */
+describe("ZamWidgetDriver reads of a long history", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+    const GAME = "moe.crafty.fourinarow";
+
+    interface ModelEvent {
+        id: string;
+        type: string;
+        content: Record<string, unknown>;
+        encrypted: boolean;
+        /** No key for it. */
+        lost?: boolean;
+    }
+
+    /** The room, oldest first. `loaded` of them are in the live timeline. */
+    let history: ModelEvent[];
+    let loaded: number;
+    /** The most events the server sends in one page. */
+    let pageCap: number;
+    /** The `from` and `limit` of every request. */
+    let requests: { from: string; limit: number; filter: object }[];
+    /** The events that were tried without a key. */
+    let undecryptable: Set<MatrixEvent>;
+    /** Runs before the server answers. */
+    let onRequest: () => Promise<void> | void;
+
+    function raw(i: number) {
+        const e = history[i];
+        return {
+            event_id: e.id,
+            room_id: ROOM,
+            sender: "@me:example.org",
+            origin_server_ts: 1000 + i,
+            ...(e.type === "m.room.encryption" && { state_key: "" }),
+            ...(e.encrypted
+                ? { type: "m.room.encrypted", content: { ciphertext: e.id } }
+                : { type: e.type, content: e.content }),
+        };
+    }
+
+    function text(id: string, msgtype = "m.text"): ModelEvent {
+        return {
+            id,
+            type: "m.room.message",
+            content: { msgtype, body: id },
+            encrypted: true,
+        };
+    }
+
+    function game(id: string): ModelEvent {
+        return { id, type: GAME, content: { id }, encrypted: true };
+    }
+
+    /** `count` events of which every tenth is a game move, the rest text. */
+    function chatWithGames(count: number): ModelEvent[] {
+        return Array.from({ length: count }, (_, i) =>
+            i % 10 === 0 ? game(`$g${i}`) : text(`$t${i}`),
+        );
+    }
+
+    function matches(
+        type: string,
+        opts: { msgtype?: string; limit?: number; since?: string } = {},
+    ): string[] {
+        const after = opts.since
+            ? history.findIndex((e) => e.id === opts.since) + 1
+            : 0;
+        const ids = history
+            .slice(after)
+            .filter(
+                (e) =>
+                    e.type === type &&
+                    !e.lost &&
+                    (!opts.msgtype || e.content.msgtype === opts.msgtype),
+            )
+            .map((e) => e.id);
+        return opts.limit ? ids.slice(-opts.limit) : ids;
+    }
+
+    async function read(
+        type: string,
+        opts: { msgtype?: string; limit?: number; since?: string } = {},
+    ): Promise<string[]> {
+        const driver = new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: undefined as never,
+            canUseRoom: () => false,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+        const events = await driver.readRoomTimeline(
+            ROOM,
+            type,
+            opts.msgtype,
+            undefined,
+            opts.limit ?? 0,
+            opts.since,
+        );
+        return events.map((e) => e.event_id);
+    }
+
+    /** What a read returned is the end of the full list. */
+    function expectNewest(got: string[], all: string[]) {
+        expect(got.length).toBeLessThanOrEqual(all.length);
+        expect(got).toEqual(all.slice(all.length - got.length));
+    }
+
+    beforeEach(() => {
+        clearWidgetHistoryCache();
+        history = [];
+        loaded = 20;
+        pageCap = 1000;
+        requests = [];
+        undecryptable = new Set();
+        onRequest = () => {};
+        const byId = new Map<string, ModelEvent>();
+        const live = new Map<string, MatrixEvent>();
+        const liveEvent = (i: number) => {
+            const e = history[i];
+            let ev = live.get(e.id);
+            if (!ev) {
+                ev = new MatrixEvent({
+                    ...raw(i),
+                    type: e.type,
+                    content: e.content,
+                } as never);
+                if (e.lost)
+                    Object.assign(ev, {
+                        _decryptionFailureReason: "UNKNOWN_ERROR",
+                    });
+                live.set(e.id, ev);
+            }
+            return ev;
+        };
+        fake.getRoom = () => ({
+            roomId: ROOM,
+            getLiveTimeline: () => ({
+                getEvents: () =>
+                    Array.from({ length: loaded }, (_, i) =>
+                        liveEvent(history.length - loaded + i),
+                    ),
+                // A token names the position below which the page starts.
+                getPaginationToken: () => String(history.length - loaded),
+            }),
+        });
+        fake.getUserId = () => "@me:example.org";
+        fake.isRoomEncrypted = () => true;
+        fake.getEventMapper = () => (r: object) => new MatrixEvent(r as never);
+        // Plain functions: a mock would keep every event of every call.
+        fake.decryptEventIfNeeded = async (ev: MatrixEvent) => {
+            if (!ev.shouldAttemptDecryption()) return;
+            const id = ev.getId()!;
+            if (!byId.has(id)) for (const e of history) byId.set(e.id, e);
+            const e = byId.get(id)!;
+            if (e.lost) undecryptable.add(ev);
+            Object.assign(
+                ev,
+                e.lost
+                    ? {
+                          clearEvent: {
+                              type: "m.room.message",
+                              content: { msgtype: "m.bad.encrypted" },
+                          },
+                          _decryptionFailureReason: "UNKNOWN_ERROR",
+                      }
+                    : {
+                          clearEvent: { type: e.type, content: e.content },
+                          _decryptionFailureReason: null,
+                      },
+            );
+        };
+        fake.createMessagesRequest = async (
+            _roomId: string,
+            from: string,
+            limit: number,
+            _dir: unknown,
+            filter: {
+                getRoomTimelineFilterComponent(): { toJSON(): object };
+            },
+        ) => {
+            const f = filter.getRoomTimelineFilterComponent().toJSON() as {
+                types?: string[];
+                not_types?: string[];
+            };
+            requests.push({ from, limit, filter: f });
+            await onRequest();
+            const chunk: object[] = [];
+            let i = Number(from) - 1;
+            for (; i >= 0 && chunk.length < Math.min(limit, pageCap); i--) {
+                const r = raw(i);
+                if (f.types && !f.types.includes(r.type)) continue;
+                if (f.not_types?.includes(r.type)) continue;
+                chunk.push(r);
+            }
+            return { chunk, ...(i >= 0 && { end: String(i + 1) }) };
+        };
+    });
+
+    afterEach(() => {
+        for (const k of [
+            "getRoom",
+            "getUserId",
+            "isRoomEncrypted",
+            "getEventMapper",
+            "decryptEventIfNeeded",
+            "createMessagesRequest",
+        ])
+            delete fake[k];
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    /** Freezes the clock, so that a slow machine cannot spend the 6 s budget. */
+    function freezeClock() {
+        vi.useFakeTimers({ toFake: ["Date"] });
+    }
+
+    it.each([1000, 100])(
+        "finds all 5,000 events in 50,000 after at most five reads when a page holds %i",
+        async (cap) => {
+            freezeClock();
+            pageCap = cap;
+            history = chatWithGames(50_000);
+            const all = matches(GAME);
+            let found = 0;
+            for (let i = 0; i < 5; i++) {
+                requests = [];
+                const got = await read(GAME);
+                expectNewest(got, all);
+                expect(got.length).toBeGreaterThanOrEqual(found);
+                expect(requests.length).toBeLessThanOrEqual(
+                    cap === 1000 ? 14 : 125,
+                );
+                found = got.length;
+            }
+            expect(found).toBe(5000);
+
+            // A read of finished history sends one request.
+            requests = [];
+            expect(await read(GAME)).toEqual(all);
+            expect(requests.map((r) => r.limit)).toEqual([100]);
+        },
+        60_000,
+    );
+
+    it("two event types share one download", async () => {
+        freezeClock();
+        history = chatWithGames(8000);
+        for (let i = 0; i < 200; i++)
+            history.splice(i * 30, 0, text(`$i${i}`, "m.image"));
+        expect(await read(GAME)).toEqual(matches(GAME));
+        requests = [];
+        const images = { msgtype: "m.image" };
+        expect(await read("m.room.message", images)).toEqual(
+            matches("m.room.message", images),
+        );
+        expect(requests).toHaveLength(1);
+    });
+
+    it("a room encrypted late skips its plain messages", async () => {
+        freezeClock();
+        history = chatWithGames(50_000);
+        for (const e of history.slice(0, 48_000)) e.encrypted = false;
+        history.splice(48_000, 0, {
+            id: "$encryption",
+            type: "m.room.encryption",
+            content: {},
+            encrypted: false,
+        });
+        expect(await read(GAME)).toEqual(matches(GAME));
+        expect(requests.length).toBeLessThan(15);
+        // Once for each of the two histories.
+        requests = [];
+        expect(await read(GAME)).toEqual(matches(GAME));
+        expect(requests).toHaveLength(2);
+    });
+
+    it("two reads at once do not fetch a page twice", async () => {
+        freezeClock();
+        history = chatWithGames(5000);
+        const [a, b, c] = await Promise.all([
+            read(GAME),
+            read(GAME),
+            read("m.room.message", { limit: 3000 }),
+        ]);
+        expect(a).toEqual(matches(GAME));
+        expect(b).toEqual(matches(GAME));
+        expect(c).toEqual(matches("m.room.message", { limit: 3000 }));
+        const from = requests.map((r) => r.from);
+        expect(new Set(from).size).toBe(from.length);
+    });
+
+    it("9,000 text messages are complete although only part is held", async () => {
+        freezeClock();
+        history = Array.from({ length: 12_000 }, (_, i) =>
+            i % 4 === 0 ? game(`$g${i}`) : text(`$t${i}`),
+        );
+        expect(await read(GAME)).toEqual(matches(GAME));
+        const texts = { msgtype: "m.text" };
+        for (let i = 0; i < 2; i++) {
+            requests = [];
+            expect(await read("m.room.message", texts)).toEqual(
+                matches("m.room.message", texts),
+            );
+            // The newest 7,000 came from the cache.
+            expect(requests.length).toBeLessThanOrEqual(5);
+        }
+        // The games are still held.
+        requests = [];
+        expect(await read(GAME)).toEqual(matches(GAME));
+        expect(requests).toHaveLength(1);
+    });
+
+    it("returns nothing older than since when the cache has dropped that event", async () => {
+        freezeClock();
+        history = Array.from({ length: 12_000 }, (_, i) =>
+            i % 4 === 0 ? game(`$g${i}`) : text(`$t${i}`),
+        );
+        await read(GAME);
+        for (const since of ["$t1001", "$t9001", "$g1000", "$g9000"])
+            expect(await read(GAME, { since })).toEqual(
+                matches(GAME, { since }),
+            );
+    });
+
+    it("finds games in a room with many undecryptable messages in one request", async () => {
+        freezeClock();
+        history = chatWithGames(12_000);
+        for (const e of history) if (e.type !== GAME) e.lost = true;
+        expect(await read(GAME)).toEqual(matches(GAME));
+        requests = [];
+        expect(await read(GAME)).toEqual(matches(GAME));
+        expect(requests).toHaveLength(1);
+        expect(await read("m.room.message")).toEqual([]);
+    });
+
+    it("finds events whose keys arrive late, held or dropped", async () => {
+        freezeClock();
+        history = chatWithGames(12_000);
+        const keysFor = (part: ModelEvent[]) => {
+            for (const e of part) e.lost = false;
+            // As the SDK does it: it decrypts the events it could not before.
+            for (const ev of undecryptable) {
+                const e = history.find((h) => h.id === ev.getId())!;
+                if (!e.lost)
+                    Object.assign(ev, {
+                        clearEvent: { type: e.type, content: e.content },
+                        _decryptionFailureReason: null,
+                    });
+            }
+        };
+        for (const e of history.slice(0, 11_900)) e.lost = true;
+        await read(GAME);
+        expect(await read(GAME)).toEqual(matches(GAME));
+        // Only for events the cache has dropped.
+        keysFor(history.slice(0, 1000));
+        expect(await read(GAME)).toEqual(matches(GAME));
+        // For all, while a read waits for the server.
+        onRequest = () => keysFor(history);
+        await read(GAME);
+        onRequest = () => {};
+        expect(await read(GAME)).toEqual(matches(GAME));
+    }, 60_000);
+
+    it("starts over when more new events came than one read can get", async () => {
+        freezeClock();
+        history = chatWithGames(20_000);
+        await read(GAME);
+        expect(await read(GAME)).toEqual(matches(GAME));
+        for (const e of chatWithGames(14_000))
+            history.push({ ...e, id: `${e.id}-new` });
+        for (let i = 0; i < 3; i++)
+            expectNewest(await read(GAME), matches(GAME));
+        expect(await read(GAME)).toEqual(matches(GAME));
+    });
+
+    it("keeps the cache when one slow read does not reach it", async () => {
+        freezeClock();
+        vi.setSystemTime(1_000_000);
+        history = chatWithGames(5000);
+        expect(await read(GAME)).toEqual(matches(GAME));
+        for (const e of chatWithGames(150))
+            history.push({ ...e, id: `${e.id}-new` });
+        // One answer takes nearly the whole budget, and decryption the rest.
+        const decrypt = fake.decryptEventIfNeeded as (
+            ev: MatrixEvent,
+        ) => Promise<void>;
+        onRequest = () => void vi.setSystemTime(Date.now() + 5900);
+        fake.decryptEventIfNeeded = async (ev: MatrixEvent) => {
+            await decrypt(ev);
+            vi.setSystemTime(Date.now() + 10);
+        };
+        expectNewest(await read(GAME), matches(GAME));
+        onRequest = () => {};
+        fake.decryptEventIfNeeded = decrypt;
+        requests = [];
+        expect(await read(GAME)).toEqual(matches(GAME));
+        expect(requests).toHaveLength(2);
+    });
+
+    it("a message redacted during the read stays redacted", async () => {
+        freezeClock();
+        history = chatWithGames(5000);
+        const target = history[4900].id;
+        onRequest = () => {
+            if (requests.length !== 3) return;
+            fakeClient.emit(
+                ClientEvent.Event,
+                new MatrixEvent({
+                    type: "m.room.redaction",
+                    event_id: "$redaction",
+                    room_id: ROOM,
+                    sender: "@me:example.org",
+                    origin_server_ts: 9000,
+                    redacts: target,
+                    content: {},
+                }),
+            );
+        };
+        const rest = matches(GAME).filter((id) => id !== target);
+        expect(await read(GAME)).toEqual(rest);
+        expect(await read(GAME)).toEqual(rest);
+    });
+
+    it("a request that hangs does not block the next read for more than 10 s", async () => {
+        vi.useFakeTimers();
+        history = chatWithGames(3000);
+        onRequest = () => new Promise(() => {});
+        void read(GAME);
+        await vi.advanceTimersByTimeAsync(5000);
+        onRequest = () => {};
+        const next = read(GAME);
+        let done = false;
+        void next.then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(4900);
+        expect(done).toBe(false);
+        await vi.advanceTimersByTimeAsync(200);
+        expect(await next).toEqual(matches(GAME));
+    });
+
+    it("keeps what it read before a request failed", async () => {
+        freezeClock();
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        history = chatWithGames(5000);
+        onRequest = () => {
+            if (requests.length === 3) throw new Error("boom");
+        };
+        const got = await read(GAME);
+        expect(got.length).toBe(152);
+        expectNewest(got, matches(GAME));
+        requests = [];
+        onRequest = () => {};
+        expect(await read(GAME)).toEqual(matches(GAME));
+        // The rest only: the check of the top, and the pages below.
+        expect(requests).toHaveLength(5);
+    });
+
+    it("does not show events below one it had no time to decrypt", async () => {
+        freezeClock();
+        vi.setSystemTime(1_000_000);
+        history = chatWithGames(2000);
+        expect(await read(GAME)).toEqual(matches(GAME));
+        for (let i = 2000; i < 2060; i++) history.push(game(`$g${i}`));
+        // The answer comes when the budget is spent.
+        onRequest = () => void vi.setSystemTime(Date.now() + 7000);
+        expectNewest(await read(GAME), matches(GAME));
+        onRequest = () => {};
+        expect(await read(GAME)).toEqual(matches(GAME));
+    });
+
+    it("stays complete while the room grows and reads of all kinds mix", async () => {
+        freezeClock();
+        // A fixed sequence of pseudo-random numbers.
+        let seed = 7;
+        const rnd = (n: number) => {
+            seed = (seed * 48271) % 2147483647;
+            return seed % n;
+        };
+        let n = 0;
+        const next = (): ModelEvent => {
+            const id = `$${n++}`;
+            const r = rnd(20);
+            if (r < 3) return game(id);
+            if (r === 3) return text(id, "m.image");
+            if (r === 4) return { ...game(id), type: "other.type" };
+            if (r === 5) return { ...game(id), lost: true };
+            return text(id);
+        };
+        history = Array.from({ length: 24_000 }, next);
+        const kinds = [
+            [GAME, undefined],
+            ["other.type", undefined],
+            ["m.room.message", "m.text"],
+            ["m.room.message", "m.image"],
+            ["m.room.message", undefined],
+        ] as const;
+        for (let i = 0; i < 60; i++) {
+            for (let k = rnd(3) * 400; k > 0; k--) history.push(next());
+            // The user scrolls up, or the timeline is trimmed.
+            loaded = [20, 20, 300, 11_000][rnd(4)];
+            const [type, msgtype] = kinds[rnd(kinds.length)];
+            const since = rnd(4) === 0 ? history[rnd(n)].id : undefined;
+            const limit = since ? undefined : [undefined, 50, 2000][rnd(3)];
+            const got = await read(type, { msgtype, since, limit });
+            const all = matches(type, { msgtype, since });
+            expectNewest(got, limit ? all.slice(-limit) : all);
+        }
+        // Finished history: every match, even those the cache dropped.
+        loaded = 20;
+        for (let i = 0; i < 3; i++) await read(GAME);
+        expect(await read(GAME)).toEqual(matches(GAME));
+    }, 60_000);
+});
+
 describe("moe.crafty.read_event through mountWidget", () => {
     const fake = fakeClient as unknown as Record<string, unknown>;
     const rawEvent = {
@@ -1835,6 +2512,31 @@ describe("moe.crafty.read_event through mountWidget", () => {
         expect(reply).not.toHaveProperty("error");
     });
 
+    it("refuses an event that cannot be decrypted", async () => {
+        fake.fetchRoomEvent = vi.fn(async () => ({
+            ...rawEvent,
+            type: "m.room.encrypted",
+        }));
+        // As the SDK does it: a message with an error text.
+        fake.decryptEventIfNeeded = vi.fn(async (ev: MatrixEvent) => {
+            Object.assign(ev, {
+                clearEvent: {
+                    type: "m.room.message",
+                    content: { msgtype: "m.bad.encrypted", body: "error" },
+                },
+                _decryptionFailureReason: "UNKNOWN_ERROR",
+            });
+        });
+        vi.spyOn(
+            ClientWidgetApi.prototype,
+            "canReceiveRoomEvent",
+        ).mockImplementation(() => true);
+        const reply = await readEvent({ event_id: "$game" });
+        expect(reply).toEqual({
+            error: { message: "Cannot read this event" },
+        });
+    });
+
     it("refuses an event type the widget may not receive", async () => {
         vi.spyOn(
             ClientWidgetApi.prototype,
@@ -1856,5 +2558,337 @@ describe("moe.crafty.read_event through mountWidget", () => {
             error: { message: "Cannot read this event" },
         });
         expect(fake.fetchRoomEvent).not.toHaveBeenCalled();
+    });
+});
+
+describe("ZamWidgetDriver readEventRelations", () => {
+    const fake = fakeClient as unknown as Record<string, unknown>;
+    const GAME = "moe.crafty.fourinarow";
+    const ME = "@me:example.org";
+    const THEM = "@them:example.org";
+    /** What each encrypted event decrypts to; an id that is missing fails to decrypt. */
+    let clear: Map<string, { type: string; content: object }>;
+    let encrypted: boolean;
+    let response: { chunk: object[]; next_batch?: string; prev_batch?: string };
+    let loaded: MatrixEvent[];
+    let fetchRelations: ReturnType<typeof vi.fn>;
+    let fetchRoomEvent: ReturnType<typeof vi.fn>;
+    let mapperOptions: unknown[];
+
+    function plain(eventId: string, type: string, sender = ME) {
+        return {
+            type,
+            event_id: eventId,
+            sender,
+            origin_server_ts: 1000,
+            content: {
+                "m.relates_to": { rel_type: "m.reference", event_id: "$root" },
+            } as object,
+        };
+    }
+
+    /** As the server sends it: the relation is readable, the type is not. */
+    function cipher(eventId: string, type: string, sender = ME) {
+        clear.set(eventId, { type, content: { id: eventId } });
+        const raw = plain(eventId, "m.room.encrypted", sender);
+        raw.content = { ...raw.content, ciphertext: "x" };
+        return raw;
+    }
+
+    function driver(owner?: unknown) {
+        return new ZamWidgetDriver({
+            roomId: ROOM,
+            owner: owner as never,
+            canUseRoom: () => false,
+            hasExplicitTimeline: () => false,
+            requestCapabilities: async (r) => r,
+            requestOpenId: async () => false,
+        });
+    }
+
+    beforeEach(() => {
+        clearWidgetHistoryCache();
+        clear = new Map();
+        encrypted = true;
+        response = { chunk: [] };
+        loaded = [];
+        mapperOptions = [];
+        fetchRelations = vi.fn(async () => response);
+        fetchRoomEvent = vi.fn(async () => plain("$root", "m.room.message"));
+        fake.fetchRelations = fetchRelations;
+        fake.fetchRoomEvent = fetchRoomEvent;
+        fake.getRoom = () => ({
+            findEventById: (id: string) => loaded.find((e) => e.getId() === id),
+        });
+        fake.getUserId = () => ME;
+        fake.isRoomEncrypted = () => encrypted;
+        fake.getEventMapper = (options: unknown) => {
+            mapperOptions.push(options);
+            return (raw: object) => new MatrixEvent(raw as never);
+        };
+        // As in the SDK, an event gets its real type some time after the call.
+        fake.decryptEventIfNeeded = vi.fn(async (ev: MatrixEvent) => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const to = clear.get(ev.getId() ?? "");
+            Object.assign(
+                ev,
+                to
+                    ? { clearEvent: to }
+                    : {
+                          clearEvent: {
+                              type: "m.room.message",
+                              content: { msgtype: "m.bad.encrypted" },
+                          },
+                          _decryptionFailureReason: "UNKNOWN_ERROR",
+                      },
+            );
+        });
+    });
+
+    afterEach(() => {
+        for (const k of [
+            "fetchRelations",
+            "fetchRoomEvent",
+            "getRoom",
+            "getUserId",
+            "isRoomEncrypted",
+            "getEventMapper",
+            "decryptEventIfNeeded",
+        ])
+            delete fake[k];
+        vi.restoreAllMocks();
+    });
+
+    it("waits for decryption before answering", async () => {
+        response.chunk = ["$3", "$2", "$1"].map((id) => cipher(id, GAME));
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+        );
+        expect(res.chunk.map((e) => [e.event_id, e.type])).toEqual([
+            ["$3", GAME],
+            ["$2", GAME],
+            ["$1", GAME],
+        ]);
+        for (const e of res.chunk)
+            expect(e).toMatchObject({
+                room_id: ROOM,
+                content: {
+                    "m.relates_to": {
+                        rel_type: "m.reference",
+                        event_id: "$root",
+                    },
+                },
+            });
+        // Re-emitted, these old events would reach the unread counting.
+        expect(mapperOptions).toEqual([{ preventReEmit: true }]);
+    });
+
+    it("answers with the rest when one event cannot be decrypted", async () => {
+        response.chunk = [cipher("$2", GAME), cipher("$1", GAME)];
+        clear.delete("$2");
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+        );
+        expect(res.chunk.map((e) => e.event_id)).toEqual(["$1"]);
+    });
+
+    it("does not fetch the parent event", async () => {
+        response.chunk = [cipher("$1", GAME)];
+        await driver().readEventRelations("$root", undefined, "m.reference");
+        expect(fetchRelations).toHaveBeenCalledTimes(1);
+        expect(fetchRoomEvent).not.toHaveBeenCalled();
+    });
+
+    it("keeps only the asked type in an encrypted room", async () => {
+        response.chunk = [
+            cipher("$4", GAME),
+            cipher("$3", "m.reaction"),
+            // Sent before the room was encrypted.
+            plain("$2", GAME),
+            plain("$1", "m.room.message"),
+        ];
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+            GAME,
+        );
+        expect(fetchRelations.mock.calls[0].slice(0, 4)).toEqual([
+            ROOM,
+            "$root",
+            "m.reference",
+            null,
+        ]);
+        expect(res.chunk.map((e) => e.event_id)).toEqual(["$4", "$2"]);
+    });
+
+    it("lets the server filter by type in a plain room", async () => {
+        encrypted = false;
+        response.chunk = [plain("$2", GAME), plain("$1", GAME)];
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.reference",
+            GAME,
+        );
+        expect(fetchRelations).toHaveBeenCalledWith(
+            ROOM,
+            "$root",
+            "m.reference",
+            GAME,
+            { limit: 100 },
+        );
+        expect(res.chunk.map((e) => e.event_id)).toEqual(["$2", "$1"]);
+    });
+
+    it("passes paging through", async () => {
+        response = { chunk: [], next_batch: "next", prev_batch: "prev" };
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            undefined,
+            undefined,
+            "start",
+            "end",
+            30,
+            "f",
+        );
+        expect(fetchRelations).toHaveBeenCalledWith(ROOM, "$root", null, null, {
+            from: "start",
+            to: "end",
+            limit: 30,
+            dir: Direction.Forward,
+        });
+        expect(res).toEqual({
+            chunk: [],
+            nextBatch: "next",
+            prevBatch: "prev",
+        });
+    });
+
+    it("drops edits by someone other than the author", async () => {
+        response.chunk = [
+            cipher("$forged", "m.room.message", THEM),
+            cipher("$edit", "m.room.message", ME),
+        ];
+        const read = () =>
+            driver().readEventRelations("$root", undefined, "m.replace");
+        expect((await read()).chunk.map((e) => e.event_id)).toEqual(["$edit"]);
+        expect(fetchRoomEvent).toHaveBeenCalledTimes(1);
+
+        // A loaded original needs no request.
+        loaded = [msg(ROOM, "$root")];
+        expect((await read()).chunk.map((e) => e.event_id)).toEqual(["$edit"]);
+        expect(fetchRoomEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns no edits when the author is unknown", async () => {
+        response.chunk = [cipher("$edit", "m.room.message")];
+        fetchRoomEvent.mockResolvedValue({});
+        const res = await driver().readEventRelations(
+            "$root",
+            undefined,
+            "m.replace",
+        );
+        expect(res.chunk).toEqual([]);
+    });
+
+    it("rejects when the account changed during the request", async () => {
+        let current = true;
+        const owner = {
+            get client() {
+                if (!current) throw new Error("client changed");
+                return fakeClient;
+            },
+        };
+        fetchRelations.mockImplementation(async () => {
+            current = false;
+            return response;
+        });
+        await expect(
+            driver(owner).readEventRelations("$root", undefined, "m.reference"),
+        ).rejects.toThrow("client changed");
+    });
+
+    it("rejects when the account changed during decryption", async () => {
+        let current = true;
+        const owner = {
+            get client() {
+                if (!current) throw new Error("client changed");
+                return fakeClient;
+            },
+        };
+        response.chunk = [cipher("$1", GAME)];
+        fake.decryptEventIfNeeded = async () => {
+            current = false;
+        };
+        await expect(
+            driver(owner).readEventRelations("$root", undefined, "m.reference"),
+        ).rejects.toThrow("client changed");
+    });
+
+    it("reaches the widget through ClientWidgetApi", async () => {
+        response.chunk = ["$3", "$2", "$1"].map((id) => cipher(id, GAME));
+        const cap = `org.matrix.msc2762.receive.event:${GAME}`;
+        const iframe = document.createElement("iframe");
+        document.body.appendChild(iframe);
+        const api = new ClientWidgetApi(
+            new Widget({
+                id: "w1",
+                creatorUserId: ME,
+                type: "m.custom",
+                url: "https://widget.example.org/",
+                name: "Test",
+                data: {},
+                waitForIframeLoad: true,
+            }),
+            iframe,
+            driver(),
+        );
+        vi.spyOn(api.transport, "send").mockResolvedValue({});
+        const reply = vi
+            .spyOn(api.transport, "reply")
+            .mockResolvedValue(undefined);
+        const sendFromWidget = (action: string, data: object) =>
+            api.transport.emit(
+                "message",
+                new CustomEvent("message", {
+                    detail: {
+                        api: "fromWidget",
+                        widgetId: "w1",
+                        requestId: `req-${action}`,
+                        action,
+                        data,
+                    },
+                }),
+            );
+        try {
+            const notified = new Promise<void>((resolve) =>
+                api.once("capabilitiesNotified", () => resolve()),
+            );
+            sendFromWidget(
+                WidgetApiFromWidgetAction.MSC2974RenegotiateCapabilities,
+                { capabilities: [cap] },
+            );
+            await notified;
+            reply.mockClear();
+
+            sendFromWidget(WidgetApiFromWidgetAction.MSC3869ReadRelations, {
+                event_id: "$root",
+                rel_type: "m.reference",
+            });
+            await vi.waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
+            const body = reply.mock.calls[0][1] as unknown as {
+                chunk: unknown[];
+            };
+            expect(body.chunk).toHaveLength(3);
+        } finally {
+            api.stop();
+            iframe.remove();
+        }
     });
 });

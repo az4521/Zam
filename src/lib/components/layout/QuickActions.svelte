@@ -461,7 +461,9 @@
         e.preventDefault();
         if (mode === "join-room" && knockSent) close();
         else if (mode === "join-room" && knockOffered) submitKnock();
-        else if (mode !== "create-dm") submit();
+        // No mode: this Enter picked the person in the New DM form, which has
+        // closed by the time the key gets here.
+        else if (mode && mode !== "create-dm") submit();
     }
 
     const dialogTitle = $derived.by(() => {

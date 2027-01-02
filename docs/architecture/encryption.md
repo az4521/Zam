@@ -28,12 +28,18 @@ checks the ciphertext hash before anything is shown; encrypted videos play from 
 or draw the whole photo, so they run in `workers/uploadPrep.worker.ts` (`utils/uploadPrep.ts`); the
 progressive JPEG rewrite has a worker of its own.
 
-**A received photo is shown as a small copy** (`utils/tileImage.ts`), as the server can't make a thumbnail of
-an encrypted file. Making the copy decodes the whole photo: about 50 MB for 12 MP. With the debug setting
-`lowMemoryDecoding` (on by default on iPhones and iPads, off elsewhere) only one is decoded at a time, because
-iOS kills a page that uses too much memory, and kills it again when the reloaded page opens the same room.
-Device limits like this check `onIosDevice()`; `isIos()` is only true in the native app, not in the Home Screen
-web app.
+**A received photo is shown as a small copy** (`utils/tileImage.ts`), in the timeline and among the pins, as the
+server can't make a thumbnail of an encrypted file. Making the copy decodes the whole photo: about 50 MB for
+12 MP. With the debug setting `lowMemoryDecoding` (on by default on iPhones and iPads, off elsewhere) only one
+is decoded at a time, because iOS kills a page that uses too much memory, and kills it again when the reloaded
+page opens the same room. Device limits like this check `onIosDevice()`; `isIos()` is only true in the native
+app, not in the Home Screen web app.
+
+**A large encrypted image shows while it downloads** (`matrix/progressiveImage.ts`, `utils/frameRelay.ts`).
+Partial pictures go to a canvas over the tile and over an open viewer. In the timeline they are decoded for
+the tile's size, in the viewer for the screen's. The canvas stays until the real image behind it can be painted,
+and a kept tile or a sharp sender thumbnail is covered only once every part of the picture has arrived in a first
+version. These pixels are not checked yet: when the hash does not match, `FrameRelay.discard()` blanks them all.
 
 **DM invite previews** (`matrix/invitePreview.ts`, `utils/invitePreview.ts`). An invitee can't read the
 room until they join, so the first message of a draft DM is also sent to their sessions as an

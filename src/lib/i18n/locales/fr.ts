@@ -1308,10 +1308,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen": "Ajuster les images à l'écran",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Agrandir les petites images dans la visionneuse",
+    "messagesMediaSettings.blurredPreviews": "Aperçus flous",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Affiche une version floue de l'image pendant son chargement, si l'application de l'expéditeur en a inclus une.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Vidéo YouTube",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Le charger contacte le site qui l'héberge, ce qui révèle votre adresse IP",
     "linkPreview.loadPreviewMedia": "Charger le média de l'aperçu",
@@ -1691,6 +1695,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Envoi de # pièce jointe…} other {Envoi de # pièces jointes…}}",
     "messageInput.cancelSendingAttachments": "Annuler l'envoi",
+    "attachmentSend.failedIn":
+        "Les pièces jointes pour {room} n'ont pas été envoyées. Elles sont de nouveau dans la zone de saisie de cette discussion.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Voir le profil",
@@ -2263,6 +2269,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "En file d'attente",
     "outboxStrip.sending": "Envoi…",
     "outboxStrip.failed": "Échec",
+    "outboxStrip.sendNow": "Envoyer maintenant",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Choisir un émoji de statut",
@@ -2431,7 +2438,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Expéditeurs d'autocollants masqués",
     "privacySafetySettings.all": "Tous",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Charger aussi les intégrations YouTube, X/Twitter et GIF directement depuis ces sites",
+        "Charger aussi les intégrations YouTube, X/Twitter, Bluesky et GIF directement depuis ces sites",
     "privacySafetySettings.homeserverOnly": "Serveur d'accueil uniquement",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Ne charger que les médias servis par votre propre serveur d'accueil",
@@ -4137,6 +4144,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Votre vidéo est encodée par logiciel, ce qui coûte du processeur et peut perdre des images sous charge. Paramètres > Débogage indique si l'encodage vidéo matériel est disponible (video_encode dans État des fonctionnalités).",
     "callStats.cpuLimitHint":
         "L'encodeur vidéo baisse la qualité car le processeur ne suit pas.",
+    "callStats.micTitle": "Votre micro",
+    "callStats.micFilter": "Suppression du bruit",
+    "callStats.micSpeed": "Vitesse de traitement",
+    "callStats.micSteppedDown":
+        "Cet appareil était trop lent pour la suppression du bruit choisie. Une version plus légère est utilisée.",
+    "callStats.incomingFilterOff":
+        "Cet appareil était trop lent pour filtrer la voix des autres. Vous les entendez sans filtre.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Réactiver le micro",
     "voiceCallPanel.undeafen": "Réactiver le son",
     "voiceCallPanel.deafen": "Couper le son",
@@ -4485,6 +4502,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "La pièce jointe chiffrée a une URL invalide",
     "media.failedToFetchEncryptedAttachment":
         "Impossible de récupérer la pièce jointe chiffrée : {status}",
+    "media.uploadInterrupted":
+        "L'envoi a été interrompu. Vérifiez votre connexion et réessayez.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

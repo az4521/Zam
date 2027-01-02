@@ -34,6 +34,15 @@ their associated data (coordinates, target room) local, set just before calling 
 `close` function you pass is what resets that local data, so dismissal works no matter who
 triggered it.
 
+**Loading views.** Settings, room settings and the side panels are fetched when they first open. Their
+loaders are in `components/layout/viewLoaders.ts`. A button that opens one of them starts the load early
+with `use:jumpIntent={() => warmView(loadX)}`: when a mouse or pen rests on it or presses it, and never on a
+metered connection. A new view with a button needs both.
+
+**Lists that load more.** `utils/loadAhead.ts` says how far before its end a list loads its next part. An
+`IntersectionObserver` needs the element that scrolls as its `root`, or its margin does nothing. `onceNear` and
+`observeShared` take care of that.
+
 ## Phone and desktop layout
 
 `interfaceState.isMobile` (narrow screen) decides the layout and `isTouchscreen` decides the input.
@@ -207,7 +216,8 @@ upload form turns a short video into an animated image (`packImageFile`).
 Emoji of every other joined room's packs are not in the pickers, but the composer's `:name` suggestions and a typed
 `:shortcode:` find them (`getCustomEmojis`). As a shortcode is resolved by name, they never take one that a
 listed pack or a standard emoji has (`utils/otherPacks.ts`). Sending one, or adding it in an edit, enables its
-pack for all rooms, with a toast that can undo it (`stores/packAutoEnable.ts`).
+pack for all rooms, with a toast that can undo it (`stores/packAutoEnable.ts`). Building that list walks every
+joined room, so what runs per key or per message reads `getCustomEmojiIndex`, which keeps it until `roomsTick` moves.
 
 Recently used emoji are the spec's `m.recent_emoji` (`stores/recentEmoji.svelte.ts`), shared with other clients:
 custom emoji are entries with their mxc URL, and entries we don't understand are kept. Zam's older

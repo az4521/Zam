@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     BROKEN_IMAGE_ATTR,
+    CANCEL_MARGIN,
     cancelOffscreenImage,
+    onceNear,
 } from "./cancelOffscreenImage";
 
 const SRC = "https://hs.example/_matrix/media/x";
@@ -60,5 +62,56 @@ describe("cancelOffscreenImage: broken-image flag", () => {
         cancelOffscreenImage(img, SRC).destroy();
         img.dispatchEvent(new Event("error"));
         expect(img.hasAttribute(BROKEN_IMAGE_ATTR)).toBe(false);
+    });
+});
+
+describe("onceNear", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        document.body.replaceChildren();
+    });
+
+    /** Runs onceNear on a node inside a scroller and returns the options of
+     *  the observer it made. */
+    function observerOptions(margin?: string) {
+        const made: IntersectionObserverInit[] = [];
+        vi.stubGlobal(
+            "IntersectionObserver",
+            class {
+                constructor(
+                    _cb: IntersectionObserverCallback,
+                    options: IntersectionObserverInit,
+                ) {
+                    made.push(options);
+                }
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            },
+        );
+        vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
+            run();
+            return 0;
+        });
+        const scroller = document.createElement("div");
+        scroller.style.overflowY = "auto";
+        const node = document.createElement("div");
+        scroller.append(node);
+        document.body.append(scroller);
+        const stop = onceNear(node, () => {}, margin);
+        stop();
+        return { scroller, made };
+    }
+
+    it("measures a given margin from the element that scrolls", () => {
+        const { scroller, made } = observerOptions("150% 0px");
+        expect(made).toHaveLength(1);
+        expect(made[0].root).toBe(scroller);
+        expect(made[0].rootMargin).toBe("150% 0px");
+    });
+
+    it("keeps the cancel margin when none is given", () => {
+        const { made } = observerOptions();
+        expect(made[0].rootMargin).toBe(CANCEL_MARGIN);
     });
 });

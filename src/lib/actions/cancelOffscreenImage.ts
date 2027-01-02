@@ -204,12 +204,16 @@ function brokenImageFlag(node: HTMLImageElement) {
 }
 
 /**
- * Run `onNear` once, when `node` first comes within the cancel margin of its
- * scroller (immediately where there is no IntersectionObserver). Returns a
+ * Run `onNear` once, when `node` first comes within `margin` of its scroller
+ * (immediately where there is no IntersectionObserver). Returns a
  * stop function that also prevents the call if it has not happened yet.
  * Used to hold a row's network requests until the row is actually near.
  */
-export function onceNear(node: Element, onNear: () => void): () => void {
+export function onceNear(
+    node: Element,
+    onNear: () => void,
+    margin = CANCEL_MARGIN,
+): () => void {
     if (typeof IntersectionObserver !== "function") {
         onNear();
         return () => {};
@@ -217,7 +221,7 @@ export function onceNear(node: Element, onNear: () => void): () => void {
     let done = false;
     let release: (() => void) | undefined;
     // An observer may report synchronously, before `release` exists.
-    release = observeInScroller(node, CANCEL_MARGIN, (entry) => {
+    release = observeInScroller(node, margin, (entry) => {
         if (done || !entry.isIntersecting) return;
         done = true;
         release?.();

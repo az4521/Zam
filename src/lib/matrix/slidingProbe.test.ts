@@ -1,3 +1,4 @@
+import { createClient } from "matrix-js-sdk";
 import { describe, expect, it } from "vitest";
 import {
     probeOutcome,
@@ -58,12 +59,30 @@ describe("startSlidingProbe / takeSlidingProbe", () => {
         expect(c.calls[0]).toEqual([
             {
                 lists: {},
-                timeout: 0,
+                timeout: 1,
                 clientTimeout: 10000,
                 conn_id: "zam-probe",
             },
             "https://hs.example",
         ]);
+    });
+
+    it("the probe's URL carries a timeout with the real SDK client", async () => {
+        const urls: URL[] = [];
+        const client = createClient({
+            baseUrl: "https://hs.example",
+            userId: "@me:hs.example",
+            accessToken: "token",
+            fetchFn: async (input) => {
+                urls.push(new URL(String(input)));
+                return new Response("{}", {
+                    headers: { "content-type": "application/json" },
+                });
+            },
+        });
+        expect(await startSlidingProbe(client)).toEqual({ kind: "ok" });
+        expect(urls).toHaveLength(1);
+        expect(urls[0].searchParams.get("timeout")).toBe("1");
     });
 
     it("hands the probe out once per client", async () => {

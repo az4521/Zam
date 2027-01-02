@@ -18,51 +18,56 @@
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
     import { bootMark } from "$lib/utils/bootTiming";
-    // Modal-only components are fetched on first open. The promise is cached
-    // so reopening does not re-enter the loader; a failed load is retried.
-    function lazy<T>(load: () => Promise<T>): () => Promise<T> {
-        let pending: Promise<T> | null = null;
-        return () =>
-            (pending ??= load().catch((e) => {
-                pending = null;
-                throw e;
-            }));
-    }
+    import {
+        forgetLaunchPicture,
+        launchPageReady,
+        launchPictureAvailable,
+        setLaunchPictureAllowed,
+        startLaunchPicture,
+    } from "$lib/launchPicture";
+    import {
+        firstScreenShown,
+        launchPictureAllowed,
+    } from "$lib/utils/launchPicture";
+    import { lazyOnce } from "$lib/utils/lazyOnce";
+    import {
+        loadAppSettings,
+        loadInboxPanel,
+        loadMessageSearchPanel,
+        loadRoomlessNotifications,
+        loadRoomSettings,
+    } from "$lib/components/layout/viewLoaders";
 
-    const loadAppSettings = lazy(
-        () => import("$lib/components/layout/AppSettings.svelte"),
-    );
-    const loadRoomSettings = lazy(
-        () => import("$lib/components/layout/RoomSettings.svelte"),
-    );
-    const loadVerificationModal = lazy(
+    // Modal-only components are fetched on first open. Those that open from a
+    // button that loads them ahead are in viewLoaders.ts.
+    const loadVerificationModal = lazyOnce(
         () => import("$lib/components/layout/VerificationModal.svelte"),
     );
-    const loadEncryptionSetupDialog = lazy(
+    const loadEncryptionSetupDialog = lazyOnce(
         () => import("$lib/components/layout/EncryptionSetupDialog.svelte"),
     );
-    const loadInviteModal = lazy(
+    const loadInviteModal = lazyOnce(
         () => import("$lib/components/layout/InviteModal.svelte"),
     );
-    const loadCreatePollDialog = lazy(
+    const loadCreatePollDialog = lazyOnce(
         () => import("$lib/components/messages/CreatePollDialog.svelte"),
     );
-    const loadCreatePackImageDialog = lazy(
+    const loadCreatePackImageDialog = lazyOnce(
         () => import("$lib/components/layout/CreatePackImageDialog.svelte"),
     );
-    const loadGameInviteDialog = lazy(
+    const loadGameInviteDialog = lazyOnce(
         () => import("$lib/components/messages/GameInviteDialog.svelte"),
     );
-    const loadShareLocationDialog = lazy(
+    const loadShareLocationDialog = lazyOnce(
         () => import("$lib/components/messages/ShareLocationDialog.svelte"),
     );
-    const loadShareTargetSheet = lazy(
+    const loadShareTargetSheet = lazyOnce(
         () => import("$lib/components/messages/ShareTargetSheet.svelte"),
     );
-    const loadAddWidgetDialog = lazy(
+    const loadAddWidgetDialog = lazyOnce(
         () => import("$lib/components/layout/AddWidgetDialog.svelte"),
     );
-    const loadWidgetLaunchAddDialog = lazy(
+    const loadWidgetLaunchAddDialog = lazyOnce(
         () => import("$lib/components/layout/WidgetLaunchAddDialog.svelte"),
     );
     // After a widget is added, show the widgets panel so the new one is visible.
@@ -71,40 +76,31 @@
         if (interfaceState.sidebar !== "widgets")
             openSidebar("widgets", () => {});
     }
-    const loadWhatsNewModal = lazy(
+    const loadWhatsNewModal = lazyOnce(
         () => import("$lib/components/layout/WhatsNewModal.svelte"),
     );
-    const loadDraftDmView = lazy(
+    const loadDraftDmView = lazyOnce(
         () => import("$lib/components/layout/DraftDmView.svelte"),
     );
-    const loadCallView = lazy(
+    const loadCallView = lazyOnce(
         () => import("$lib/components/layout/CallView.svelte"),
     );
-    const loadMessageSearchPanel = lazy(
-        () => import("$lib/components/layout/MessageSearchPanel.svelte"),
-    );
-    const loadInboxPanel = lazy(
-        () => import("$lib/components/layout/InboxPanel.svelte"),
-    );
-    const loadSpaceLandingPanel = lazy(
+    const loadSpaceLandingPanel = lazyOnce(
         () => import("./SpaceLandingPanel.svelte"),
     );
-    const loadRoomlessNotifications = lazy(
-        () => import("./RoomlessNotifications.svelte"),
-    );
-    const loadHomeLandingPanel = lazy(
+    const loadHomeLandingPanel = lazyOnce(
         () => import("./HomeLandingPanel.svelte"),
     );
-    const loadQuickSwitcher = lazy(
+    const loadQuickSwitcher = lazyOnce(
         () => import("$lib/components/layout/QuickSwitcher.svelte"),
     );
-    const loadKeyboardShortcutsDialog = lazy(
+    const loadKeyboardShortcutsDialog = lazyOnce(
         () => import("$lib/components/keybinds/KeyboardShortcutsDialog.svelte"),
     );
-    const loadPluginPopoverHost = lazy(
+    const loadPluginPopoverHost = lazyOnce(
         () => import("$lib/components/plugins/PluginPopoverHost.svelte"),
     );
-    const loadCallPipOverlay = lazy(
+    const loadCallPipOverlay = lazyOnce(
         () => import("$lib/components/layout/CallPipOverlay.svelte"),
     );
 
@@ -185,6 +181,8 @@
         closeGlobalSearch,
     } from "$lib/stores/interface.svelte";
     import { messageSelection } from "$lib/stores/messageSelection.svelte";
+    import { joinConsentState } from "$lib/stores/joinConsent.svelte";
+    import { meshConsentState } from "$lib/stores/meshConsent.svelte";
     import { inviteDialogState } from "$lib/stores/inviteDialog.svelte";
     import { pollDialogState } from "$lib/stores/pollDialog.svelte";
     import { packImageCreatorState } from "$lib/stores/packImageCreator.svelte";
@@ -203,7 +201,6 @@
         takeQuickReplyStashes,
         deleteQuickReplyStash,
     } from "$lib/utils/notifReplyStash";
-    import { composerInsertText } from "$lib/utils/composerInsert";
     import {
         savePendingRoute,
         takePendingRoute,
@@ -218,11 +215,7 @@
         startInactiveAccountNotifier,
         type AccountNotice,
     } from "$lib/inactiveAccountNotifier";
-    import {
-        getDraft,
-        setDraft,
-        deliverToLiveComposer,
-    } from "$lib/stores/composerDrafts.svelte";
+    import { restoreComposerText } from "$lib/stores/composerDrafts.svelte";
     import { composerThreadKey } from "$lib/utils/threadContent";
     import { initFavourites } from "$lib/stores/favourites.svelte";
     import { initPrivateAccountData } from "$lib/matrix/privateAccountData.svelte";
@@ -2392,23 +2385,15 @@
         };
 
         // Put a notification reply that could not be sent back where the user
-        // can see it. The composer open for that draft key (main or thread)
-        // takes it; otherwise it merges into the draft the composer restores
-        // on mount.
+        // can see it: the message box of the room, or of the thread.
         const restoreQuickReplyDraft = (
             roomId: string,
             threadRootId: string | null,
             text: string,
         ) => {
-            const key = threadRootId
-                ? composerThreadKey(roomId, threadRootId)
-                : roomId;
-            if (deliverToLiveComposer(key, text)) return;
-            const existing = getDraft(key);
-            setDraft(
-                key,
-                composerInsertText(existing?.text ?? "", text),
-                new Map(existing?.mentions ?? []),
+            restoreComposerText(
+                threadRootId ? composerThreadKey(roomId, threadRootId) : roomId,
+                text,
             );
         };
 
@@ -3639,6 +3624,62 @@
         };
     });
 
+    // Android: a picture of the last screen covers a cold start until the chat
+    // (or the other first screen) is up. A chat without messages never gets
+    // there, hence the limit.
+    const FIRST_SCREEN_WAIT_MS = 2500;
+    // Until then there is nothing worth a new picture either: a permission
+    // dialog over the fading splash pauses the app, too.
+    let firstScreenUp = $state(false);
+    onMount(() => {
+        if (!launchPictureAvailable()) return;
+        startLaunchPicture();
+        const deadline = performance.now() + FIRST_SCREEN_WAIT_MS;
+        let frame = requestAnimationFrame(function check() {
+            const expectsChat =
+                roomsState.activeRoomId !== null &&
+                interfaceState.callViewRoomId !== roomsState.activeRoomId &&
+                !interfaceState.globalSearchOpen &&
+                !roomsState.showInbox &&
+                !roomsState.draftDm;
+            if (firstScreenShown(expectsChat) || performance.now() > deadline) {
+                firstScreenUp = true;
+                launchPageReady();
+            } else frame = requestAnimationFrame(check);
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            setLaunchPictureAllowed(false);
+        };
+    });
+    $effect(() => {
+        setLaunchPictureAllowed(
+            launchPictureAllowed({
+                shellShown: auth.isAuthenticated && firstScreenUp,
+                modal:
+                    interfaceState.modal !== null ||
+                    showWhatsNew ||
+                    joinConsentState.pending !== null ||
+                    meshConsentState.pending !== null,
+                sheet: interfaceState.sheetClose !== null,
+                subPage: interfaceState.subPageClose !== null,
+                sidebar: interfaceState.sidebar !== null,
+                lightbox: interfaceState.lightboxOpen,
+                debugPanel: interfaceState.debugOpen,
+                call:
+                    interfaceState.callViewRoomId !== null ||
+                    voiceCallState.videoTiles.length > 0 ||
+                    incomingCallsState.ringing.length > 0,
+                verification:
+                    verificationState.active !== null ||
+                    verificationState.incoming.length > 0,
+                encryptionSetup: onboardingState.encryptionSetupOpen,
+                messageSelection: messageSelection.active,
+                streamerMode: settingsState.streamerMode,
+            }),
+        );
+    });
+
     // Update rooms list and fetch full hierarchy when selected space changes
     $effect(() => {
         const spaceId = roomsState.activeSpaceId; // only dependency we want
@@ -3669,6 +3710,7 @@
     async function handleLogout() {
         if (loggingOut) return;
         loggingOut = true;
+        forgetLaunchPicture();
         // A live call must not survive logout.
         leaveCall();
         // Take the notifications down FIRST: everything below is bounded by a
@@ -3714,9 +3756,11 @@
         return getLiveRoom(id) ?? getRoom(id);
     });
 
-    // Subtle room-switch fade. A WAAPI opacity animation on the (stable) room-pane
-    // wrapper — NOT a {#key} remount, which would tear down and rebuild MessageArea
-    // on every switch (see the activeRoom-derived comment above). WAAPI is not
+    // Subtle room-switch fade of the call view and the popped-out notice. In the
+    // chat only the messages fade (MessageArea): its header answers the tap at
+    // once. A WAAPI opacity animation on the (stable) room-pane wrapper — NOT a
+    // {#key} remount, which would tear down and rebuild MessageArea on every
+    // switch (see the activeRoom-derived comment above). WAAPI is not
     // suppressed by the app.css reduce-motion rule, so motionOK() is the real gate;
     // it is read inside untrack() so toggling reduce-motion never fires a fade, and
     // .animate() is a DOM call (not an SDK send) so it is safe inside the effect.
@@ -3739,7 +3783,10 @@
         const el = roomPaneEl;
         if (!rid || !el) return;
         untrack(() => {
-            if (!motionOK()) return;
+            const showsCall =
+                interfaceState.callViewRoomId === rid ||
+                (callPopoutState.open && callPopoutState.roomId === rid);
+            if (!showsCall || !motionOK()) return;
             el.animate([{ opacity: 0 }, { opacity: 1 }], {
                 duration: ROOM_FADE_MS,
                 easing: "ease-out",
@@ -3769,9 +3816,9 @@
 
     $effect(() => {
         updateFaviconBadge(notificationCount).catch(() => {});
-        return () => {
-            updateFaviconBadge(0).catch(() => {});
-        };
+    });
+    onMount(() => () => {
+        updateFaviconBadge(0).catch(() => {});
     });
 
     // Desktop tray icon: red dot while there are unread pings.

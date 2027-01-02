@@ -54,6 +54,10 @@
         promise: Promise<string | null>;
     } | null = null;
 
+    // Whom each room was made for. By the time something is sent there the props
+    // may show someone else, or can't be read because the pane is closed.
+    const roomTargets = new Map<string, string>();
+
     const name = $derived(profile.displayName || userId);
 
     // The pane is not remounted when the draft is retargeted to someone else,
@@ -113,6 +117,9 @@
 
     async function ensureDmRoom(): Promise<string | null> {
         const target = userId;
+        // Read now: the pane can be closed while the room is being created.
+        const wantEncrypted = encrypt;
+        const stillOpen = () => roomsState.draftDm?.userId === target;
         if (createdRoom?.userId === target) return createdRoom.roomId;
         if (creatingPromise?.userId === target) return creatingPromise.promise;
         sending = true;
@@ -127,22 +134,23 @@
                 // The room, and the invite, only come into being on first send.
                 const { roomId, followUp } = await createDirectMessage(
                     target,
-                    encrypt,
+                    wantEncrypted,
                 );
                 surfaceFollowUp(followUp);
                 if (
                     shouldWarnPlaintextDmReuse({
                         followUpStatus: followUp.status,
-                        wantEncrypted: encrypt,
+                        wantEncrypted,
                         roomEncrypted: isRoomEncrypted(getRoom(roomId)),
                     })
                 ) {
                     showErrorToast(PLAINTEXT_DM_REUSE_WARNING);
                 }
-                if (userId === target) createdRoom = { userId: target, roomId };
+                if (stillOpen()) createdRoom = { userId: target, roomId };
+                roomTargets.set(roomId, target);
                 return roomId;
             } catch (e) {
-                if (userId === target) {
+                if (stillOpen()) {
                     error = matrixErrorMessage(e, t("draftDm.couldNotStart"));
                     sending = false;
                 }
@@ -159,12 +167,15 @@
         text?: string,
         eventId?: Promise<string | undefined>,
     ) {
-        sending = false;
+        const target = roomTargets.get(roomId);
+        if (!target) return;
         // They can't read the room until they accept the invite, so their Zam
         // gets the text to show on it.
         if (text && eventId)
-            void sendInvitePreview(roomId, userId, text, eventId);
-        if (roomsState.draftDm?.userId === userId) setActiveRoom(roomId);
+            void sendInvitePreview(roomId, target, text, eventId);
+        if (roomsState.draftDm?.userId !== target) return;
+        sending = false;
+        setActiveRoom(roomId);
     }
 
     function onDragOver(e: DragEvent) {

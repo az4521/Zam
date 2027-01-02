@@ -39,6 +39,8 @@ export interface MicTuning {
     feGpu?: boolean;
     /** Try it on an NPU first (MicChainOptions.feNpu). */
     feNpu?: boolean;
+    /** Expect a slow CPU (MicChainOptions.phone). */
+    phone?: boolean;
 }
 
 export const DEFAULT_MIC_TUNING: MicTuning = {

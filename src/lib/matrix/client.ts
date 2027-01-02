@@ -126,8 +126,10 @@ import {
     type JoinPhase,
     type JoinRoomPreview,
 } from "$lib/utils/joinProgress";
+import { prefetchGate } from "$lib/utils/prefetchGate";
 import { ANCHOR_WINDOW_TTL_MS } from "$lib/utils/roomPrefetch";
 import { targetThenRest } from "$lib/utils/jumpHold";
+import type { RawContext } from "$lib/utils/contextPage";
 import {
     BUSY_PRESENCE_FEATURE,
     BUSY_PRESENCE_VALUES,
@@ -281,6 +283,11 @@ import {
 import { BootUnread, type UnreadVerdict } from "$lib/utils/bootUnread";
 import { dmAttentionCount } from "$lib/utils/dmAttention";
 import { otherRoomPacks, packsUsed } from "$lib/utils/otherPacks";
+import {
+    createEmojiIndex,
+    createEmojiIndexCache,
+    type EmojiIndex,
+} from "$lib/utils/emojiIndexCache";
 import { emojiForShortcode } from "$lib/data/emojiShortcodes";
 import { ReceiptsLoaded } from "$lib/utils/receiptsLoaded";
 import {
@@ -456,6 +463,7 @@ import {
 import { PINNED_ROOMS_TYPE, parsePinnedRooms } from "$lib/utils/pinnedRooms";
 import { historyTrimCut } from "$lib/utils/historyTrim";
 import { rebuildLiveTimeline } from "./timelineRebuild";
+import { createDetachedWindow, fillContextTimeline } from "./contextTimeline";
 import {
     tagUpdatesForToggle,
     tagOrderRollback,
@@ -614,6 +622,7 @@ import { deleteProfileCache } from "$lib/matrix/profileCacheStore";
 import { deleteFavouriteStillCache } from "$lib/matrix/favouriteStillStore";
 export { getCachedDeviceDisplayNames };
 import { mxcToHttp, resetMediaUploadSizeLimit, sendFile } from "./media";
+import { mediaUploadsInFlight } from "./mediaUpload";
 import { getCryptoDbName } from "$lib/utils/cryptoStore";
 import { waitForRoomArrival } from "$lib/utils/roomArrival";
 import { createInFlightByKey } from "$lib/utils/inFlightByKey";
@@ -1066,6 +1075,7 @@ async function createAuthenticatedClient(opts: {
     // Every request goes through the usage-limit watch (UsageLimitBanner);
     // a request still in flight from a client replaced since reports nothing.
     resetUsageLimits();
+    prefetchGate.reset();
     const limitOwner = {};
     usageLimitOwner = limitOwner;
     // Sync is sent at high priority (requestLanes.ts) so media never queues it.
@@ -1080,7 +1090,10 @@ async function createAuthenticatedClient(opts: {
             ),
         ),
         (signal, url) => {
-            if (usageLimitOwner === limitOwner) reportUsageLimit(signal, url);
+            if (usageLimitOwner !== limitOwner) return;
+            reportUsageLimit(signal, url);
+            if (signal.kind === "rateLimited")
+                prefetchGate.rateLimited(signal.retryAfterMs, Date.now());
         },
         (url, method) => {
             if (usageLimitOwner === limitOwner) noteUsageOk(url, method);
@@ -1927,6 +1940,8 @@ function retryEngineLostDecryptions(client: MatrixClient): void {
 /** Whether an upload, or a send the server hasn't confirmed, is in flight. */
 export function hasSendsInFlight(): boolean {
     if (!matrixClient) return false;
+    if (mediaUploadsInFlight() > 0) return true;
+    // The SDK's crypto uploads key bundles by itself.
     if (matrixClient.getCurrentUploads().length > 0) return true;
     return matrixClient
         .getRooms()
@@ -4777,20 +4792,29 @@ function ensureThread(room: Room, rootEventId: string): void {
     room.createThread(rootEventId, root, [], true);
 }
 
-export async function sendThreadReply(
+/** The content of a thread reply, ready to send. Plugin transforms have run. */
+export function buildThreadReply(
     roomId: string,
     rootEventId: string,
     text: string,
-    mentions?: { user_ids?: string[]; room?: boolean },
-    formattedText?: string, // NEW: complete formatted_body (md + mentions + emoji), pre-built by caller
-    // Plugin outgoing content transforms: run over the fully-built reply
-    // content (thread relation included), right before the send.
-    transformContent?: (
-        content: Record<string, unknown>,
-    ) => Record<string, unknown>,
-    // A specific thread message this reply quotes (is_falling_back: false).
-    replyToEventId?: string,
-): Promise<void> {
+    {
+        mentions,
+        formattedText,
+        transformContent,
+        replyToEventId,
+    }: {
+        mentions?: { user_ids?: string[]; room?: boolean };
+        /** Complete formatted_body (md + mentions + emoji), pre-built by caller. */
+        formattedText?: string;
+        /** Plugin outgoing content transforms: run over the fully-built reply
+         *  content (thread relation included). */
+        transformContent?: (
+            content: Record<string, unknown>,
+        ) => Record<string, unknown>;
+        /** A specific thread message this reply quotes (is_falling_back: false). */
+        replyToEventId?: string;
+    } = {},
+): Record<string, unknown> {
     if (!matrixClient) throw new Error(t("client.notLoggedIn"));
     const room = matrixClient.getRoom(roomId);
     if (room) ensureThread(room, rootEventId);
@@ -4814,9 +4838,29 @@ export async function sendThreadReply(
     // bundled previews); adding one here first would make it skip them.
     const base = content as unknown as Record<string, unknown>;
     // Theme codes are hidden in sendMaybeHidden, after this transform.
-    const outgoing = transformContent
+    return transformContent
         ? transformContent(base)
         : withUrlPreviewHints(base);
+}
+
+export async function sendThreadReply(
+    roomId: string,
+    rootEventId: string,
+    text: string,
+    mentions?: { user_ids?: string[]; room?: boolean },
+    formattedText?: string,
+    transformContent?: (
+        content: Record<string, unknown>,
+    ) => Record<string, unknown>,
+    replyToEventId?: string,
+): Promise<void> {
+    if (!matrixClient) throw new Error(t("client.notLoggedIn"));
+    const outgoing = buildThreadReply(roomId, rootEventId, text, {
+        mentions,
+        formattedText,
+        transformContent,
+        replyToEventId,
+    });
     // 2-arg form only (⚑2 — the threadId overload mangles $-prefixed strings).
     await sendMaybeHidden(
         matrixClient,
@@ -5853,7 +5897,11 @@ export async function resolveQuickReplyThreadRoot(
         const room = matrixClient?.getRoom(roomId);
         let ev = room ? findEventById(room, eventId) : null;
         if (!ev) {
-            ev = await fetchSingleEvent(roomId, eventId);
+            // An edit never moves a message into or out of a thread, and a
+            // jump waits for this answer.
+            ev = await fetchSingleEvent(roomId, eventId, {
+                newestEdit: "later",
+            });
         }
         if (!ev) return null;
         const wireContent = ev.getWireContent();
@@ -6511,7 +6559,7 @@ export async function getUrlPreview(
         // /media/thumbnail for a video with the ORIGINAL file (200 video/mp4),
         // so the <img>/poster would download the whole video and the element's
         // onerror fires far too late to prevent it. With no poster the preview
-        // renders the <video> itself at preload="metadata", which is cheap.
+        // draws one from the start of the file (videoFrameUrl).
         const videoThumbnailUrl = videoUrl ? imageUrl : undefined;
         const parseDim = (v: unknown): number | undefined => {
             const n = Number(v);
@@ -8889,7 +8937,7 @@ export const DEFAULT_PUSH_RULES: DefaultPushRule[] = [
  * past it. Measured from the moment that write STARTS, so it bounds one
  * write's own run rather than its wait in the line — N consecutively hung
  * writes drain in N x this, never all at once. matrix-js-sdk attaches no abort
- * signal (`localTimeoutMs` is set nowhere in `src`), so a request that never
+ * signal (`localTimeoutMs` is not set for these), so a request that never
  * settles otherwise blocks every later push-rule write until the client is
  * stopped. 30s matches the watchdog `leaveRoom` uses to stop waiting on the
  * same class of hang.
@@ -9971,8 +10019,11 @@ function canHaveEdits(event: MatrixEvent): boolean {
 }
 
 /** Give a message fetched on its own its newest edit. Never rejects. */
-async function applyNewestEdit(event: MatrixEvent): Promise<void> {
-    const owner = captureClient();
+async function applyNewestEdit(
+    event: MatrixEvent,
+    owner: ClientOwnership<MatrixClient>,
+): Promise<void> {
+    if (!ownedClient(owner)) return;
     const room = owner.client.getRoom(event.getRoomId());
     if (!room || !canHaveEdits(event)) return;
     await loadNewestEdit(
@@ -9998,10 +10049,12 @@ async function editFetchedCopy(edit: MatrixEvent): Promise<void> {
 export function fetchSingleEvent(
     roomId: string,
     eventId: string,
-    // Off where the message has only just been sent (a push).
-    opts: { newestEdit?: boolean } = {},
+    // Off where the message has only just been sent (a push). "later" does not
+    // wait for the edit: it is applied to the message when it comes.
+    opts: { newestEdit?: boolean | "later" } = {},
 ): Promise<MatrixEvent | null> {
     if (!matrixClient) return Promise.resolve(null);
+    const owner = captureClient();
     const key = `${roomId}|${eventId}`;
     let promise = singleEventCache.get(key);
     if (promise) {
@@ -10030,10 +10083,12 @@ export function fetchSingleEvent(
             if (opts.newestEdit !== false) {
                 // A slow answer must not hold up the message; the edit is
                 // applied to it when it comes.
-                await Promise.race([
-                    applyNewestEdit(ev),
-                    new Promise((r) => setTimeout(r, SINGLE_EVENT_EDIT_MS)),
-                ]);
+                const edit = applyNewestEdit(ev, owner);
+                if (opts.newestEdit !== "later")
+                    await Promise.race([
+                        edit,
+                        new Promise((r) => setTimeout(r, SINGLE_EVENT_EDIT_MS)),
+                    ]);
             }
             return ev;
         })
@@ -10163,20 +10218,19 @@ export async function createContextWindow(
     windowSize = CONTEXT_WINDOW_SIZE,
 ): Promise<TimelineWindow | null> {
     if (!matrixClient) return null;
+    const owner = captureOwnership(matrixClient, clientGeneration);
     const prefetched = takePrefetchedWindow(room.roomId, eventId, windowSize);
     if (prefetched) {
         const win = await prefetched.catch(() => null);
+        if (!ownedClient(owner)) return null;
         if (win) {
-            const set = windowTimelineSets.get(win);
-            if (set) rememberContextTimelineSet(room.roomId, set);
+            showContextWindow(room, win);
             return win;
         }
     }
     const win = await loadContextWindow(room, eventId, windowSize);
-    if (win) {
-        const set = windowTimelineSets.get(win);
-        if (set) rememberContextTimelineSet(room.roomId, set);
-    }
+    if (!win || !ownedClient(owner)) return null;
+    showContextWindow(room, win);
     return win;
 }
 
@@ -10189,6 +10243,11 @@ const JUMP_TARGET_DECRYPT_TIMEOUT_MS = 10_000;
 /** How long a jump lets the rest of its window decrypt before showing it. */
 const JUMP_REST_DECRYPT_TIMEOUT_MS = 250;
 
+/**
+ * Loads the messages around `eventId` with one `/context` request. Our own
+ * request, because the SDK's (TimelineWindow.load on an event it does not
+ * know) asks for the event alone, and its neighbours then cost a second one.
+ */
 async function loadContextWindow(
     room: Room,
     eventId: string,
@@ -10196,6 +10255,22 @@ async function loadContextWindow(
     targetFirst = false,
 ): Promise<TimelineWindow | null> {
     if (!matrixClient) return null;
+    const owner = captureOwnership(matrixClient, clientGeneration);
+    const { client } = owner;
+    let res: RawContext<Partial<IEvent>>;
+    try {
+        res = await client.http.authedRequest<RawContext<Partial<IEvent>>>(
+            Method.Get,
+            `/rooms/${encodeURIComponent(room.roomId)}/context/${encodeURIComponent(eventId)}`,
+            {
+                limit: String(windowSize),
+                filter: JSON.stringify(Filter.LAZY_LOADING_MESSAGES_FILTER),
+            },
+        );
+    } catch {
+        return null;
+    }
+    if (!ownedClient(owner) || !res?.event) return null;
     // A private timeline set, NOT the room's unfiltered one. Sync appends via
     // addLiveEvent, which silently drops any event another timeline in the
     // same set already holds, so a window built in the room's set while sync
@@ -10206,40 +10281,60 @@ async function loadContextWindow(
     const timelineSet = new EventTimelineSet(
         room,
         { timelineSupport: true },
-        matrixClient,
+        client,
     );
-    const window = new TimelineWindow(matrixClient, timelineSet);
-    try {
-        await window.load(eventId, windowSize);
-    } catch {
-        return null;
+    const threadRoots = fillContextTimeline(
+        client,
+        room,
+        timelineSet,
+        eventId,
+        res,
+    );
+    const timeline = timelineSet.getTimelineForEvent(eventId);
+    if (!threadRoots || !timeline) return null;
+    const window = createDetachedWindow(client, room, timelineSet);
+    // Sends nothing: the set holds the event. The size is centred on the
+    // event, which can sit at either end, so this takes in every message.
+    await window.load(eventId, 2 * timeline.getEvents().length + 2);
+    const events = window.getEvents();
+    if (targetFirst) {
+        await targetThenRest(
+            awaitBatchDecryption(
+                client,
+                events.filter((e) => e.getId() === eventId),
+                JUMP_TARGET_DECRYPT_TIMEOUT_MS,
+            ),
+            awaitBatchDecryption(client, events),
+            JUMP_REST_DECRYPT_TIMEOUT_MS,
+        );
+    } else {
+        await awaitBatchDecryption(client, events);
     }
-    // load() resolves even when the event's timeline could not be fetched; an
-    // empty window means we have nothing to show, so treat it as unavailable.
-    if (window.getEvents().length === 0) return null;
-    if (matrixClient) {
-        if (targetFirst) {
-            const events = window.getEvents();
-            await targetThenRest(
-                awaitBatchDecryption(
-                    matrixClient,
-                    events.filter((e) => e.getId() === eventId),
-                    JUMP_TARGET_DECRYPT_TIMEOUT_MS,
-                ),
-                awaitBatchDecryption(matrixClient, events),
-                JUMP_REST_DECRYPT_TIMEOUT_MS,
-            );
-        } else {
-            await awaitBatchDecryption(matrixClient, window.getEvents());
-        }
-    }
+    if (!ownedClient(owner)) return null;
     contextWindowRooms.set(window, room);
     windowTimelineSets.set(window, timelineSet);
+    pendingThreadRoots.set(window, threadRoots);
     return window;
 }
 
 const contextWindowRooms = new WeakMap<TimelineWindow, Room>();
 const windowTimelineSets = new WeakMap<TimelineWindow, EventTimelineSet>();
+/** Thread roots in a window not shown yet (see showContextWindow). */
+const pendingThreadRoots = new WeakMap<TimelineWindow, MatrixEvent[]>();
+
+/**
+ * Call when a window is about to be shown. Lets edits and deletions find its
+ * messages, and starts the threads it holds: each start sends requests, so a
+ * window that is only prefetched must not start any.
+ */
+function showContextWindow(room: Room, win: TimelineWindow): void {
+    const set = windowTimelineSets.get(win);
+    if (set) rememberContextTimelineSet(room.roomId, set);
+    const roots = pendingThreadRoots.get(win);
+    if (!roots) return;
+    pendingThreadRoots.delete(win);
+    if (roots.length > 0) matrixClient?.processThreadRoots(room, roots, false);
+}
 
 // Windows built ahead of time at an unread room's read position
 // (stores/roomPrefetch.svelte.ts), one per room. The room view opens an unread
@@ -10384,14 +10479,14 @@ export function prefetchJump(roomId: string, eventId: string): void {
 }
 
 /** The window for a jump to `eventId`: the jump's own window when it matches,
- *  else a prefetched one, else a fresh load. Registers the window's timeline
- *  set the same way createContextWindow does. */
+ *  else a prefetched one, else a fresh load. */
 export async function createJumpWindow(
     room: Room,
     eventId: string,
 ): Promise<TimelineWindow | null> {
     const client = matrixClient;
     if (!client) return null;
+    const owner = captureOwnership(client, clientGeneration);
     const held = jumpWindow;
     let pending: Promise<TimelineWindow | null> | null = null;
     if (
@@ -10411,20 +10506,20 @@ export async function createJumpWindow(
         );
     }
     let win = pending ? await pending.catch(() => null) : null;
+    if (!ownedClient(owner)) return null;
     if (!win)
         win = await loadContextWindow(room, eventId, CONTEXT_WINDOW_SIZE, true);
-    if (win) {
-        const set = windowTimelineSets.get(win);
-        if (set) rememberContextTimelineSet(room.roomId, set);
-    }
+    if (!win || !ownedClient(owner)) return null;
+    showContextWindow(room, win);
     return win;
 }
 
 /**
  * Where an unread room will open when its read position is not loaded: the
- * event the room view builds a window at (see MessageArea's room-open
- * effect, whose rules this mirrors). Null when the room opens at the newest
- * messages: read, or the read position is already in the live timeline.
+ * event the room view builds a window at (planRoomOpen in
+ * utils/roomOpenPlan.ts, whose rules this mirrors). Null when the room opens
+ * at the newest messages: read, or the read position is already in the live
+ * timeline.
  */
 export function getUnreadAnchor(roomId: string): string | null {
     const userId = matrixClient?.getUserId();
@@ -14356,6 +14451,24 @@ export function getCustomEmojis(
             pack.emojis.map((e) => ({ ...e, source: pack.sourceName })),
         ),
     ];
+}
+
+const emojiIndexCache = createEmojiIndexCache<Room, CustomEmoji>(
+    getCustomEmojis,
+);
+onSessionTeardown(() => emojiIndexCache.clear());
+const NO_EMOJI: EmojiIndex<CustomEmoji> = createEmojiIndex([]);
+
+/** getCustomEmojis with lookups, for what runs on every key or for every
+ *  message. Built once per `version`: pass `roomsState.roomsTick`, which each
+ *  sync and each pack edit bumps. Sending reads getCustomEmojis itself. */
+export function getCustomEmojiIndex(
+    room: Room | undefined,
+    activeSpaceId: string | null,
+    version: number,
+): EmojiIndex<CustomEmoji> {
+    if (!matrixClient) return NO_EMOJI;
+    return emojiIndexCache.get(matrixClient, room, activeSpaceId, version);
 }
 
 // ── Admin / moderation helpers ────────────────────────────────────────────────

@@ -22,11 +22,14 @@ import type {
 } from "livekit-client";
 import {
     createMicChain,
+    type DenoiseEngine,
     type MicChain,
     type MicChainOptions,
 } from "./micChain";
 import { DEEP_FILTER_SAMPLE_RATE } from "./deepFilter";
 import { contextNeedsResume, keepContextRunning } from "./keepContextRunning";
+import { watchAudioClock, type AudioClockMonitor } from "./watchAudioClock";
+import type { DenoiseBackend } from "$lib/utils/noiseSuppressionMode";
 
 /** How long to wait for a suspended context before sending the raw mic. */
 const RESUME_WAIT_MS = 300;
@@ -41,6 +44,16 @@ export type MicProcessor = TrackProcessor<
     readonly config: MicChainOptions;
     /** Whether a noise model is running on what is being sent right now. */
     readonly denoising: boolean;
+    /** What runs on what is being sent, and how fast the audio clock goes (1 =
+     *  real time; less means the chain is too slow and audio is lost). */
+    debug(): {
+        engine: DenoiseEngine | null;
+        backend: DenoiseBackend | null;
+        ratio: number | null;
+    };
+    /** Judge afresh whether the chain keeps up: something else that took the
+     *  CPU is gone. */
+    resetClock(): void;
     /** Switch to another chain without LiveKit swapping the processor. */
     reconfigure(config: MicChainOptions): Promise<void>;
 };
@@ -53,10 +66,19 @@ export const PASSTHROUGH_CHAIN: MicChainOptions = {
     attenuationDb: 25,
 };
 
-export function createMicProcessor(initial: MicChainOptions): MicProcessor {
+/** `onBehind` runs when the chain has been too slow for real time for some
+ *  seconds, once per chain. */
+export function createMicProcessor(
+    initial: MicChainOptions,
+    onBehind?: () => void,
+): MicProcessor {
     let config = initial;
     let ctx: AudioContext | null = null;
+    // The newest chain, and the one being sent: the older one until a
+    // reconfigure has the new one's model loaded.
     let chain: MicChain | null = null;
+    let live: MicChain | null = null;
+    let clock: AudioClockMonitor | null = null;
     let dest: MediaStreamAudioDestinationNode | null = null;
     let source: MediaStreamAudioSourceNode | null = null;
     // iOS stops the context when the app is backgrounded; a stopped chain
@@ -66,10 +88,13 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
     const teardown = () => {
         stopKeepAlive?.();
         stopKeepAlive = null;
+        clock?.stop();
+        clock = null;
         source?.disconnect();
         source = null;
         chain?.destroy();
-        chain = null;
+        if (live !== chain) live?.destroy();
+        chain = live = null;
         dest?.stream.getTracks().forEach((t) => t.stop());
         dest = null;
         if (ctx) void ctx.close().catch(() => {});
@@ -93,6 +118,7 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
             chain = createMicChain(ctx, config);
             dest = ctx.createMediaStreamDestination();
             chain.output.connect(dest);
+            live = chain;
             // Throws where a 48 kHz context can't take a mic at another rate
             // (older Firefox): fall back to the raw mic.
             source = ctx.createMediaStreamSource(new MediaStream([track]));
@@ -103,6 +129,7 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
                 new Promise((r) => setTimeout(r, DENOISE_WAIT_MS)),
             ]);
             processor.processedTrack = dest.stream.getAudioTracks()[0];
+            clock = watchAudioClock(ctx, onBehind);
         } catch (err) {
             console.warn("Mic processing unavailable, sending raw mic:", err);
             teardown();
@@ -123,6 +150,7 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
         try {
             source = ctx.createMediaStreamSource(new MediaStream([opts.track]));
             source.connect(chain.input);
+            clock?.reset();
         } catch {
             await init(opts);
         }
@@ -142,10 +170,11 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
         // Not running (init failed or not yet called): the next init uses it.
         if (!ctx || !chain || !dest || !source || ctx.state === "closed")
             return;
-        const old = chain;
         const fresh = createMicChain(ctx, config);
         chain = fresh;
         source.connect(fresh.input);
+        // Two chains run until the switch.
+        clock?.reset();
         // Keep sending the old chain until DeepFilterNet3 is in the new one.
         await Promise.race([
             fresh.denoiseReady,
@@ -156,7 +185,11 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
             return;
         }
         fresh.output.connect(dest);
-        old.destroy();
+        // Not simply the chain before this one: a reconfigure that this one
+        // overtook never got to send, and left the chain it was to replace.
+        live?.destroy();
+        live = fresh;
+        clock?.reset();
     };
 
     const processor: MicProcessor = {
@@ -165,8 +198,14 @@ export function createMicProcessor(initial: MicChainOptions): MicProcessor {
             return config;
         },
         get denoising() {
-            return !!processor.processedTrack && !!chain?.engine;
+            return !!processor.processedTrack && !!live?.engine;
         },
+        debug: () => ({
+            engine: live?.engine ?? null,
+            backend: live?.backend ?? null,
+            ratio: clock?.ratio ?? null,
+        }),
+        resetClock: () => clock?.reset(),
         reconfigure,
         processedTrack: undefined,
         init,

@@ -25,9 +25,9 @@ rather than fall back to the shared connection. The push worker does the same ov
 browser remembers a CORS preflight per exact URL. Every sync (`pos`), sent message and receipt has a new
 URL, so each cost two round trips. On the desktop `nativeApiFetch.ts` sends `/_matrix/client/` requests
 (not media) through the `pluginFetch.cjs` bridge, which has no preflights and uses the same session and
-proxy. On Android `PreflightAnswer.java` answers the page's own preflights inside the app; the real
-answer is still checked. iOS and the web still pay for them, unless the web app is on the homeserver's
-own origin.
+proxy. Sync is sent there at the highest priority, so that it does not wait behind other requests. On
+Android `PreflightAnswer.java` answers the page's own preflights inside the app; the real answer is
+still checked. iOS and the web still pay for them, unless the web app is on the homeserver's own origin.
 
 **GPU experiments** (`gpuDebug.cjs`, bottom of Settings > Debug) are switches a tester can try without a
 new release. They are saved as `debugOptions` in `gpu-prefs.json` and apply on the next start: Chromium
@@ -55,6 +55,27 @@ hands it to the system installer. `WindowColorPlugin.java` colours the window be
 which shows on WebViews before 140: Capacitor keeps the page clear of the bars there.
 `MainActivity.java` registers the plugin and routes notification
 taps into the web layer.
+
+### The picture of the last screen
+
+A cold start takes about two seconds until the chat is there: first the window is empty, then it
+shows a placeholder. `LaunchPicture.java` covers both with a picture of the screen the user left.
+
+- **Saving.** `onPause` copies the window into `launch-picture.bin` in the private cache
+  (`LaunchPictureStore.java`), unencrypted. Only while the page allows it: `AppShell.svelte` says no
+  until the first screen is up, in streamer mode, and while anything is open over the app
+  (`utils/launchPicture.ts`). Nothing is
+  saved with the keyboard up, when Zam opened another screen, or before Android 8.
+- **Deleting.** `onResume` deletes it, so it exists only while Zam is in the background. Sign-out,
+  an account switch, an expired session and a new theme delete it too, and stop a save that still
+  runs.
+- **Showing.** Once, at most three days later, and only if the app version, window size, font size,
+  language and night mode are the same. A notification tap, a share or a sign-in link shows none.
+  A start after Android ended the process brings a saved state, and shows it too.
+- **Taking it down.** The page calls `pageReady` (`src/lib/launchPicture.ts`) when its first screen
+  is up and its fades are over. Without that call it goes after five seconds.
+
+`adb logcat -s ZamLaunchPicture` shows when it came and went, in ms since the process started.
 
 ## iOS (`ios/`)
 

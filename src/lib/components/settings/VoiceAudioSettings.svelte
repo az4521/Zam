@@ -71,6 +71,7 @@
         noiseSuppressionUsesGpu,
     } from "$lib/utils/noiseSuppressionMode";
     import { planMicProcessing } from "$lib/utils/micProcessing";
+    import { onPhone } from "$lib/utils/mobileNative";
     import { deepFilterSupported } from "$lib/audio/deepFilter";
     import { rnnoiseSupported } from "$lib/audio/rnnoise";
     import { fastEnhancerSupported } from "$lib/audio/fastenhancer";
@@ -277,6 +278,7 @@
                     settingsState.noiseSuppressionGpu,
                 ),
                 feNpu: npu?.activeAtLaunch ?? false,
+                phone: onPhone(),
             },
         ),
     );

@@ -192,7 +192,10 @@ import {
     setBlockedDecodeCodecs,
 } from "$lib/stores/settings.svelte";
 import { lazyModule } from "$lib/utils/lazyModule";
-import { RedundancyController } from "$lib/utils/audioRedundancy";
+import {
+    CongestionCap,
+    RedundancyController,
+} from "$lib/utils/audioRedundancy";
 import { deadTransceivers } from "$lib/utils/deadTransceivers";
 import { ShareLayerHold } from "$lib/utils/shareLayerHold";
 import { ShareLayerMemory } from "$lib/utils/shareLayerMemory";
@@ -215,6 +218,8 @@ import {
 } from "$lib/utils/audioLossReport";
 import {
     availableOutgoingBitrate,
+    localRouteKey,
+    outgoingAudioRtt,
     outgoingVideoLoss,
     summarizeTransport,
     type TransportSummary,
@@ -228,6 +233,9 @@ import {
     shareStartBitrate,
 } from "$lib/utils/screenShareBitrate";
 import { UplinkTracker } from "$lib/utils/uplinkTracker";
+import { UplinkMemory } from "$lib/utils/uplinkMemory";
+import { adjustedMaxbr, copyStartHints } from "$lib/utils/callStartHint";
+import { onPhone } from "$lib/utils/mobileNative";
 import {
     codecsFromMimeTypes,
     codecFromMime,
@@ -302,6 +310,8 @@ import { acquireVoiceFilters } from "$lib/audio/voiceFilterLifetime";
 import type { MicGainMode } from "$lib/utils/micGainMode";
 import {
     noiseSuppressionUsesGpu,
+    stepDownNoiseMode,
+    type DenoiseBackend,
     type NoiseSuppressionMode,
 } from "$lib/utils/noiseSuppressionMode";
 import {
@@ -781,6 +791,15 @@ async function recoverMicTrack(
     syncMicSending(track, micSending());
 }
 
+/** The device a local track captures. With a processor on it, the track's
+ *  `mediaStreamTrack` is the processor's output instead, whose device id
+ *  ("WebAudio-...") opens nothing. */
+async function capturedDeviceId(
+    track: LivekitClient.LocalTrack,
+): Promise<string | undefined> {
+    return (await track.getDeviceId(false)) || undefined;
+}
+
 /** Re-open the mic on the device it was using, falling back to the system
  *  default. Constraints come from the call's audioCaptureDefaults, which
  *  setVoiceCaptureConstraints keeps current. */
@@ -789,7 +808,7 @@ async function restartMicTrack(
     track: LivekitClient.LocalAudioTrack,
 ): Promise<void> {
     const defaults = call.local.options.audioCaptureDefaults ?? {};
-    const current = track.mediaStreamTrack.getSettings().deviceId || undefined;
+    const current = await capturedDeviceId(track);
     const exact = current ?? settingsState.audioInputDeviceId ?? undefined;
     // Exact first, as in setVoiceCaptureConstraints; then the default device.
     const attempts = exact ? [{ exact }, "default"] : ["default"];
@@ -843,6 +862,28 @@ function userIdFromIdentity(identity: string): string {
     return identity.slice(0, identity.lastIndexOf(":"));
 }
 
+// Whether the filters on other people's voices are off because this device was
+// too slow for them (stopIncomingDenoise). For the life of the page; the saved
+// switches per person stay as they are.
+let incomingDenoiseOff = false;
+
+/** Re-apply every voice's level and filter. */
+function applyVoiceVolumes(call: ActiveVoiceCall): void {
+    for (const [identity, els] of call.elsByIdentity)
+        for (const el of els)
+            if (elKind.get(el) === "voice") applyElementVolume(el, identity);
+}
+
+/** Take the filters off other people's voices: this device can't keep up with
+ *  them. They go before our own mic's filter does, so its clock starts over. */
+function stopIncomingDenoise(call: ActiveVoiceCall): void {
+    if (activeVoice !== call || incomingDenoiseOff) return;
+    console.warn("Noise suppression of others is too slow here: off");
+    incomingDenoiseOff = true;
+    applyVoiceVolumes(call);
+    micWithProcessor(call).processor?.resetClock();
+}
+
 function ensureAudioGraph(call: ActiveVoiceCall): CallAudioGraph | null {
     if (call.audioGraph === null) {
         call.audioGraph =
@@ -852,6 +893,7 @@ function ensureAudioGraph(call: ActiveVoiceCall): CallAudioGraph | null {
                 normalize: voiceNormalize,
                 normalizeSounds: soundNormalize,
                 onSuspendedChange: () => refreshPlaybackBlocked(call),
+                onDenoiseBehind: () => stopIncomingDenoise(call),
             }) ?? false;
         if (call.audioGraph) call.audioGraph.setVocalCutMode(shareVocalCut);
     }
@@ -895,6 +937,7 @@ function applyElementVolume(el: HTMLAudioElement, identity: string): void {
     const denoise =
         kind === "voice" &&
         !!call &&
+        !incomingDenoiseOff &&
         voiceDenoiseSupported() &&
         shouldDenoise(
             participantAudio.get(userIdFromIdentity(identity)),
@@ -970,10 +1013,16 @@ export function setParticipantLocalMute(userId: string, muted: boolean): void {
     applyVolumeForUser(userId);
 }
 
-/** Run noise suppression on someone's voice here, unless they already do. */
+/** Run noise suppression on someone's voice here, unless they already do.
+ *  Asking for it gives all the filters a new chance where they were too slow. */
 export function setParticipantDenoise(userId: string, denoise: boolean): void {
     const current = participantAudio.get(userId) ?? DEFAULT_PARTICIPANT_AUDIO;
     participantAudio.set(userId, withDenoise(current, denoise));
+    if (denoise && incomingDenoiseOff) {
+        incomingDenoiseOff = false;
+        if (activeVoice) applyVoiceVolumes(activeVoice);
+        return;
+    }
     applyVolumeForUser(userId);
 }
 
@@ -3776,7 +3825,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
     // so the call never starts unfiltered. Bounded, so a first download on a
     // slow link delays the join rather than blocking it.
     const joinChain = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
@@ -3788,6 +3837,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
               DENOISE_JOIN_WAIT_MS,
               joinChain?.feGpu ?? false,
               joinChain?.feNpu ?? false,
+              joinChain?.phone ?? false,
           )
         : Promise.resolve(false);
     await leaveVoiceCallInternal();
@@ -3886,7 +3936,7 @@ export async function joinVoiceCall(roomId: string): Promise<void> {
         return;
     }
     const micPlan = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
@@ -4277,6 +4327,7 @@ async function connectPublishingRoom(
     if (call.e2ee) await lkRoom.setE2EEEnabled(true);
     sfuUrlOf.set(lkRoom, url);
     await lkRoom.connect(url, jwt);
+    installStartHint(lkRoom);
     connected = true;
     // Whoever was here first, muted, sent no event we were around for.
     notifyCallMutes(call);
@@ -4287,6 +4338,76 @@ async function connectPublishingRoom(
     notifyCallWatchers(call);
     notifyCallEncryption(call);
     if (seq !== voiceJoinSeq) await lkRoom.disconnect().catch(() => {});
+}
+
+/** What the uplink last carried, across calls (utils/uplinkMemory). */
+const uplinkMemory = new UplinkMemory();
+/** The network each call sends from (callStats localRouteKey). */
+const publisherRoute = new WeakMap<ActiveVoiceCall, string>();
+
+/** A reading from before the network changed says nothing about the new one. */
+let uplinkMemoryWatched = false;
+function forgetUplinkOnNetworkChange(): void {
+    if (uplinkMemoryWatched) return;
+    uplinkMemoryWatched = true;
+    window.addEventListener("online", () => uplinkMemory.clear());
+    window.addEventListener("offline", () => uplinkMemory.clear());
+    // Missing on iOS and Firefox. Chromium also fires "change" for a new
+    // round trip or downlink guess on the same network.
+    const connection = (
+        navigator as Navigator & {
+            connection?: EventTarget & { type?: string };
+        }
+    ).connection;
+    let type = connection?.type;
+    connection?.addEventListener("change", () => {
+        if (connection.type === type) return;
+        type = connection.type;
+        uplinkMemory.clear();
+    });
+}
+
+interface StartBitrateInfo {
+    cid?: string;
+    maxbr: number;
+    isScreenShare?: boolean;
+}
+interface StartBitrateTransport {
+    setTrackCodecBitrate?(info: StartBitrateInfo): void;
+}
+const startHintInstalled = new WeakSet<object>();
+
+/** Lower the rate LiveKit tells WebRTC to start a camera or share at
+ *  (utils/callStartHint). LiveKit has no option for it, and calls this method
+ *  once per published video, so the hint stays the same across negotiations: a
+ *  changed one would restart WebRTC's estimate. On the prototype, because a
+ *  full reconnect makes a new transport of the same class. */
+function installStartHint(lkRoom: LivekitRoom): void {
+    forgetUplinkOnNetworkChange();
+    const publisher = (
+        lkRoom.engine as
+            { pcManager?: { publisher?: StartBitrateTransport } } | undefined
+    )?.pcManager?.publisher;
+    if (!publisher) return;
+    const proto = Object.getPrototypeOf(publisher) as StartBitrateTransport;
+    const original = proto.setTrackCodecBitrate;
+    if (!original || startHintInstalled.has(proto)) return;
+    startHintInstalled.add(proto);
+    proto.setTrackCodecBitrate = function (
+        this: StartBitrateTransport,
+        info: StartBitrateInfo,
+    ) {
+        // Without a cid it is Firefox's audio bitrate.
+        if (!info.cid) return original.call(this, info);
+        const measured = activeVoice
+            ? uplinkMemory.recall(
+                  publisherRoute.get(activeVoice) ?? null,
+                  Date.now(),
+              )
+            : null;
+        const maxbr = adjustedMaxbr(info, onPhone(), measured);
+        return original.call(this, { ...info, maxbr });
+    };
 }
 
 /** TURN credentials from our homeserver, reused until they near expiry. Keyed
@@ -4625,7 +4746,7 @@ async function setCallMicEnabled(
     const source = call.lk.Track.Source.Microphone;
     while (micCreation) await micCreation;
     const chain = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
@@ -4642,7 +4763,9 @@ async function setCallMicEnabled(
             return;
         }
         try {
-            await track.setProcessor(createMicProcessor(chain));
+            await track.setProcessor(
+                createMicProcessor(chain, () => void onMicBehind(call)),
+            );
         } catch (err) {
             // Better heard unprocessed than not at all.
             console.error("Mic processing failed, sending raw mic:", err);
@@ -4759,7 +4882,7 @@ async function switchInputWithRecovery(
             ? call.lk.Track.Source.Microphone
             : call.lk.Track.Source.Camera;
     const track = call.local.getTrack(source);
-    const previousId = track?.mediaStreamTrack.getSettings().deviceId;
+    const previousId = track && (await capturedDeviceId(track));
     const persist =
         kind === "audioinput" ? setAudioInputDeviceId : setVideoInputDeviceId;
     const trySwitch = async (id: string, ex: boolean): Promise<boolean> => {
@@ -6412,6 +6535,7 @@ export async function setVideoInputDevice(
  *  $lib/audio/micProcessor). A restart keeps it too: LiveKit re-inits it on
  *  the new track. */
 async function applyMicProcessor(
+    call: ActiveVoiceCall,
     track: LivekitClient.LocalAudioTrack,
     chain: MicProcessingPlan["chain"],
 ): Promise<void> {
@@ -6422,7 +6546,73 @@ async function applyMicProcessor(
     }
     // Only attach where nothing is: setProcessor on a track that already has
     // a processor goes through the same throwing teardown.
-    if (chain && !current) await track.setProcessor(createMicProcessor(chain));
+    if (chain && !current)
+        await track.setProcessor(
+            createMicProcessor(chain, () => void onMicBehind(call)),
+        );
+}
+
+// The lighter noise filter this device was moved to because the chosen one was
+// too slow for it. For the life of the page, never written to the settings; a
+// changed voice setting gives the user's choice a new chance.
+let steppedDown: NoiseSuppressionMode | null = null;
+/** The step down running now. Never rejects. */
+let micStep: Promise<void> | null = null;
+
+/** The noise filter to run on our mic: the setting, unless this device could
+ *  not keep up with it. */
+function callNoiseMode(): NoiseSuppressionMode {
+    return steppedDown ?? settingsState.noiseSuppressionMode;
+}
+
+/** Our published mic and Zam's chain on it, as far as there are any. */
+function micWithProcessor(call: ActiveVoiceCall): {
+    track: LivekitClient.LocalAudioTrack | undefined;
+    processor: MicProcessor | undefined;
+} {
+    const track = call.local.getTrack(call.lk.Track.Source.Microphone) as
+        LivekitClient.LocalAudioTrack | undefined;
+    const current = track?.getProcessor() as MicProcessor | undefined;
+    return {
+        track,
+        processor: current?.name === "zam-mic-processor" ? current : undefined,
+    };
+}
+
+/** Our mic's chain has been too slow for real time for several seconds, so
+ *  what we send has gaps. Free some CPU: first the filters on other people's
+ *  voices, which are optional, then a lighter filter for the mic itself. */
+async function onMicBehind(call: ActiveVoiceCall): Promise<void> {
+    // The report comes only once, so sit out a republish of the mic.
+    while (micCreation) await micCreation.catch(() => {});
+    if (activeVoice !== call || micStep) return;
+    if (call.audioGraph && call.audioGraph.denoising) {
+        stopIncomingDenoise(call);
+        return;
+    }
+    const { track, processor } = micWithProcessor(call);
+    if (!track || !processor) return;
+    // Being reopened, for a changed setting or device: that decides what runs,
+    // and starts the clock over.
+    if (track.mediaStream?.getAudioTracks()[0]?.readyState === "ended") return;
+    const { engine, backend } = processor.debug();
+    const next = stepDownNoiseMode(engine, backend);
+    if (!next) return;
+    console.warn(
+        `Noise suppression ${engine} (${backend}) is too slow here: ${next}`,
+    );
+    steppedDown = next;
+    micStep = (
+        next === "browser"
+            ? // The browser's filter is a capture constraint.
+              applyCaptureConstraints({
+                  noiseSuppressionMode: next,
+                  echoCancellation: settingsState.echoCancellation,
+                  micGainMode: settingsState.micGainMode,
+              })
+            : followNoiseMode()
+    ).finally(() => (micStep = null));
+    await micStep;
 }
 
 /** The debug-screen mic chain tuning, as set now. */
@@ -6432,43 +6622,59 @@ function micTuning(): MicTuning {
         attenuationDb: settingsState.dfAttenuationDb,
         // A running game needs the GPU more; an NPU is not in its way.
         feGpu:
+            !steppedDown &&
             !gameRunning() &&
             noiseSuppressionUsesGpu(
                 settingsState.noiseSuppressionMode,
                 settingsState.noiseSuppressionGpu,
             ),
-        feNpu: webnnActive(),
+        feNpu: !steppedDown && webnnActive(),
+        phone: onPhone(),
     };
 }
 
-/** Move the live mic's noise model to or from the GPU as a game starts or
- *  ends. Only the mic chain is rebuilt; the mic itself keeps running. */
-async function followGameRunning(): Promise<void> {
+/** Give the live mic the noise model that fits now: on or off the GPU as a game
+ *  starts or ends, or a smaller one (onMicBehind). Only the mic chain is
+ *  rebuilt; the mic itself keeps running. */
+async function followNoiseMode(): Promise<void> {
     const call = activeVoice;
     const track = call?.local.getTrack(call.lk.Track.Source.Microphone) as
         LivekitClient.LocalAudioTrack | undefined;
-    if (!track?.getProcessor()) return;
+    if (!call || !track?.getProcessor()) return;
     const { chain } = planMicProcessing(
-        settingsState.noiseSuppressionMode,
+        callNoiseMode(),
         settingsState.micGainMode,
         deepFilterSupported(),
         micTuning(),
     );
     try {
-        await applyMicProcessor(track, chain);
+        await applyMicProcessor(call, track, chain);
     } catch (err) {
-        console.warn("Mic chain change for a game failed:", err);
+        console.warn("Mic chain change failed:", err);
     }
 }
-onGameRunningChange(() => void followGameRunning());
+onGameRunningChange(() => void followNoiseMode());
 
-/** Live NS/EC/AGC change on the published mic track (no-op when not in a
- *  call — the next join reads the settings via audioCaptureDefaults). */
-export async function setVoiceCaptureConstraints(opts: {
+interface VoiceCaptureOptions {
     noiseSuppressionMode: NoiseSuppressionMode;
     echoCancellation: boolean;
     micGainMode: MicGainMode;
-}): Promise<void> {
+}
+
+/** Live NS/EC/AGC change on the published mic track (no-op when not in a
+ *  call — the next join reads the settings via audioCaptureDefaults). */
+export async function setVoiceCaptureConstraints(
+    opts: VoiceCaptureOptions,
+): Promise<void> {
+    steppedDown = null;
+    // Ours has to come last, also on the track it restarts.
+    if (micStep) await micStep;
+    await applyCaptureConstraints(opts);
+}
+
+async function applyCaptureConstraints(
+    opts: VoiceCaptureOptions,
+): Promise<void> {
     const call = activeVoice;
     if (!call) return;
     const plan = planMicProcessing(
@@ -6489,7 +6695,8 @@ export async function setVoiceCaptureConstraints(opts: {
     // reads the settings again for its processor.
     const defaults = call.local.options.audioCaptureDefaults;
     if (defaults) Object.assign(defaults, c);
-    const track = call.local.getTrack(call.lk.Track.Source.Microphone) as
+    const source = call.lk.Track.Source.Microphone;
+    const track = call.local.getTrack(source) as
         LivekitClient.LocalAudioTrack | undefined;
     if (!track) return;
     // Pass the current device along so restartTrack doesn't switch to the
@@ -6498,13 +6705,18 @@ export async function setVoiceCaptureConstraints(opts: {
     // and re-acquired the default mic in live testing. If the exact device
     // can't be re-opened, try it as a hint before giving up rather than
     // leaving the mic dead (the restart has already stopped the old track).
-    const deviceId =
-        track.mediaStreamTrack.getSettings().deviceId ??
-        settingsState.audioInputDeviceId ??
-        undefined;
+    // Muted, the selection comes first: LiveKit puts a switch off until the
+    // unmute, and this restart would drop it.
+    const deviceId = track.isMuted
+        ? (settingsState.audioInputDeviceId ?? "default")
+        : ((await capturedDeviceId(track)) ??
+          settingsState.audioInputDeviceId ??
+          undefined);
     const attempts = deviceId ? [{ exact: deviceId }, deviceId] : [undefined];
     let failure: unknown = null;
     for (const id of attempts) {
+        // A restart after the call ended would open the mic again.
+        if (activeVoice !== call) return;
         try {
             await track.restartTrack({ ...c, deviceId: id });
             failure = null;
@@ -6514,9 +6726,12 @@ export async function setVoiceCaptureConstraints(opts: {
             failure = err;
         }
     }
+    while (micCreation) await micCreation.catch(() => {});
+    // A processor on a track that is gone would never be taken down.
+    if (activeVoice !== call || call.local.getTrack(source) !== track) return;
     if (!failure) {
         try {
-            await applyMicProcessor(track, plan.chain);
+            await applyMicProcessor(call, track, plan.chain);
         } catch (err) {
             failure = err;
         }
@@ -7333,6 +7548,7 @@ function installDecodePreferences(): void {
     // On the RTCPeerConnection of every window calls use (webrtcRealm).
     onWebrtcRealm(patchDecodePreferences);
     onWebrtcRealm(patchBaselineAnswer);
+    onWebrtcRealm(patchAnswerStartHint);
     onWebrtcRealm(patchNativeShareTransform);
 }
 
@@ -7389,6 +7605,27 @@ function patchBaselineAnswer(pc: typeof RTCPeerConnection): void {
                     sdp: baselineH264Answer(description.sdp),
                 };
             }
+        }
+        return original.apply(this, args);
+    } as RTCPeerConnection["setRemoteDescription"];
+}
+
+/** WebRTC reads the start hint from the answer, where the server's has none
+ *  for H.264 (utils/callStartHint copyStartHints). */
+function patchAnswerStartHint(pc: typeof RTCPeerConnection): void {
+    const original = pc.prototype.setRemoteDescription;
+    pc.prototype.setRemoteDescription = function (
+        this: RTCPeerConnection,
+        ...args: Parameters<RTCPeerConnection["setRemoteDescription"]>
+    ) {
+        const [description] = args;
+        if (description?.type === "answer" && description.sdp) {
+            const offer = this.localDescription?.sdp;
+            if (offer)
+                args[0] = {
+                    type: "answer",
+                    sdp: copyStartHints(offer, description.sdp),
+                };
         }
         return original.apply(this, args);
     } as RTCPeerConnection["setRemoteDescription"];
@@ -8094,6 +8331,7 @@ function applyShareRateCap(call: ActiveVoiceCall): void {
 }
 const reportedLoss = new WeakMap<ActiveVoiceCall, ReportedLoss>();
 const redundancyDepth = new WeakMap<ActiveVoiceCall, number>();
+const congestionCaps = new WeakMap<ActiveVoiceCall, CongestionCap>();
 const lastSubscriberSample = new WeakMap<LivekitRoom, TransportSummary>();
 const lastLossReport = new WeakMap<
     ActiveVoiceCall,
@@ -8107,6 +8345,15 @@ function reportedLossOf(call: ActiveVoiceCall): ReportedLoss {
         reportedLoss.set(call, r);
     }
     return r;
+}
+
+function congestionCapOf(call: ActiveVoiceCall): CongestionCap {
+    let c = congestionCaps.get(call);
+    if (!c) {
+        c = new CongestionCap();
+        congestionCaps.set(call, c);
+    }
+    return c;
 }
 
 /** The worst share of audio packets lost on the way in over the last sample,
@@ -8157,10 +8404,12 @@ function reportListeningLoss(call: ActiveVoiceCall, loss: number | null): void {
 /**
  * Send audio with redundancy while anyone in the call loses packets (ours
  * on the way out, or a listener's, which they report to us) and stop once
- * the call is clean again (utils/audioRedundancy). Encrypted calls repeat the
- * earlier frames inside each packet (audio/redundancy), which costs nothing
- * to switch. The others turn RED on by republishing the mic, which briefly
- * cuts the other end's audio, so they never turn it back off: at most one
+ * the call is clean again (utils/audioRedundancy). The copies are held down
+ * while the round trip shows a queue on our uplink: there they only add delay.
+ * Encrypted calls repeat the earlier frames inside each packet
+ * (audio/redundancy), which costs nothing to switch. The others turn RED on by
+ * republishing the mic, which briefly cuts the other end's audio, so they wait
+ * for the queue to go before they do, and never turn it back off: at most one
  * switch per call. A muted mic waits and picks the change up on a later
  * sample.
  */
@@ -8186,7 +8435,14 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     const stats = await reportValues(pcm?.publisher?.getStats());
     if (activeVoice !== call) return;
     const now = Date.now();
+    const route = stats && localRouteKey(stats);
+    if (route) publisherRoute.set(call, route);
     const sending = stats ? summarizeTransport(stats, now).outgoingLoss : null;
+    const cap = congestionCapOf(call).sample(
+        stats && outgoingAudioRtt(stats),
+        route,
+        now,
+    );
     // Nothing sampled on our uplink yet says nothing, but listeners' reports
     // still count.
     const loss = Math.max(sending ?? 0, reportedLossOf(call).worst(now));
@@ -8198,7 +8454,7 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     }
     const change = controller.push(loss, now);
     if (call.e2ee) {
-        const depth = controller.depth();
+        const depth = Math.min(controller.depth(), cap);
         if (redundancyDepth.get(call) !== depth) {
             redundancyDepth.set(call, depth);
             call.e2ee.setAudioRedundancy(depth);
@@ -8207,7 +8463,7 @@ async function sampleAudioRedundancy(call: ActiveVoiceCall): Promise<void> {
     }
     if (change === null) return;
     const pub = lp.getTrackPublication(source);
-    if (!pub?.track || pub.isMuted || micCreation) {
+    if (!pub?.track || pub.isMuted || micCreation || (change && cap < 2)) {
         // Not now: the next sample decides again.
         controller.undo(change);
         return;
@@ -8329,6 +8585,9 @@ async function sampleUpload(call: ActiveVoiceCall): Promise<void> {
         now,
     );
     noteUploadEstimate(bps);
+    const route = localRouteKey(stats);
+    if (route) publisherRoute.set(call, route);
+    uplinkMemory.note(bps, route, now);
 }
 
 /** The previous publisher-transport sample of a call, for send rates. */
@@ -8352,6 +8611,42 @@ function serverHost(key: string): string {
     } catch {
         return serviceUrl;
     }
+}
+
+/** What processes our own mic in this call, and whether it keeps up. */
+export interface CallMicDebug {
+    /** What runs, which can differ from the setting. Null without a mic. */
+    engine: NoiseSuppressionMode | null;
+    backend: DenoiseBackend | null;
+    /** Speed of the mic's audio clock, 1 being real time. Less means gaps. */
+    ratio: number | null;
+    /** Whether the chosen filter was too slow here and a lighter one runs. */
+    steppedDown: boolean;
+    /** Whether the filters on other people's voices were too slow here. */
+    incomingOff: boolean;
+}
+
+/** For the debug panel. Null when not in a call. */
+export function getCallMicDebug(): CallMicDebug | null {
+    const call = activeVoice;
+    if (!call) return null;
+    const { track, processor } = micWithProcessor(call);
+    const {
+        engine = null,
+        backend = null,
+        ratio = null,
+    } = processor?.debug() ?? {};
+    // applyCaptureConstraints keeps the defaults in step with the mic.
+    const plain = call.local.options.audioCaptureDefaults?.noiseSuppression
+        ? "browser"
+        : "off";
+    return {
+        engine: engine ?? (track ? plain : null),
+        backend,
+        ratio,
+        steppedDown: steppedDown !== null,
+        incomingOff: incomingDenoiseOff,
+    };
 }
 
 /**

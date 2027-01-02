@@ -18,7 +18,8 @@ export interface TweetMedia {
     url: string;
     width?: number;
     height?: number;
-    /** Poster for a video or GIF. */
+    /** Poster for a video or GIF. A small version of a photo, where the site
+     *  has one of its own. */
     thumbnail?: string;
     alt?: string;
     /** Every encoding FxTwitter lists for a video (mp4s, webm, HLS playlist). */
@@ -66,6 +67,10 @@ export interface TweetTranslation {
 }
 
 export interface TweetEmbed {
+    /** Where the post is from. Unset: X. */
+    source?: "bluesky";
+    /** The pictures and videos wait until the reader asks for them. */
+    sensitive?: boolean;
     url: string;
     authorName: string;
     authorHandle: string;
@@ -154,15 +159,15 @@ export function fxStatusApiUrl(
     return lang ? `${api}?lang=${lang.toLowerCase()}` : api;
 }
 
-function str(v: unknown): string | undefined {
+export function str(v: unknown): string | undefined {
     return typeof v === "string" ? v : undefined;
 }
 
-function num(v: unknown): number | undefined {
+export function num(v: unknown): number | undefined {
     return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 }
 
-function count(v: unknown): number | null {
+export function count(v: unknown): number | null {
     const n = num(v);
     return n !== undefined && n >= 0 ? n : null;
 }
@@ -178,7 +183,7 @@ export function httpsUrl(v: unknown): string | undefined {
     }
 }
 
-function obj(v: unknown): Record<string, unknown> | null {
+export function obj(v: unknown): Record<string, unknown> | null {
     return v && typeof v === "object" && !Array.isArray(v)
         ? (v as Record<string, unknown>)
         : null;
@@ -547,6 +552,11 @@ export function tweetPhotoThumb(url: string): string {
     } catch {
         return url;
     }
+}
+
+/** The picture of a photo for the card. */
+export function photoThumb(item: TweetMedia): string {
+    return item.thumbnail ?? tweetPhotoThumb(item.url);
 }
 
 /** "1.2K"-style count in the given locale. */

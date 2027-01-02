@@ -1311,10 +1311,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Bilder an den Bildschirm anpassen",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Kleine Bilder in der Bildansicht vergrößern",
+    "messagesMediaSettings.blurredPreviews": "Unscharfe Vorschaubilder",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Ein Bild unscharf anzeigen, während es lädt, wenn die App des Absenders eine solche Vorschau mitgeschickt hat.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube-Video",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Beim Laden wird die hostende Website kontaktiert, die dadurch deine IP-Adresse erfährt",
     "linkPreview.loadPreviewMedia": "Vorschaumedien laden",
@@ -1694,6 +1698,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {# Anhang wird gesendet…} other {# Anhänge werden gesendet…}}",
     "messageInput.cancelSendingAttachments": "Senden abbrechen",
+    "attachmentSend.failedIn":
+        "Anhänge an {room} wurden nicht gesendet. Sie sind wieder im Eingabefeld dieses Chats.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Profil anzeigen",
@@ -2280,6 +2286,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "In Warteschlange",
     "outboxStrip.sending": "Wird gesendet…",
     "outboxStrip.failed": "Fehlgeschlagen",
+    "outboxStrip.sendNow": "Jetzt senden",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Status-Emoji wählen",
@@ -2449,7 +2456,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ausgeblendete Sticker-Absender",
     "privacySafetySettings.all": "Alle",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "YouTube-, X/Twitter- und GIF-Einbettungen zusätzlich direkt von diesen Seiten laden",
+        "YouTube-, X/Twitter-, Bluesky- und GIF-Einbettungen zusätzlich direkt von diesen Seiten laden",
     "privacySafetySettings.homeserverOnly": "Nur Heimserver",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Nur Vorschaumedien laden, die dein eigener Heimserver bereitstellt",
@@ -4152,6 +4159,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Dein Video wird in Software kodiert. Das kostet CPU und kann unter Last Bilder verlieren. Einstellungen > Debug zeigt, ob Hardware-Videokodierung verfügbar ist (video_encode unter Funktionsstatus).",
     "callStats.cpuLimitHint":
         "Der Video-Encoder senkt die Qualität, weil die CPU nicht hinterherkommt.",
+    "callStats.micTitle": "Dein Mikrofon",
+    "callStats.micFilter": "Rauschunterdrückung",
+    "callStats.micSpeed": "Verarbeitungstempo",
+    "callStats.micSteppedDown":
+        "Dieses Gerät war zu langsam für die gewählte Rauschunterdrückung. Jetzt läuft eine leichtere.",
+    "callStats.incomingFilterOff":
+        "Dieses Gerät war zu langsam, um die Stimmen der anderen zu filtern. Du hörst sie ungefiltert.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Stummschaltung aufheben",
     "voiceCallPanel.undeafen": "Ton einschalten",
     "voiceCallPanel.deafen": "Ton ausschalten",
@@ -4505,6 +4522,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Verschlüsselter Anhang hat eine ungültige URL",
     "media.failedToFetchEncryptedAttachment":
         "Verschlüsselter Anhang konnte nicht abgerufen werden: {status}",
+    "media.uploadInterrupted":
+        "Das Hochladen wurde unterbrochen. Prüfe deine Verbindung und versuche es erneut.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

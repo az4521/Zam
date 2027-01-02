@@ -48,6 +48,7 @@ import {
     getMediaUploadSizeLimit,
     uploadAttachment,
 } from "./media";
+import { uploadToMediaRepo } from "./mediaUpload";
 import {
     deleteMessage,
     findEventById,
@@ -413,7 +414,7 @@ export async function uploadPluginMedia(
     type?: string,
 ): Promise<string> {
     const owner = captureClient();
-    const { content_uri } = await owner.client.uploadContent(file, {
+    const { content_uri } = await uploadToMediaRepo(owner.client, file, {
         name,
         type: type ?? (file as File).type ?? undefined,
     });

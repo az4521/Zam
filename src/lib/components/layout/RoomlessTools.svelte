@@ -6,6 +6,12 @@
     import { t } from "$lib/i18n";
     import { searchState } from "$lib/stores/search.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadMessageSearchPanel,
+        loadRoomlessNotifications,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
     import {
         closeSidebar,
         interfaceState,
@@ -39,6 +45,7 @@
         {#if search === "label"}
             <button
                 type="button"
+                use:jumpIntent={() => warmView(loadMessageSearchPanel)}
                 onclick={startSearch}
                 class="button button-secondary shrink-0"
             >
@@ -48,6 +55,7 @@
         {:else}
             <button
                 type="button"
+                use:jumpIntent={() => warmView(loadMessageSearchPanel)}
                 onclick={startSearch}
                 title={t("messageArea.searchMessages")}
                 aria-label={t("messageArea.searchMessages")}
@@ -59,6 +67,7 @@
     {/if}
     <button
         type="button"
+        use:jumpIntent={() => warmView(loadRoomlessNotifications)}
         onclick={toggleNotifications}
         aria-pressed={notificationsOpen}
         title={t("messageArea.notificationsInbox")}

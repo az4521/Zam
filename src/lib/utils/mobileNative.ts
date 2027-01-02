@@ -37,3 +37,15 @@ export function onIosDevice(): boolean {
     if (typeof navigator === "undefined") return false;
     return isIosDevice(navigator.userAgent, navigator.maxTouchPoints);
 }
+
+/**
+ * True on any phone or tablet: the native apps, an installed web app and every
+ * browser. For guesses about the device: how fast its network lets a call start
+ * sending, which noise model its CPU keeps up with.
+ */
+export function onPhone(): boolean {
+    if (isMobileNative() || onIosDevice()) return true;
+    return (
+        typeof navigator !== "undefined" && /Android/.test(navigator.userAgent)
+    );
+}

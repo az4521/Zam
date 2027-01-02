@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => {
     let resolveReleaseClient: ((v: boolean) => void) | null = null;
     const replaceMock = vi.fn();
     const reloadMock = vi.fn();
+    const abandonMock = vi.fn();
+    const forgetPictureMock = vi.fn();
     return {
         getResolveBackupRead: () => resolveBackupRead,
         setResolveBackupRead: (fn: ((v: string | null) => void) | null) => {
@@ -23,6 +25,8 @@ const mocks = vi.hoisted(() => {
         },
         replaceMock,
         reloadMock,
+        abandonMock,
+        forgetPictureMock,
     };
 });
 
@@ -88,11 +92,17 @@ vi.mock("$lib/stores/liveLocation.svelte", () => ({
 vi.mock("$lib/stores/outbox.svelte", () => ({
     hasOutboxItems: () => false,
 }));
+vi.mock("$lib/stores/attachmentSends.svelte", () => ({
+    abandonAttachmentSends: mocks.abandonMock,
+}));
 vi.mock("$lib/stores/pageKeepAlive", () => ({
     pageKeepAliveHolds: () => 0,
 }));
 vi.mock("$lib/webPush", () => ({
     isIosHomeScreenApp: () => false,
+}));
+vi.mock("$lib/launchPicture", () => ({
+    forgetLaunchPicture: mocks.forgetPictureMock,
 }));
 vi.mock("@capacitor/core", () => ({
     Capacitor: {
@@ -151,6 +161,8 @@ describe("accountSwitch and registry races", () => {
         mocks.setResolveReleaseClient(null);
         mocks.replaceMock.mockReset();
         mocks.reloadMock.mockReset();
+        mocks.abandonMock.mockReset();
+        mocks.forgetPictureMock.mockReset();
         vi.stubGlobal("location", {
             ...window.location,
             replace: mocks.replaceMock,
@@ -249,6 +261,8 @@ describe("accountSwitch and registry races", () => {
         const switchPromise = switchMod.switchToAccount("@b:hs");
         expect(switchMod.isAccountSwitchInProgress()).toBe(true);
         expect(accountsMod.accountsState.registry.activeUserId).toBe("@b:hs");
+        // The app can be killed while the switch waits below.
+        expect(mocks.forgetPictureMock).toHaveBeenCalled();
 
         Object.defineProperty(document, "visibilityState", {
             configurable: true,
@@ -259,10 +273,16 @@ describe("accountSwitch and registry races", () => {
         await Promise.resolve();
 
         expect(mocks.reloadMock).not.toHaveBeenCalled();
+        // Files go on uploading until the page really goes.
+        expect(mocks.abandonMock).not.toHaveBeenCalled();
 
         mocks.getResolveLeaveCall()?.();
         await switchPromise;
         expect(mocks.replaceMock).toHaveBeenCalledWith("/");
+        // First, or the browser would ask before it leaves.
+        expect(mocks.abandonMock.mock.invocationCallOrder[0]).toBeLessThan(
+            mocks.replaceMock.mock.invocationCallOrder[0],
+        );
 
         teardown();
         switchMod.resetAccountSwitchForTests();

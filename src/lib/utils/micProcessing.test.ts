@@ -5,6 +5,8 @@ import {
     effectiveNoiseSuppression,
     normalizeNoiseSuppressionGpu,
     noiseSuppressionUsesGpu,
+    cpuFastEnhancerModel,
+    stepDownNoiseMode,
 } from "./noiseSuppressionMode";
 
 describe("noiseSuppressionUsesGpu", () => {
@@ -33,6 +35,47 @@ describe("noiseSuppressionUsesGpu", () => {
         expect(normalizeNoiseSuppressionGpu("[true]")).toEqual({});
         expect(normalizeNoiseSuppressionGpu("{")).toEqual({});
         expect(normalizeNoiseSuppressionGpu(null)).toEqual({});
+    });
+});
+
+describe("cpuFastEnhancerModel", () => {
+    const pick = (
+        model: "base" | "tiny",
+        phone: boolean,
+        choseCpuBase = false,
+    ) => cpuFastEnhancerModel({ model, phone, choseCpuBase });
+
+    it("runs Tiny on a phone that did not ask for Base on the CPU", () => {
+        expect(pick("base", true)).toBe("tiny");
+        expect(pick("base", true, true)).toBe("base");
+        expect(pick("tiny", true)).toBe("tiny");
+    });
+    it("runs the model asked for elsewhere", () => {
+        expect(pick("base", false)).toBe("base");
+        expect(pick("tiny", false)).toBe("tiny");
+    });
+});
+
+describe("stepDownNoiseMode", () => {
+    it("goes from Base to Tiny, but only off the CPU", () => {
+        expect(stepDownNoiseMode("fastenhancer", "cpu")).toBe(
+            "fastenhancer-tiny",
+        );
+        // There the network isn't what is slow, so a smaller one won't help.
+        expect(stepDownNoiseMode("fastenhancer", "gpu")).toBe("browser");
+        expect(stepDownNoiseMode("fastenhancer", "npu")).toBe("browser");
+    });
+    it("goes from the small models to the browser's filter", () => {
+        expect(stepDownNoiseMode("fastenhancer-tiny", "cpu")).toBe("browser");
+        expect(stepDownNoiseMode("fastenhancer-tiny", "gpu")).toBe("browser");
+        expect(stepDownNoiseMode("rnnoise", "cpu")).toBe("browser");
+    });
+    it("leaves everything else alone", () => {
+        expect(stepDownNoiseMode("deepfilter", null)).toBeNull();
+        expect(stepDownNoiseMode("plugin:a/b", null)).toBeNull();
+        expect(stepDownNoiseMode("browser", null)).toBeNull();
+        expect(stepDownNoiseMode("off", null)).toBeNull();
+        expect(stepDownNoiseMode(null, null)).toBeNull();
     });
 });
 

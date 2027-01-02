@@ -89,6 +89,10 @@
     } from "$lib/utils/mediaFailure";
     import { thumbnailPrefixLength } from "$lib/utils/thumbnailPrefix";
     import {
+        originalBeatsServerThumb,
+        senderStandInPays,
+    } from "$lib/utils/serverThumb";
+    import {
         DownloadSizeError,
         type DownloadProgress,
     } from "$lib/utils/downloadProgress";
@@ -275,15 +279,22 @@
     } from "$lib/utils/attachmentMime";
     import {
         learnImageSize,
+        learnMediaSize,
         learnedMediaPreview,
         learnedMediaSize,
     } from "$lib/utils/learnedMediaSize";
     import { rememberImagePreview } from "$lib/utils/mediaPreview";
     import { isOversizedImage } from "$lib/utils/oversizedImage";
     import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
+    import { blurhashOf, blurhashPreviewUrl } from "$lib/utils/blurhash";
     import { isGifVideoInfo, isSequenceContent } from "$lib/utils/gifVideo";
     import { formatMediaSize, videoPoster } from "$lib/utils/roomMedia";
-    import { placeholderStyle } from "$lib/utils/imagePlaceholder";
+    import {
+        hasSharpSenderThumb,
+        placeholderStyle,
+        withBlurhash,
+    } from "$lib/utils/imagePlaceholder";
+    import { whenDecoded } from "$lib/utils/whenDecoded";
     import {
         createMediaRetry,
         deferForToken,
@@ -974,6 +985,13 @@
         if (c?.file) return false;
         // Paging must never show a spoiler its reader hasn't revealed.
         if (isSpoilerMedia(c)) return false;
+        // Nor media this room holds back (see mediaHidden).
+        if (
+            e.getSender() !== auth.userId &&
+            !shouldShowMediaInRoom(room.roomId) &&
+            !isMediaRevealed(e.getId() ?? "")
+        )
+            return false;
         if (typeof c?.url !== "string" || (c.url as string).length === 0)
             return false;
         // Must resolve to a real http URL: a non-mxc/malformed url yields null
@@ -981,7 +999,21 @@
         return mxcToHttp(c.url as string) != null;
     }
 
-    function uploadImageOf(e: MatrixEvent): GalleryImage {
+    /** The blur that another app put into an image event (utils/blurhash). */
+    function blurhashStandIn(
+        info: unknown,
+        w: unknown,
+        h: unknown,
+    ): string | null {
+        if (!settingsState.decodeBlurhash) return null;
+        return blurhashPreviewUrl(blurhashOf(info), w, h);
+    }
+
+    /** `standIn`: what this message's tile shows, when `e` is this message. */
+    function uploadImageOf(
+        e: MatrixEvent,
+        standIn: string | null,
+    ): GalleryImage {
         const c = displayContent(e) as {
             url?: string;
             filename?: string;
@@ -998,15 +1030,28 @@
             c.info?.mimetype,
             (c.filename ?? c.body) as string | undefined,
         );
+        const small = originalBeatsServerThumb(c.info);
+        const original = mxcToHttp(c.url as string) ?? "";
         return {
-            src: mxcToHttp(c.url as string) ?? "",
+            src: original,
             alt: (c.filename ?? c.body ?? "") as string,
-            placeholders: [
-                isGifUpload || skipThumb
+            placeholders: withBlurhash(
+                [
+                    standIn ??
+                        (isGifUpload || skipThumb || small
+                            ? null
+                            : mxcToHttp(c.url as string, 800, 600, "scale")),
+                    sender?.kind === "plain" &&
+                    senderStandInPays(c.info, !isGifUpload && !skipThumb)
+                        ? mxcToHttp(sender.mxc)
+                        : null,
+                ],
+                original,
+                isSvg(c.info?.mimetype, c.filename ?? c.body)
                     ? null
-                    : mxcToHttp(c.url as string, 800, 600, "scale"),
-                sender?.kind === "plain" ? mxcToHttp(sender.mxc) : null,
-            ],
+                    : blurhashStandIn(c.info, c.info?.w, c.info?.h),
+                c.info?.mimetype,
+            ),
             dims: { w: c.info?.w, h: c.info?.h },
             mimetype: c.info?.mimetype,
         };
@@ -1028,7 +1073,12 @@
             const indices = siblingUploadIndices(events, pageable, idx);
             if (indices.length > 1) {
                 uploadGallery = {
-                    images: indices.map((i) => uploadImageOf(events[i])),
+                    images: indices.map((i) =>
+                        uploadImageOf(
+                            events[i],
+                            i === idx ? tileStandIn : null,
+                        ),
+                    ),
                     index: indices.indexOf(idx),
                 };
                 return;
@@ -2275,8 +2325,9 @@
     });
 
     // Image conversion.
-    // In chat we show a server-scaled 800x600 thumbnail to save bandwidth; the
-    // full-resolution image is only requested when opened in the lightbox.
+    // In chat we show a server-scaled 800x600 thumbnail to save bandwidth, or a
+    // small photo as it is (utils/serverThumb); any other full-resolution image
+    // is only requested when opened in the lightbox.
     const imageFullUrl = $derived(() => {
         if (msgtype !== "m.image") return null;
         return mxcToHttp(content?.url as string);
@@ -2299,6 +2350,8 @@
                 mediaFilename || (content?.body as string | undefined),
             )
         )
+            return mxcToHttp(content?.url as string);
+        if (originalBeatsServerThumb(content?.info))
             return mxcToHttp(content?.url as string);
         return (
             mxcToHttp(content?.url as string, 800, 600, "scale") ??
@@ -2403,6 +2456,14 @@
             : reservedMediaBox(imgInfoW, imgInfoH, 512, 384),
     );
     const stickerBox = $derived(reservedMediaBox(imgInfoW, imgInfoH, 192, 192));
+    const blurhashUrl = $derived(
+        msgtype === "m.image" && !isSvgImage && !mediaHidden
+            ? blurhashStandIn(content?.info, imgInfoW, imgInfoH)
+            : null,
+    );
+    // What the tile shows before anything has arrived. The kept copy first: it
+    // is made from the picture itself.
+    const lowestStandIn = $derived(cachedPreview ?? blurhashUrl);
 
     // Encrypted image: decrypt on mount when content.file is present
     let encryptedImageThumbUrl = $state<string | null>(null);
@@ -2417,9 +2478,13 @@
     const imageFraction = $derived(rimFraction(imageProgress));
     // A large encrypted image paints onto the tile's canvas (and the
     // lightbox's, if it is opened) while it downloads (see
-    // progressiveImage.ts); it is replaced by the real <img> once verified.
+    // progressiveImage.ts). Once the file is verified and its tile is cut, the
+    // real <img> takes over; the canvas stays over it until it can be painted.
     const imagePreview = createFrameRelay();
     let imagePreviewing = $state(false);
+    // The size in learnedMediaSize came from a partial picture, which was not
+    // checked yet: the loaded tile puts it right.
+    let sizeFromPreview = false;
     // Set while the tile shows a kept copy (decryptedImageCache.ts) and the
     // original hasn't been decrypted again: opening the viewer starts that.
     let requestFullImage: (() => void) | null = null;
@@ -2537,9 +2602,16 @@
         let full: HeldBlob | null = null;
         let cancelled = false;
         const abort = new AbortController();
+        // Takes the partial pictures off the tile and the viewer. They were
+        // never checked, so after a failure none may stay on screen.
+        const dropPreview = () => {
+            imagePreviewing = false;
+            imagePreview.discard();
+        };
         const cleanup = () => {
             cancelled = true;
             abort.abort();
+            dropPreview();
             requestFullImage = null;
             full?.release();
             full = null;
@@ -2687,6 +2759,10 @@
                           return true;
                       })
                       .catch(() => false);
+        // The tile is never drawn larger than this; an open viewer takes up to
+        // the whole screen.
+        const previewBox = () =>
+            imageLightboxOpen ? null : { w: TILE_MAX_W, h: TILE_MAX_H };
         // One download serves the inline image, its tile and the viewer.
         const start: Promise<unknown> = prefixReady.then((ok) =>
             cachedTile || oversized || (ok && prefixWaits) ? viewer : null,
@@ -2717,10 +2793,13 @@
                             onPreview: (frame) => {
                                 if (!cancelled) imagePreview.draw(frame);
                             },
+                            previewBox,
+                            // The tile comes from the same bytes.
+                            holdCoarse: false,
                         });
                     } catch (err) {
                         if (abort.signal.aborted) throw err;
-                        imagePreviewing = false;
+                        dropPreview();
                         imageProgress = null;
                     }
                 }
@@ -2752,10 +2831,17 @@
                         onPreview: (frame) => {
                             if (!cancelled) imagePreview.draw(frame);
                         },
+                        previewBox,
+                        // Only for a picture that is really up: a prefix
+                        // thumbnail that failed to load is not.
+                        holdCoarse:
+                            !!cachedTile ||
+                            (senderThumbSrc !== null &&
+                                hasSharpSenderThumb(info)),
                     });
                 } catch (err) {
                     if (abort.signal.aborted) throw err;
-                    imagePreviewing = false;
+                    dropPreview();
                     imageProgress = null;
                 }
             }
@@ -2771,22 +2857,26 @@
                 }
                 const held = decryptedBlobs.hold(file.url, blob);
                 full = held;
-                imagePreviewing = false;
                 encryptedImageFullUrl = held.url;
                 // The kept tile (or an oversized image's stand-in) stays as
                 // the tile; only the viewer needed this. A prefix tile is
                 // replaced by one cut from the full image.
-                if (cachedTile || oversized) return;
+                if (cachedTile || oversized) {
+                    imagePreview.release();
+                    return;
+                }
                 const tile = await tileCopyOf(blob, file.url, abort.signal);
                 if (cancelled) return;
                 if (tileUrl) URL.revokeObjectURL(tileUrl);
                 tileUrl = tile ? URL.createObjectURL(tile) : null;
                 encryptedImageThumbUrl = tileUrl ?? held.url;
                 imageDecrypting = false;
+                // Otherwise the tile's own load does this (onImageTileLoad).
+                if (!imagePreviewing) imagePreview.release();
             })
             .catch(async (err: unknown) => {
                 if (cancelled) return;
-                imagePreviewing = false;
+                dropPreview();
                 // Bigger than the limit after all: show the download card
                 // (this effect re-runs in viewer-only mode).
                 if (err instanceof DownloadSizeError && !viewerAsked) {
@@ -2813,14 +2903,33 @@
     // thumbnail in the tile, and behind the full image in the lightbox. The
     // poster helper is not video-specific: it reads the same thumbnail fields.
     // An image with a prefix thumbnail (utils/thumbnailPrefix.ts) is its own
-    // stand-in, so its sender thumbnail is not fetched a second time.
+    // stand-in, so its sender thumbnail is not fetched a second time. The card
+    // of an oversized image leaves it out as well: it has the photo's full size.
     const prefixedImage = $derived(
         msgtype === "m.image" &&
-            !!content?.file &&
+            (!!content?.file || oversizedTile) &&
             thumbnailPrefixLength(content?.info) !== null,
     );
+    // An unencrypted tile that shows the server's thumbnail or a small original.
+    // Not one that loads a file of any size: an animation, or a format the
+    // server can't thumbnail. Nor the card of an oversized image: it shows one
+    // picture, and the server often can't make one from a photo that big.
+    const serverCopyShown = $derived.by(() => {
+        if (content?.file) return false;
+        const shown = imageThumbUrl();
+        if (shown === null) return false;
+        return (
+            shown !== imageFullUrl() ||
+            (originalBeatsServerThumb(content?.info) &&
+                !isGif &&
+                !isAnimatedImageInfo(content?.info))
+        );
+    });
     const senderThumbSrc = $derived(
-        msgtype === "m.image" && !prefixedImage && !mediaHidden
+        msgtype === "m.image" &&
+            !prefixedImage &&
+            !mediaHidden &&
+            (content?.file || senderStandInPays(content?.info, serverCopyShown))
             ? videoPoster(content)
             : null,
     );
@@ -2870,26 +2979,68 @@
         void mediaImgRetry.src;
         imageTileLoaded = false;
     });
+    /** onload for an image tile. A preview over it goes only once the tile
+     *  itself can be painted, so there is no frame with neither. */
+    function onImageTileLoad(e: Event): void {
+        if (sizeFromPreview) {
+            sizeFromPreview = false;
+            learnImageSize(mediaSizeKey)(e);
+        }
+        keepImagePreview(e);
+        if (!imagePreviewing) {
+            imageTileLoaded = true;
+            return;
+        }
+        const src = mediaImgRetry.src;
+        void whenDecoded(e.currentTarget as HTMLImageElement).then(() => {
+            if (mediaImgRetry.src !== src) return;
+            imageTileLoaded = true;
+            imagePreviewing = false;
+            imagePreview.release();
+        });
+    }
     const imageTilePlaceholder = $derived(
         imageTileLoaded
             ? undefined
-            : placeholderStyle([senderThumbUrl, cachedPreview]),
+            : placeholderStyle([senderThumbUrl, lowestStandIn]),
     );
-    // Lightbox stand-ins, best first. Unencrypted: the server's thumbnail (most
-    // likely cached from the tile) over the sender's. Encrypted: the tile's
+    // What an unencrypted tile really shows, for the viewer. Until the service
+    // worker adds the token that is a blob (createMediaRetry), and the address
+    // of the picture would be downloaded again.
+    const tileStandIn = $derived(
+        serverCopyShown ? (mediaImgRetry.src ?? null) : null,
+    );
+    // Lightbox stand-ins, best first. Unencrypted: what the tile shows, or the
+    // server's thumbnail, over the sender's. Encrypted: the tile's
     // copy when it isn't the original (a kept copy whose original is being
     // decrypted again), then the sender's. A GIF's tile already loads the
-    // original, so it adds nothing.
+    // original, so it adds nothing. The blurhash comes last: the browser often
+    // downloads the tile's picture again for the viewer.
     const lightboxPlaceholders = $derived.by(() => {
+        const mime = (content?.info as { mimetype?: unknown } | undefined)
+            ?.mimetype;
         if (content?.file)
-            return [
-                encryptedImageThumbUrl !== encryptedImageFullUrl
-                    ? encryptedImageThumbUrl
-                    : null,
-                senderThumbUrl,
-            ];
+            return withBlurhash(
+                [
+                    encryptedImageThumbUrl !== encryptedImageFullUrl
+                        ? encryptedImageThumbUrl
+                        : null,
+                    senderThumbUrl,
+                ],
+                encryptedImageFullUrl,
+                blurhashUrl,
+                mime,
+            );
         const server = imageThumbUrl() ?? oversizedServerThumb;
-        return [server !== imageFullUrl() ? server : null, senderThumbUrl];
+        return withBlurhash(
+            [
+                tileStandIn ?? (server !== imageFullUrl() ? server : null),
+                senderThumbUrl,
+            ],
+            imageFullUrl(),
+            blurhashUrl,
+            mime,
+        );
     });
 
     /** The original behind the image tile, for the desktop right-click
@@ -4189,7 +4340,7 @@
                 {/if}
                 <div
                     class={forward
-                        ? "forward-block mt-0.5 border-s-[3px] border-zam-divider ps-3 min-w-0"
+                        ? "forward-block mt-0.5 border-s-[3px] border-zam-divider ps-3 min-w-0 max-w-full"
                         : "contents"}
                 >
                     <div class={bubbleClass}>
@@ -4500,9 +4651,9 @@
                                                 : undefined}
                                             aria-busy="true"
                                         >
-                                            {#if imageBox && cachedPreview}
+                                            {#if imageBox && lowestStandIn}
                                                 <img
-                                                    src={cachedPreview}
+                                                    src={lowestStandIn}
                                                     alt=""
                                                     aria-hidden="true"
                                                     class="absolute inset-0 w-full h-full object-cover scale-110 blur-lg pointer-events-none"
@@ -4533,8 +4684,20 @@
                                             <canvas
                                                 use:frameSink={{
                                                     relay: imagePreview,
-                                                    onFrame: () =>
-                                                        (imagePreviewing = true),
+                                                    onFrame: (canvas) => {
+                                                        imagePreviewing = true;
+                                                        // Without a size the final <img>,
+                                                        // and the canvas over it, would
+                                                        // be 0 px high until it loads.
+                                                        if (!imageBox) {
+                                                            sizeFromPreview = true;
+                                                            learnMediaSize(
+                                                                mediaSizeKey,
+                                                                canvas.width,
+                                                                canvas.height,
+                                                            );
+                                                        }
+                                                    },
                                                 }}
                                                 class={imageBox
                                                     ? "absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
@@ -4583,6 +4746,7 @@
                                             use:touchReveal
                                         >
                                             <a
+                                                class="relative block"
                                                 href={full}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
@@ -4592,8 +4756,13 @@
                                                 }}
                                             >
                                                 {#if imageBox}
+                                                    <!-- `loading` before `src`: some engines ignore
+                                                         it when it is set later. -->
                                                     <img
                                                         data-tap-target
+                                                        loading={imagePreviewing
+                                                            ? "eager"
+                                                            : "lazy"}
                                                         src={mediaImgRetry.src}
                                                         use:cancelOffscreenImage={mediaImgRetry.src}
                                                         alt={mediaFilename}
@@ -4605,19 +4774,18 @@
                                                             ? undefined
                                                             : `${imageBox.width} / ${imageBox.height}`}
                                                         class="max-w-full h-auto rounded-lg object-contain block"
-                                                        loading="lazy"
                                                         use:fullImage={imageOriginal}
                                                         data-own-retry
                                                         onerror={mediaImgRetry.onError}
                                                         style={imageTilePlaceholder}
-                                                        onload={(e) => {
-                                                            imageTileLoaded = true;
-                                                            keepImagePreview(e);
-                                                        }}
+                                                        onload={onImageTileLoad}
                                                     />
                                                 {:else}
                                                     <img
                                                         data-tap-target
+                                                        loading={imagePreviewing
+                                                            ? "eager"
+                                                            : "lazy"}
                                                         src={mediaImgRetry.src}
                                                         use:cancelOffscreenImage={mediaImgRetry.src}
                                                         alt={mediaFilename}
@@ -4626,14 +4794,12 @@
                                                         class={isSvgImage
                                                             ? "w-96 max-w-full max-h-96 h-auto rounded-lg object-contain object-left block"
                                                             : "max-w-lg w-full max-h-96 rounded-lg object-contain block"}
-                                                        loading="lazy"
                                                         use:fullImage={imageOriginal}
                                                         data-own-retry
                                                         onerror={mediaImgRetry.onError}
                                                         style={imageTilePlaceholder}
                                                         onload={(e) => {
-                                                            imageTileLoaded = true;
-                                                            keepImagePreview(e);
+                                                            onImageTileLoad(e);
                                                             // For a vector only the ratio matters: imageBox
                                                             // fits it, so a tall one isn't centred in a
                                                             // box wider than itself.
@@ -4642,6 +4808,16 @@
                                                             )(e);
                                                         }}
                                                     />
+                                                {/if}
+                                                {#if file && imagePreviewing && !imageTileLoaded}
+                                                    <!-- Carries on with the last partial picture
+                                                         until the tile behind it is painted. -->
+                                                    <canvas
+                                                        use:frameSink={{
+                                                            relay: imagePreview,
+                                                        }}
+                                                        class="absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
+                                                    ></canvas>
                                                 {/if}
                                             </a>
                                             {#if canFavouriteImage}

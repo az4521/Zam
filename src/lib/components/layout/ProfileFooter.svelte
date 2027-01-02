@@ -15,6 +15,11 @@
     } from "$lib/stores/ownProfile.svelte";
     import { roomsState } from "$lib/stores/rooms.svelte";
     import { openModal, closeModal } from "$lib/stores/interface.svelte";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadAppSettings,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
     import { openProfileCard } from "$lib/stores/profileCard.svelte";
     import { mxcToHttp } from "$lib/matrix/client";
     import { accountsState } from "$lib/stores/accounts.svelte";
@@ -288,6 +293,7 @@
         </button>
     </div>
     <button
+        use:jumpIntent={() => warmView(loadAppSettings)}
         onclick={onSettings}
         class="icon-button relative p-1.5"
         title={t("common.settings")}

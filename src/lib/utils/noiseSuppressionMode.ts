@@ -98,6 +98,35 @@ export function noiseSuppressionUsesGpu(
     return choices[mode] ?? noiseSuppressionGpuDefault(mode);
 }
 
+/** FastEnhancer's size where it runs on the CPU: Tiny on a phone, which may not
+ *  keep up with Base, unless the user picked Base there by turning its GPU
+ *  off. Elsewhere the one asked for. */
+export function cpuFastEnhancerModel(o: {
+    model: "base" | "tiny";
+    phone: boolean;
+    choseCpuBase: boolean;
+}): "base" | "tiny" {
+    return o.phone && !o.choseCpuBase ? "tiny" : o.model;
+}
+
+/** What a noise model runs on. */
+export type DenoiseBackend = "cpu" | "gpu" | "npu";
+
+/** What to run instead of a model the audio thread can't keep up with, or null
+ *  to leave it: FastEnhancer gets smaller, then the browser's filter takes
+ *  over. Off the CPU the network isn't the slow part, so a smaller one
+ *  wouldn't help. */
+export function stepDownNoiseMode(
+    engine: NoiseSuppressionMode | null,
+    backend: DenoiseBackend | null,
+): NoiseSuppressionMode | null {
+    if (engine === "fastenhancer")
+        return backend === "cpu" ? "fastenhancer-tiny" : "browser";
+    if (engine === "fastenhancer-tiny" || engine === "rnnoise")
+        return "browser";
+    return null;
+}
+
 /** The mode actually used: a neural model where the browser can't run one
  *  (no AudioWorklet or WASM SIMD) falls back to RNNoise, which needs no SIMD,
  *  and where even that can't run to the browser's suppressor, rather than to

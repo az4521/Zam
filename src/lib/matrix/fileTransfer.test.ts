@@ -84,10 +84,6 @@ const directEnds = new Map<string, FakeDirectEnd>();
 const directCandidates: { at: string; value: unknown }[] = [];
 let directSeq = 0;
 /** The real timers, kept for waits that must not follow the fake clock. */
-// Each test moves a file with real crypto: under load (CI, the full suite in
-// parallel) that alone can outlast vitest's 5 s default.
-vi.setConfig({ testTimeout: 30_000 });
-
 const realSetTimeout = globalThis.setTimeout;
 /** Each client's teardown, run after its test. */
 const detachers: (() => void)[] = [];
@@ -659,8 +655,7 @@ describe("a direct transfer", () => {
             senderDevice: "A",
         });
         expect(joined).toEqual([]);
-        // The first test pays for loading the modules.
-    }, 20_000);
+    });
 
     it("moves a file and checks it, with nothing posted but the offer", async () => {
         const alice = await session("@alice:x", "A");

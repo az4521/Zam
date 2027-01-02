@@ -53,3 +53,39 @@ export function placeholderStyle(
         "background-size: 100% 100%; background-repeat: no-repeat;"
     );
 }
+
+/**
+ * The viewer's stand-ins with the event's blurhash below them. The blur is
+ * opaque and would show through a transparent thumbnail, so it stays out when
+ * there is one (an address other than `original`, the file the viewer waits
+ * for), unless `mimetype` says that the image is a JPEG.
+ */
+export function withBlurhash(
+    standIns: readonly (string | null)[],
+    original: string | null,
+    blurhash: string | null,
+    mimetype: unknown,
+): (string | null)[] {
+    return mimetype !== "image/jpeg" &&
+        standIns.some((url) => url && url !== original)
+        ? [...standIns]
+        : [...standIns, blurhash];
+}
+
+/** Longest side from which a sender thumbnail looks sharp in a tile. */
+const SHARP_THUMB_EDGE = 600;
+
+/**
+ * Whether the sender's thumbnail (`info.thumbnail_info`, untrusted) is sharp
+ * enough that a coarse partial picture would be worse than leaving it up.
+ */
+export function hasSharpSenderThumb(info: unknown): boolean {
+    const thumb = (info as { thumbnail_info?: unknown } | null | undefined)
+        ?.thumbnail_info as { w?: unknown; h?: unknown } | null | undefined;
+    return [thumb?.w, thumb?.h].some(
+        (side) =>
+            typeof side === "number" &&
+            Number.isFinite(side) &&
+            side >= SHARP_THUMB_EDGE,
+    );
+}

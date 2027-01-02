@@ -7,6 +7,11 @@
     import ModalDialog from "$lib/components/ui/ModalDialog.svelte";
     import type { ChannelIconKind } from "$lib/utils/bridgedChannels";
     import RoomInfoBody from "$lib/components/layout/RoomInfoBody.svelte";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadRoomSettings,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
 
     interface Props {
         room: Room;
@@ -40,6 +45,7 @@
         <div class="mt-3 border-t border-zam-divider pt-3">
             <button
                 type="button"
+                use:jumpIntent={() => warmView(loadRoomSettings)}
                 onclick={openSettings}
                 class="w-full flex items-center gap-3 rounded px-2 py-2 touch:py-3 text-start text-sm text-zam-textPrimary transition-colors hover:bg-hover"
             >

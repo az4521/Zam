@@ -1262,8 +1262,12 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen": "画像を画面に合わせる",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "画像ビューアで小さい画像を拡大",
+    "messagesMediaSettings.blurredPreviews": "ぼかしプレビュー",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "送信者のアプリがぼかし画像の情報を付けている場合、画像の読み込み中にぼかした画像を表示します。",
     "linkPreview.youtubeVideo": "YouTube 動画",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "読み込むと配信元のサイトに接続するため、あなたの IP アドレスが伝わります",
     "linkPreview.loadPreviewMedia": "プレビューを読み込む",
@@ -1608,6 +1612,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, other {#件の添付ファイルを送信中…}}",
     "messageInput.cancelSendingAttachments": "送信をキャンセル",
+    "attachmentSend.failedIn":
+        "{room} への添付ファイルは送信されませんでした。そのチャットの入力欄に戻しました。",
     "messageItem.viewProfile": "プロフィールを表示",
     "messageItem.jumpToTheRepliedToMessage": "返信元のメッセージへ移動:",
     "messageItem.originalMessageNotLoaded":
@@ -2149,6 +2155,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "送信待ち",
     "outboxStrip.sending": "送信中…",
     "outboxStrip.failed": "失敗",
+    "outboxStrip.sendNow": "今すぐ送信",
     "ownStatusEditor.pickAStatusEmoji": "ステータス絵文字を選択",
     "ownStatusEditor.whatSHappening": "いまどうしてる？",
     "ownStatusEditor.statusText": "ステータステキスト",
@@ -3781,6 +3788,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "ビデオはソフトウェアでエンコードされているため、CPUを消費し、負荷が高いとフレームが落ちることがあります。設定 > デバッグでハードウェアビデオエンコードが利用できるか確認できます（機能ステータスの video_encode）。",
     "callStats.cpuLimitHint":
         "CPUが追いつかないため、ビデオエンコーダーが品質を下げています。",
+    "callStats.micTitle": "あなたのマイク",
+    "callStats.micFilter": "ノイズ抑制",
+    "callStats.micSpeed": "処理速度",
+    "callStats.micSteppedDown":
+        "この端末では選択したノイズ抑制の処理が追いつかなかったため、より軽いものを使用しています。",
+    "callStats.incomingFilterOff":
+        "この端末では他の人の声のノイズ抑制が追いつかなかったため、そのままの音声で再生しています。",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "ミュート解除",
     "voiceCallPanel.undeafen": "スピーカーミュートを解除",
     "voiceCallPanel.deafen": "スピーカーをミュート",
@@ -4046,6 +4063,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "暗号化された添付ファイルのURLが無効です",
     "media.failedToFetchEncryptedAttachment":
         "暗号化された添付ファイルを取得できませんでした: {status}",
+    "media.uploadInterrupted":
+        "アップロードが中断されました。接続を確認して、もう一度お試しください。",
     "pluginHost.mediaWasUploadedByADifferent":
         "メディアは別のアカウントによってアップロードされました",
     "pluginHost.notLoggedIn": "ログインしていません",

@@ -154,6 +154,7 @@
     import { isTextOrJsonMime } from "$lib/utils/attachmentMime";
     import { placeholderStyle } from "$lib/utils/imagePlaceholder";
     import { frameSink, type FrameRelay } from "$lib/utils/frameRelay";
+    import { whenDecoded } from "$lib/utils/whenDecoded";
     import { safeDimension } from "$lib/utils/mediaDimensions";
     import { focusTrap } from "$lib/actions/focusTrap";
     import { dismissOnOutsidePointer } from "$lib/actions/dismissOnOutsidePointer";
@@ -593,6 +594,7 @@
             imgLoaded = false;
             authedSrc = null;
             authedFallbackTried = false;
+            retrying = false;
         });
     });
 
@@ -602,6 +604,9 @@
     // take this path, and a blob URL that also fails doesn't retry again.
     let authedSrc = $state<string | null>(null);
     let authedFallbackTried = false;
+    // Until the retry is in, the failed <img> shows its stand-in without the
+    // browser's broken-image icon and frame over it (app.css).
+    let retrying = $state(false);
     $effect(() => {
         const url = authedSrc;
         return () => {
@@ -625,18 +630,23 @@
     }
 
     async function onImgError() {
+        retrying = false;
         if (authedFallbackTried || !src) return;
         const want = src;
         const local = want.startsWith("blob:") || want.startsWith("data:");
         if (encryptedFile && !local) return;
         authedFallbackTried = true;
+        retrying = true;
         const url = local
             ? await fallbackDecodedUrl(want)
             : await authedMediaBlobUrl(want, mimetype ?? undefined);
-        if (!url) return;
         // The gallery may have stepped on while the fetch was in flight.
         if (src !== want) {
-            URL.revokeObjectURL(url);
+            if (url) URL.revokeObjectURL(url);
+            return;
+        }
+        if (!url) {
+            retrying = false;
             return;
         }
         authedSrc = url;
@@ -738,6 +748,25 @@
     // or thumbnail-sized.
     let previewDrawn = $state(false);
     const previewShown = $derived(!!preview && previewDrawn && !imgLoaded);
+
+    async function onImgLoad() {
+        if (!src) return;
+        retrying = false;
+        if (previewShown && imgEl) {
+            // The canvas stays up until the image behind it can be painted.
+            const loadedSrc = shownSrc;
+            await whenDecoded(imgEl);
+            if (shownSrc !== loadedSrc) return;
+        }
+        imgLoaded = true;
+        if (overlay?.phase === "handoff") overlay = null;
+        if (imgEl) layoutW = imgEl.offsetWidth;
+        if (imgEl?.naturalWidth && imgEl.naturalHeight)
+            loadedRatio = {
+                w: imgEl.naturalWidth,
+                h: imgEl.naturalHeight,
+            };
+    }
 
     // Active pointers for pinch/pan.
     const pointers = new Map<number, { x: number; y: number }>();
@@ -1869,17 +1898,8 @@
                         use:fullImage={lightboxOriginal}
                         class="pointer-events-auto"
                         data-own-retry
-                        onload={() => {
-                            if (!src) return;
-                            imgLoaded = true;
-                            if (overlay?.phase === "handoff") overlay = null;
-                            if (imgEl) layoutW = imgEl.offsetWidth;
-                            if (imgEl?.naturalWidth && imgEl.naturalHeight)
-                                loadedRatio = {
-                                    w: imgEl.naturalWidth,
-                                    h: imgEl.naturalHeight,
-                                };
-                        }}
+                        data-img-broken={retrying ? "" : undefined}
+                        onload={onImgLoad}
                         onerror={onImgError}
                         onpointerdown={onPointerDown}
                         onpointermove={onPointerMove}
@@ -1913,6 +1933,7 @@
                         use:frameSink={{
                             relay: preview,
                             onFrame: () => (previewDrawn = true),
+                            onClear: () => (previewDrawn = false),
                         }}
                         class={imgBoxStyle
                             ? "absolute inset-0 w-full h-full pointer-events-none"

@@ -1,0 +1,65 @@
+{
+    "thread": {
+        "post": {
+            "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n4uxvt5rns2s",
+            "author": {
+                "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+                "handle": "bsky.app",
+                "displayName": "Bluesky",
+                "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+                "labels": []
+            },
+            "record": {
+                "$type": "app.bsky.feed.post",
+                "createdAt": "2026-12-17T17:10:23.803Z",
+                "langs": ["en"],
+                "text": "Post editing is now available to all users!   \n\nIf you don't see the option in the post menu (three-dot icon) for the first five minutes after you post, force-quit and reopen your app or hard-refresh your browser.   \n\nOne edit per post, and yes, you can edit image alt text."
+            },
+            "embed": {
+                "record": {
+                    "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n4pwhcnzok2b",
+                    "author": {
+                        "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+                        "handle": "bsky.app",
+                        "displayName": "Bluesky",
+                        "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+                        "labels": []
+                    },
+                    "value": {
+                        "$type": "app.bsky.feed.post",
+                        "createdAt": "2026-12-15T17:01:04.314Z",
+                        "langs": ["en"],
+                        "text": "Post editing is here in beta!\n\nNow you have five minutes after publishing to correct your text. Edit history is public, and you won’t be able to change images or video after posting.\n\nGet access to the beta at Settings > Beta features. Try it out and let us know what you think."
+                    },
+                    "labels": [],
+                    "likeCount": 12217,
+                    "replyCount": 1022,
+                    "repostCount": 3660,
+                    "opThreadPostIndex": 1,
+                    "opThreadPostCount": 2,
+                    "embeds": [
+                        {
+                            "cid": "bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m",
+                            "playlist": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m/playlist.m3u8",
+                            "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m/thumbnail.jpg",
+                            "alt": "Many posts requesting an edit button appear onscreen before the announcement that post editing is here in beta",
+                            "aspectRatio": {
+                                "height": 1620,
+                                "width": 1080
+                            },
+                            "presentation": "default",
+                            "$type": "app.bsky.embed.video#view"
+                        }
+                    ],
+                    "$type": "app.bsky.embed.record#viewRecord"
+                },
+                "$type": "app.bsky.embed.record#view"
+            },
+            "replyCount": 255,
+            "repostCount": 895,
+            "likeCount": 3147,
+            "labels": []
+        },
+        "$type": "app.bsky.feed.defs#threadViewPost"
+    }
+}

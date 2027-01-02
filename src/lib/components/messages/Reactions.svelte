@@ -3,7 +3,7 @@
     import type { Room } from "matrix-js-sdk";
     import {
         getReactions,
-        getCustomEmojis,
+        getCustomEmojiIndex,
         sendReaction,
         removeReaction,
         mxcToHttp,
@@ -55,9 +55,9 @@
     // Known custom emoji, for naming mxc reactions that carry no shortcode.
     // Only read when a custom reaction is actually on this message.
     const customEmojis = $derived.by(() => {
-        roomsState.roomsTick; // re-resolve as packs load
+        const version = roomsState.roomsTick; // re-resolve as packs load
         if (!reactions.some((g) => g.key.startsWith("mxc://"))) return [];
-        return getCustomEmojis(room);
+        return getCustomEmojiIndex(room, null, version).list;
     });
 
     function labelFor(g: { key: string; shortcode: string | null }): string {

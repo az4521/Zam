@@ -117,7 +117,7 @@ function removeIncoming(
     );
     clearAcceptError(controller.id);
     // Release the gate if it belonged to this request. Nothing bounds
-    // `controller.accept()` client-side (no localTimeoutMs anywhere) and nothing
+    // `controller.accept()` client-side (no localTimeoutMs on it) and nothing
     // guarantees a phase change ever arrives to end it, so a card can leave the
     // queue — the user declining, the peer cancelling — while the promise is
     // still outstanding. Leaving `accepting` pinned to a request that no longer

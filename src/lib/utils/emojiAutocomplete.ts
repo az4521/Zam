@@ -45,7 +45,7 @@ export function findEmojiQuery(text: string, caret: number): EmojiQuery | null {
  */
 export function rankEmojiCandidates(
     query: string,
-    customEmojis: CustomEmoji[],
+    customEmojis: readonly CustomEmoji[],
     standard: readonly EmojiEntry[],
 ): EmojiCandidate[] {
     if (query.length < 2) return [];

@@ -2,6 +2,11 @@
     import { tForPlatform } from "$lib/i18n/appText";
     import { t } from "$lib/i18n";
     import { onMount } from "svelte";
+    import {
+        forgetLaunchPicture,
+        launchPageReady,
+        setLaunchPictureAllowed,
+    } from "$lib/launchPicture";
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
     import {
@@ -51,6 +56,7 @@
         reloadRegistryFromStorage,
         switchActive,
     } from "$lib/stores/accounts.svelte";
+    import { reloadIntoActiveAccount } from "$lib/stores/accountSwitch";
     import { holdAppPageLock } from "$lib/appPageLock";
     import { setProxyAccount } from "$lib/proxyBridge";
     import { getLastOpenedRoomId } from "$lib/stores/rooms.svelte";
@@ -192,6 +198,16 @@
               }),
     );
 
+    // Android starts with a picture of the last screen over the page. AppShell
+    // takes it down; where no app follows, it must not hide what is here.
+    $effect(() => {
+        if (view === "login" || sessionInUse) launchPageReady();
+    });
+    // The app keeps what the page before a reload had allowed.
+    $effect(() => {
+        if (view !== "shell") setLaunchPictureAllowed(false);
+    });
+
     // Startup is ONE transaction (audit AUTH-01): a login or restore only
     // becomes observable — AppShell mounted, account persisted — once sync is
     // actually running, and an attempt the app has moved past (expiry, or a
@@ -330,6 +346,7 @@
     // the reactive {#if} swaps AppShell → LoginView, and LoginView surfaces
     // auth.error on mount. Stays SYNCHRONOUS: nothing here may be awaited.
     function handleSessionExpired() {
+        forgetLaunchPicture();
         // Before anything tears down: the popups on screen belong to a session
         // that no longer exists, and expiry returns to login IN PLACE — the
         // next account signs in with them still up. First, too, because
@@ -400,7 +417,7 @@
             });
             if (accountsState.registry.activeUserId !== userId || !restoring) {
                 switchActive(userId);
-                window.location.replace("/");
+                reloadIntoActiveAccount();
             }
         };
 
@@ -651,7 +668,7 @@
             // No sync starts in this document: persisting and reloading IS the
             // switch, and the reload's restore path is the transaction.
             saveSession(sessionToSave());
-            window.location.replace("/");
+            reloadIntoActiveAccount();
             return;
         }
 
@@ -676,7 +693,7 @@
     // Switch to a dormant account: full reload boots it with clean stores.
     function continueAs(userId: string): void {
         switchActive(userId);
-        window.location.replace("/");
+        reloadIntoActiveAccount();
     }
 
     function backToActive(): void {
@@ -696,7 +713,11 @@
     <!-- Fixed over whatever replaces it, so when the app mounts the skeleton
          fades out while the app fades in (AppShell's animate-fade-in) instead
          of one vanishing before the other appears. -->
-    <div class="fixed inset-0 z-[200]" out:fade={{ duration: splashFadeMs }}>
+    <div
+        data-splash
+        class="fixed inset-0 z-[200]"
+        out:fade={{ duration: splashFadeMs }}
+    >
         <Splash
             message={sessionInUse
                 ? tForPlatform("rootPage.sessionOpenInAnotherTab")

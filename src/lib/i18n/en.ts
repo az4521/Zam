@@ -1428,10 +1428,14 @@ export const en = {
     "messagesMediaSettings.fitImagesToScreen": "Fit images to the screen",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Enlarge small images in the image viewer",
+    "messagesMediaSettings.blurredPreviews": "Blurred previews",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Show a blurred version of an image while it loads, when the sender's app included one.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube video",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Loading it contacts the site hosting it, which reveals your IP address",
     "linkPreview.loadPreviewMedia": "Load preview media",
@@ -1795,6 +1799,8 @@ export const en = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Sending # attachment…} other {Sending # attachments…}}",
     "messageInput.cancelSendingAttachments": "Cancel sending",
+    "attachmentSend.failedIn":
+        "Attachments to {room} were not sent. They are back in that chat's message box.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "View profile",
@@ -2375,6 +2381,7 @@ export const en = {
     "outboxStrip.queued": "Queued",
     "outboxStrip.sending": "Sending…",
     "outboxStrip.failed": "Failed",
+    "outboxStrip.sendNow": "Send now",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Pick a status emoji",
@@ -2598,7 +2605,7 @@ export const en = {
     "privacySafetySettings.hiddenStickerSenders": "Hidden sticker senders",
     "privacySafetySettings.all": "All",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Also load YouTube, X/Twitter and GIF embeds straight from those sites",
+        "Also load YouTube, X/Twitter, Bluesky and GIF embeds straight from those sites",
     "privacySafetySettings.homeserverOnly": "Homeserver only",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Only load preview media your own homeserver serves",
@@ -4136,6 +4143,16 @@ export const en = {
         "Your video is encoded in software, which costs CPU and can drop frames under load. Settings > Debug shows whether hardware video encoding is available (video_encode under Feature status).",
     "callStats.cpuLimitHint":
         "The video encoder is lowering quality because the CPU can't keep up.",
+    "callStats.micTitle": "Your microphone",
+    "callStats.micFilter": "Noise suppression",
+    "callStats.micSpeed": "Processing speed",
+    "callStats.micSteppedDown":
+        "This device was too slow for the chosen noise suppression. A lighter one is running.",
+    "callStats.incomingFilterOff":
+        "This device was too slow to filter other people's voices. You hear them unfiltered.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Unmute",
     "voiceCallPanel.undeafen": "Undeafen",
     "voiceCallPanel.deafen": "Deafen",
@@ -4437,6 +4454,8 @@ export const en = {
         "Encrypted attachment has an invalid URL",
     "media.failedToFetchEncryptedAttachment":
         "Failed to fetch encrypted attachment: {status}",
+    "media.uploadInterrupted":
+        "The upload was interrupted. Check your connection and try again.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

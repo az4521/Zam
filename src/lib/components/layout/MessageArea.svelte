@@ -19,35 +19,20 @@
     import MemberList from "$lib/components/layout/MemberList.svelte";
     import DebugEventItem from "$lib/components/debug/DebugEventItem.svelte";
 
-    function lazy<T>(load: () => Promise<T>): () => Promise<T> {
-        let pending: Promise<T> | null = null;
-        return () =>
-            (pending ??= load().catch((e) => {
-                pending = null;
-                throw e;
-            }));
-    }
+    import { lazyOnce } from "$lib/utils/lazyOnce";
+    import { jumpIntent } from "$lib/utils/jumpIntent";
+    import {
+        loadMessageSearchPanel,
+        loadNotificationsPanel,
+        loadPinnedMessagesPanel,
+        loadRoomMediaPanel,
+        loadThreadsListPanel,
+        loadWidgetsPanel,
+        warmView,
+    } from "$lib/components/layout/viewLoaders";
 
-    const loadDebugPanel = lazy(
+    const loadDebugPanel = lazyOnce(
         () => import("$lib/components/debug/DebugPanel.svelte"),
-    );
-    const loadPinnedMessagesPanel = lazy(
-        () => import("$lib/components/layout/PinnedMessagesPanel.svelte"),
-    );
-    const loadNotificationsPanel = lazy(
-        () => import("$lib/components/layout/NotificationsPanel.svelte"),
-    );
-    const loadMessageSearchPanel = lazy(
-        () => import("$lib/components/layout/MessageSearchPanel.svelte"),
-    );
-    const loadThreadsListPanel = lazy(
-        () => import("$lib/components/layout/ThreadsListPanel.svelte"),
-    );
-    const loadRoomMediaPanel = lazy(
-        () => import("$lib/components/layout/RoomMediaPanel.svelte"),
-    );
-    const loadWidgetsPanel = lazy(
-        () => import("$lib/components/layout/WidgetsPanel.svelte"),
     );
     import {
         isClassicRoomList,
@@ -91,6 +76,8 @@
         getTombstone,
         joinRoom,
         getRoom,
+        getLiveRoom,
+        isRoomReceiptsLoaded,
         getReadUpToEventId,
         getOwnReadReceipt,
         getMarkedUnread,
@@ -176,10 +163,13 @@
         hiddenRuns,
         countMessageRows,
         dateSeparatorLabel,
-        unreadDividerIndex,
         isNearBottom,
         timelineKey,
     } from "$lib/utils/timelineDisplay";
+    import { dividerRow, planRoomOpen } from "$lib/utils/roomOpenPlan";
+    import { settleWithin, type Settled } from "$lib/utils/settleWithin";
+    import { afterPaint } from "$lib/utils/afterPaint";
+    import { holdPrefetchWhile } from "$lib/utils/prefetchGate";
     import { shouldDismissSelectionOnScroll } from "$lib/utils/scrollDismiss";
     import { targetCanScrollHoriz } from "$lib/utils/scrollHoriz";
     import { canStartLayoutSwipe } from "$lib/utils/gestureTarget";
@@ -195,9 +185,6 @@
     } from "$lib/utils/historyEdge";
     import {
         BACKFILL_BUFFER_ROWS,
-        BACKFILL_BUFFER_ROWS_SPACER,
-        BACKFILL_ROWS_PER_PAGE,
-        BACKFILL_ROWS_PER_PAGE_SPACER,
         BACKFILL_MIN_EVENTS,
         INITIAL_VISIBLE_RATIO,
         countRowsAbove,
@@ -206,6 +193,8 @@
         shouldTryIndexJump,
         updateVisibleRatio,
     } from "$lib/utils/backfillSizing";
+    import { createBackfillPace } from "$lib/utils/backfillPace";
+    import { isMeteredConnection } from "$lib/utils/networkMetered";
     import { isWebKitEngine } from "$lib/utils/webmPlayback";
     import {
         DEFAULT_ROW_HEIGHT,
@@ -918,7 +907,7 @@
         jumpingToEventId = null;
         const stale = () => seq !== jumpSeq || room.roomId !== rid;
         try {
-            await runJump(eventId, stale, seq);
+            await holdPrefetchWhile(runJump(eventId, stale, seq));
         } finally {
             if (seq === jumpSeq) loadingJump = null;
         }
@@ -950,6 +939,10 @@
                 return;
             }
         }
+        // The room may still be waiting for its first paint or its read
+        // position. Show what is loaded, so that a loaded target is found.
+        const opening = heldRoomId !== null;
+        heldRoomId = null;
         const query = () => revealRow(eventId);
         let el: Element | null = await query();
         if (stale()) return;
@@ -1011,6 +1004,7 @@
         // would keep yanking the scroll position and block the user.
         stopScrollIntoView();
         jumpLanded = true;
+        openedPastUnread = false;
         // The scroll part owns the view now: a new press may start its own jump
         // during the hold below.
         loadingJump = null;
@@ -1018,7 +1012,7 @@
         // away, the animation ran through spacer where no rows are mounted
         // (window updates wait for the jump), so it showed blank space for
         // most of the way. Land there at once with its neighbours mounted.
-        const far = isFarFromView(target);
+        const far = opening || isFarFromView(target);
         if (far) {
             const i = messages.findIndex((e) => e.getId() === eventId);
             if (i >= 0) {
@@ -1041,6 +1035,12 @@
             behavior: far ? "instant" : scrollBehavior(),
             block: "center",
         });
+        // A room that fits the screen does not scroll, so no scroll event says
+        // that it is at its bottom, or reads it.
+        if (opening) {
+            isAtBottom = measureAtBottom();
+            if (isAtBottom && atLiveEdge()) markAsReadIfDisplayable();
+        }
         // Keep it centred while things around it settle (images, previews,
         // rows mounting), but only re-aim when it actually moved in the list:
         // re-issuing a smooth scroll every 50ms restarted the animation each
@@ -1724,7 +1724,16 @@
     // the room is read and the unread bar goes away.
     let contextAtReadPosition = $state(false);
     let loadingNewer = $state(false);
-    const messages = $derived(contextMessages ?? getMessages(roomId));
+    // The room being opened. It shows no rows until the browser has painted its
+    // header and the highlight in the room list, and until its read position is
+    // loaded. Its timeline is then built once, where the user will be.
+    let heldRoomId = $state<string | null>(null);
+    const NO_ROWS: MatrixEvent[] = [];
+    const messages = $derived(
+        contextMessages ??
+            (heldRoomId === roomId ? NO_ROWS : getMessages(roomId)),
+    );
+    const rowsHeld = $derived(heldRoomId === roomId);
     const receiptsByEvent = $derived.by(() => {
         void receiptTick;
         return settingsState.showReadReceiptAvatars
@@ -2040,6 +2049,10 @@
         };
     }
 
+    /** Height of the rows kept mounted beyond each edge of the viewport. */
+    const windowMargin = (height: number) =>
+        Math.max(WINDOW_MARGIN_MIN_PX, height * WINDOW_MARGIN_SCREENS);
+
     // Re-fit the window to the viewport. Cheap when nothing changes; run on
     // scroll, resize and whenever the message list changes.
     function updateWindow() {
@@ -2081,10 +2094,7 @@
             offsets,
             viewTop,
             viewBottom: viewTop + height,
-            margin: Math.max(
-                WINDOW_MARGIN_MIN_PX,
-                height * WINDOW_MARGIN_SCREENS,
-            ),
+            margin: windowMargin(height),
             current,
             pinned: pinnedRows(),
             stickToEnd: isAtBottom && !isContextView,
@@ -2219,6 +2229,8 @@
     // off sticking to the bottom; cleared once the room is marked read.
     // Gap left above the divider on open: some read history plus the bar.
     const UNREAD_DIVIDER_TOP_GAP = 72;
+    /** About a one-line message without its header. */
+    const SHORTEST_ROW_PX = 24;
     // Put the "New Messages" divider near the top (a little read history
     // above it, room for the unread bar) and keep it there while rows and
     // media around it settle, as a jump to a message does. Any wheel, touch
@@ -2238,6 +2250,24 @@
                 el.getBoundingClientRect().top -
                 UNREAD_DIVIDER_TOP_GAP;
             if (Math.abs(delta) > 1) el.scrollTop += delta;
+            fillBelow();
+        };
+        // The window is not re-fitted during the hold (see updateWindow), so
+        // short messages could leave the lower part of the screen empty.
+        const fillBelow = () => {
+            const { start, end } = rowWindow;
+            if (end >= messages.length) return;
+            const last = el.querySelector(`[data-row-index="${end - 1}"]`);
+            if (!last) return;
+            const gap =
+                el.getBoundingClientRect().bottom -
+                last.getBoundingClientRect().bottom;
+            if (gap <= 0) return;
+            const more = Math.ceil(gap / SHORTEST_ROW_PX);
+            setRowWindow({
+                start,
+                end: Math.min(messages.length, end + more),
+            });
         };
         const userTookOver = () => finish();
         const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
@@ -2285,18 +2315,16 @@
     let keepUnreadHere = $state(false);
     // Row the divider sits above; -1 while the loaded rows don't reach back
     // to the read position (or nothing is unread).
-    const dividerIndex = $derived.by(() => {
-        if (!unreadDividerEventId) return -1;
-        if (unreadFromFirst) {
-            const i = messages.findIndex(
-                (e) => e.getId() === unreadDividerEventId,
-            );
-            return i >= 0
-                ? i
-                : unreadDividerIndex(messages, null, unreadReadTs);
-        }
-        return unreadDividerIndex(messages, unreadDividerEventId, unreadReadTs);
-    });
+    const dividerIndex = $derived(
+        unreadDividerEventId
+            ? dividerRow(
+                  messages,
+                  unreadDividerEventId,
+                  unreadReadTs,
+                  unreadFromFirst,
+              )
+            : -1,
+    );
     // Blocks of messages from blocked and ignored people, by row.
     const hiddenBlocks = $derived(
         hiddenRuns(
@@ -2314,7 +2342,7 @@
     // is further back than the loaded history, the count is a lower bound and
     // "since" is when the user last read the room.
     const unreadSummary = $derived.by(() => {
-        if (!unreadMarkerEventId) return null;
+        if (!unreadMarkerEventId || rowsHeld) return null;
         void messagesState.timelineTick;
         if (dividerIndex >= 0) {
             const since = messageTimestamp(messages[dividerIndex].getTs());
@@ -2359,8 +2387,51 @@
             : ({ key: "messageArea.unreadMany", params: { count } } as const);
     });
 
-    // Clear reply and context view when switching rooms
-    $effect(() => {
+    // This room's recent share of history events that render as a message
+    // (low in rooms full of joins or widget events); sizes the next page
+    // (utils/backfillSizing). Plain non-reactive state so async updates don't
+    // retrigger Svelte effects. Declared before the effects below: those run
+    // while the component is still being set up.
+    let visibleRatio = INITIAL_VISIBLE_RATIO;
+    let emptyStreak = 0;
+    let lastIndexJumpTs: number | null = null;
+    let decryptedWhileLoading = false;
+    let contextBackRatio = INITIAL_VISIBLE_RATIO;
+    let contextBackEmptyStreak = 0;
+    let contextFwdRatio = INITIAL_VISIBLE_RATIO;
+    let contextFwdEmptyStreak = 0;
+
+    // How far ahead older messages load (utils/backfillPace), and what onScroll
+    // needs to measure the scroll speed: the list it last measured, that list's
+    // newest message, its distance to the bottom and its scrollTop. Plain and up
+    // here for the same reasons as above.
+    const pace = createBackfillPace({ spacer: !nativeAnchoring });
+    let paceList: object | null = null;
+    let paceNewest: MatrixEvent | undefined;
+    let paceGap: number | null = null;
+    let paceTop = 0;
+
+    /** How long an unread room waits for its read position before it shows
+     *  its newest messages instead. */
+    const READ_POSITION_WAIT_MS = 2500;
+    /** A read position that was prefetched shows before this, so the skeleton
+     *  doesn't flash. */
+    const OPEN_SKELETON_DELAY_MS = 100;
+    const ROWS_FADE_MS = 120;
+    let showOpenSkeleton = $state(false);
+    // The read position did not load in time, so the room shows its newest
+    // messages and the user has not seen the unread ones above them. Until
+    // they scroll, jump or send, nothing on screen counts as reading the room.
+    let openedPastUnread = false;
+    // Bumped to open the room again, once its read state has arrived.
+    let reopenTick = $state(0);
+    // The room the last open was for. `room` can already be another one.
+    let openedRoom: Room | null = null;
+
+    // Clear reply and context view when switching rooms. Like the next effect
+    // it runs before the markup updates: after it, the new room would first
+    // mount its old list, or the previous room's window.
+    $effect.pre(() => {
         room.roomId; // track room changes
         replyToEvent = null;
         editEvent = null;
@@ -2380,12 +2451,18 @@
     });
 
     // Load messages when room changes — always reload from SDK state (fast, in-memory)
-    $effect(() => {
+    $effect.pre(() => {
         const id = room.roomId; // track room changes
+        void reopenTick;
+        const sameRoom = openedRoom?.roomId === id;
+        openedRoom = room;
+        paceList = null;
+        pace.stop();
         jumpLanded = false;
-        let readUpTo: string | null = null;
-        let readTs: number | null = null;
-        let fromFirst = false;
+        openedPastUnread = false;
+        showOpenSkeleton = false;
+        keepUnreadHere = false;
+        let stale = false;
         untrack(() => {
             const events = getTimelineMessages(room);
             setMessages(id, events);
@@ -2396,140 +2473,145 @@
             // post-gap messages (older ones "vanished") and scrolling to the
             // top did nothing. loadPreviousMessages re-checks the real token.
             setCanLoadMore(id, true);
-            // Unread when our receipt is behind the newest event. Under
-            // sliding sync the receipt's event is usually not loaded yet
-            // (rooms open with only their newest event), so getReadUpToEventId
-            // is null and the receipt's own time has to tell.
-            const marker = getReadUpToEventId(room);
-            const receipt = getOwnReadReceipt(room);
-            const last = events[events.length - 1];
-            // "Mark as unread" wins over the receipt (which can't move back):
-            // from the chosen message, or the newest one when the room was
-            // marked without a position (room menu, another client).
-            const marked = getMarkedUnread(room);
-            const from =
-                marked?.from ??
-                (marked && last?.getId()
-                    ? { eventId: last.getId()!, ts: last.getTs() }
-                    : null);
-            if (from) {
-                readUpTo = from.eventId;
-                readTs = from.ts - 1;
-                fromFirst = true;
-                return;
-            }
-            if (marker) {
-                // Unread only when a shown message from someone else follows
-                // the receipt. It often sits on a hidden event (a join, a
-                // reaction, an edit) newer than the last shown message; a
-                // plain "not the last shown message" check called such a
-                // fully read room unread and opened it at the receipt.
-                const live = room.getLiveTimeline().getEvents();
-                const at = live.findIndex((e) => e.getId() === marker);
-                if (at < 0) {
-                    if (marker !== last?.getId()) readUpTo = marker;
-                } else {
-                    const shown = new Set(events);
-                    if (
-                        live
-                            .slice(at + 1)
-                            .some(
-                                (e) =>
-                                    shown.has(e) &&
-                                    e.getSender() !== auth.userId,
-                            )
-                    )
-                        readUpTo = marker;
-                }
-            } else if (
-                receipt &&
-                receipt.ts > 0 &&
-                last &&
-                last.getId() !== receipt.eventId &&
-                last.getSender() !== auth.userId &&
-                last.getTs() > receipt.ts
-            ) {
-                readUpTo = receipt.eventId;
-            }
-            readTs = receipt && receipt.ts > 0 ? receipt.ts : null;
-        });
-        unreadMarkerEventId = readUpTo;
-        unreadDividerEventId = readUpTo;
-        unreadReadTs = readTs;
-        unreadFromFirst = fromFirst;
-        keepUnreadHere = false;
-        tick().then(async () => {
-            // A jump (a notification tap) that landed first owns the view.
-            if (jumpLanded) {
-                // Nothing to position.
-            } else if (readUpTo) {
+            const plan = planRoomOpen({
+                shown: events,
+                live: room.getLiveTimeline().getEvents(),
+                me: auth.userId,
+                marker: getReadUpToEventId(room),
+                receipt: getOwnReadReceipt(room),
+                marked: getMarkedUnread(room),
+            });
+            const unread = plan.kind === "newest" ? null : plan;
+            unreadMarkerEventId = unread?.readUpTo ?? null;
+            unreadDividerEventId = unread?.readUpTo ?? null;
+            unreadReadTs = plan.readTs;
+            unreadFromFirst = unread?.fromFirst ?? false;
+            // Opened again (the live room replaced the saved one), its rows are
+            // on screen already: leave them there, unless it opens elsewhere.
+            const hold =
+                plan.kind === "window" || !sameRoom || heldRoomId === id;
+            heldRoomId = hold ? id : null;
+            const painted = hold ? afterPaint() : null;
+            let opening: Promise<Settled<TimelineWindow>> | null = null;
+            if (plan.kind === "window") {
                 // The read position isn't loaded (under sliding sync a room
                 // opens with only its newest event). Open a window AT it, as
                 // a jump to that message would, instead of paging back from
                 // the present: an active room can have a huge gap, and pages
                 // are slow. Scrolling down pages the window forward; jumping
                 // to the present goes straight to the live timeline.
-                if (dividerIndex < 0) {
-                    jumpingToEventId = readUpTo;
-                    let win: TimelineWindow | null = null;
-                    try {
-                        win = await createContextWindow(room, readUpTo);
-                    } catch (err) {
-                        console.warn(
-                            "Opening at the read position failed:",
-                            err,
-                        );
-                    } finally {
-                        jumpingToEventId = null;
-                    }
-                    if (room.roomId !== id) return;
-                    if (win && !jumpLanded) {
-                        contextWindow = win;
-                        resetContextBackfill();
-                        contextMessages = getContextWindowEvents(win);
-                        contextAtReadPosition = true;
-                        await tick();
-                    }
-                }
-                if (room.roomId !== id) return;
-                // Scroll so the first unread message is visible near the top
-                const firstUnreadId =
-                    dividerIndex >= 0 ? messages[dividerIndex].getId() : null;
-                const markerEl =
-                    firstUnreadId && !jumpLanded
-                        ? await revealRow(firstUnreadId)
-                        : null;
-                if (room.roomId !== id) return;
-                if (jumpLanded) {
-                    // The jump landed while this was loading.
-                } else if (markerEl && scrollEl) {
-                    const divider = scrollEl.querySelector<HTMLElement>(
-                        "[data-unread-divider]",
-                    );
-                    if (divider) {
-                        holdDividerNearTop();
-                    } else {
-                        markerEl.scrollIntoView({ block: "start" });
-                    }
-                } else {
-                    scrollToBottom(true);
-                }
-            } else {
-                scrollToBottom(true);
+                isAtBottom = false;
+                opening = settleWithin(
+                    createContextWindow(room, plan.readUpTo),
+                    READ_POSITION_WAIT_MS,
+                );
             }
-            // If the scroll area isn't tall enough to scroll, onScroll never fires,
-            // so markAsRead() is never called. Handle that here.
-            if (
-                scrollEl &&
-                scrollEl.scrollHeight <= scrollEl.clientHeight &&
-                atLiveEdge()
-            ) {
-                markAsReadIfDisplayable();
-            }
-            backfillFromTop();
-            if (isContextView && needsNewerMessages()) void maybeLoadNewer();
+            void holdPrefetchWhile(
+                positionOpenedRoom(
+                    unread !== null,
+                    painted,
+                    opening,
+                    () => stale,
+                ),
+            );
         });
+        return () => {
+            stale = true;
+        };
     });
+
+    /** Puts a room that was just opened where the user will read: near the
+     *  unread divider, or at the newest message. `painted` is the paint its rows
+     *  wait for, when they are held. `opening` is the window at the read
+     *  position, when that isn't loaded. */
+    async function positionOpenedRoom(
+        unread: boolean,
+        painted: Promise<void> | null,
+        opening: Promise<Settled<TimelineWindow>> | null,
+        stale: () => boolean,
+    ) {
+        if (painted) {
+            await painted;
+            if (stale()) return;
+        }
+        if (opening) {
+            const skeletonTimer = setTimeout(() => {
+                if (!stale()) showOpenSkeleton = true;
+            }, OPEN_SKELETON_DELAY_MS);
+            const result = await opening;
+            clearTimeout(skeletonTimer);
+            if (stale()) return;
+            // A jump (a notification tap) that landed first owns the view.
+            if (jumpLanded) {
+                // Nothing to show.
+            } else if (result.status === "ready") {
+                contextWindow = result.value;
+                resetContextBackfill();
+                contextMessages = getContextWindowEvents(result.value);
+                contextAtReadPosition = true;
+                // The empty list may have counted as being at its bottom.
+                isAtBottom = false;
+                // Mount the rows around the divider at once. Left to itself
+                // the list mounts its newest rows first, and a phone's fewer
+                // rows may not reach up to the divider. It goes near the top,
+                // so most of them are below it.
+                if (canWindow && dividerIndex >= 0)
+                    setRowWindow(
+                        windowAround(
+                            dividerIndex + (tailRows >> 2),
+                            messages.length,
+                            tailRows,
+                        ),
+                    );
+            } else {
+                logSync(`read position not shown: ${result.status}`);
+                openedPastUnread = true;
+            }
+        }
+        // A jump shows the rows itself and may have them on screen already.
+        if (heldRoomId !== null) {
+            heldRoomId = null;
+            if (motionOK() && !jumpLanded)
+                scrollEl?.animate([{ opacity: 0 }, { opacity: 1 }], {
+                    duration: ROWS_FADE_MS,
+                    easing: "ease-out",
+                });
+        }
+        await tick();
+        if (stale()) return;
+        // Scroll so the first unread message is visible near the top
+        const firstUnreadId =
+            unread && !openedPastUnread && !jumpLanded && dividerIndex >= 0
+                ? messages[dividerIndex].getId()
+                : null;
+        const markerEl = firstUnreadId ? await revealRow(firstUnreadId) : null;
+        if (stale()) return;
+        if (jumpLanded) {
+            // The jump landed while this was loading.
+        } else if (markerEl && scrollEl) {
+            const divider = scrollEl.querySelector<HTMLElement>(
+                "[data-unread-divider]",
+            );
+            if (divider) {
+                holdDividerNearTop();
+            } else {
+                markerEl.scrollIntoView({ block: "start" });
+            }
+        } else {
+            scrollToBottom(true);
+        }
+        // If the scroll area isn't tall enough to scroll, onScroll never fires,
+        // so markAsRead() is never called. Handle that here.
+        if (
+            scrollEl &&
+            scrollEl.scrollHeight <= scrollEl.clientHeight &&
+            atLiveEdge()
+        ) {
+            markAsReadIfDisplayable();
+        }
+        backfillFromTop();
+        if (isContextView && needsNewerMessages()) void maybeLoadNewer();
+    }
 
     // Reload the timeline when the "show all events" debug toggle flips so the
     // list switches between filtered messages and the full raw event stream.
@@ -2689,7 +2771,9 @@
                     )
                 )
                     break;
-                const hasMore = await loadPreviousMessages(currentRoom);
+                const hasMore = await holdPrefetchWhile(
+                    loadPreviousMessages(currentRoom),
+                );
                 if (!hasMore) {
                     setCanLoadMore(currentRoomId, false);
                     break;
@@ -2703,6 +2787,7 @@
             if (el) {
                 scrollEl.scrollTop +=
                     el.getBoundingClientRect().top - anchor.top;
+                paceList = null; // moved by us, not scrolled
             }
         } finally {
             if (backfillGate.exit()) void backfillFromTop();
@@ -2926,7 +3011,7 @@
         if (event.isRedacted() || checkedSends.has(event)) return;
         checkedSends.add(event);
         await tick();
-        if (room.roomId !== eventRoom.roomId) return;
+        if (room.roomId !== eventRoom.roomId || rowsHeld) return;
         const id = event.getId();
         const line = ownSendProblem({
             context: !isContextView
@@ -3029,7 +3114,21 @@
         const offReceipt = onReceiptEvent(currentRoom, bump);
         // A room with no receipts at all fires no Receipt event once they
         // have been applied, so this is what lets its readers show.
-        const offLoaded = onReceiptsLoaded(currentRoom.roomId, bump);
+        const offLoaded = onReceiptsLoaded(currentRoom.roomId, () => {
+            bump();
+            // The room was opened before it was known what is unread. Open it
+            // again at the right place, unless the user is somewhere already.
+            // While its rows are held, isAtBottom is still the last room's.
+            if (
+                (isAtBottom || rowsHeld) &&
+                !isContextView &&
+                !loadingJump &&
+                !jumpLanded
+            )
+                reopenTick++;
+            // A jump that let go of the view before this could not read it.
+            else if (jumpLanded && intervalId === undefined) settleAtPosition();
+        });
         return () => {
             offReceipt();
             offLoaded();
@@ -3043,8 +3142,10 @@
         untrack(() => {
             if (!unreadMarkerEventId || getMarkedUnread(room)) return;
             const last = getLatestTimelineEvent(room);
-            if (last && getReadUpToEventId(room) === last.getId())
+            if (last && getReadUpToEventId(room) === last.getId()) {
                 unreadMarkerEventId = null;
+                openedPastUnread = false;
+            }
         });
     });
 
@@ -3082,6 +3183,7 @@
 
     function markAsRead() {
         keepUnreadHere = false;
+        openedPastUnread = false;
         const currentRoom = room;
         const last = getLatestTimelineEvent(currentRoom);
         if (!last) return;
@@ -3097,7 +3199,12 @@
     // in the background. While gated out, local unread state deliberately
     // persists — it clears when the user next focuses (onWindowFocusRegained).
     function markAsReadIfDisplayable() {
-        if (keepUnreadHere) return;
+        if (keepUnreadHere || openedPastUnread || rowsHeld) return;
+        // While the app starts, the room shown is the saved one, and under
+        // sliding sync the live one gets its receipts a moment later. Without
+        // them every room opens at its newest message, as if it were read.
+        if (getLiveRoom(roomId) !== openedRoom || !isRoomReceiptsLoaded(roomId))
+            return;
         if (
             canSendReceipt({
                 hasFocus: document.hasFocus(),
@@ -3176,7 +3283,7 @@
                 // Another jump may have taken the view in the meantime.
                 if (!scrollEl || !isAtBottom) return;
                 scrollEl.scrollTop = scrollEl.scrollHeight;
-                markAsReadIfDisplayable();
+                if (atLiveEdge()) markAsReadIfDisplayable();
             });
             return;
         }
@@ -3189,7 +3296,14 @@
             top: scrollEl.scrollHeight,
             behavior: scrollBehavior(instant ? "instant" : "smooth"),
         });
-        markAsReadIfDisplayable();
+        if (atLiveEdge()) markAsReadIfDisplayable();
+    }
+
+    /** As scrollToBottom, when the user asked for it: the jump button, or
+     *  sending a message. */
+    function goToBottom(instant: boolean) {
+        openedPastUnread = false;
+        scrollToBottom(instant);
     }
 
     // Supplemental scroll anchor. When content grows LATE while the user is
@@ -3361,6 +3475,23 @@
     let userScrolled = false;
     let lastBottomGap = 0;
 
+    /** The user's own input in the timeline, or a page key in the composer. */
+    function onScrollInput() {
+        userScrolled = true;
+        if (!openedPastUnread) return;
+        // Without the empty space kept above for history (iPhone).
+        const reserve =
+            topSlack.key === slackKey ? Math.max(0, topSlack.px) : 0;
+        const fits =
+            !!scrollEl &&
+            scrollEl.scrollHeight - reserve <= scrollEl.clientHeight;
+        // The unread messages are still loading above: nothing to read yet.
+        if (fits && hasOlderToLoad() && dividerIndex < 0) return;
+        openedPastUnread = false;
+        // Everything is on screen: no scroll event will follow to read it.
+        if (fits && atLiveEdge()) markAsReadIfDisplayable();
+    }
+
     /** Whether content that changes size should keep the view at the bottom.
      *  "At the bottom" includes the last 100px: someone who just started to
      *  scroll up from there was pulled back whenever an image loaded. */
@@ -3394,6 +3525,7 @@
         lastScrollHeight = scrollHeight;
         lastBottomGap =
             scrollEl.scrollHeight - scrollEl.scrollTop - clientHeight;
+        notePace();
         if (!touching && lastBottomGap < 2) userScrolled = false;
         // Scrolled there in one go (scrollbar, End key).
         if (nowAtBottom && !wasAtBottom) moveWindowToTail();
@@ -3436,6 +3568,44 @@
         if (needsNewerMessages()) void maybeLoadNewer();
     }
 
+    /** Measures how fast the user scrolls up, as growth of the distance to the
+     *  bottom: a page of history moves scrollTop by its height but leaves that
+     *  distance alone. Messages added or dropped below do change it, so then the
+     *  measurement starts again. So it does in another list. A room that is
+     *  opening has no rows yet, and emptying and filling it isn't scrolling. */
+    function notePace() {
+        if (!scrollEl) return;
+        if (rowsHeld) {
+            paceList = null;
+            return;
+        }
+        const list = contextWindow ?? room;
+        if (list !== paceList) {
+            paceList = list;
+            paceGap = null;
+            pace.stop();
+        }
+        const newest = messages[messages.length - 1];
+        if (newest !== paceNewest) {
+            paceNewest = newest;
+            paceGap = null;
+        }
+        const { scrollTop } = scrollEl;
+        if (
+            paceGap !== null &&
+            scrollTop !== paceTop &&
+            intervalId === undefined &&
+            jumpingToEventId === null
+        )
+            pace.scrolled(
+                lastBottomGap - paceGap,
+                estimatedRowHeight(),
+                performance.now(),
+            );
+        paceGap = lastBottomGap;
+        paceTop = scrollTop;
+    }
+
     // When a touch selection appears, remember where the timeline was; clear the
     // baseline when the selection goes away. `untrack` keeps isTouchscreen/scrollEl
     // out of this effect's dependency set — only selectedMessageId should retrigger.
@@ -3475,19 +3645,6 @@
         document.addEventListener("pointerdown", onPointerDown);
         return () => document.removeEventListener("pointerdown", onPointerDown);
     });
-
-    // This room's recent share of history events that render as a message
-    // (low in rooms full of joins or widget events); sizes the next page
-    // (utils/backfillSizing). Plain non-reactive state so async updates don't
-    // retrigger Svelte effects.
-    let visibleRatio = INITIAL_VISIBLE_RATIO;
-    let emptyStreak = 0;
-    let lastIndexJumpTs: number | null = null;
-    let decryptedWhileLoading = false;
-    let contextBackRatio = INITIAL_VISIBLE_RATIO;
-    let contextBackEmptyStreak = 0;
-    let contextFwdRatio = INITIAL_VISIBLE_RATIO;
-    let contextFwdEmptyStreak = 0;
 
     function resetContextBackfill() {
         contextBackRatio = INITIAL_VISIBLE_RATIO;
@@ -3532,6 +3689,24 @@
         return first;
     }
 
+    /** Waits for a page from the server and notes how long it took. */
+    async function timedPage<T>(load: Promise<T>): Promise<T> {
+        const start = performance.now();
+        // In the background timers run late and a phone pauses the app.
+        let wasHidden = document.hidden;
+        const onVisibility = () => {
+            wasHidden = true;
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+        try {
+            const result = await load;
+            if (!wasHidden) pace.pageTook(performance.now() - start);
+            return result;
+        } finally {
+            document.removeEventListener("visibilitychange", onVisibility);
+        }
+    }
+
     async function loadOlderMessages() {
         if (loadingOlder) return;
         // Context view paginates the jumped-to window; the live view paginates
@@ -3569,17 +3744,20 @@
         // sub-frame gap, so the correction cancels the prepend and nothing else.
         let refId: string | undefined;
         let prevTop: number | undefined;
+        const { buffer, page } = olderTarget();
 
         try {
             if (isContextView && contextWindow) {
                 const limit = nextBackfillLimit(
-                    olderBufferRows - rowsAboveViewport(),
+                    buffer - rowsAboveViewport(),
                     contextBackRatio,
                     contextBackEmptyStreak,
-                    olderPageRows,
+                    page,
                 );
                 const prevCount = contextMessages?.length ?? 0;
-                await paginateContextWindow(contextWindow, false, limit);
+                await timedPage(
+                    paginateContextWindow(contextWindow, false, limit),
+                );
                 if (room.roomId !== rid) return;
                 const next = getContextWindowEvents(contextWindow);
                 const gained = Math.max(0, next.length - prevCount);
@@ -3616,25 +3794,26 @@
                         eventsRequested = 30;
                     } else {
                         eventsRequested = nextBackfillLimit(
-                            olderBufferRows - rowsAboveViewport(),
+                            buffer - rowsAboveViewport(),
                             visibleRatio,
                             emptyStreak,
-                            olderPageRows,
+                            page,
                         );
-                        hasMore = await loadPreviousMessages(
-                            room,
-                            eventsRequested,
+                        hasMore = await timedPage(
+                            loadPreviousMessages(room, eventsRequested),
                         );
                         if (room.roomId !== rid) return;
                     }
                 } else {
                     eventsRequested = nextBackfillLimit(
-                        olderBufferRows - rowsAboveViewport(),
+                        buffer - rowsAboveViewport(),
                         visibleRatio,
                         emptyStreak,
-                        olderPageRows,
+                        page,
                     );
-                    hasMore = await loadPreviousMessages(room, eventsRequested);
+                    hasMore = await timedPage(
+                        loadPreviousMessages(room, eventsRequested),
+                    );
                     if (room.roomId !== rid) return;
                 }
                 if (!hasMore) {
@@ -3729,7 +3908,9 @@
                 );
                 const prevList = contextMessages ?? [];
                 const prevCount = prevList.length;
-                grew = await paginateContextWindow(win, true, limit);
+                grew = await holdPrefetchWhile(
+                    paginateContextWindow(win, true, limit),
+                );
                 if (contextWindow !== win) return; // left the view mid-load
                 const next = getContextWindowEvents(win);
                 const gained = Math.max(0, next.length - prevCount);
@@ -3783,12 +3964,29 @@
                         }
                         if (tailWasMounted && next.length > 0) {
                             const base = Math.max(0, firstIdx);
+                            let wanted = base + INITIAL_WINDOW_ROWS + 80;
+                            // While a jump or the unread divider is held in
+                            // view, only what updateWindow surely keeps.
+                            const heldId =
+                                scrollTargetId ??
+                                messages[dividerIndex]?.getId();
+                            const heldIdx =
+                                intervalId !== undefined && heldId
+                                    ? next.findIndex(
+                                          (e) => e.getId() === heldId,
+                                      )
+                                    : -1;
+                            if (heldIdx >= 0 && scrollEl) {
+                                const height = scrollEl.clientHeight;
+                                const fit = Math.ceil(
+                                    (height + windowMargin(height) / 2) /
+                                        estimatedRowHeight(),
+                                );
+                                wanted = heldIdx + Math.max(tailRows, fit);
+                            }
                             lastIdx = Math.min(
                                 next.length - 1,
-                                Math.max(
-                                    lastIdx,
-                                    base + INITIAL_WINDOW_ROWS + 80,
-                                ),
+                                Math.max(lastIdx, wanted),
                             );
                         }
                         if (firstIdx >= 0 && lastIdx >= firstIdx) {
@@ -3882,9 +4080,8 @@
                 !hasAnchor && canLoadMore(rid) && tries < 5;
                 tries++
             ) {
-                const loaded = await loadPreviousMessages(
-                    room,
-                    BACKFILL_MIN_EVENTS * 2,
+                const loaded = await holdPrefetchWhile(
+                    loadPreviousMessages(room, BACKFILL_MIN_EVENTS * 2),
                 );
                 if (room.roomId !== rid || contextWindow !== startWin) return;
                 live = getTimelineMessages(room);
@@ -3987,12 +4184,22 @@
             : canLoadMore(roomId);
     }
 
-    const olderBufferRows = nativeAnchoring
-        ? BACKFILL_BUFFER_ROWS
-        : BACKFILL_BUFFER_ROWS_SPACER;
-    const olderPageRows = nativeAnchoring
-        ? BACKFILL_ROWS_PER_PAGE
-        : BACKFILL_ROWS_PER_PAGE_SPACER;
+    // A context window holds 1000 events (TimelineWindow) and drops its newest
+    // ones beyond that. Where few events show, a large buffer of rows would
+    // push out the messages on screen, so it gets about half of them.
+    const CONTEXT_EVENTS_AHEAD = 500;
+
+    /** How many older messages to keep loaded right now, and how many the next
+     *  page should add. */
+    function olderTarget() {
+        return pace.target(performance.now(), {
+            metered: isMeteredConnection(),
+            rowsLoaded: messages.length,
+            maxBuffer: isContextView
+                ? Math.floor(CONTEXT_EVENTS_AHEAD * contextBackRatio)
+                : undefined,
+        });
+    }
 
     // Messages loaded above the viewport, i.e. what the user can scroll up
     // into without waiting.
@@ -4035,7 +4242,8 @@
     // joins the old rule stopped after a single visible message.
     function needsOlderMessages(): boolean {
         return (
-            isTopSentinelNearViewport() || rowsAboveViewport() < olderBufferRows
+            isTopSentinelNearViewport() ||
+            rowsAboveViewport() < olderTarget().buffer
         );
     }
 
@@ -4089,12 +4297,18 @@
     // the viewport". Driven by the IntersectionObserver and the explicit fill
     // points (room open, sync prepared, timeline reset).
     async function backfillFromTop() {
-        if (!backfillGate.tryEnter()) return;
+        // An opening room asks again once it has rows to fill above.
+        if (rowsHeld || !backfillGate.tryEnter()) return;
         try {
             await tick();
             let guard = 0;
-            while (hasOlderToLoad() && needsOlderMessages() && guard++ < 50) {
-                await loadOlderMessages();
+            while (
+                !rowsHeld &&
+                hasOlderToLoad() &&
+                needsOlderMessages() &&
+                guard++ < 50
+            ) {
+                await holdPrefetchWhile(loadOlderMessages());
                 await tick();
             }
         } catch (err) {
@@ -4167,7 +4381,7 @@
         // scrolling: settling then would yank the view under it.
         const onTouchStart = () => {
             touching = true;
-            userScrolled = true;
+            onScrollInput();
             clearTimeout(settleTimer);
         };
         const onTouchEnd = (e: TouchEvent) => {
@@ -4180,7 +4394,6 @@
         // Chromium wait for the main thread before scrolling each notch, so
         // scrolling stuttered whenever history or rows were loading.
         root.addEventListener("wheel", stopScrollIntoView, { passive: true });
-        const onScrollInput = () => (userScrolled = true);
         const scrollInputs = ["wheel", "pointerdown", "keydown"];
         for (const type of scrollInputs)
             root.addEventListener(type, onScrollInput, { passive: true });
@@ -4526,6 +4739,7 @@
             <!-- Search messages button -->
             {#if !searchState.unsupported}
                 <button
+                    use:jumpIntent={() => warmView(loadMessageSearchPanel)}
                     onclick={() => toggleSidebar("search")}
                     class="{headerButton} transition-colors flex-shrink-0 {showSearchPanel
                         ? 'text-zam-accent bg-zam-messageHover'
@@ -4542,6 +4756,7 @@
                 {#if headerInlineKeys.has("threads")}
                     <!-- Threads list button -->
                     <button
+                        use:jumpIntent={() => warmView(loadThreadsListPanel)}
                         onclick={() => toggleSidebar("threads")}
                         class="relative p-1.5 rounded transition-colors {showThreadsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4568,6 +4783,7 @@
                 {#if headerInlineKeys.has("pinned")}
                     <!-- Pinned messages button -->
                     <button
+                        use:jumpIntent={() => warmView(loadPinnedMessagesPanel)}
                         onclick={() => toggleSidebar("pinned")}
                         class="p-1.5 rounded transition-colors {showPinnedPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4584,6 +4800,7 @@
                 {#if headerInlineKeys.has("notifications")}
                     <!-- Notifications inbox button -->
                     <button
+                        use:jumpIntent={() => warmView(loadNotificationsPanel)}
                         onclick={() => toggleSidebar("notifications")}
                         class="p-1.5 rounded transition-colors {showNotificationsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4596,6 +4813,7 @@
                 {#if headerInlineKeys.has("media")}
                     <!-- Media and files browser -->
                     <button
+                        use:jumpIntent={() => warmView(loadRoomMediaPanel)}
                         onclick={() => toggleSidebar("media")}
                         class="p-1.5 rounded transition-colors {showMediaPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4621,6 +4839,7 @@
                 {#if headerInlineKeys.has("widgets")}
                     <!-- Room widgets (desktop only; mobile has a row in the "⋯" sheet) -->
                     <button
+                        use:jumpIntent={() => warmView(loadWidgetsPanel)}
                         onclick={() => toggleSidebar("widgets")}
                         class="relative p-1.5 rounded transition-colors {showWidgetsPanel
                             ? 'text-zam-accent bg-zam-messageHover'
@@ -4737,7 +4956,7 @@
 
             <!-- Older history may still load: shown until the room's start is
                  reached, so an unloaded top is never mistaken for it -->
-            {#if historyEdgeState === "loading" && messages.length === 0}
+            {#if rowsHeld ? showOpenSkeleton : historyEdgeState === "loading" && messages.length === 0}
                 <!-- Nothing to show yet: the shape of a conversation, not a
                      spinner over an empty pane. -->
                 <div
@@ -4747,7 +4966,7 @@
                 >
                     <SkeletonRows variant="message" count={24} />
                 </div>
-            {:else if historyEdgeState === "loading"}
+            {:else if historyEdgeState === "loading" && !rowsHeld}
                 <div class="flex justify-center py-4">
                     <div
                         class="w-6 h-6 border-2 border-zam-accent border-t-transparent rounded-full animate-spin"
@@ -4758,7 +4977,9 @@
             {/if}
 
             <!-- Chat start, shown only once the room's m.room.create is loaded -->
-            {#if historyEdgeState === "start" && isDirectRoom}
+            {#if rowsHeld}
+                <!-- Comes with the rows. -->
+            {:else if historyEdgeState === "start" && isDirectRoom}
                 <div class="px-4 pb-4">
                     <div class="mb-4">
                         <Avatar
@@ -4917,8 +5138,8 @@
                 </div>
             {/if}
 
-            <!-- Room upgrade tombstone banner -->
-            {#if tombstone}
+            <!-- Room upgrade tombstone banner. Comes with the rows. -->
+            {#if tombstone && !rowsHeld}
                 <div
                     class="mx-4 mt-2 mb-4 p-3 rounded-lg bg-zam-backgroundTertiary border border-zam-warning flex items-center gap-3"
                 >
@@ -4984,9 +5205,7 @@
                 <button
                     onpointerdown={(e) => e.preventDefault()}
                     onclick={() =>
-                        isContextView
-                            ? void rejoinLive()
-                            : scrollToBottom(false)}
+                        isContextView ? void rejoinLive() : goToBottom(false)}
                     class="pointer-events-auto bg-zam-backgroundSecondary hover:bg-hover text-zam-textPrimary px-3 py-1.5 rounded-full shadow-lg text-sm font-medium border border-zam-divider transition-colors flex items-center gap-1.5"
                 >
                     <svg
@@ -5111,9 +5330,13 @@
                     }}
                     {scrollEl}
                     keepScrollOnSend={isContextView}
-                    onSnapToBottom={() => scrollToBottom(true)}
+                    onSnapToBottom={() => goToBottom(true)}
+                    onPageScroll={onScrollInput}
                     onCancelReply={() => {
                         replyToEvent = null;
+                    }}
+                    onRestoreReply={(eventId) => {
+                        replyToEvent ??= findEventById(room, eventId);
                     }}
                     onRequestEditLast={requestEditLastMessage}
                     onSedEdit={(cmd) =>

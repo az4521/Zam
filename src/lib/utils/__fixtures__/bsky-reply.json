@@ -1,0 +1,48 @@
+{
+    "thread": {
+        "post": {
+            "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n4va3utq242r",
+            "author": {
+                "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+                "handle": "bsky.app",
+                "displayName": "Bluesky",
+                "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+                "labels": []
+            },
+            "record": {
+                "$type": "app.bsky.feed.post",
+                "createdAt": "2026-12-17T19:36:56.646Z",
+                "langs": ["en"],
+                "text": "I'm really grateful for your taking the time to share your questions and requests with me. I'll do another community office hours in January, and meanwhile I'll work behind the scenes to make sure your comments reach the right people. Thanks again. —Josh"
+            },
+            "replyCount": 8,
+            "repostCount": 17,
+            "likeCount": 363,
+            "labels": []
+        },
+        "parent": {
+            "post": {
+                "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3n4va3utq232r",
+                "author": {
+                    "did": "did:plc:z72i7hdynmk6r22z27h6tvur",
+                    "handle": "bsky.app",
+                    "displayName": "Bluesky",
+                    "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+                    "labels": []
+                },
+                "record": {
+                    "$type": "app.bsky.feed.post",
+                    "createdAt": "2026-12-17T19:36:56.645Z",
+                    "langs": ["en"],
+                    "text": "A few quick answers from today: Group chats are already live (start a new chat and choose group). Saved posts are under \"Saved\" in the left sidebar. The tech for non-public data was just built, and we'll explore features on it in 2027."
+                },
+                "replyCount": 5,
+                "repostCount": 15,
+                "likeCount": 341,
+                "labels": []
+            },
+            "$type": "app.bsky.feed.defs#threadViewPost"
+        },
+        "$type": "app.bsky.feed.defs#threadViewPost"
+    }
+}

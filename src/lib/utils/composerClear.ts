@@ -6,10 +6,11 @@
  * already posted, and Enter posts it twice.
  *
  * But the stored draft is only ours to change while it still starts with the
- * text we sent. The composer stays editable during an upload, and leaving the
- * room while one is in flight persists whatever the user has typed by then.
- * Dropping that because a caption finally resolved destroys a sentence that
- * was never sent, with no undo.
+ * text we sent. The composer stays editable while a request is in flight (a
+ * scheduled message, an edit by `s/old/new/`, the room of a new DM), and leaving
+ * the room meanwhile persists whatever the user has typed by then. Dropping that
+ * because the request finally resolved destroys a sentence that was never sent,
+ * with no undo.
  *
  * Returns:
  * - `null`: leave the stored draft alone. There is no entry, or the entry is
@@ -43,17 +44,16 @@ export function storedDraftAfterSend(input: {
 /**
  * What should the visible composer hold once a send lands?
  *
- * A caption (MSC2530) rides on the first queued file, so its "sent" moment is
- * an upload completing — possibly seconds after Send, and the composer stays
- * editable the whole time. Clearing unconditionally at that point destroyed
- * whatever the user had done since, so the result protects work the clear
- * does not own:
+ * The "sent" moment can be a request completing, possibly seconds after Send,
+ * and the composer stays editable the whole time. Clearing unconditionally at
+ * that point destroyed whatever the user had done since, so the result protects
+ * work the clear does not own:
  *
  * - **Room:** the composer is shared across rooms (this component stays
  *   mounted), so after a room switch it is showing the NEW room's restored
  *   draft. Anything it holds is not the text we sent, so it is left alone.
  * - **Text:** if the text still starts with what the send captured, the user
- *   may have typed after the caption while the upload was in flight. Only that
+ *   may have typed after it while the request was in flight. Only that
  *   sent prefix is removed, and the remainder is kept as the composer's text.
  *   If the text is identical, the composer is simply cleared. If the caption
  *   itself was edited (the sent text is not a prefix any more), the text is

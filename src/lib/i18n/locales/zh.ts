@@ -1346,10 +1346,14 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messagesMediaSettings.fitImagesToScreen": "图片适应屏幕",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "在图片查看器中放大小图",
+    "messagesMediaSettings.blurredPreviews": "模糊预览",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "图片加载时显示其模糊版本（需发送者的应用附带该版本）。",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "YouTube 视频",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "加载时会连接托管它的网站，这会暴露你的 IP 地址",
     "linkPreview.loadPreviewMedia": "加载预览媒体",
@@ -1687,6 +1691,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, other {正在发送 # 个附件…}}",
     "messageInput.cancelSendingAttachments": "取消发送",
+    "attachmentSend.failedIn":
+        "发送到 {room} 的附件未发送，已放回该聊天的输入框。",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "查看个人资料",
@@ -2201,6 +2207,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "排队中",
     "outboxStrip.sending": "正在发送…",
     "outboxStrip.failed": "失败",
+    "outboxStrip.sendNow": "立即发送",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "选择状态表情",
@@ -2376,7 +2383,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "privacySafetySettings.hiddenStickerSenders": "已隐藏贴纸的发送者",
     "privacySafetySettings.all": "全部",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "同时直接从 YouTube、X/Twitter 和 GIF 网站加载嵌入内容",
+        "同时直接从 YouTube、X/Twitter、Bluesky 和 GIF 网站加载嵌入内容",
     "privacySafetySettings.homeserverOnly": "仅主服务器",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "仅加载你自己的主服务器提供的预览媒体",
@@ -3800,6 +3807,16 @@ const messages: Partial<Record<MessageKey, string>> = {
     "callStats.softwareEncodeHint":
         "你的视频使用软件编码，这会占用 CPU，并可能在高负载下丢帧。“设置 > 调试”会显示硬件视频编码是否可用（功能状态下的 video_encode）。",
     "callStats.cpuLimitHint": "视频编码器正在降低画质，因为 CPU 跟不上。",
+    "callStats.micTitle": "你的麦克风",
+    "callStats.micFilter": "降噪",
+    "callStats.micSpeed": "处理速度",
+    "callStats.micSteppedDown":
+        "此设备运行所选降噪时速度跟不上，已改用更轻量的降噪。",
+    "callStats.incomingFilterOff":
+        "此设备来不及为其他人的声音降噪，你听到的是未经处理的声音。",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "取消静音",
     "voiceCallPanel.undeafen": "取消拒听",
     "voiceCallPanel.deafen": "拒听",
@@ -4069,6 +4086,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "media.failedToFetchAttachment": "获取附件失败：{status}",
     "media.encryptedAttachmentHasAnInvalidUrl": "加密附件的 URL 无效",
     "media.failedToFetchEncryptedAttachment": "获取加密附件失败：{status}",
+    "media.uploadInterrupted": "上传已中断。请检查网络连接后重试。",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent": "该媒体由另一个账户上传",

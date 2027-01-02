@@ -1,7 +1,7 @@
 /**
  * JPEG XL fallback for engines without native `image/jxl` decoding.
  *
- * Electron turns Chromium's built-in decoder on (see electron/main.cjs), but
+ * Electron's Chromium has a built-in decoder, on by default, but other
  * browsers, the Android WebView and Tor Browser may not have it. There an
  * `<img>` pointing at JXL bytes just fires `error`. The jxl-rs-polyfill package
  * can't help on its own: it only recognises images by a `.jxl` URL extension,

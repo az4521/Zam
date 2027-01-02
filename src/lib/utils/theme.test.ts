@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vitest";
 import { SystemBarsStyle } from "@capacitor/core";
 import {
     applyTheme,
@@ -8,6 +8,8 @@ import {
     themeColorsToCssText,
     systemBarsStyle,
 } from "./theme";
+
+vi.mock("$lib/launchPicture", () => ({ clearLaunchPicture: vi.fn() }));
 
 describe("theme", () => {
     it("accepts light and defaults every other value to dark", () => {
@@ -130,6 +132,25 @@ describe("applyPreset", () => {
         expect(
             document.documentElement.style.getPropertyValue("--zam-bg"),
         ).toBe("");
+    });
+});
+
+describe("the saved picture of the last screen", () => {
+    it("goes when the theme changes, and only then", async () => {
+        vi.resetModules();
+        const fresh = await import("./theme");
+        const clear = vi.mocked(
+            (await import("$lib/launchPicture")).clearLaunchPicture,
+        );
+        clear.mockClear();
+        // What the app starts with is no change.
+        fresh.applyPreset("dark", { accent: "#123456" });
+        fresh.applyPreset("dark", { accent: "#123456" });
+        expect(clear).not.toHaveBeenCalled();
+        fresh.applyPreset("dark", { accent: "#654321" });
+        expect(clear).toHaveBeenCalledTimes(1);
+        fresh.applyPreset("light", { accent: "#654321" });
+        expect(clear).toHaveBeenCalledTimes(2);
     });
 });
 

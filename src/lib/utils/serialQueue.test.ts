@@ -129,7 +129,7 @@ describe("createSerialQueue", () => {
 // ── Timeout: the queue must ALWAYS advance ────────────────────────────────
 //
 // A push-rule write that never settles (matrix-js-sdk attaches no abort signal
-// because `localTimeoutMs` is unset anywhere in src/) used to block every later
+// because `localTimeoutMs` is not set for it) used to block every later
 // push-rule write for the rest of the session. The queue now stops WAITING for
 // such a task — but it never stops the task, and never invents an outcome for
 // its caller.

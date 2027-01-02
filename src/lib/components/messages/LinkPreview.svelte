@@ -62,6 +62,7 @@
         authedMediaBlobUrl,
         fallbackDecodedUrl,
         isAuthedMediaUrl,
+        isImageHealing,
         thumbnailUrl,
         videoFrameUrl,
         holdMediaUrl,
@@ -80,6 +81,7 @@
         allowsMediaAutoLoad,
         allowsThirdPartyEmbed,
     } from "$lib/utils/linkPreviewPolicy";
+    import { isMeteredConnection } from "$lib/utils/networkMetered";
     import { isGifHostMediaUrl } from "$lib/utils/gifEmbed";
     import { isDirectPbsImageUrl } from "$lib/utils/pbsTwimgUrl";
     import {
@@ -90,14 +92,23 @@
     import { videoBoxAspect } from "$lib/utils/videoBox";
     import {
         learnImageSize,
+        learnedMediaPreview,
         learnedMediaSize,
         learnMediaSize,
     } from "$lib/utils/learnedMediaSize";
+    import { rememberImagePreview } from "$lib/utils/mediaPreview";
+    import { mediaPreviewUrl } from "$lib/utils/mediaPreviewFormat";
+    import { placeholderStyle } from "$lib/utils/imagePlaceholder";
+    import { fadesIn, previewViewerProps } from "$lib/utils/linkPreviewImage";
     import {
         fxStatusApiUrl,
         parseFxStatusResponse,
         type TweetEmbed,
     } from "$lib/utils/tweetEmbed";
+    import {
+        bskyPostApiUrl,
+        parseBskyThreadResponse,
+    } from "$lib/utils/bskyEmbed";
     import TweetCard from "./TweetCard.svelte";
     import HiddenMediaPlaceholder from "./HiddenMediaPlaceholder.svelte";
     import {
@@ -210,6 +221,9 @@
             pluginRegistry.tweetHosts.flatMap((e) => e.value),
         );
     });
+    // The same for a Bluesky post. A plugin's own embed for the link stays.
+    const bskyApiUrl = $derived(matchedEmbed ? null : bskyPostApiUrl(url));
+    const postApiUrl = $derived(tweetApiUrl ?? bskyApiUrl);
 
     // A bundled encrypted image, decrypted into an object URL. It is loaded
     // under the same rule as its ciphertext on the homeserver.
@@ -219,6 +233,12 @@
         bundledImage = null;
     }
     $effect(() => releaseBundledImage);
+    // The ciphertext's URL while it downloads and decrypts: the preview holds
+    // the picture's box from the start, so it doesn't grow when it is in.
+    let bundledPending = $state<string | null>(null);
+    const holdsBundledBox = $derived(
+        bundledPending !== null && canLoad(bundledPending),
+    );
 
     function canLoad(mediaUrl: string | null | undefined): boolean {
         if (bundledImage && mediaUrl === bundledImage.held.url)
@@ -433,6 +453,7 @@
             }
             releaseBundledImage();
             bundledImage = { held, source };
+            bundledPending = null;
             preview = { ...base, imageUrl: held.url };
         };
         const hit = decryptedBlobs.get(file.url);
@@ -440,11 +461,13 @@
             show(hit);
             return;
         }
+        bundledPending = source;
         fetchDecryptedAttachment(file, b.imageType ?? "image/jpeg")
             .then((blob) => show(decryptedBlobs.hold(file.url, blob)))
-            .catch((err) =>
-                console.warn("Bundled preview image failed to decrypt:", err),
-            );
+            .catch((err) => {
+                console.warn("Bundled preview image failed to decrypt:", err);
+                if (!isCancelled()) bundledPending = null;
+            });
     }
 
     $effect(() => {
@@ -461,11 +484,11 @@
         directEmbed = null;
         tweetEmbed = null;
         videoPlaying = false;
-        videoParked = false;
         videoThumbError = false;
         youtubePlaying = false;
         youtubeResumeAt = 0;
         youtubeTitle = null;
+        bundledPending = null;
         untrack(releaseBundledImage);
 
         // A response that lands after the URL or the policy moved on must not
@@ -609,15 +632,20 @@
             });
         };
 
-        // Twitter/X: built from FxTwitter's status API (it sends CORS
-        // headers; see utils/tweetEmbed). This is a request straight to a
-        // third party, so it needs the same consent as the media itself.
-        // When FxTwitter fails or gives nothing usable, the homeserver's
-        // preview is used instead. A failure is cached under the same key a
-        // success is, so it is not asked for again on every mount.
-        const twitterApiUrl = allowEmbeds ? tweetApiUrl : null;
-        if (twitterApiUrl) {
-            const known = resolvedPreviews.get(twitterApiUrl);
+        // Twitter/X and Bluesky: built from FxTwitter's status API and from
+        // Bluesky's own (both send CORS headers; see utils/tweetEmbed and
+        // utils/bskyEmbed). This is a request straight to a third party, so
+        // it needs the same consent as the media itself. When it fails or
+        // gives nothing usable, the homeserver's preview is used instead. A
+        // failure is cached under the same key a success is, so it is not
+        // asked for again on every mount.
+        const apiUrl = allowEmbeds ? postApiUrl : null;
+        if (apiUrl) {
+            const parse =
+                apiUrl === tweetApiUrl
+                    ? parseFxStatusResponse
+                    : parseBskyThreadResponse;
+            const known = resolvedPreviews.get(apiUrl);
             if (known?.tweet) {
                 tweetEmbed = known.tweet as TweetEmbed;
                 pending = false;
@@ -629,21 +657,21 @@
                 return teardown;
             }
             whenRowNear(() => {
-                fetch(twitterApiUrl, {
+                fetch(apiUrl, {
                     headers: { Accept: "application/json" },
                     referrerPolicy: "no-referrer",
                     signal: ac.signal,
                 })
-                    .then((r) => r.json())
-                    .then((data: unknown) => parseFxStatusResponse(data))
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((data: unknown) => parse(data))
                     .catch((err) => {
                         if (ac.signal.aborted) return null;
-                        console.error("Twitter preview fetch failed:", err);
+                        console.error("Post preview fetch failed:", err);
                         return null;
                     })
                     .then((embed) => {
                         if (cancelled) return;
-                        rememberPreview(twitterApiUrl, {
+                        rememberPreview(apiUrl, {
                             preview: null,
                             tweet: embed,
                             gifHostHeld: false,
@@ -676,8 +704,31 @@
     // on scroll. Null when dimensions are absent → markup keeps its CSS bounds.
     // Direct embed matches uploaded-image bounds (512×384); the card thumbnail
     // uses the narrower card column (max-w-full / max-h-72 ≈ 480×288).
-    // Without og dims, the size the image loaded at earlier this session.
-    const learnedImage = $derived(learnedMediaSize(preview?.imageUrl));
+    // Without og dims, the size the image loaded at earlier.
+    //
+    // What a loaded picture is remembered under: the media it is on our
+    // homeserver, which outlives a decrypted picture's blob URL. Null for
+    // other sites' pictures, whose pixels can't be read.
+    const imageKey = $derived(
+        bundledImage?.source ??
+            bundledPending ??
+            (preview?.imageUrl && isAuthedMediaUrl(preview.imageUrl)
+                ? preview.imageUrl
+                : null),
+    );
+    const keptPreview = $derived(
+        imageKey ? mediaPreviewUrl(learnedMediaPreview(imageKey)) : null,
+    );
+    // Fills the frame the way the 32 px thumbnail does: in a card without og
+    // dims the frame's shape is not the picture's.
+    const keptStyle = $derived(
+        keptPreview
+            ? `${placeholderStyle([keptPreview])} background-size: cover; background-position: center;`
+            : "",
+    );
+    const learnedImage = $derived(
+        learnedMediaSize(imageKey ?? preview?.imageUrl),
+    );
     const embedImageBox = $derived(
         reservedMediaBox(
             preview?.imageWidth ?? learnedImage?.width,
@@ -832,19 +883,17 @@
             lqipGoneSrc !== previewImageSrc,
     );
 
-    // A video preview with no poster used to mount its <video> unplayed to
-    // show the first frame, which holds a decoder and buffered frames in
-    // video memory for as long as the row exists. Its first frame is grabbed
-    // once instead and shown on the play button; the <video> only mounts on
-    // play (or if no frame could be had).
+    // The <video> only mounts on play: one mounted unplayed downloads many
+    // megabytes from a server that ignores Range, and holds a decoder and its
+    // buffered frames for as long as the row exists. A preview with no poster
+    // shows the video's first frame on the play button when the start of the
+    // file gives one, else a plain play card.
     // A played preview video that is paused and scrolled well away goes back
     // to its play button, freeing its decoder (actions/parkOffscreen), and
     // resumes from where it was.
-    let videoParked = $state(false);
     let videoResumeAt = 0;
 
     let videoFrame = $state<string | null>(null);
-    let videoFrameDone = $state(false);
     // Size of the grabbed frame, for a video whose preview gave no dimensions
     // (the poster would otherwise be cropped into a guessed 16/9 box).
     let frameSize = $state<{ width: number; height: number } | null>(null);
@@ -863,10 +912,10 @@
             !!src &&
             !isGifSite &&
             !canLoad(preview?.videoThumbnailUrl) &&
-            canLoad(src);
+            canLoad(src) &&
+            !isMeteredConnection();
         videoFrame = null;
         frameSize = learnedMediaSize(src) ?? null;
-        videoFrameDone = !needsFrame;
         if (!needsFrame || !src) return;
         let live = true;
         let release = () => {};
@@ -874,7 +923,6 @@
             if (!live) return;
             release = holdMediaUrl(url);
             videoFrame = url;
-            videoFrameDone = true;
         });
         return () => {
             live = false;
@@ -937,12 +985,12 @@
             : null;
     });
 
-    // A direct embed we declined to mount (YouTube/X) — known without fetching
-    // anything, so the button can appear immediately.
+    // A direct embed we declined to mount (YouTube/X/Bluesky) — known without
+    // fetching anything, so the button can appear immediately.
     const blockedEmbed = $derived(
         !embedsAllowed &&
             (getYoutubeEmbedUrl(url) !== null ||
-                tweetApiUrl !== null ||
+                postApiUrl !== null ||
                 isDirectPbsImageUrl(url)),
     );
     // Preview media the policy suppressed. `preview` is homeserver-sourced, so
@@ -990,6 +1038,7 @@
             poster={preview?.imageUrl && canLoad(preview.imageUrl)
                 ? preview.imageUrl
                 : undefined}
+            posterPending={holdsBundledBox}
         />
     {/key}
 {:else if directEmbed?.type === "video"}
@@ -1230,9 +1279,31 @@
                 src={preview.imageUrl}
                 alt=""
                 favourite={{ url, previewUrl: preview.imageUrl }}
+                {...previewViewerProps({
+                    shown: imgSrc,
+                    full: preview.imageUrl,
+                    kept: keptPreview,
+                    width: preview.imageWidth,
+                    height: preview.imageHeight,
+                })}
                 onClose={() => (lightboxOpen = false)}
             />
         {/if}
+    {:else if holdsBundledBox && (!hasMeta || isGifSite)}
+        <!-- Only a picture, still being decrypted: the box of the embed above. -->
+        <div
+            class="relative inline-block mt-1 rounded-lg {embedImageBox
+                ? ''
+                : 'w-full max-w-[min(100%,32rem)]'}"
+        >
+            {@render pendingImage(
+                embedImageBox
+                    ? "block w-fit max-w-full rounded-lg"
+                    : "block w-full rounded-lg",
+                embedImageBox,
+                "aspect-video",
+            )}
+        </div>
     {:else if hasMeta}
         <!-- Regular link preview card -->
         <div class="mt-2">
@@ -1325,6 +1396,12 @@
                                 true,
                             )}
                         {/if}
+                    {:else if holdsBundledBox}
+                        {@render pendingImage(
+                            cardFrameClass,
+                            cardImageBox,
+                            "aspect-[1200/630]",
+                        )}
                     {/if}
                 </div>
             </a>
@@ -1332,6 +1409,13 @@
                 <LazyLightbox
                     src={preview.imageUrl}
                     alt=""
+                    {...previewViewerProps({
+                        shown: imgSrc,
+                        full: preview.imageUrl,
+                        kept: keptPreview,
+                        width: preview.imageWidth,
+                        height: preview.imageHeight,
+                    })}
                     onClose={() => (lightboxOpen = false)}
                 />
             {/if}
@@ -1395,6 +1479,14 @@
                 : ''}"
             use:touchReveal
         >
+            {#if !isGifSite}
+                <!-- Spreads the box to 32rem, or to the column where that is
+                     narrower. A width on the box itself would not shrink: only
+                     a replaced element with a percentage cap does. It stays
+                     once the picture is in: WebKit takes no width from that. -->
+                <svg class="block w-[32rem] max-w-full h-0" aria-hidden="true"
+                ></svg>
+            {/if}
             {#if isGifSite}
                 <!-- GIF-sharing sites: play the video like a GIF — muted, looped,
                      autoplaying, and with no controls so it can't be paused/seeked.
@@ -1430,9 +1522,7 @@
                     }}
                 ></button>
                 {@render gifSiteOverlays(preview.videoUrl)}
-            {:else if videoPlaying || (!posterUrl && videoFrameDone && !videoParked) || videoThumbError}
-                <!-- No usable thumbnail (or the user clicked play): show the video
-                     itself rather than a placeholder card. -->
+            {:else if videoPlaying}
                 <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                     src={videoAuthedParams.url ? undefined : preview.videoUrl}
@@ -1447,15 +1537,13 @@
                     use:rememberVolume
                     controls
                     controlsList="nodownload"
-                    autoplay={videoPlaying}
-                    preload={videoPlaying ? "auto" : "metadata"}
+                    autoplay
+                    preload="auto"
                     use:pauseOffscreen={{
                         enabled: settingsState.pauseVideoOnScrollOff,
                     }}
                     use:parkOffscreen={(at) => {
-                        if (!videoPlaying) return;
                         videoResumeAt = at;
-                        videoParked = true;
                         videoPlaying = false;
                     }}
                     onloadedmetadata={(e) => {
@@ -1473,30 +1561,38 @@
                     style={`aspect-ratio: ${videoAspect}; max-height: 24rem;`}
                     onclick={() => (videoPlaying = true)}
                 >
-                    <img
-                        src={posterUrl ?? null}
-                        use:cancelOffscreenImage={posterUrl ?? null}
-                        alt=""
-                        class="w-full h-full object-cover"
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        onload={(e) => {
-                            const img = e.currentTarget as HTMLImageElement;
-                            if (!img.naturalWidth || !img.naturalHeight) return;
-                            if (preview?.videoThumbnailUrl === posterUrl)
-                                return;
-                            frameSize = {
-                                width: img.naturalWidth,
-                                height: img.naturalHeight,
-                            };
-                            learnMediaSize(
-                                preview?.videoUrl,
-                                img.naturalWidth,
-                                img.naturalHeight,
-                            );
-                        }}
-                        onerror={() => (videoThumbError = true)}
-                    />
+                    {#if posterUrl && !videoThumbError}
+                        <img
+                            src={posterUrl}
+                            use:cancelOffscreenImage={posterUrl}
+                            alt=""
+                            class="w-full h-full object-cover"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onload={(e) => {
+                                const img = e.currentTarget as HTMLImageElement;
+                                if (!img.naturalWidth || !img.naturalHeight)
+                                    return;
+                                if (preview?.videoThumbnailUrl === posterUrl)
+                                    return;
+                                frameSize = {
+                                    width: img.naturalWidth,
+                                    height: img.naturalHeight,
+                                };
+                                learnMediaSize(
+                                    preview?.videoUrl,
+                                    img.naturalWidth,
+                                    img.naturalHeight,
+                                );
+                            }}
+                            onerror={(e) => {
+                                // Being fetched again or converted: keep the
+                                // element for the result.
+                                if (!isImageHealing(e.currentTarget))
+                                    videoThumbError = true;
+                            }}
+                        />
+                    {/if}
                     <div
                         class="absolute inset-0 flex items-center justify-center bg-black/30 group-hover/media:bg-black/40 transition-colors"
                     >
@@ -1599,6 +1695,38 @@
     </button>
 {/snippet}
 
+{#snippet pendingImage(
+    frameClass: string,
+    box: { width: number; height: number } | null,
+    unsizedClass: string,
+)}
+    <!-- The space of previewImage with the same classes, while the picture is
+         being decrypted. -->
+    <span
+        class="relative overflow-hidden {frameClass}"
+        aria-hidden="true"
+        data-pending-image
+    >
+        {#if box}
+            <!-- An <img> without a source: only a replaced element shrinks
+                 with a shrink-to-fit parent, as the picture itself will. -->
+            <img
+                alt=""
+                width={box.width}
+                height={box.height}
+                class="block max-w-full h-auto bg-black/10"
+                style="aspect-ratio: {box.width} / {box.height}; {keptStyle}"
+            />
+        {:else}
+            <span
+                class="block bg-black/10 w-full {unsizedClass}"
+                style={keptStyle}
+            ></span>
+        {/if}
+        <LoadingRim progress={null} />
+    </span>
+{/snippet}
+
 {#snippet previewImage(
     frameClass: string,
     imgClass: string,
@@ -1608,10 +1736,14 @@
     onclick?: (e: MouseEvent) => void,
     rim: boolean = false,
 )}
-    <!-- A preview image in a frame sized to the image. Under it, when the
-         media is authed mxc, a blurred 32 px thumbnail; the full image fades
-         in over it, and the thumbnail is dropped once the fade has run. -->
-    <span class="relative overflow-hidden {frameClass}">
+    <!-- A preview image in a frame sized to the image. Under it the tiny copy
+         this device kept, if any, and when the media is authed mxc a blurred
+         32 px thumbnail. A fetched image fades in over them, and they are
+         dropped once the fade has run. -->
+    <span
+        class="relative overflow-hidden {frameClass}"
+        style={lqipGoneSrc === previewImageSrc ? "" : keptStyle}
+    >
         {#if showLqip && lqipSrc}
             <img
                 src={lqipSrc}
@@ -1641,7 +1773,7 @@
             {width}
             {height}
             class="embed-full {imgClass}"
-            class:embed-pending={!imageLoaded}
+            class:embed-pending={fadesIn(imgSrc, imageLoaded)}
             loading="lazy"
             referrerpolicy="no-referrer"
             data-own-retry
@@ -1650,7 +1782,11 @@
             onload={(e) => {
                 const src = previewImageSrc;
                 loadedSrc = src;
-                learnImageSize(preview?.imageUrl)(e);
+                learnImageSize(imageKey ?? preview?.imageUrl)(e);
+                rememberImagePreview(
+                    imageKey,
+                    e.currentTarget as HTMLImageElement,
+                );
                 setTimeout(() => (lqipGoneSrc = src), 160);
             }}
         />

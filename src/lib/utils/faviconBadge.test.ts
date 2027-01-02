@@ -176,4 +176,48 @@ describe("updateFaviconBadge", () => {
         await updateFaviconBadge(0);
         expect(link.href).toBe(originalHref);
     });
+
+    it("draws each label once", async () => {
+        await updateFaviconBadge(3);
+        await updateFaviconBadge(4);
+        await updateFaviconBadge(3);
+        expect(toDataURLSpy).toHaveBeenCalledTimes(2);
+
+        await updateFaviconBadge(100);
+        await updateFaviconBadge(250);
+        expect(toDataURLSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it("keeps a cached label set while another is still loading", async () => {
+        const link = document.querySelector(
+            "link[rel~='icon']",
+        ) as HTMLLinkElement;
+        toDataURLSpy.mockReturnValueOnce("data:image/png;base64,three");
+        await updateFaviconBadge(3);
+        const loading = updateFaviconBadge(4);
+        const cached = updateFaviconBadge(3);
+        expect(link.href).toBe("data:image/png;base64,three");
+        await Promise.all([loading, cached]);
+        expect(link.href).toBe("data:image/png;base64,three");
+    });
+
+    it("restores the original icon when a new label cannot be drawn", async () => {
+        const link = document.querySelector(
+            "link[rel~='icon']",
+        ) as HTMLLinkElement;
+        const originalHref = link.href;
+        await updateFaviconBadge(3);
+        const decode = vi
+            .spyOn(HTMLImageElement.prototype, "decode")
+            .mockRejectedValueOnce(new Error("offline"));
+        await updateFaviconBadge(4);
+        decode.mockRestore();
+        expect(link.href).toBe(originalHref);
+
+        await updateFaviconBadge(3);
+        expect(link.href).not.toBe(originalHref);
+        mockContext = null;
+        await updateFaviconBadge(4);
+        expect(link.href).toBe(originalHref);
+    });
 });

@@ -35,6 +35,10 @@
         layoutAspect,
         thumbnailBox,
     } from "$lib/utils/galleryLayout";
+    import {
+        originalBeatsServerThumb,
+        serverThumbBox,
+    } from "$lib/utils/serverThumb";
     import { isAnimatedAttachment } from "$lib/utils/imageThumbnail";
     import { createTileImage, isAnimatedImage } from "$lib/utils/tileImage";
     import { showErrorToast } from "$lib/stores/toasts.svelte";
@@ -186,11 +190,16 @@
     }
 
     /** Whether an image's tile loads the original: the server's thumbnail
-     *  would fail, or drop the animation. */
+     *  would fail, drop the animation, or be bigger than a small photo. */
     function tileNeedsOriginal(entry: Entry): boolean {
+        const media = entry.media;
         return (
-            shouldSkipServerThumbnail(entry.media.mimetype, entry.media.name) ||
-            isAnimatedEntry(entry)
+            shouldSkipServerThumbnail(media.mimetype, media.name) ||
+            isAnimatedEntry(entry) ||
+            (media.kind === "image" &&
+                !media.encrypted &&
+                originalBeatsServerThumb(entry.info) &&
+                !imageTooLargeForTile(media, currentImageLimits()))
         );
     }
 
@@ -420,7 +429,8 @@
                     : null;
             return mxcToHttp(mxc);
         }
-        return mxcToHttp(mxc, box, box, "scale");
+        const { width, height } = serverThumbBox(box);
+        return mxcToHttp(mxc, width, height, "scale");
     }
 
     /** Stand-ins and size for the lightbox, sized for the viewer rather than a tile. */

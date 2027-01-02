@@ -1,5 +1,46 @@
 # Messages
 
+## Opening a room
+
+`utils/roomOpenPlan.ts` decides where a room opens: at its newest message, at a read position that is
+loaded (`loaded`), or in a window around a read position that has to be fetched (`window`). Under sliding
+sync most unread rooms are a `window`, since they start with only their newest event. `getUnreadAnchor` in
+`client.ts` mirrors the rules, so that the prefetch builds the window the room will ask for.
+
+`MessageArea.svelte` runs this in `$effect.pre`, before the markup updates, so the new room never mounts an
+old list first. Every room is held when it is opened (`heldRoomId`): it shows no rows, sends no receipt and loads
+no history until the browser has painted once (`utils/afterPaint.ts`). That way the highlight in the room list, the
+header and the composer answer the tap in the next frame, however many rows the room has. Then the rows are built
+and fade in; nothing else fades. A room that is only opened again, because the live room replaced the saved one,
+keeps its rows on screen.
+
+A `window` room stays held until the window is there, with a skeleton 100 ms after the paint. If the window takes
+longer than 2.5 s or fails, the room shows its newest messages and stays unread until the user scrolls, jumps or
+sends (`openedPastUnread`); a window that comes later is dropped. A jump ends the hold, and once it has landed it
+keeps the view.
+
+While the app starts, the room on screen can be the saved one, which has no receipts, and under sliding sync
+the live one gets them a moment later. No room is read until they are there (`markAsReadIfDisplayable`), and a
+room that was opened before is opened again once they are.
+
+Rooms visible in the room list load ahead, two at a time (`stores/roomPrefetch.svelte.ts`). The room under a
+resting mouse or pen gets a third slot, and so does a pressed one (`actions/roomPrefetchRow.ts`). Nothing new is
+loaded ahead on mobile data or with data saver on, except a pressed room. `utils/prefetchGate.ts` stops the rest
+in two cases. Opening a room, a jump and every page the open room loads run in `holdPrefetchWhile`; a hold that
+is never released runs out after 15 s. And any 429 from the server starts the pause it asked for, which also stops a
+pressed room from loading ahead; opening it still loads it.
+
+## Loading older messages
+
+`MessageArea.svelte` keeps a buffer of messages loaded above the view (`backfillFromTop`). Each page needs the token
+of the one before, so pages load one at a time. `utils/backfillPace.ts` decides how large the buffer and the next page
+are, from how fast the user scrolls up and how long a page takes. At rest on a fast connection it asks for the minimums
+in `utils/backfillSizing.ts`, which also turns messages into events for rooms where many events show nothing. On a
+metered connection nothing extra is kept at rest. `onScroll` measures the speed as growth of the distance to the
+bottom, because a page that loads moves `scrollTop` too. It starts again when the newest message changes, since messages
+added below change that distance. Emptying and filling a room that opens, a jump and the recovery after a timeline reset
+don't count as scrolling.
+
 ## Threads
 
 Real SDK threads. **`threadSupport: true` belongs in `startClient()`, not `createClient()`** — the
@@ -20,6 +61,23 @@ event type filter and `isRenderableTimelineEvent` hides them by relation. An enc
 match `.m.rule.encrypted` and notify everyone, so `ensureThreadNamePushRule` adds MSC4558's rule
 (matching the relation) to the user's own rules until servers ship it. Names sent before this are
 still cleartext and read the same way. Other clients ignore them.
+
+## Which copy of a photo loads
+
+In a room without encryption the timeline asks the server for an 800x600 thumbnail. tuwunel and continuwuity answer
+with a PNG, which is often bigger than a small photo, and with the original when asked for more than 800 wide or
+600 high. So `utils/serverThumb.ts` decides: a JPEG or WebP of up to 500 KB and 2.1 megapixels loads as it is, and
+no request goes over 800x600. The sender's thumbnail is not loaded as a stand-in behind such a copy when its stated
+size is over 40 KB, and never when it is a prefix of the photo (`utils/thumbnailPrefix.ts`), which can be 1 MB.
+Animations and formats the server can't thumbnail load the original, with any sender thumbnail behind it. The
+download card of an oversized image shows the sender's thumbnail, or else the server's; it does not use a prefix.
+Link previews, profile banners and favourites are not limited to 800x600. Encrypted photos: see `encryption.md`.
+
+Under all of these lies a blur of the picture, so its box is not empty before the first byte: a 10 px copy this device
+kept from an earlier load (`utils/mediaPreview.ts`), or else the blurhash that some apps put into the event
+(`info["xyz.amorgan.blurhash"]`, MSC2448). `utils/blurhash.ts` turns that untrusted text into the same kind of BMP data
+URI. The image viewer has it under its other stand-ins too, except where a thumbnail can be transparent: behind a picture
+that is not a JPEG it only fills an empty box. The setting `decodeBlurhash` turns blurhashes off. Zam never sends one.
 
 ## Live location and polls
 

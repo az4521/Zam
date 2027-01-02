@@ -1,3 +1,4 @@
+import { noteTransfer } from "$lib/stores/networkEstimate";
 import { getClient } from "./runtime";
 import {
     createRequestLimiter,
@@ -48,6 +49,33 @@ export function prioritizeMediaOf(content: unknown): void {
     standInLane.recheck();
 }
 
+// Uploads have lanes of their own, apart from the downloads: attaching many
+// files must not fill the connections that sync needs. A thumbnail does not
+// wait behind the files. Urgent here means that the user pressed Send.
+const fileUploads = createRequestLimiter(() => 3);
+const thumbnailUploads = createRequestLimiter(() => 1);
+
+/** Upload an attached file in the file lane. A file that was sent (`urgent`)
+ *  goes ahead of files that are only attached, and may be a fourth upload. */
+export function runFileUpload<T>(
+    fn: () => Promise<T>,
+    signal: AbortSignal | undefined,
+    urgent: () => boolean,
+): Promise<T> {
+    return fileUploads.run(fn, signal, urgent);
+}
+
+/** Call when the answer of a waiting upload's `urgent` may have changed. */
+export const recheckFileUploads = fileUploads.recheck;
+
+/** Upload an attachment's thumbnail, one at a time. */
+export function runThumbnailUpload<T>(
+    fn: () => Promise<T>,
+    signal?: AbortSignal,
+): Promise<T> {
+    return thumbnailUploads.run(fn, signal);
+}
+
 /** Fetch priority for a media URL: low, so that it never competes with sync,
  *  except for the message the user jumped to. */
 export function mediaPriority(url: string): "low" | "auto" {
@@ -63,6 +91,10 @@ export function runStandInRequest<T>(
     return standInLane.run(fn, signal, () => isUrgent(url));
 }
 
+// How many requests have started in the media lane. Tells a download whether
+// another one joined it.
+let laneStarts = 0;
+
 /** Run a media network request (fetch and body read) for `url` in the media
  *  lane. */
 export function runMediaRequest<T>(
@@ -70,7 +102,14 @@ export function runMediaRequest<T>(
     fn: () => Promise<T>,
     signal?: AbortSignal,
 ): Promise<T> {
-    return lane.run(fn, signal, () => isUrgent(url));
+    return lane.run(
+        () => {
+            laneStarts++;
+            return fn();
+        },
+        signal,
+        () => isUrgent(url),
+    );
 }
 
 /**
@@ -92,8 +131,22 @@ export function fetchLaneBlob(
                 signal,
                 priority: mediaPriority(url),
             };
+            // Downloads side by side share the line, so each one alone reads
+            // too slow. Only a download that had the lane to itself is noted.
+            const alone = lane.active === 1;
+            const mine = laneStarts;
+            const start = performance.now();
             const res = await fetchFn(url, init);
-            return { res, raw: res.ok ? await res.blob() : null };
+            const first = performance.now();
+            const raw = res.ok ? await res.blob() : null;
+            if (raw && alone && laneStarts === mine) {
+                noteTransfer(url, "down", {
+                    bytes: raw.size,
+                    firstByteMs: first - start,
+                    bodyMs: performance.now() - first,
+                });
+            }
+            return { res, raw };
         },
         signal,
     );

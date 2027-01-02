@@ -173,6 +173,31 @@ export function availableOutgoingBitrate(
     return v !== null && v > 0 ? v : null;
 }
 
+/** Which network this device sends from: the selected pair's local candidate,
+ *  as `type|address` (the address is empty where the browser hides it), or
+ *  null without a pair. */
+export function localRouteKey(stats: readonly RawStat[]): string | null {
+    const id = str(selectedPair(stats)?.localCandidateId);
+    const local = id ? stats.find((s) => s.id === id) : undefined;
+    if (!local) return null;
+    const address = str(local.address) ?? str(local.ip) ?? "";
+    return `${str(local.candidateType) ?? ""}|${address}`;
+}
+
+/** The worst round trip (ms) the far end reports on our outgoing audio, or
+ *  null when it reports none. Video is left out: a camera that is off, or a
+ *  layer that stopped sending, keeps its last report. */
+export function outgoingAudioRtt(stats: readonly RawStat[]): number | null {
+    let worst: number | null = null;
+    for (const s of stats) {
+        if (s.type !== "remote-inbound-rtp") continue;
+        if ((s.kind ?? s.mediaType) !== "audio") continue;
+        const rtt = num(s.roundTripTime);
+        if (rtt !== null) worst = Math.max(worst ?? 0, rtt * 1000);
+    }
+    return worst;
+}
+
 /** The worst loss (0..1) the far end reports on our outgoing video
  *  (remote-inbound-rtp fractionLost), or null when it reports none. */
 export function outgoingVideoLoss(stats: readonly RawStat[]): number | null {

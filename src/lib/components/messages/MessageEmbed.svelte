@@ -86,8 +86,10 @@
     });
     // Reads timelineTick: an encrypted message decrypts in place on the same
     // MatrixEvent, and the decryption bumps the tick (as for reply quotes).
+    // An edit that comes after the message bumps only reactionTick.
     const text = $derived.by(() => {
         void messagesState.timelineTick;
+        void messagesState.reactionTick;
         if (!target) return null;
         if (target.isRedacted()) return t("messageEmbed.deleted");
         return hiddenSenderText(sender) ?? eventPreviewText(target);
@@ -96,6 +98,7 @@
     // The linked message's clear content, read on the same tick as `text`.
     const targetContent = $derived.by((): Record<string, unknown> => {
         void messagesState.timelineTick;
+        void messagesState.reactionTick;
         if (!target || target.isRedacted() || hiddenSenderText(sender))
             return {};
         return (target.getContent() ?? {}) as Record<string, unknown>;

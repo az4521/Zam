@@ -24,6 +24,13 @@ vi.mock("./runtime", () => ({
         return owner.client;
     },
 }));
+vi.mock("./mediaUpload", () => ({
+    uploadToMediaRepo: (
+        client: ReturnType<typeof makeClient>,
+        file: Blob,
+        opts?: object,
+    ) => client.uploadContent(file, opts),
+}));
 const clientMock = vi.hoisted(() => ({
     getRoom: vi.fn(),
     findEventById: vi.fn(),

@@ -1469,10 +1469,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Розтягувати зображення на екран",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Збільшувати малі зображення під час перегляду",
+    "messagesMediaSettings.blurredPreviews": "Розмитий попередній перегляд",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Показувати розмиту версію зображення, поки воно завантажується, якщо застосунок відправника її додав.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Відео YouTube",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Завантаження звертається до сайту, на якому це розміщено, і розкриває вашу IP-адресу",
     "linkPreview.loadPreviewMedia": "Завантажити медіа для перегляду",
@@ -1851,6 +1855,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Надсилання # вкладення…} few {Надсилання # вкладень…} many {Надсилання # вкладень…} other {Надсилання # вкладення…}}",
     "messageInput.cancelSendingAttachments": "Скасувати надсилання",
+    "attachmentSend.failedIn":
+        "Вкладення до {room} не надіслано. Вони знову в полі введення цього чату.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Переглянути профіль",
@@ -2426,6 +2432,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "У черзі",
     "outboxStrip.sending": "Надсилання…",
     "outboxStrip.failed": "Не вдалося",
+    "outboxStrip.sendNow": "Надіслати зараз",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Виберіть емодзі статусу",
@@ -2619,7 +2626,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Приховані відправники стікерів",
     "privacySafetySettings.all": "Усі",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Також завантажувати вбудовування YouTube, X/Twitter і GIF безпосередньо з тих сайтів",
+        "Також завантажувати вбудовування YouTube, X/Twitter, Bluesky і GIF безпосередньо з тих сайтів",
     "privacySafetySettings.homeserverOnly": "Лише домашній сервер",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Завантажувати лише медіа попереднього перегляду, які віддає ваш власний домашній сервер",
@@ -4174,6 +4181,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ваше відео кодується програмно, що навантажує процесор і може призводити до пропуску кадрів під навантаженням. «Налаштування» > «Налагодження» показує, чи доступне апаратне кодування відео (video_encode у розділі «Стан функцій»).",
     "callStats.cpuLimitHint":
         "Відеокодувальник знижує якість, бо процесор не справляється.",
+    "callStats.micTitle": "Ваш мікрофон",
+    "callStats.micFilter": "Шумозаглушення",
+    "callStats.micSpeed": "Швидкість обробки",
+    "callStats.micSteppedDown":
+        "Цей пристрій не справлявся з вибраним шумозаглушенням. Зараз працює легший варіант.",
+    "callStats.incomingFilterOff":
+        "Цей пристрій не встигав фільтрувати голоси інших. Ви чуєте їх без фільтра.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Увімкнути мікрофон",
     "voiceCallPanel.undeafen": "Увімкнути звук",
     "voiceCallPanel.deafen": "Вимкнути звук",
@@ -4479,6 +4496,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Зашифроване вкладення має недійсний URL",
     "media.failedToFetchEncryptedAttachment":
         "Не вдалося отримати зашифроване вкладення: {status}",
+    "media.uploadInterrupted":
+        "Вивантаження перервано. Перевірте з’єднання та спробуйте ще раз.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

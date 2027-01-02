@@ -1450,10 +1450,14 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Растягивать изображения по экрану",
     "messagesMediaSettings.fitImagesToScreenDescription":
         "Увеличивать маленькие изображения при просмотре",
+    "messagesMediaSettings.blurredPreviews": "Размытые превью",
+    "messagesMediaSettings.blurredPreviewsDescription":
+        "Показывать размытую версию изображения, пока оно загружается, если приложение отправителя её добавило.",
 
     // src/lib/components/messages/LinkPreview.svelte
     "linkPreview.youtubeVideo": "Видео YouTube",
     "linkPreview.xTwitter": "X / Twitter",
+    "linkPreview.bluesky": "Bluesky",
     "linkPreview.loadingItContactsTheSiteHosting":
         "Загрузка обращается к сайту, на котором оно размещено, и раскрывает ваш IP-адрес",
     "linkPreview.loadPreviewMedia": "Загрузить медиа предпросмотра",
@@ -1828,6 +1832,8 @@ const messages: Partial<Record<MessageKey, string>> = {
     "messageInput.sendingAttachments":
         "{count, plural, one {Отправка # вложения…} few {Отправка # вложений…} many {Отправка # вложений…} other {Отправка # вложения…}}",
     "messageInput.cancelSendingAttachments": "Отменить отправку",
+    "attachmentSend.failedIn":
+        "Вложения в {room} не отправлены. Они снова в поле ввода этого чата.",
 
     // src/lib/components/messages/MessageItem.svelte
     "messageItem.viewProfile": "Показать профиль",
@@ -2398,6 +2404,7 @@ const messages: Partial<Record<MessageKey, string>> = {
     "outboxStrip.queued": "В очереди",
     "outboxStrip.sending": "Отправка…",
     "outboxStrip.failed": "Не удалось",
+    "outboxStrip.sendNow": "Отправить сейчас",
 
     // src/lib/components/layout/OwnStatusEditor.svelte
     "ownStatusEditor.pickAStatusEmoji": "Выберите эмодзи статуса",
@@ -2593,7 +2600,7 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Скрытые отправители стикеров",
     "privacySafetySettings.all": "Все",
     "privacySafetySettings.loadPreviewMediaFromWhereverIt":
-        "Также загружать вставки YouTube, X/Twitter и GIF прямо с этих сайтов",
+        "Также загружать вставки YouTube, X/Twitter, Bluesky и GIF прямо с этих сайтов",
     "privacySafetySettings.homeserverOnly": "Только домашний сервер",
     "privacySafetySettings.onlyLoadPreviewMediaYourOwn":
         "Загружать только то медиа предпросмотра, которое отдаёт ваш домашний сервер",
@@ -4179,6 +4186,16 @@ const messages: Partial<Record<MessageKey, string>> = {
         "Ваше видео кодируется программно, что нагружает процессор и может приводить к пропуску кадров под нагрузкой. В разделе «Настройки» > «Отладка» показано, доступно ли аппаратное кодирование видео (video_encode в «Состоянии функций»).",
     "callStats.cpuLimitHint":
         "Видеокодировщик снижает качество, потому что процессор не справляется.",
+    "callStats.micTitle": "Ваш микрофон",
+    "callStats.micFilter": "Шумоподавление",
+    "callStats.micSpeed": "Скорость обработки",
+    "callStats.micSteppedDown":
+        "Это устройство не справлялось с выбранным шумоподавлением. Сейчас работает более лёгкий вариант.",
+    "callStats.incomingFilterOff":
+        "Это устройство не успевало фильтровать голоса других. Вы слышите их без фильтра.",
+    "callStats.backendCpu": "CPU",
+    "callStats.backendGpu": "GPU",
+    "callStats.backendNpu": "NPU",
     "voiceCallPanel.unmute": "Включить микрофон",
     "voiceCallPanel.undeafen": "Включить звук",
     "voiceCallPanel.deafen": "Отключить звук",
@@ -4485,6 +4502,8 @@ const messages: Partial<Record<MessageKey, string>> = {
         "У зашифрованного вложения недопустимый URL",
     "media.failedToFetchEncryptedAttachment":
         "Не удалось получить зашифрованное вложение: {status}",
+    "media.uploadInterrupted":
+        "Загрузка прервана. Проверьте подключение и попробуйте ещё раз.",
 
     // src/lib/matrix/pluginHost.ts
     "pluginHost.mediaWasUploadedByADifferent":

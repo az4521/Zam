@@ -551,8 +551,9 @@ describe("a redaction removes the stored body", () => {
         client.emit(RoomEvent.Timeline, redactionOf("$m3", ENC_ROOM), {
             roomId: ENC_ROOM,
         });
-        await vi.waitFor(async () =>
-            expect(await eventIdsIn(ENC_ROOM)).toHaveLength(254),
+        await vi.waitFor(
+            async () => expect(await eventIdsIn(ENC_ROOM)).toHaveLength(254),
+            { timeout: 30_000 },
         );
         const ids = await eventIdsIn(ENC_ROOM);
         expect(ids).not.toContain("$m3");

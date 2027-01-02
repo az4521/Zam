@@ -42,6 +42,21 @@ replaces our SFU publish but not listening: we still receive from everyone else'
 plugin transports ask first (`meshConsent.svelte.ts`): the mesh before opening direct connections, a
 plugin transport before the first receive over it in a call.
 
+**How fast video starts.** LiveKit tells WebRTC the rate a camera or share starts sending at, before
+anything knows the link. On a slow uplink that start pushes the voice out of the router's queue, so
+`installStartHint` (`livekitCall.ts`) lowers it (`callStartHint.ts`): to a low fixed rate on a phone, and
+on any device to 80% of an uplink measured in the last ten minutes on the same network
+(`uplinkMemory.ts`). It changes only the start, never a bitrate cap, and it never goes above LiveKit's rate.
+WebRTC reads the rate from the answer, where LiveKit's server loses it for H.264, so `patchAnswerStartHint`
+puts a low one back.
+
+**Repeated audio.** While anyone in the call loses packets, the voice carries copies of its last one or two
+frames (`sampleAudioRedundancy`, `audioRedundancy.ts`). Encrypted calls put them in each packet's padding
+(`audio/redundancy/`); the others republish the mic with RED once and keep it on, because a republish cuts the
+audio. On a full uplink the copies only add delay, so `CongestionCap` holds them down while the round trip is
+150 ms or more above its lowest of the last two minutes, and gives them back one at a time once it is calm. On a
+full uplink that also loses packets, about 3% lost speech is the accepted price for over a second less delay.
+
 ### Noise suppression engines
 
 FastEnhancer runs in one of three places, tried in this order (`micChain.ts`), each falling back to
@@ -53,7 +68,16 @@ the next when it can't start, fails its self-test against the CPU engine, or can
    Elsewhere WebNN runs on the CPU and costs more than our own CPU engine. A page can't tell which
    device a WebNN context really uses.
 2. WebGPU (`fastenhancerGpuEngine.ts`), by default for the Base model, but not while a game runs.
-3. The CPU, in the audio worklet.
+3. The CPU, in the audio worklet. A phone runs the Tiny model there instead of Base, unless the user
+   picked Base on the CPU by turning its GPU off (`cpuFastEnhancerModel`).
+
+**When the device is too slow.** An audio worklet that takes longer than the audio it makes reports
+nothing: the context's clock falls behind real time, and the same share of the voice is lost.
+`audioClockWatch.ts` compares the two clocks once a second. After six slow seconds `onMicBehind`
+(`livekitCall.ts`) moves the microphone to a lighter filter (`stepDownNoiseMode`): Base to Tiny, then to the
+browser's own filter. DeepFilterNet3 and plugin filters stay. This lasts for the life of the page, never
+changes the setting, and ends when the user changes a voice setting. The call statistics show the filter
+that runs and its speed.
 
 ### Noise suppression on other people
 
@@ -63,6 +87,10 @@ user). The voice is routed through `callAudioGraph.ts`, which puts a `voiceDenoi
 each client announces `zam.denoised` in the `moe.crafty.attributes` data message while a noise model
 is really running on its own mic, and a voice announced that way is not filtered again. Other apps, older
 versions of Zam and people on the mesh or a plugin transport announce nothing and are filtered when asked.
+
+Each filtered voice is one more model, in the playback context, so that context's clock is watched too.
+When it or the microphone's falls behind, all these filters go first (`stopIncomingDenoise`), until the
+user turns one on again. The saved switches stay as they are.
 
 ### While a game runs
 

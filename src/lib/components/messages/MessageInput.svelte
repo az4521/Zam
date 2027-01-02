@@ -28,8 +28,6 @@
         sendSticker,
         sendSoundMessage,
         getRoom,
-        sendFile,
-        sendExistingMedia,
         getMediaUploadSizeLimit,
         getMemberName,
         getMemberAvatar,
@@ -39,6 +37,8 @@
         ensureRoomMembers,
         searchUserDirectory,
         getCustomEmojis,
+        getCustomEmojiIndex,
+        onRoomMembersChanged,
         mxcToHttp,
         sendTyping,
         onTypingEvent,
@@ -55,12 +55,11 @@
         canSendMessages,
         getMyPowerLevel,
         getRoomPowerLevels,
+        buildThreadReply,
         sendThreadReply,
         isRoomCachedOnly,
         type CustomEmoji,
         type CustomSticker,
-        type MediaCaption,
-        type MediaRelation,
     } from "$lib/matrix/client";
     import {
         filePlayAsGif,
@@ -112,7 +111,11 @@
     } from "$lib/plugins/outgoingTransforms";
     import { hostBridge } from "$lib/plugins/hostBridge";
     import { shouldQueueSend } from "$lib/utils/sendGating";
-    import { queueMessage } from "$lib/stores/outbox.svelte";
+    import {
+        flushRoomOutbox,
+        hasOutboxWaiting,
+        queueMessage,
+    } from "$lib/stores/outbox.svelte";
     import { textSymbolPresentation } from "$lib/utils/twemoji";
     import {
         convertTrailingShortcode,
@@ -133,6 +136,10 @@
         setCaretOffset as setCaretOffsetIn,
     } from "$lib/utils/composerDom";
     import { emojiToken } from "$lib/utils/imageShortcode";
+    import {
+        createMemberIndex,
+        type MemberIndex,
+    } from "$lib/utils/memberIndex";
     import { decorateComposerText } from "$lib/utils/composerDecorate";
     import { TextUndoHistory, diffCaret, undoKind } from "$lib/utils/textUndo";
     import {
@@ -200,6 +207,7 @@
     import { compactDateTime } from "$lib/utils/timeFormat";
     import RenameAttachmentDialog from "$lib/components/messages/RenameAttachmentDialog.svelte";
     import VoiceRecorder from "$lib/components/messages/VoiceRecorder.svelte";
+    import AttachmentSendStrip from "$lib/components/messages/AttachmentSendStrip.svelte";
     import OutboxStrip from "$lib/components/messages/OutboxStrip.svelte";
     import { pickAudioMimeType } from "$lib/utils/voiceMessage";
     import { openCreatePollDialog } from "$lib/stores/pollDialog.svelte";
@@ -211,13 +219,14 @@
         clearDraft,
         registerLiveComposer,
         registerDraftFlusher,
+        restoreComposerText,
+        type RestoreExtra,
     } from "$lib/stores/composerDrafts.svelte";
     import {
         getFileQueue,
         addQueuedFile,
         removeQueuedFile,
         renameQueuedFile,
-        markQueuedFilesDirect,
         setQueuedFileDirect,
         setQueuedFileGif,
         dropQueuedFilePreview,
@@ -232,20 +241,14 @@
     import type { ImageEdit } from "$lib/utils/imageEdit";
     import { SvelteMap } from "svelte/reactivity";
     import { composerVideoPreview } from "$lib/actions/composerVideoPreview";
-    import { isAbortError, sendQueuedFiles } from "$lib/utils/queuedFileSend";
-    import { filesToRestoreAfterSend } from "$lib/utils/composerFileRestore";
-    import { chunkGalleryItems } from "$lib/utils/gallery";
+    import { captionRides } from "$lib/utils/attachmentSendPlan";
     import {
-        sendGallery,
-        startPreUpload,
-        detachPreUpload,
-        cancelPreUpload,
-        claimPreUpload,
-        leftFailedEcho,
-        type PreparedMedia,
-    } from "$lib/matrix/media";
+        lastAttachmentSend,
+        startAttachmentSend,
+        type AttachmentSendJob,
+    } from "$lib/stores/attachmentSends.svelte";
+    import { startPreUpload, detachPreUpload } from "$lib/matrix/media";
     import { preUploadFor } from "$lib/stores/preUploads.svelte";
-    import type { PreUploadEntry } from "$lib/utils/preUploadCache";
     import {
         composerTextAfterSend,
         storedDraftAfterSend,
@@ -277,8 +280,6 @@
         showToast,
         toastsState,
     } from "$lib/stores/toasts.svelte";
-    import { offerFile } from "$lib/matrix/fileTransfer";
-    import { isFileTooLargeError } from "$lib/utils/uploadLimits";
     import { discardRoomSession } from "$lib/matrix/crypto";
     import { matrixErrorMessage } from "$lib/utils/knock";
     import { parseJoinAddress } from "$lib/utils/joinProgress";
@@ -311,6 +312,9 @@
         disabled?: boolean;
         replyToEvent?: MatrixEvent | null;
         onCancelReply?: () => void;
+        /** A text that was not sent is back in the box and had replied to this
+         *  message. Keep a reply the user has picked since. */
+        onRestoreReply?: (eventId: string) => void;
         /** The message being edited in this composer (edit mode). Its text
          *  replaces the composer's until the edit is saved or cancelled. */
         editEvent?: MatrixEvent | null;
@@ -330,6 +334,8 @@
         /** Go to the newest message after a send. Defaults to scrolling
          *  `scrollEl` there. */
         onSnapToBottom?: () => void;
+        /** A page key in the composer is about to scroll `scrollEl`. */
+        onPageScroll?: () => void;
         threadRootId?: string | null;
         composerKey?: string;
         /** Bound out to the parent: true while a mention/emoji/slash suggestion
@@ -356,6 +362,7 @@
         disabled: disabledProp = false,
         replyToEvent = null,
         onCancelReply,
+        onRestoreReply,
         editEvent = null,
         onCancelEdit,
         onRequestEditLast,
@@ -364,6 +371,7 @@
         scrollEl,
         keepScrollOnSend = false,
         onSnapToBottom,
+        onPageScroll,
         threadRootId = null,
         composerKey,
         autocompleteOpen = $bindable(false),
@@ -432,38 +440,17 @@
     // What to persist as this composer's draft: the stashed draft while
     // editing, so an edit never overwrites the real draft.
     function draftTextNow(): string {
-        return editStash ? editStash.text : text;
+        return heldRestores.reduce(
+            (draft, held) =>
+                held.text ? composerInsertText(draft, held.text) : draft,
+            editStash ? editStash.text : text,
+        );
     }
     function draftMentionsNow(): Map<string, string> {
-        return editStash ? editStash.mentions : pendingMentions;
-    }
-    // In-flight attachment send, scoped to the room the send targeted so a
-    // room switch mid-upload doesn't show room A's "sending" note in room B.
-    let sendingFileCount = $state(0);
-    // Percent of the batch's bytes sent; null before the first progress event.
-    // Shows whether a slow send is the upload or what follows. Files upload in
-    // parallel, so this sums every file, each counted at its own size until
-    // its upload reports a real total.
-    let uploadPercent = $state<number | null>(null);
-    let uploadLoaded: number[] = [];
-    let uploadTotal: number[] = [];
-    const onUploadProgress = (i: number) => (loaded: number, total: number) => {
-        if (total <= 0) return;
-        uploadLoaded[i] = loaded;
-        uploadTotal[i] = total;
-        const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
-        const all = sum(uploadTotal);
-        if (all > 0)
-            uploadPercent = Math.floor((sum(uploadLoaded) / all) * 100);
-    };
-    let sendingRoomId = $state<string | null>(null);
-    // Cancels the attachment send in flight (the Cancel button on the sending
-    // note): uploads are aborted, events not yet posted are not, and a local
-    // echo still queued or encrypting is taken back. Nothing can then hold the
-    // composer, whatever the send was stuck on.
-    let sendAbort: AbortController | null = null;
-    function cancelAttachmentSend() {
-        sendAbort?.abort();
+        return new Map([
+            ...(editStash ? editStash.mentions : pendingMentions),
+            ...heldRestores.flatMap((held) => held.extra?.mentions ?? []),
+        ]);
     }
     // Queued attachments live in a per-room store, not here: this component
     // stays mounted across room switches, so a local queue followed the user
@@ -486,7 +473,13 @@
     // focus this composer. Only the main composer claims the global hook.
     $effect(() => {
         if (!isThread) {
-            interfaceState.focusComposer = () => textareaEl?.focus();
+            interfaceState.focusComposer = () => {
+                // Read before focusing: the browser may set a caret of its own.
+                // A text that was put back has none yet: type after it.
+                const caret = insertionSelection()?.end ?? text.length;
+                textareaEl?.focus();
+                setCaretOffset(caret);
+            };
             interfaceState.composerUpload = () => fileInputEl?.click();
             return () => {
                 if (interfaceState.focusComposer)
@@ -496,16 +489,59 @@
         }
     });
 
-    // Background text restores (a failed notification quick reply) reach the
-    // composer that is open for this draft key, main or thread. Same shape as
-    // the insertText hook below: `text` is read inside the callback, so the
-    // effect depends only on the key.
+    // Background text restores (a failed notification quick reply, a caption
+    // whose file was not sent) reach the composer that is open for this draft
+    // key, main or thread. Same shape as the insertText hook below: `text` is
+    // read inside the callback, so the effect depends only on the key.
     $effect(() => {
         const key = effComposerKey;
-        return registerLiveComposer(key, (t) =>
-            setComposerText(composerInsertText(text, t)),
-        );
+        return registerLiveComposer(key, restoreText);
     });
+
+    // Restores that wait until the box may be redrawn. Until then they only
+    // belong to the draft, so leaving the chat or a reload keeps them.
+    let heldRestores: { text: string; extra?: RestoreExtra }[] = [];
+
+    function placeHeldRestores(): void {
+        const held = heldRestores;
+        heldRestores = [];
+        for (const one of held) restoreText(one.text, one.extra);
+    }
+
+    function restoreText(restored: string, extra?: RestoreExtra): void {
+        // A redraw would break the word an IME is composing. And a tap on Send
+        // ends that word first: what comes back then is not part of the message.
+        if (composing || sendingFromButton) {
+            heldRestores.push({ text: restored, extra });
+            return;
+        }
+        const mentions = extra?.mentions ?? [];
+        if (restored && editStash) {
+            // The box holds an edit: the text joins the draft that waits for
+            // the edit to end.
+            editStash.text = composerInsertText(editStash.text, restored);
+            editStash.mentions = new Map([...editStash.mentions, ...mentions]);
+        } else if (restored) {
+            pendingMentions = new Map([...pendingMentions, ...mentions]);
+            text = composerInsertText(text, restored);
+            void tick().then(() => {
+                // Setting a caret moves the focus here, so only for a user
+                // who types in this box already.
+                if (document.activeElement === textareaEl) renderComposer();
+                else drawComposer();
+            });
+        }
+        if (extra?.replyToEventId) {
+            // The first of several wins, as it does in onRestoreReply.
+            restoringReply ??= { ping: extra.replyPing };
+            onRestoreReply?.(extra.replyToEventId);
+            void tick().then(() => (restoringReply = null));
+        }
+    }
+    // Set while a restored reply comes in: it keeps its ping choice, and only
+    // one the user picks takes the focus. Not reactive, the reply effects below
+    // just read it.
+    let restoringReply: { ping?: boolean } | null = null;
 
     // Lets a reload the app triggers itself keep what's typed here
     // (backgroundRelease.ts). `text` is read when flushed, not now.
@@ -661,14 +697,48 @@
     // ghost or quiet member is missing from @-autocomplete until we ask the SDK
     // to load the rest. Idempotent: loadMembersIfNeeded no-ops once loaded.
     let memberTick = $state(0);
+    // The room's members, prepared for the lookups that run on every key. Built
+    // on first use; membersChanged() drops it.
+    type JoinedMember = ReturnType<typeof getRoomMembers>[number];
+    let builtMembers: { room: Room; index: MemberIndex<JoinedMember> } | null =
+        null;
+    function memberIndex(r: Room): MemberIndex<JoinedMember> {
+        if (builtMembers?.room !== r)
+            builtMembers = {
+                room: r,
+                index: createMemberIndex(getRoomMembers(r)),
+            };
+        return builtMembers.index;
+    }
+    function membersChanged(): void {
+        builtMembers = null;
+        memberTick++;
+    }
+    $effect(() => {
+        if (!room) return;
+        const off = onRoomMembersChanged(room, membersChanged);
+        return () => {
+            off();
+            // Nothing reports changes from here on.
+            builtMembers = null;
+        };
+    });
+    // The room whose full list has arrived. Later changes to it come through
+    // onRoomMembersChanged, so each further key of a name keeps the index.
+    let membersLoadedIn: Room | null = null;
     $effect(() => {
         if (mentionQuery === null || mentionSigil !== "@" || !room) return;
         const r = room;
+        if (membersLoadedIn === r) return;
         // Large rooms never load the full roster; the directory search below
         // fetches just the matches instead.
         if (isLargeRoom(r)) return;
         loadRoomMembersIfNeeded(r)
-            .then(() => untrack(() => memberTick++))
+            .then(() => {
+                if (membersLoadedIn === r) return;
+                membersLoadedIn = r;
+                membersChanged();
+            })
             .catch(() => {});
     });
 
@@ -705,7 +775,7 @@
                     )
                     .then(() => {
                         if (mentionQuery !== q || room !== r) return;
-                        untrack(() => memberTick++);
+                        membersChanged();
                     })
                     .catch(() => {});
             });
@@ -721,7 +791,7 @@
     // Groups come first, at most MENTION_GROUP_LIMIT of them; the whole list
     // stays capped at MENTION_LIST_LIMIT.
     type MentionCandidate =
-        | { kind: "user"; member: ReturnType<typeof getRoomMembers>[number] }
+        | { kind: "user"; member: JoinedMember }
         | { kind: "group"; group: MentionGroup }
         | { kind: "room"; room: RoomSuggestion };
     const MENTION_LIST_LIMIT = 8;
@@ -772,7 +842,6 @@
             );
         if (!room) return [];
         const q = mentionQuery.toLowerCase();
-        const ownId = getOwnUserId();
         const groups: MentionCandidate[] = (
             roomId ? mentionGroupsFor(roomId) : []
         )
@@ -783,14 +852,8 @@
             )
             .slice(0, MENTION_GROUP_LIMIT)
             .map((group) => ({ kind: "group", group }));
-        const users: MentionCandidate[] = getRoomMembers(room)
-            .filter((m) => m.userId !== ownId)
-            .filter(
-                (m) =>
-                    m.userId.toLowerCase().includes(q) ||
-                    (m.rawDisplayName ?? "").toLowerCase().includes(q),
-            )
-            .slice(0, MENTION_LIST_LIMIT - groups.length)
+        const users: MentionCandidate[] = memberIndex(room)
+            .search(q, MENTION_LIST_LIMIT - groups.length, getOwnUserId())
             .map((member) => ({ kind: "user", member }));
         return [...groups, ...users];
     });
@@ -1004,14 +1067,20 @@
         };
     });
 
+    // The custom emoji a typed `:name:` can mean here. The tick is read
+    // untracked: what is drawn from this must not redraw on every sync.
+    function emojiIndex() {
+        return getCustomEmojiIndex(
+            room,
+            roomsState.activeSpaceId,
+            untrack(() => roomsState.roomsTick),
+        );
+    }
+
     const emojiCandidates = $derived.by((): EmojiCandidate[] =>
         emojiQuery === null
             ? []
-            : rankEmojiCandidates(
-                  emojiQuery,
-                  getCustomEmojis(room, roomsState.activeSpaceId),
-                  emojiAll,
-              ),
+            : rankEmojiCandidates(emojiQuery, emojiIndex().list, emojiAll),
     );
 
     $effect(() => {
@@ -1359,16 +1428,19 @@
     );
 
     // Whether this reply pings the author. Starts from the setting each time a
-    // different message is picked to reply to; the reply bar toggles it.
+    // different message is picked to reply to; the reply bar toggles it. A reply
+    // that is put back keeps the choice made for it.
     let replyPing = $state(true);
     $effect(() => {
         void replyToEvent?.getId();
-        replyPing = untrack(() => settingsState.replyPingDefault);
+        replyPing =
+            restoringReply?.ping ??
+            untrack(() => settingsState.replyPingDefault);
     });
 
     // Focus textarea when reply is set
     $effect(() => {
-        if (replyToEvent) {
+        if (replyToEvent && !restoringReply) {
             textareaEl?.focus();
         }
     });
@@ -1418,19 +1490,14 @@
             )
         )
             return true;
-        return getRoomMembers(room).some(
-            (m) =>
-                m.userId === token ||
-                m.userId.toLowerCase().includes(name.toLowerCase()) ||
-                (m.rawDisplayName ?? "").toLowerCase() === name.toLowerCase(),
-        );
+        return memberIndex(room).names(name);
     }
 
     function decorateInline(plain: string): string {
-        const emojis = getCustomEmojis(room, roomsState.activeSpaceId);
+        const emojis = plain.includes(":") ? emojiIndex().byToken : null;
         return decorateComposerText(plain, {
             emojiSrc: (shortcode) => {
-                const emoji = emojis.find((e) => emojiToken(e) === shortcode);
+                const emoji = emojis?.get(shortcode);
                 return emoji ? mxcToHttp(emoji.mxcUrl) : null;
             },
             isMention: isMentionToken,
@@ -1455,6 +1522,21 @@
         drawComposer();
         setCaretOffset(caretOffset);
     }
+
+    // The voice recorder takes the message box's place, and a new, empty box
+    // comes after it. Show the text in it, or the first key would replace it.
+    $effect(() => {
+        void textareaEl;
+        // A composition ends with its box, without an event.
+        composing = false;
+        untrack(placeHeldRestores);
+        if (!textareaEl) return;
+        untrack(() => {
+            if (document.activeElement === textareaEl)
+                renderComposer(text.length);
+            else drawComposer();
+        });
+    });
 
     // Redraw a draft when "Hide emoji codes" changes. The caret is left alone:
     // focus is in the settings then.
@@ -1538,6 +1620,7 @@
         });
         return () => {
             setDraft(key, draftTextNow(), draftMentionsNow());
+            heldRestores = [];
             // The stash was saved as this room's draft just above. The next
             // body run loads the incoming draft, so the edit session ends here.
             editStash = null;
@@ -1946,15 +2029,6 @@
         }
     }
 
-    /** Clear the composer after a send lands. `forRoomId` is the room the send
-     *  targeted and `textAtSend` is the text it captured at entry — a caption
-     *  resolves when its upload finishes, which can be long after Send with the
-     *  composer still editable in the meantime.
-     *
-     *  Both halves are conditional, for the same reason: neither the stored
-     *  draft nor the visible buffer is ours to wipe once the user has moved on
-     *  from the text we sent. Only the sent prefix is removed; see
-     *  storedDraftAfterSend and composerTextAfterSend. */
     async function sendSedEdit(sed: SedCommand) {
         const forKey = effComposerKey;
         const textAtSend = text;
@@ -1977,6 +2051,15 @@
         }
     }
 
+    /** Clear the composer once what it held is on its way. `forKey` is the
+     *  composer the send came from and `textAtSend` the text it took. A scheduled
+     *  message or an `s/old/new/` edit lands only after a request, with the
+     *  composer still editable in the meantime.
+     *
+     *  Both halves are conditional, for the same reason: neither the stored
+     *  draft nor the visible buffer is ours to wipe once the user has moved on
+     *  from the text we sent. Only the sent prefix is removed; see
+     *  storedDraftAfterSend and composerTextAfterSend. */
     function clearComposerAfterSend(forKey: string, textAtSend: string) {
         // `forKey` is the composer INSTANCE key (roomId for the main composer,
         // the thread key for a thread composer): drafts are stored per instance,
@@ -1984,8 +2067,8 @@
         // instance key against the one the send captured. For the main composer
         // effComposerKey === roomId, so this is identical to keying on roomId.
         //
-        // Both halves remove only the sent prefix: text the user typed after the
-        // caption survives (see composerTextAfterSend / storedDraftAfterSend).
+        // Both halves remove only the sent prefix: text the user typed after it
+        // survives (see composerTextAfterSend / storedDraftAfterSend).
         const stored = getDraft(forKey);
         const storedNext = storedDraftAfterSend({
             storedText: stored?.text ?? null,
@@ -2033,64 +2116,6 @@
     let heldUnknown: { text: string; key: string; toastId: number } | null =
         null;
 
-    // Sends one queued file as media. A starred GIF re-uses its existing media
-    // instead of uploading the bytes again; when the room can't take that media
-    // (an encrypted one in a plaintext room) the bytes are uploaded as usual.
-    async function sendQueuedMedia(
-        item: QueuedFile,
-        roomId: string,
-        caption: MediaCaption | undefined,
-        relation: MediaRelation | undefined,
-        transform:
-            | ((c: Record<string, unknown>) => Record<string, unknown>)
-            | undefined,
-        onProgress: ((loaded: number, total: number) => void) | undefined,
-        ready: () => Promise<void>,
-        pre: PreUploadEntry<PreparedMedia> | undefined,
-        signal: AbortSignal,
-    ): Promise<string> {
-        if (item.reuse) {
-            const isVideo =
-                item.file.type.startsWith("video/") ||
-                (typeof item.reuse.info.mimetype === "string" &&
-                    item.reuse.info.mimetype.startsWith("video/"));
-            const reusedId = await sendExistingMedia(
-                roomId,
-                item.reuse,
-                item.name,
-                caption,
-                relation,
-                transform,
-                ready,
-                signal,
-                isVideo ? !!item.gif : undefined,
-            );
-            if (reusedId) return reusedId;
-        }
-        // A pre-upload that is still the upload Send would make is used as is
-        // (its progress still shows); otherwise the file is uploaded now.
-        const prepared = await claimPreUpload(
-            pre,
-            roomId,
-            item.file,
-            item.name,
-            onProgress,
-            item.gif,
-        );
-        return sendFile(
-            roomId,
-            item.file,
-            caption,
-            relation,
-            transform,
-            onProgress,
-            ready,
-            prepared ?? undefined,
-            signal,
-            item.gif,
-        );
-    }
-
     // Save the edit in progress: the composer's text becomes the message's new
     // content. The caller's onCancelEdit ends edit mode (which restores the
     // draft). On failure the text stays so the user can retry.
@@ -2119,6 +2144,32 @@
     async function resolveTargetRoomId(): Promise<string | null> {
         if (roomId) return roomId;
         return (await ensureRoom?.()) ?? null;
+    }
+
+    /** The user left a draft DM before its room existed. This composer shows
+     *  something else by now, so what was written there can't be sent from it. It
+     *  waits in the new room: the draft itself is never offered again. */
+    function moveDraftTo(newRoomId: string, draftKey: string): void {
+        const draft = getDraft(draftKey);
+        const files = getFileQueue(draftKey).slice();
+        if (!draft && files.length === 0) return;
+        if (draft)
+            restoreComposerText(newRoomId, draft.text, {
+                mentions: draft.mentions,
+            });
+        clearDraft(draftKey);
+        for (const { file, name, direct, reuse, gif } of files)
+            addQueuedFile(
+                newRoomId,
+                file,
+                name,
+                previewUrlFor(file),
+                direct,
+                reuse,
+                gif,
+            );
+        clearFileQueue(draftKey);
+        showErrorToast(t("messageInput.failedToSend"));
     }
 
     /** Hold a text message for the server to send at `at` (scheduled send).
@@ -2303,14 +2354,24 @@
 
         isSending = true;
         // Everything below targets the room the user pressed Send in — a room
-        // or thread switch mid-upload must not retarget a send, a queue removal,
-        // or a draft write.
+        // or thread switch must not retarget a send, a queue removal, or a
+        // draft write.
+        const targetComposerKey = effComposerKey;
+        const isDraftRoom = !roomId;
+        const draftPeer = draftPeerUserId;
         const targetRoomId = await resolveTargetRoomId();
         if (!targetRoomId) {
             isSending = false;
             return;
         }
-        const targetComposerKey = effComposerKey;
+        if (isDraftRoom && roomsState.draftDm?.userId !== draftPeer) {
+            moveDraftTo(targetRoomId, targetComposerKey);
+            isSending = false;
+            return;
+        }
+        // Where this chat's sends and texts wait for each other. A draft has no
+        // conversation of its own: its files go on in the room that now opens.
+        const conversationKey = isDraftRoom ? targetRoomId : targetComposerKey;
 
         // Sender-side text transforms (plugins, e.g. the text-replacer). Applied
         // to a LOCAL copy so the composer text and the draft-restore snapshot
@@ -2327,7 +2388,10 @@
         // `trimmed` is the plain body, where each token reads as UTC text.
         const sourceText = outgoingText.trim();
         const trimmed = convertInlineTimestampsInBody(sourceText);
-        if (!trimmed && fileQueue.length === 0) {
+        // Snapshotted and taken out of the drawer without an await in between, so
+        // two quick sends never share a file.
+        const filesToSend = getFileQueue(targetComposerKey).slice();
+        if (!trimmed && filesToSend.length === 0) {
             isSending = false;
             return;
         }
@@ -2342,58 +2406,22 @@
                 pluginRegistry.outgoingContentTransforms.map((e) => e.value),
                 { roomId: targetRoomId },
             );
-        // Snapshot the composer text too, before anything can mutate it: a
-        // caption commit that lands after the user typed on must not wipe the
-        // new sentence (nor yank the caret back to 0).
         const textAtSend = text;
-        const filesToSend = fileQueue.slice();
         // Pre-uploads of these files are detached before clearFileQueue (below)
-        // drops the queue's entries. Each send claims its file's pre-upload, or
-        // the leftovers are cancelled when the send ends.
-        const preUploaded = new Map<string, PreUploadEntry<PreparedMedia>>();
+        // drops the queue's entries. The attachment send owns them then.
+        const uploads: AttachmentSendJob["uploads"] = new Map();
         for (const item of filesToSend) {
             const entry = detachPreUpload(item.id);
-            if (entry) preUploaded.set(item.id, entry);
+            if (entry) uploads.set(item.id, entry);
         }
-        // Every pre-upload of this send, claimed or not, so a cancel can
-        // abort the ones still uploading.
-        const allPreUploads = [...preUploaded.values()];
-        const abort = new AbortController();
-        const signal = abort.signal;
-        signal.addEventListener("abort", () => {
-            for (const entry of allPreUploads) cancelPreUpload(entry);
-        });
-        // Files whose event is already in the timeline as a failed local echo
-        // (with its own Retry/Delete, e.g. refused by the room's policy
-        // server): they must not also come back to the drawer.
-        const echoedIds = new Set<string>();
-        const noteEcho = (item: QueuedFile) => (err: unknown) => {
-            if (leftFailedEcho(err)) echoedIds.add(item.id);
-            throw err;
-        };
-        const claimPreUploaded = (item: QueuedFile) => {
-            const entry = preUploaded.get(item.id);
-            preUploaded.delete(item.id);
-            return entry;
-        };
         // Clear the drawer up front so in-flight attachments don't look
-        // attached to the next message the user starts composing. The files
-        // are already snapshotted in filesToSend; a failure restores only the
-        // unsent ones below. clearFileQueue revokes the preview URLs it owns —
-        // restore recreates fresh ones.
+        // attached to the next message the user starts composing. What can't be
+        // sent comes back (attachmentSends.svelte.ts). clearFileQueue revokes
+        // the preview URLs it owns — restore recreates fresh ones.
         if (filesToSend.length > 0) {
             // Key on the COMPOSER (thread or room), matching getFileQueue above —
             // a thread send must clear the thread's drawer, not the room's.
             clearFileQueue(targetComposerKey);
-            sendAbort = abort;
-            sendingRoomId = targetComposerKey;
-            sendingFileCount = filesToSend.length;
-            uploadPercent = null;
-            uploadLoaded = filesToSend.map(() => 0);
-            // A direct file reports no upload progress, so it can't count here.
-            uploadTotal = filesToSend.map((item) =>
-                item.direct ? 0 : item.file.size,
-            );
         }
         // Resolve mentions before clearing the composer below (buildFormattedBody
         // reads pendingMentions, which we reset up front).
@@ -2403,23 +2431,15 @@
         // file as a caption (MSC2530) rather than sending it as a separate
         // message. A direct file's offer can't carry formatted text, so there
         // it does go as a message, just ahead of the offer.
-        const firstIsDirect = filesToSend[0]?.direct ?? false;
-        const useCaption =
-            !!trimmed &&
-            !!formatted &&
-            filesToSend.length > 0 &&
-            !firstIsDirect;
+        const useCaption = captionRides(filesToSend, !!trimmed);
         // A reply rides on the first file whenever no separate text message
         // carries it (caption, or attachments alone). Snapshotted so a reply
         // picked mid-upload isn't retargeted or cancelled by this send.
         const replyTarget = replyToEvent;
         const fileReplyToId =
-            replyTarget &&
-            filesToSend.length > 0 &&
-            !firstIsDirect &&
-            (useCaption || !trimmed)
-                ? (replyTarget.getId() ?? undefined)
-                : undefined;
+            replyTarget && captionRides(filesToSend, true)
+                ? (replyTarget.getId() ?? null)
+                : null;
         const captionMentions = formatted
             ? withReplyMention(
                   mentionsFromFormatted(formatted),
@@ -2428,119 +2448,106 @@
                   auth.userId,
               )
             : undefined;
-        const fileRelation = (i: number) =>
-            isThread || (i === 0 && fileReplyToId)
-                ? {
-                      rootEventId: isThread ? threadRootId! : undefined,
-                      replyToEventId: i === 0 ? fileReplyToId : undefined,
-                  }
-                : undefined;
 
-        // MSC4274 galleries (unless the debug setting disableGallerySend is
-        // on): the files that
-        // are neither direct offers nor reused media, in queue order, chunked
-        // to the per-event limit. A gallery needs two or more files; one file
-        // goes as before. Direct and reused files are never gallery items.
-        // A "Play as GIF" video is never a gallery item: a gallery item has no
-        // per-item info, so the GIF flags would be lost.
-        const galleryCandidates = !settingsState.disableGallerySend
-            ? filesToSend.filter(
-                  (item) => !item.direct && !item.reuse && !item.gif,
-              )
-            : [];
-        const galleryChunks: QueuedFile[][] =
-            galleryCandidates.length >= 2
-                ? chunkGalleryItems(galleryCandidates)
-                : [];
-        const inGallery = galleryChunks.length > 0;
-        const galleried = new Set(galleryChunks.flat());
-        // Everything not in a gallery: the per-file path. With galleries off
-        // this is the whole queue, unchanged.
-        const rest = inGallery
-            ? filesToSend.filter((item) => !galleried.has(item))
-            : filesToSend;
-        // The thread relation alone, for a file that is not the first of a
-        // gallery's chunks (the reply rides on that first chunk only).
-        const threadOnlyRelation = isThread
-            ? { rootEventId: threadRootId!, replyToEventId: undefined }
-            : undefined;
+        const source: AttachmentSendJob["source"] = useCaption
+            ? {
+                  text: textAtSend,
+                  mentions: [...pendingMentions].filter(([token]) =>
+                      textAtSend.includes(token),
+                  ),
+              }
+            : null;
 
-        // The SDK creates the local echo synchronously, so a text message shows
-        // in the timeline the moment we send it — with a retry/delete affordance
-        // there if it fails (see MessageItem). Clear the composer up front so the
-        // message isn't shown in two places and can't be sent twice by accident.
-        // A caption has no local echo until its upload finishes, so that case
-        // clears on success instead (below) and the text survives a failure.
-        if (trimmed && !useCaption)
-            clearComposerAfterSend(targetComposerKey, textAtSend);
+        // Clear the composer up front, so the message isn't shown in two places
+        // and can't be sent twice by accident. The SDK creates a text's local
+        // echo synchronously, with a retry/delete affordance there if it fails
+        // (see MessageItem). A caption has its row above the box instead, and
+        // comes back when its file is not sent.
+        if (trimmed) clearComposerAfterSend(targetComposerKey, textAtSend);
 
-        const sentIds = new Set<string>();
-
-        // Offline: queue the text message in the app-level outbox instead of
-        // letting the SDK create a room-blocking NOT_SENT echo. Non-thread,
-        // no-attachment text/reply only (threads + files keep their existing
-        // paths). The composer was already cleared up front (above), matching a
-        // normal send's UX.
-        if (
-            trimmed &&
-            formatted &&
-            !useCaption &&
-            filesToSend.length === 0 &&
-            !isThread &&
-            shouldQueueSend({
-                syncState: auth.syncState,
-                online: navigator.onLine,
-                roomLive,
-            })
-        ) {
-            const { html } = formatted;
-            const mentions = withReplyMention(
-                mentionsFromFormatted(formatted),
-                replyToEvent?.getSender(),
-                replyPing,
-                auth.userId,
-            );
-            const baseContent: Record<string, unknown> = replyToEvent
-                ? (buildReplyContent({
-                      replyEventId: replyToEvent.getId()!,
-                      text: trimmed,
-                      formattedText: html ?? undefined,
-                      mentions,
-                  }) as unknown as Record<string, unknown>)
-                : html
-                  ? buildFormattedContent(trimmed, html, mentions)
-                  : buildTextContent(trimmed, mentions);
-            const content = transformOutgoingContent(baseContent);
-            const sentId = new Promise<string>((resolve) =>
-                queueMessage(targetRoomId, content, resolve),
-            );
-            if (replyToEvent) onCancelReply?.();
-            createThreadArmed = false;
-            if (!roomId) onRoomSent?.(targetRoomId, trimmed, sentId);
-            isSending = false;
-            textareaEl?.focus();
-            return;
-        }
-
-        // Plain text (no attachments: text + files always goes out as a
-        // caption). The SDK puts the local echo in the timeline synchronously,
-        // with its own retry/delete affordance on failure, so the composer must
+        // Plain text (text + files goes out as a caption). The composer must
         // NOT wait for the server's ack: on a slow homeserver (matrix.org) or a
         // first send that has to share room keys, that ack takes seconds and
         // blocked the next message behind a spinner. Reported in issue #40.
+        let textSent: Promise<string | undefined> | null = null;
+        let queued = false;
         if (trimmed && formatted && !useCaption) {
             const { html } = formatted;
             const mentions = withReplyMention(
                 mentionsFromFormatted(formatted),
-                replyToEvent?.getSender(),
+                replyTarget?.getSender(),
                 replyPing,
                 auth.userId,
             );
-            const replyId = replyToEvent?.getId() ?? undefined;
+            const replyId = replyTarget?.getId() ?? undefined;
             const threadArmed = createThreadArmed;
             createThreadArmed = false;
+            // Build the content in-component (byte-identical to the
+            // sendReply/sendFormattedMessage/sendTextMessage wrappers, see
+            // utils/messageContent.ts), apply plugin content transforms, then
+            // send. Thread replies + captions keep their own send paths, which
+            // apply the same transforms.
+            const buildContent = () =>
+                transformOutgoingContent(
+                    replyId
+                        ? (buildReplyContent({
+                              replyEventId: replyId,
+                              text: trimmed,
+                              formattedText: html ?? undefined,
+                              mentions,
+                          }) as unknown as Record<string, unknown>)
+                        : html
+                          ? buildFormattedContent(trimmed, html, mentions)
+                          : buildTextContent(trimmed, mentions),
+                );
+            // Two reasons to hand the text to the outbox instead of the SDK.
+            // It keeps its place behind what was sent before it here: files
+            // still uploading, or texts that wait themselves. And offline the
+            // SDK would create a room-blocking NOT_SENT echo (threads and texts
+            // with a direct file keep the live path then).
+            const after = lastAttachmentSend(conversationKey) ?? undefined;
+            const hasTurn =
+                !after && !hasOutboxWaiting(targetRoomId, threadRootId);
+            const offline = shouldQueueSend({
+                syncState: auth.syncState,
+                online: navigator.onLine,
+                roomLive,
+            });
+            queued =
+                !hasTurn || (offline && !isThread && filesToSend.length === 0);
             let sent: Promise<string | undefined>;
-            if (isThread) {
+            if (queued) {
+                const content = isThread
+                    ? buildThreadReply(targetRoomId, threadRootId!, trimmed, {
+                          mentions,
+                          formattedText: html ?? undefined,
+                          transformContent: transformOutgoingContent,
+                          replyToEventId: replyId,
+                      })
+                    : buildContent();
+                sent = new Promise((resolve) =>
+                    queueMessage(
+                        targetRoomId,
+                        content,
+                        (sentEventId) => {
+                            if (
+                                threadArmed &&
+                                !destroyed &&
+                                effComposerKey === targetComposerKey
+                            )
+                                onThreadCreated?.(sentEventId);
+                            resolve(sentEventId);
+                        },
+                        {
+                            after,
+                            hideHistory:
+                                !hasTurn &&
+                                settingsState.editHistoryMode === "hidden",
+                        },
+                    ),
+                );
+                if (!after && !offline) flushRoomOutbox(targetRoomId);
+            } else if (isThread) {
                 // Thread replies always route via sendThreadReply; a reply to
                 // a specific thread message rides along as its quote target.
                 sent = sendThreadReply(
@@ -2553,265 +2560,64 @@
                     replyId,
                 ).then(() => undefined);
             } else {
-                // Build the content in-component (byte-identical to the
-                // sendReply/sendFormattedMessage/sendTextMessage wrappers, see
-                // utils/messageContent.ts), apply plugin content transforms,
-                // then send. Thread replies + captions keep their own send
-                // paths, which apply the same transforms.
-                const baseContent: Record<string, unknown> = replyId
-                    ? (buildReplyContent({
-                          replyEventId: replyId,
-                          text: trimmed,
-                          formattedText: html ?? undefined,
-                          mentions,
-                      }) as unknown as Record<string, unknown>)
-                    : html
-                      ? buildFormattedContent(trimmed, html, mentions)
-                      : buildTextContent(trimmed, mentions);
-                const content = transformOutgoingContent(baseContent);
-                sent = sendComposerContent(targetRoomId, content).then(
+                sent = sendComposerContent(targetRoomId, buildContent()).then(
                     (sentEventId) => {
                         if (threadArmed) onThreadCreated?.(sentEventId);
                         return sentEventId;
                     },
                 );
             }
-            if (replyToEvent) onCancelReply?.();
+            textSent = sent;
+            if (replyTarget) onCancelReply?.();
             sent.catch((err) => {
                 console.error("Failed to send:", err);
                 showErrorToast(
                     matrixErrorMessage(err, t("messageInput.failedToSend")),
                 );
             });
-            if (filesToSend.length === 0) {
-                if (!roomId) onRoomSent?.(targetRoomId, trimmed, sent);
-                isSending = false;
-                await tick();
-                snapTimelineToBottom();
-                if (!destroyed && textareaEl instanceof HTMLElement)
-                    textareaEl.focus();
-                return;
-            }
         }
 
-        try {
-            // Upload in parallel, post in queue order, and commit each file as
-            // it lands. A failed file doesn't stop the rest (their uploads
-            // would be orphaned); only the failed files are restored below,
-            // so a retry sends just those (audit MEDIA-03).
-            // Galleries first (MSC4274, when the setting is on): the gallery
-            // files go out as chunks in queue order, and the caption and reply
-            // ride on the first chunk. Every other file then takes the per-file
-            // path below, in queue order, so a direct offer or reused media
-            // posts after the galleries rather than between them. Each phase
-            // keeps its own ordering gate. A failure in one phase doesn't stop
-            // the other; the first failure (galleries first) is rethrown after
-            // both, so the restore below covers every unsent file.
-            let captionId: string | undefined;
-            let galleryFailure: { error: unknown } | null = null;
-            if (inGallery) {
-                try {
-                    await sendQueuedFiles(
-                        galleryChunks,
-                        async (chunk, i, ready) => {
-                            const prepared = await Promise.all(
-                                chunk.map((item) =>
-                                    claimPreUpload(
-                                        claimPreUploaded(item),
-                                        targetRoomId,
-                                        item.file,
-                                        item.name,
-                                        onUploadProgress(
-                                            filesToSend.indexOf(item),
-                                        ),
-                                    ),
-                                ),
-                            );
-                            const galleryId = await sendGallery(
-                                targetRoomId,
-                                chunk.map((item) => item.file),
-                                useCaption && i === 0 && formatted
-                                    ? {
-                                          body: trimmed,
-                                          formattedBody:
-                                              formatted.html ?? undefined,
-                                          mentions: captionMentions,
-                                      }
-                                    : undefined,
-                                i === 0 ? fileRelation(0) : threadOnlyRelation,
-                                transformOutgoingContent,
-                                (local, loaded, total) =>
-                                    onUploadProgress(
-                                        filesToSend.indexOf(chunk[local]),
-                                    )(loaded, total),
-                                ready,
-                                prepared,
-                                signal,
-                            ).catch((err: unknown) => {
-                                if (leftFailedEcho(err))
-                                    for (const item of chunk)
-                                        echoedIds.add(item.id);
-                                throw err;
-                            });
-                            if (i === 0) captionId = galleryId;
-                        },
-                        (chunk, i) => {
-                            for (const item of chunk) sentIds.add(item.id);
-                            // The caption and the reply both ride on the first
-                            // chunk, so they are only safely sent once it is.
-                            if (i !== 0) return;
-                            if (fileReplyToId && replyToEvent === replyTarget)
-                                onCancelReply?.();
-                            if (useCaption)
-                                clearComposerAfterSend(
-                                    targetComposerKey,
-                                    textAtSend,
-                                );
-                        },
-                        3,
-                        signal,
-                    );
-                } catch (error) {
-                    galleryFailure = { error };
-                }
-            }
-
-            let restFailure: { error: unknown } | null = null;
-            try {
-                await sendQueuedFiles(
-                    rest,
-                    (item, i, ready) => {
-                        if (item.direct)
-                            return ready().then(() => {
-                                if (signal.aborted)
-                                    throw new DOMException(
-                                        "Send cancelled",
-                                        "AbortError",
-                                    );
-                                return offerFile(targetRoomId, item.file);
-                            });
-                        if (!inGallery && useCaption && i === 0 && formatted) {
-                            const { html } = formatted;
-                            return sendQueuedMedia(
-                                item,
-                                targetRoomId,
-                                {
-                                    body: trimmed,
-                                    formattedBody: html ?? undefined,
-                                    mentions: captionMentions,
-                                },
-                                fileRelation(i),
-                                transformOutgoingContent,
-                                onUploadProgress(filesToSend.indexOf(item)),
-                                ready,
-                                claimPreUploaded(item),
-                                signal,
-                            )
-                                .then((id) => (captionId = id))
-                                .catch(noteEcho(item));
-                        }
-                        return sendQueuedMedia(
-                            item,
-                            targetRoomId,
-                            undefined,
-                            inGallery ? threadOnlyRelation : fileRelation(i),
-                            undefined,
-                            onUploadProgress(filesToSend.indexOf(item)),
-                            ready,
-                            claimPreUploaded(item),
-                            signal,
-                        ).catch(noteEcho(item));
-                    },
-                    (item, i) => {
-                        // The drawer was already cleared optimistically; just record
-                        // the success so a later failure won't restore this file.
-                        sentIds.add(item.id);
-                        if (
-                            !inGallery &&
-                            i === 0 &&
-                            fileReplyToId &&
-                            replyToEvent === replyTarget
-                        )
-                            onCancelReply?.();
-                        // The caption rode on the first file — it's only safely
-                        // sent once that file is.
-                        if (!inGallery && useCaption && i === 0)
-                            clearComposerAfterSend(
-                                targetComposerKey,
-                                textAtSend,
-                            );
-                    },
-                    3,
-                    signal,
-                );
-            } catch (error) {
-                restFailure = { error };
-            }
-            const failure = galleryFailure ?? restFailure;
-            if (failure) throw failure.error;
-            if (!roomId)
-                onRoomSent?.(targetRoomId, trimmed, Promise.resolve(captionId));
-            // Snap scroll to bottom after input shrinks — prevents content from drifting up
-            await tick();
-            snapTimelineToBottom();
-        } catch (err) {
-            // A cancel is the user's own doing: no error toast. The unsent
-            // files still come back to the drawer below, like the caption.
-            const cancelled = signal.aborted && isAbortError(err);
-            if (!cancelled) console.error("Failed to send:", err);
-            if (!cancelled)
-                showErrorToast(
-                    matrixErrorMessage(err, t("messageInput.failedToSend")),
-                    isFileTooLargeError(err) && !isThread
+        if (filesToSend.length > 0) {
+            // It goes on without this composer, which may show another chat by
+            // the time it ends.
+            const { done } = startAttachmentSend({
+                composerKey: conversationKey,
+                roomId: targetRoomId,
+                threadRootId: threadRootId ?? null,
+                files: filesToSend,
+                uploads,
+                caption:
+                    useCaption && formatted
                         ? {
-                              label: t("messageInput.sendDirectly"),
-                              run: () =>
-                                  markQueuedFilesDirect(
-                                      targetComposerKey,
-                                      (q) => q.file.size > err.limit,
-                                  ),
+                              body: trimmed,
+                              formattedBody: formatted.html ?? undefined,
+                              mentions: captionMentions,
                           }
-                        : undefined,
-                );
-            // Restore ONLY the files that were not successfully sent — an
-            // already-sent file must never come back (would duplicate on the
-            // next send: audit MEDIA-03). The optimistic clear revoked the
-            // originals' preview URLs, so recreate them the same way enqueueFile
-            // does. Restore targets the COMPOSER the send was for (thread or
-            // room), not the one the user may have switched to. A file whose
-            // event is in the timeline as a failed echo stays there instead,
-            // and so do the caption and reply it carried.
-            const captionCarrier = inGallery ? galleryChunks[0]?.[0] : rest[0];
-            if (captionCarrier && echoedIds.has(captionCarrier.id)) {
-                if (fileReplyToId && replyToEvent === replyTarget)
-                    onCancelReply?.();
-                if (useCaption)
-                    clearComposerAfterSend(targetComposerKey, textAtSend);
-            }
-            const toRestore = filesToRestoreAfterSend(
-                filesToSend,
-                new Set([...sentIds, ...echoedIds]),
-            );
-            for (const item of toRestore) {
-                addQueuedFile(
-                    targetComposerKey,
-                    item.file,
-                    item.name,
-                    previewUrlFor(item.file),
-                    item.direct,
-                    item.reuse,
-                    item.gif,
-                );
-            }
-        } finally {
-            for (const entry of preUploaded.values()) cancelPreUpload(entry);
-            if (sendAbort === abort) sendAbort = null;
-            isSending = false;
-            sendingFileCount = 0;
-            uploadPercent = null;
-            sendingRoomId = null;
-            textareaEl?.focus();
+                        : null,
+                source,
+                replyToEventId: fileReplyToId,
+                replyPing,
+                galleries: !settingsState.disableGallerySend,
+                transform: transformOutgoingContent,
+            });
+            if (fileReplyToId) onCancelReply?.();
+            textSent ??= done.then((result) => result.captionEventId);
         }
+        if (isDraftRoom)
+            onRoomSent?.(targetRoomId, trimmed, textSent ?? undefined);
+        isSending = false;
+        await tick();
+        // Snap scroll to bottom after the input shrinks, and to the new message.
+        // A queued text is not in the timeline yet.
+        if (!queued || filesToSend.length > 0) snapTimelineToBottom();
+        // Not on touch after a file, where focusing would open the keyboard
+        // unasked.
+        if (
+            !destroyed &&
+            textareaEl instanceof HTMLElement &&
+            (filesToSend.length === 0 || !interfaceState.isMobile)
+        )
+            textareaEl.focus();
     }
 
     function onKeydown(e: KeyboardEvent) {
@@ -2849,6 +2655,7 @@
                 parseFloat(scrollEl.style.getPropertyValue("--covered-end")) ||
                 0;
             const page = (scrollEl.clientHeight - covered) * 0.85;
+            onPageScroll?.();
             scrollEl.scrollBy({
                 top: e.key === "PageUp" ? -page : page,
                 behavior: scrollBehavior(),
@@ -3357,9 +3164,7 @@
     // Custom emotes keep their `:shortcode:` token (sent as an <img>), so a
     // unicode shortcode with the same name must not replace them.
     function isCustomShortcode(code: string): boolean {
-        return getCustomEmojis(room, roomsState.activeSpaceId).some(
-            (e) => e.shortcode === code,
-        );
+        return emojiIndex().shortcodes.has(code);
     }
 
     // True while an IME is composing: Japanese, Chinese and Korean input, and
@@ -3401,9 +3206,17 @@
         syncFromEditor();
     }
 
+    let sendingFromButton = false;
+
     async function sendFromButton() {
-        await commitPendingComposition();
-        await send();
+        sendingFromButton = true;
+        try {
+            await commitPendingComposition();
+            await send();
+        } finally {
+            sendingFromButton = false;
+            if (!composing) placeHeldRestores();
+        }
     }
 
     function onCompositionEnd() {
@@ -3413,7 +3226,9 @@
         // fires it after. The microtask runs after that trailing input event
         // and before any click that follows, so both orders end up synced.
         queueMicrotask(() => {
-            if (!composing) syncFromEditor();
+            if (composing) return;
+            syncFromEditor();
+            if (!sendingFromButton) placeHeldRestores();
         });
     }
 
@@ -3679,33 +3494,10 @@
     />
 
     <!-- In-flight attachment send indicator (drawer was cleared optimistically) -->
-    {#if sendingRoomId === effComposerKey && sendingFileCount > 0}
-        <div
-            class="flex items-center gap-2 mb-2 text-xs text-zam-textMuted floating:mb-1 floating:px-2 floating:py-1 floating:rounded-lg floating:bg-zam-backgroundSecondary"
-        >
-            <Loader2 class="w-3.5 h-3.5 animate-spin" />
-            <span
-                >{t("messageInput.sendingAttachments", {
-                    count: sendingFileCount,
-                })}</span
-            >
-            {#if uploadPercent !== null}
-                <span class="tabular-nums">{uploadPercent}%</span>
-            {/if}
-            <button
-                type="button"
-                class="font-semibold underline hover:no-underline hover:text-zam-textPrimary"
-                aria-label={t("messageInput.cancelSendingAttachments")}
-                title={t("messageInput.cancelSendingAttachments")}
-                onclick={cancelAttachmentSend}
-            >
-                {t("common.cancel")}
-            </button>
-        </div>
-    {/if}
+    <AttachmentSendStrip composerKey={effComposerKey} />
     <!-- Outbox strip -->
     {#if roomId}
-        <OutboxStrip {roomId} />
+        <OutboxStrip {roomId} {threadRootId} />
     {/if}
     <!-- File queue preview -->
     {#if fileQueue.length > 0}

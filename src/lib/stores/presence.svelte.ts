@@ -16,6 +16,7 @@ import {
 } from "$lib/matrix/client";
 import {
     getCachedProfile,
+    isVisibleRow,
     requestProfile,
 } from "$lib/stores/profileFields.svelte";
 import { syncRichPresenceVisibility } from "$lib/stores/richPresence.svelte";
@@ -155,7 +156,14 @@ function requestProfilePresence(userId: string): void {
         (normalizePresence(raw.presence) === "offline" &&
             homeserverOf(userId) !== homeserverOf(auth.userId))
     ) {
-        requestProfile(userId, PROFILE_PRESENCE_HEARTBEAT_MS / 2);
+        // A member list row also asks here, through its dot. That must not
+        // keep the request waiting after the row has scrolled away. If another
+        // dot still shows the user then, refreshWatched asks again.
+        requestProfile(
+            userId,
+            PROFILE_PRESENCE_HEARTBEAT_MS / 2,
+            isVisibleRow(userId) ? "row" : "normal",
+        );
     }
 }
 

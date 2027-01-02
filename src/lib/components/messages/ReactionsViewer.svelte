@@ -12,7 +12,7 @@
     import {
         getReactions,
         getReactionDetails,
-        getCustomEmojis,
+        getCustomEmojiIndex,
         removeReaction,
         mxcToHttp,
         getMemberName,
@@ -62,9 +62,9 @@
         );
     });
     const customEmojis = $derived.by(() => {
-        void roomsState.roomsTick;
+        const version = roomsState.roomsTick;
         if (!groups.some((g) => g.key.startsWith("mxc://"))) return [];
-        return getCustomEmojis(room);
+        return getCustomEmojiIndex(room, null, version).list;
     });
     function labelFor(key: string): string {
         return reactionDisplayName(
